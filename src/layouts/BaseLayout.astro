@@ -55,6 +55,10 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
     </header>
     <slot />
     <footer class="site-footer">
+      <p class="footer-disclaimer">
+        This site is an educational resource, not an authoritative source. Always check its suggestions
+        against the scientific literature and your toolbox's documentation before relying on them.
+      </p>
       <p>
         EEG Encyclopedia{' · '}Code <a href="https://github.com/mpcoll/eeg_encyclopedia/blob/main/LICENSE">MIT</a>{' · '}Content{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{' · '}
@@ -155,6 +159,11 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
   }
   .site-footer p {
     margin: 0.3rem 0;
+  }
+  .footer-disclaimer {
+    max-width: 46rem;
+    margin: 0 auto 0.8rem !important;
+    font-style: italic;
   }
   .footer-credit {
     font-size: 0.9rem;

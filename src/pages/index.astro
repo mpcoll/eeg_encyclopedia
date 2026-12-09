@@ -23,6 +23,10 @@ const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.
         <a class="btn primary" href={url('learning-paths')}>Pick a learning path</a>
         <a class="btn" href={url('about/how-to-use')}>How this site works</a>
       </div>
+      <p class="hero-note">
+        A teaching resource, not an authoritative source: check its suggestions against the scientific
+        literature before relying on them. <a href={url('about/how-to-use') + '#use-with-care'}>Why?</a>
+      </p>
     </section>
 
     <section>
@@ -76,6 +80,11 @@ const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.
   }
   .lead {
     font-size: 1.18rem;
+    color: var(--text-muted);
+  }
+  .hero-note {
+    margin-top: 1.2rem;
+    font-size: 0.85rem;
     color: var(--text-muted);
   }
   .hero-actions {

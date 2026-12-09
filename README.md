@@ -9,6 +9,11 @@ MNE-Python.
 
 **Status:** skeleton online, content in progress. See [PLAN.md](PLAN.md) for the full structure and roadmap, and [CONTRIBUTING.md](CONTRIBUTING.md) to run the site locally or write a page.
 
+## Disclaimer
+
+The EEG Encyclopedia is an educational resource, not an authoritative source. Always check its
+suggestions against the scientific literature and your toolbox's documentation before relying on them.
+
 ## License
 
 - Code: [MIT](LICENSE)
