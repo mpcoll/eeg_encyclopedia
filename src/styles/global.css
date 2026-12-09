@@ -177,6 +177,10 @@ td {
   vertical-align: top;
 }
 
+.compare-table table { font-size: 0.8rem; line-height: 1.4; }
+.compare-table th, .compare-table td { padding: 0.45rem 0.45rem; }
+.compare-table code { font-size: 0.75rem; word-break: break-word; }
+
 th {
   font-weight: 600;
   background: var(--bg-muted);
@@ -284,6 +288,16 @@ a.card:hover {
 .demo-plot .tick { font-size: 11px; fill: var(--text-muted); font-family: var(--font-sans); }
 .demo-plot .label { font-size: 12px; fill: var(--text-muted); font-family: var(--font-sans); }
 
+.demo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.2rem;
+}
+@media (max-width: 700px) {
+  .demo-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.demo-panel-title { font-size: 0.9rem; font-weight: 700; margin: 0 0 0.2rem; }
+.demo-note { font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0; }
 .demo-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -350,3 +364,33 @@ a.card:hover {
 .demo-legend span::before { content: ''; display: inline-block; width: 14px; height: 2px; margin-right: 0.35rem; vertical-align: middle; background: var(--sw); }
 .demo-table { font-size: 0.85rem; margin: 0.8rem 0 0; display: table; }
 .demo-table td, .demo-table th { padding: 0.3rem 0.6rem; }
+
+/* ---------- Decision guides (src/components/demos/DecisionGuide.tsx) ---------- */
+.guide { font-size: 0.95rem; }
+.guide-answered {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem;
+  padding: 0.45rem 0; border-bottom: 1px dashed var(--border); color: var(--text-muted);
+}
+.guide-q { flex: 1 1 18rem; }
+.guide-a { font-weight: 600; color: var(--text); }
+.guide-change, .guide-restart {
+  background: none; border: none; color: var(--accent); cursor: pointer; font-size: 0.85rem; padding: 0;
+  text-decoration: underline;
+}
+.guide-current { padding-top: 0.6rem; }
+.guide-question { font-weight: 700; margin: 0 0 0.3rem; }
+.guide-help { color: var(--text-muted); font-size: 0.88rem; margin: 0 0 0.5rem; }
+.guide-options { display: flex; flex-direction: column; gap: 0.45rem; }
+.guide-options button {
+  text-align: left; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); cursor: pointer; font: inherit;
+}
+.guide-options button:hover { border-color: var(--c-decide); background: color-mix(in srgb, var(--c-decide) 8%, var(--bg)); }
+.guide-result { padding-top: 0.7rem; }
+.guide-result h4 { margin: 0.1rem 0 0.4rem; font-size: 1.15rem; color: var(--c-decide); }
+.guide-result h4 a { color: inherit; }
+.guide-result ul { margin: 0.2rem 0 0.7rem; padding-left: 1.2rem; }
+.guide-label {
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted); margin-top: 0.5rem;
+}

@@ -36,12 +36,13 @@ export interface HeatmapProps {
   hlines?: { f: number; label?: string }[];
   height?: number;
   title?: string;
+  /** Width of the drawing coordinate system; use ~420 for maps shown side by side. */
+  width?: number;
 }
-
-const W = 640;
 
 export default function Heatmap(props: HeatmapProps) {
   const { data, times, freqs, colormap = 'viridis', symmetric = false, colorbarLabel, truth, edgeSeconds, markers, hlines, height = 300, title } = props;
+  const W = props.width ?? 640;
   const H = height;
   const m = { top: title ? 24 : 10, right: 74, bottom: 40, left: 52 };
   const plotW = W - m.left - m.right;

@@ -1,0 +1,247 @@
+---
+description: Short-time Fourier, Morlet wavelets, filter-Hilbert and multitapers run side by side on the same data, with what really differs between them and how to choose.
+status: review
+updated: 2026-12-09
+---
+import KernelGallery from '../../../components/demos/tf/KernelGallery.tsx';
+import TFArena from '../../../components/demos/tf/TFArena.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+The four common time-frequency methods do the same thing: they convolve the signal with a windowed
+complex oscillation and take the squared magnitude. They differ in the **shape** of the window, in
+**how its length changes with frequency**, and in whether they average **several windows**
+(multitapers). With matched resolution they give nearly identical results, so choose the
+resolution first and the method second.
+</TLDR>
+
+## One operation, four kernels
+
+Each method compares the signal, around every time point, with a short template oscillating at the
+frequency of interest:
+
+- the **short-time Fourier transform (STFT)** uses a window of fixed duration, usually a Hann
+  window, at every frequency;
+- **Morlet wavelets** use a Gaussian window whose duration is set in cycles, so it usually gets
+  shorter as frequency increases;
+- **filter-Hilbert** band-pass filters the signal and takes the analytic signal. This equals
+  convolution with a complex kernel whose shape is set by the filter's pass band and transition
+  bands;
+- **multitapers** use several orthogonal windows (Slepian tapers) of the same duration and average
+  the power they give.
+
+<Cite id="bruns2004" narrative /> showed that Fourier, Hilbert and wavelet analyses are formally
+equivalent when their windows are matched, and that they give equivalent amplitude estimates on
+neural data. <Cite id="lequyen2001" narrative /> reached the same conclusion for phase synchrony:
+the differences between Hilbert and wavelet estimates were minor. What changes from one method to
+another is the window, so that is what to compare.
+
+<Demo title="The four kernels at one frequency" caption="Each method as a kernel at the chosen frequency, with the default settings used on this page. Left: the real part of the kernel (multitapers: one line per taper, weighted) and its amplitude envelope. Right: how strongly the kernel responds to each frequency. The shaded bands are the full width at half maximum (FWHM). Move the frequency slider: the STFT and filter-Hilbert kernels keep the same duration at every frequency, while the Morlet wavelet gets shorter. Then try to make two kernels match: for example, set the STFT window so that its FWHM in time equals the Morlet wavelet's.">
+  <KernelGallery client:visible />
+</Demo>
+
+Three properties of the kernel explain almost every difference you will see:
+
+1. **Resolution, and how it scales with frequency.** A window of fixed duration (STFT,
+   filter-Hilbert with a fixed bandwidth) gives the same temporal and spectral resolution at every
+   frequency. A window with a fixed number of cycles (Morlet) is long at low frequencies and short
+   at high frequencies, so it is precise in frequency where rhythms are close together and precise
+   in time where events are brief. Neither is better in general.
+2. **Window shape.** A Gaussian has the smallest possible product of temporal and spectral width
+   <Cite id="gabor1946" />, and no side lobes. A Hann window comes close. A rectangular window
+   leaks power into distant frequencies through its side lobes. A filter-Hilbert kernel has a flat
+   pass band with explicit edges, at the cost of ripples in time. Slepian tapers maximize the
+   energy inside a chosen frequency band <Cite id="slepian1978" />.
+3. **Number of windows.** One window gives one estimate per time and frequency, with high variance
+   in single trials. Multitapers average K nearly independent estimates, which reduces the variance
+   roughly K-fold, at the cost of a wider, flat-topped frequency response
+   <Cite id="thomson1982,mitra1999" />. That trade is worth it for broadband, high-frequency
+   activity and for few trials, and wasteful for narrow-band rhythms in many trials.
+
+## Comparison at a glance
+
+<div class="compare-table">
+
+| | STFT | Morlet wavelets | Filter-Hilbert | Multitaper |
+|---|---|---|---|---|
+| **Window** | Hann (or other) of fixed duration | Gaussian | Windowed band-pass FIR (+ its Hilbert transform) | K Slepian (DPSS) tapers |
+| **You set** | Window length | Number of cycles per frequency | Pass band and transition widths | Window length and time-bandwidth product |
+| **Resolution across frequencies** | Constant | Usually finer in time at high frequencies | Constant (fixed bandwidth) or chosen per band | Whatever you choose: fixed window, or cycles |
+| **Strengths** | Simple; fast for long recordings; constant resolution | Smooth, no side lobes; good default for event-related analyses | Explicit band edges; gives a band-limited signal whose amplitude and phase feed into connectivity and coupling measures | Lowest variance; good for broadband gamma and single trials |
+| **Weaknesses** | Same window at all frequencies is a compromise for broad frequency ranges | Specified in cycles, which hides the actual resolution | Narrow bands need long filters (edge effects); results depend on filter design | Frequency smoothing blurs narrow-band rhythms |
+| **In MNE-Python** | `scipy.signal.ShortTimeFFT`, or Morlet with `n_cycles = freqs * T` | `epochs.compute_tfr("morlet")` | `epochs.filter(...)` then `.apply_hilbert()` | `epochs.compute_tfr("multitaper")` |
+
+</div>
+
+<p>A Morlet wavelet whose number of cycles is proportional to frequency (n = f·T) has the same duration at every frequency. That is a Gaussian-window STFT, also called a Gabor transform.</p>
+
+## The arena
+
+The simulated testbed contains three features, each designed to favour different settings. Its
+dashed boxes show the truth:
+
+- **two rhythms at 6 and 10 Hz** at the same time (0.1–0.7 s), which require fine *frequency*
+  resolution to be separated;
+- **two brief 35 Hz bursts 200 ms apart**, which require fine *temporal* resolution at a high
+  frequency;
+- **broadband activity from 44 to 58 Hz** (1.65–2.15 s), the kind of high-frequency increase for
+  which multitapers were designed.
+
+<Demo title="Four methods, same data" caption="Simulated trials with a pink-noise background; every oscillation has a random phase on every trial, so only power (not the ERP) reveals it. Each method has its own controls under its map. With the real data, all four use the same right-fist trials (10 participants, electrode C3) and the same baseline. The bottom plots show the resolution each method's current settings give, measured from its kernels.">
+  <TFArena client:visible />
+</Demo>
+
+**What to look for**
+
+- **With the defaults**, only the Morlet wavelets (7 cycles) resolve both the 6 + 10 Hz pair and
+  the two 35 Hz bursts. Their window is long at 6–10 Hz (temporal FWHM 260–440 ms) and short at
+  35 Hz (75 ms). The STFT and filter-Hilbert, with constant resolution, merge both pairs.
+- **Lengthen the STFT window** to 800 ms: 6 and 10 Hz separate, but the two 35 Hz bursts merge
+  into one long blob. With a fixed window, you must choose which feature to resolve.
+- **Raise the Morlet wavelet to 15 cycles**: the 35 Hz bursts start to merge, while the low
+  frequencies separate even more sharply. Switch to the 3 → 10 ramp: the bursts are crisp but
+  6 and 10 Hz merge. The method did not change, only its resolution.
+- **Multitapers smear the low frequencies.** A ±5 Hz smoothing is small at 50 Hz but swallows the
+  whole 4–15 Hz range. That is why multitapers are usually reserved for high frequencies, often
+  with Morlet wavelets below ~30 Hz.
+- **Drop to a single trial.** Every map becomes noisy, but the multitaper map stays the most
+  readable, especially in the broadband region, because it averages three tapers. Raise the
+  time-bandwidth product to 8 (7 tapers, ±10 Hz): smoother still, at the cost of even broader
+  frequency smearing.
+- **Switch to the real data.** All four show the same mu (8–12 Hz) and beta (15–25 Hz) decrease
+  during movement and the beta rebound after it stops. Differences in sharpness follow from the
+  resolution plots, not from the method's name.
+
+## What the literature says
+
+Formal and empirical comparisons agree that, once the windows are matched, the methods estimate
+the same quantity. <Cite id="bruns2004" narrative /> derived the equivalence of Fourier, Hilbert and
+wavelet approaches and confirmed it on neuronal signals. <Cite id="lequyen2001" narrative />
+compared Hilbert and wavelet phase-synchrony estimates on model, intracranial and scalp EEG signals
+and found the differences minor. <Cite id="vanvugt2007" narrative /> compared wavelets and
+multitapers in simulations: in their simulations, multitapers were very frequency-specific but less
+sensitive to weak signals, and they recommended wavelets when frequency specificity is not
+essential.
+
+The practical consequence is that "we used wavelets" or "we used multitapers" says little on its
+own. What determines the result, and what readers need, is the temporal and spectral resolution at
+each frequency <Cite id="cohen2019" />, together with how the edges and baseline were handled.
+
+## Decision guide
+
+<Demo title="Which time-frequency method?" caption="A starting point, not a rule. Whatever you choose, report the resolution you obtained.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What do you need from the decomposition?',
+        options: [
+          { label: 'A time-frequency map of event-related power changes across many frequencies', to: 'range' },
+          { label: 'The amplitude or phase time course of one predefined band (e.g. for connectivity or phase-amplitude coupling)', to: 'r_hilbert' },
+          { label: 'A spectrogram of a long continuous recording (e.g. sleep, resting state)', to: 'r_spectrogram' },
+        ],
+      },
+      range: {
+        q: 'Does the analysis focus on high-frequency activity (above ~30 Hz)?',
+        help: 'Gamma responses in EEG tend to be weak, broadband and variable across trials.',
+        options: [
+          { label: 'Yes, mainly gamma', to: 'trials' },
+          { label: 'No, or a broad range from theta to beta', to: 'resolution' },
+        ],
+      },
+      trials: {
+        q: 'Is the activity narrow-band (a clear peak), or broadband?',
+        options: [
+          { label: 'Broadband, or I have few trials', to: 'r_multitaper' },
+          { label: 'Narrow-band, with many trials', to: 'r_morlet' },
+        ],
+      },
+      resolution: {
+        q: 'Do you want the same temporal resolution at every frequency?',
+        help: 'For example, to compare the timing of effects across frequencies directly.',
+        options: [
+          { label: 'No: finer timing at high frequencies and finer frequency at low frequencies is fine', to: 'r_morlet' },
+          { label: 'Yes', to: 'r_stft' },
+        ],
+      },
+      r_morlet: {
+        result: 'Morlet wavelets',
+        href: '../morlet-wavelets/',
+        body: 'Convolve single trials with Morlet wavelets, with the number of cycles increasing with frequency (e.g. 3 to 10 cycles). It is the most common choice for event-related EEG and is well supported in MNE-Python.',
+        caveats: [
+          'Report the temporal and spectral FWHM, not only the number of cycles.',
+          'Long wavelets at low frequencies need long epochs and an early enough baseline.',
+          'Check for microsaccade artefacts before interpreting induced gamma.',
+        ],
+        alternatives: [
+          { label: 'Multitaper', href: '../multitaper-tf/', why: 'if single-trial variance at high frequencies is the problem.' },
+          { label: 'STFT', href: '../stft/', why: 'if you prefer constant resolution (or use n = f·T).' },
+        ],
+      },
+      r_multitaper: {
+        result: 'Multitaper',
+        href: '../multitaper-tf/',
+        body: 'Use a fixed window (e.g. 200–500 ms) and frequency smoothing of about ±5–15 Hz for gamma. Averaging several tapers reduces the variance of each estimate, which matters most for weak, broadband, high-frequency responses.',
+        caveats: [
+          'The frequency smoothing (±W) blurs narrow peaks: report it.',
+          'With few tapers (time-bandwidth product of 2–3) you lose most of the benefit.',
+        ],
+        alternatives: [
+          { label: 'Morlet wavelets', href: '../morlet-wavelets/', why: 'with many cycles at high frequencies, if the gamma response is narrow-band.' },
+        ],
+      },
+      r_stft: {
+        result: 'Short-time Fourier transform',
+        href: '../stft/',
+        body: 'Use a Hann window whose length sets the resolution for every frequency (e.g. 300–500 ms). Equivalently, in MNE, Morlet wavelets with n_cycles proportional to frequency give a Gaussian window of constant duration.',
+        caveats: [
+          'One window length is a compromise over a broad frequency range.',
+          'Avoid rectangular windows: their side lobes leak power across frequencies.',
+        ],
+        alternatives: [
+          { label: 'Morlet wavelets', href: '../morlet-wavelets/', why: 'if fine timing at high frequencies matters more than constant resolution.' },
+        ],
+      },
+      r_hilbert: {
+        result: 'Filter-Hilbert',
+        href: '../hilbert/',
+        body: 'Band-pass filter the data (a zero-phase FIR filter) and take the analytic signal. You choose the band edges explicitly, and the result is a band-limited signal whose amplitude envelope and phase can be used at every sample.',
+        caveats: [
+          'Bands must be narrow enough for phase to be meaningful, yet wide enough to follow amplitude changes.',
+          'Filter before epoching, or use long epochs: narrow filters have long impulse responses.',
+          'Phase estimates are unreliable when there is little power in the band.',
+        ],
+        alternatives: [
+          { label: 'Morlet wavelets', href: '../morlet-wavelets/', why: 'give equivalent amplitude and phase when matched in bandwidth.' },
+        ],
+      },
+      r_spectrogram: {
+        result: 'Multitaper spectrogram (or STFT)',
+        href: '../multitaper-tf/',
+        body: 'For long recordings, a multitaper spectrogram with windows of a few seconds gives stable, low-variance estimates with explicit resolution. This is standard for sleep EEG.',
+        caveats: [
+          'Choose window length and step from the time scale you care about (seconds for spindles, minutes for sleep stages).',
+        ],
+        alternatives: [
+          { label: 'STFT (Welch-style averaging)', href: '../stft/', why: 'simpler, with more variance per window.' },
+        ],
+      },
+    }}
+  />
+</Demo>
+
+## Key references
+
+<References
+  ids={['bruns2004', 'lequyen2001', 'vanvugt2007', 'cohen2019', 'cohen2014', 'gabor1946', 'slepian1978', 'thomson1982', 'mitra1999', 'prerau2017']}
+  notes={{
+    bruns2004: 'The formal equivalence of Fourier, Hilbert and wavelet analysis, the starting point of this page.',
+    lequyen2001: 'Hilbert and wavelet phase synchrony compared on simulated, intracranial and scalp data.',
+    vanvugt2007: 'Simulation comparison of wavelets and multitapers (and a burst-detection method).',
+    cohen2019: 'Why the resolution (FWHM), not the method name or the number of cycles, should be reported.',
+    cohen2014: 'Textbook chapters on each of the four methods, with code.',
+    gabor1946: 'The time-frequency uncertainty principle and the Gaussian window that minimizes it.',
+    prerau2017: 'An accessible tutorial on multitaper spectrograms, with sleep EEG examples.',
+  }}
+/>

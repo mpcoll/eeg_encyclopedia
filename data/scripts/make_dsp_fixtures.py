@@ -47,3 +47,28 @@ fixture = {
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixture))
 print(f"Wrote {OUT} (MNE {mne.__version__})")
+
+# ---------------------------------------------------------------------------
+# Multitaper (DPSS) reference values: src/lib/dsp/__tests__/fixtures/multitaper_mne.json
+from mne.time_frequency import tfr_array_multitaper  # noqa: E402
+from scipy.signal.windows import dpss  # noqa: E402
+
+OUT_MT = Path("src/lib/dsp/__tests__/fixtures/multitaper_mne.json")
+mt_freqs = np.array([6.0, 15.0, 30.0])
+mt_cycles = np.array([3.0, 6.0, 9.0])
+mt_power = tfr_array_multitaper(
+    data, sfreq, mt_freqs, n_cycles=mt_cycles, time_bandwidth=4.0, output="avg_power"
+)
+tapers, ratios = dpss(101, 3.0, 5, sym=False, return_ratios=True)
+fixture_mt = {
+    "mne_version": mne.__version__,
+    "sfreq": sfreq,
+    "freqs": mt_freqs.tolist(),
+    "n_cycles": mt_cycles.tolist(),
+    "time_bandwidth": 4.0,
+    "trials": data[:, 0, :].tolist(),
+    "power": mt_power[0].tolist(),
+    "dpss_101_nw3_k5": {"tapers": tapers.tolist(), "ratios": ratios.tolist()},
+}
+OUT_MT.write_text(json.dumps(fixture_mt))
+print(f"Wrote {OUT_MT}")
