@@ -63,3 +63,17 @@ describe('Measured resolution agrees with theory', () => {
     expect(r.fwhmFreq).toBeCloseTo(6 + 3, 0);
   });
 });
+
+
+describe('Morlet phase convention', () => {
+  it('gives the amplitude and the cosine phase of a sinusoid', async () => {
+    const { morletKernel, convolveComplex } = await import('../kernels');
+    const sf = 250;
+    const x = Array.from({ length: 875 }, (_, i) => 3 * Math.cos(2 * Math.PI * 10 * (i / sf - 1.5) + 0.7));
+    const z = convolveComplex(x, morletKernel(sf, 10, 5, 'amplitude').kernels[0]);
+    const i = 450; // t = 0.3 s
+    const expected = ((2 * Math.PI * 10 * (i / sf - 1.5) + 0.7 + Math.PI) % (2 * Math.PI)) - Math.PI;
+    expect(Math.hypot(z.re[i], z.im[i])).toBeCloseTo(3, 3);
+    expect(Math.atan2(z.im[i], z.re[i])).toBeCloseTo(expected, 3);
+  });
+});

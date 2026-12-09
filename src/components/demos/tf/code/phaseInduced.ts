@@ -220,3 +220,39 @@ power.data *= 10  # dB re. baseline
 # A phase reset raises ITC without raising power; an added evoked response raises both.
 `;
 }
+
+/** PhaseIntroDemo: the complex Morlet coefficient of each trial at one frequency, its amplitude and phase. */
+export function phaseIntroCode(p: { source: 'sim' | 'real'; freq: number; nCycles: number; tCursor: number; trial: number }): string {
+  const head =
+    p.source === 'real'
+      ? `${EEGBCI_COMMENT}
+epochs = epochs["right"]
+pick = "C3"`
+      : `# epochs: your mne.Epochs (the demo's trials are simulated)
+pick = "Cz"  # a channel in your data`;
+  return `import numpy as np
+import mne
+
+${head}
+freq, n_cycles = ${num(p.freq, 1)}, ${num(p.nCycles, 1)}
+
+# Complex Morlet coefficients of every trial (output="complex" needs average=False)
+tfr = epochs.compute_tfr("morlet", freqs=[freq], n_cycles=n_cycles, picks=pick,
+                         output="complex", average=False)
+z = tfr.get_data()[:, 0, 0, :]  # (n_trials, n_times)
+
+# MNE's wavelets have unit energy; rescale so that a sinusoid of amplitude A gives |z| = A (as in the demo)
+w = mne.time_frequency.morlet(epochs.info["sfreq"], [freq], n_cycles=n_cycles)[0]
+z = z * 2 / np.abs(w).sum() * 1e6  # volts -> µV
+
+component = z.real       # the ${num(p.freq, 1)} Hz component of each trial
+amplitude = np.abs(z)    # its envelope
+phase = np.angle(z)      # radians: 0 = peak, ±pi = trough, -pi/2 = rising zero crossing
+
+i = np.argmin(np.abs(tfr.times - ${num(p.tCursor, 2)}))  # the time of interest
+k = ${p.trial - 1}  # trial ${p.trial}
+print(f"trial ${p.trial}: amplitude {amplitude[k, i]:.1f} µV, phase {np.degrees(phase[k, i]):.0f} deg")
+itc = np.abs(np.mean(np.exp(1j * phase[:, i])))  # length of the mean unit vector
+print(f"ITC across {len(phase)} trials: {itc:.2f}")
+`;
+}

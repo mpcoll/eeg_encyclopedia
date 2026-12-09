@@ -6,6 +6,7 @@ updated: 2026-12-09
 import PhaseCircleDemo from '../../../components/demos/tf/PhaseCircleDemo.tsx';
 import ITCMapDemo from '../../../components/demos/tf/ITCMapDemo.tsx';
 import ClassicPhaseReset from '../../../components/demos/tf/ClassicPhaseReset.tsx';
+import PhaseIntroDemo from '../../../components/demos/tf/PhaseIntroDemo.tsx';
 
 <TLDR>
 **Inter-trial phase coherence** (ITC, also called the phase-locking factor or ITPC) is the length of the
@@ -16,10 +17,43 @@ bias-free pairwise phase consistency or Rayleigh's Z. And a rise in ITC shows th
 *why*: an evoked response added to the EEG raises ITC just as a phase reset of ongoing rhythms does.
 </TLDR>
 
+## What is phase?
+
+An oscillation at one frequency is described, at each moment, by two numbers: its **amplitude**, how
+large it is, and its **phase**, where it is in its cycle. With the convention used by MNE and most
+software (the angle of a complex number whose real part is the oscillation), a phase of 0° is a
+peak, ±180° a trough, −90° the rising zero crossing and +90° the falling one. Phase advances by 360°
+every cycle, so a 10 Hz rhythm runs through its full range ten times per second. It is a circular
+quantity: 179° and −179° are 2° apart, not 358°, which is why phases are averaged as vectors rather
+than as numbers.
+
+Raw EEG is not one oscillation but a mixture of many frequencies and noise, so it has no single
+phase. "The phase at 10 Hz" is the phase of the signal's 10 Hz component, obtained by convolving each
+trial with a complex [Morlet wavelet](../morlet-wavelets/) (or by band-pass filtering followed by the
+[Hilbert transform](../hilbert/)). The result is a complex number at every time point: its real part
+is the component itself, a band-limited version of the signal; its magnitude is the amplitude
+envelope; and its angle is the phase.
+
+<Demo title="From a raw signal to its phase" dataset="eegbci" datasetLabel="Real-data option" caption="Simulated data by default: 40 trials of pink noise, ongoing 8–12 Hz activity with a random phase on every trial, and an evoked 4 Hz response around 0.3 s that is identical on every trial. Top: one trial (grey) and its component at the chosen frequency (blue), with that component's amplitude envelope (dashed). Middle: the phase of the component. It runs through 360° once per cycle, so it looks like a sawtooth; the jumps from +180° to −180° are only where the angle wraps around. Where the amplitude is low, the phase can stall or slip. Bottom: the same component on eight trials, and the phase of every trial at the time of interest on the unit circle (blue: the trial shown above; black line: the mean vector, whose length is the ITC; dashed circle: the ITC expected for random phases). At 10 Hz, every trial has a clear alpha rhythm, but at any moment the trials are at different points of their cycle: the phases are scattered around the circle and the ITC stays near its chance level. Switch to 4 Hz: between about 0.1 and 0.5 s the trials peak together, their phases cluster near 0° and the ITC approaches 1. It already rises before the stimulus, because a 5-cycle wavelet at 4 Hz extends about half a second on either side (see Morlet wavelets on time smearing). With the real data (cue at 0 s), phase-locking is much weaker: at 3–5 Hz just after the cue, the ITC is about twice its chance level, a concentration that is hard to see on the circle and impossible to see on single trials.">
+  <PhaseIntroDemo client:visible />
+</Demo>
+
+Three consequences matter for ITC:
+
+- **A phase is only as reliable as the amplitude behind it.** Where the component is weak, what is
+  left at that frequency is mostly noise, and so is its phase.
+- **Phase depends on the frequency and on the method.** A wavelet with few cycles takes its phase from
+  a short stretch of signal and a broad band of frequencies, so neighbouring frequencies share much of
+  their phase. A non-sinusoidal waveform, such as a sharp evoked deflection, has energy, and therefore
+  phase, at many frequencies at once.
+- **Phase-locking is a property of many trials.** On a single trial, the phase at a given time is just
+  a number. Whether it is related to the event shows only when trials are compared: if something
+  time-locked to the event, such as an evoked response or a reset of an ongoing rhythm, gives every
+  trial the same phase at the same latency, the phases cluster. ITC measures how much.
+
 ## Intuition
 
-The complex time-frequency coefficient of each trial has an amplitude and a phase. ITC discards the
-amplitude: each trial becomes a unit vector pointing in the direction of its phase, and ITC is the
+ITC discards the amplitude of each trial's complex coefficient: each trial becomes a unit vector pointing in the direction of its phase, and ITC is the
 length of the average of these vectors. If the phases cluster, the vectors add up and the average is
 long; if they are spread around the circle, they cancel and the average is short.
 
