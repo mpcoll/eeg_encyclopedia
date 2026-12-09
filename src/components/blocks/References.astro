@@ -1,0 +1,76 @@
+---
+/**
+ * Formatted reference list with DOI links.
+ *   <References ids={['cohen2019', 'bruns2004']} />
+ * Optional annotations: <References ids={[...]} notes={{ cohen2019: 'Why read it.' }} />
+ * With `all`, lists every entry of src/data/references.ts.
+ */
+import { references, getReference, type Reference } from '../../data/references';
+interface Props {
+  ids?: string[];
+  notes?: Record<string, string>;
+  all?: boolean;
+  sort?: boolean;
+}
+const { ids = [], notes = {}, all = false, sort = true } = Astro.props;
+/** Title followed by a period, unless it already ends with punctuation. */
+const t = (title: string) => (/[?.!]$/.test(title) ? title : `${title}.`);
+let list: [string, Reference][] = (all ? Object.keys(references) : ids).map((id) => [id, getReference(id)]);
+if (sort) list = list.sort((a, b) => a[1].authors.localeCompare(b[1].authors) || a[1].year - b[1].year);
+---
+<ol class="refs">
+  {
+    list.map(([id, r]) => (
+      <li id={`ref-${id}`}>
+        <span class="ref-text">
+          {r.authors} ({r.year}).{' '}
+          {r.book ? <em>{t(r.title)}</em> : <>{t(r.title)} </>}
+          {r.book ? <> {r.source}.</> : (
+            <>
+              <em>{r.source}</em>
+              {r.volume && <>, <em>{r.volume}</em></>}
+              {r.issue && <>({r.issue})</>}
+              {r.pages && <>, {r.pages}</>}.
+            </>
+          )}
+          {r.doi && (
+            <>
+              {' '}
+              <a href={`https://doi.org/${r.doi}`} rel="noopener">
+                doi:{r.doi}
+              </a>
+            </>
+          )}
+        </span>
+        {notes[id] && <span class="ref-note">{notes[id]}</span>}
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .refs {
+    list-style: none;
+    padding: 0;
+    font-size: 0.92rem;
+  }
+  .refs li {
+    margin: 0 0 0.8rem;
+    padding-left: 1.5rem;
+    text-indent: -1.5rem;
+  }
+  .refs li:target {
+    background: var(--accent-soft);
+    border-radius: 6px;
+  }
+  .ref-note {
+    display: block;
+    text-indent: 0;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    margin-top: 0.15rem;
+  }
+  .refs a {
+    word-break: break-all;
+  }
+</style>

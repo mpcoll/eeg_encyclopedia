@@ -60,6 +60,9 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{' · '}
         <a href="https://github.com/mpcoll/eeg_encyclopedia/issues">Report an issue</a>
       </p>
+      <p class="footer-credit">
+        An initiative of the <a href="https://painlearninglab.ca/" rel="noopener">Pain and Learning Lab</a> at Université Laval
+      </p>
     </footer>
     <script>
       const root = document.documentElement;
@@ -149,6 +152,13 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
   :root[data-theme='dark'] .icon-sun,
   :root:not([data-theme='dark']) .icon-moon {
     display: none;
+  }
+  .site-footer p {
+    margin: 0.3rem 0;
+  }
+  .footer-credit {
+    font-size: 0.9rem;
+    color: var(--text);
   }
   .site-footer {
     border-top: 1px solid var(--border);

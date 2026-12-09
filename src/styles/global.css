@@ -20,6 +20,7 @@
   --c-pitfall: #c2410c;
   --c-report: #4b5563;
   --c-math: #8a6d0e;
+  --c-classic: #9d174d;
 
   /* Section colours (pipeline map) */
   --s-foundations: #64748b;
@@ -57,6 +58,7 @@
   --c-pitfall: #f59e6b;
   --c-report: #a5adbb;
   --c-math: #e0bf54;
+  --c-classic: #f472b6;
 
   --s-foundations: #94a3b8;
   --s-design-recording: #38bdd8;
@@ -309,7 +311,7 @@ a.card:hover {
 .heatmap .edge-zone { fill: rgb(255 255 255 / 0.55); }
 :root[data-theme='dark'] .heatmap .edge-zone { fill: rgb(0 0 0 / 0.55); }
 .heatmap .guide line { stroke: #fff; stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.9; }
-.heatmap .guide text { font-size: 11px; fill: #fff; font-family: var(--font-sans); }
+.heatmap .guide text { font-size: 11px; fill: #fff; font-family: var(--font-sans); paint-order: stroke; stroke: rgb(0 0 0 / 0.65); stroke-width: 3px; }
 
 .demo-row {
   display: grid;

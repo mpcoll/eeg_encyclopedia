@@ -190,6 +190,7 @@ export const sections: Section[] = [
           { slug: 'mass-univariate-glm', title: 'Mass-univariate GLM and rERPs', summary: 'Regression-based ERPs and continuous predictors.', kind: 'method' },
           { slug: 'overlap-correction', title: 'Overlap correction', summary: 'Deconvolving overlapping responses (Unfold).', kind: 'method' },
           { slug: 'single-trial-models', title: 'Single-trial models', summary: 'Hierarchical single-trial modelling (LIMO).', kind: 'method' },
+          { slug: 'temporal-response-functions', title: 'Temporal response functions (TRF)', summary: 'Modelling EEG responses to continuous stimuli such as speech or music with regularized regression: forward (encoding) and backward (decoding) models, as in the mTRF toolbox.', kind: 'method' },
         ],
       },
       {
@@ -198,7 +199,6 @@ export const sections: Section[] = [
           { slug: 'decoding', title: 'Time-resolved decoding', summary: 'Classifying conditions from patterns across electrodes over time.', kind: 'method' },
           { slug: 'temporal-generalization', title: 'Temporal generalization', summary: 'Training at one time, testing at another.', kind: 'method' },
           { slug: 'rsa', title: 'Representational similarity analysis', summary: 'Comparing representational geometries across time, models and modalities.', kind: 'method' },
-          { slug: 'encoding-models', title: 'Encoding models (mTRF)', summary: 'Predicting EEG from continuous stimulus features.', kind: 'method' },
           { slug: 'compare-classifiers', title: 'Compare: classifiers and cross-validation', summary: 'Classifier choice, cross-validation schemes and leakage pitfalls.', kind: 'compare' },
         ],
       },

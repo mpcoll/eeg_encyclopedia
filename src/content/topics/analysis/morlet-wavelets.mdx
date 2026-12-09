@@ -6,6 +6,8 @@ updated: 2026-12-09
 import ConvolutionDemo from '../../../components/demos/tf/ConvolutionDemo.tsx';
 import WaveletExplorer from '../../../components/demos/tf/WaveletExplorer.tsx';
 import CyclesTradeoff from '../../../components/demos/tf/CyclesTradeoff.tsx';
+import EdgeDemo from '../../../components/demos/tf/EdgeDemo.tsx';
+import ClassicInducedGamma from '../../../components/demos/tf/ClassicInducedGamma.tsx';
 
 <TLDR>
 A Morlet wavelet is a sine wave tapered by a Gaussian. Convolving the EEG with wavelets at many
@@ -29,6 +31,12 @@ point. Because the wavelet is complex (a cosine and a sine at the same frequency
 each time point is a complex number: its **magnitude** is the amplitude of the oscillation and its
 **angle** is the phase. Squaring the magnitude gives power.
 
+The method comes from geophysics: Jean Morlet and colleagues developed it to analyse seismic
+signals whose frequency content changes over time <Cite id="goupillaud1984" />. It became a
+standard tool in EEG research in the 1990s, notably through work on gamma-band responses
+<Cite id="tallonbaudry1996,tallonbaudry1999" />. <Cite id="herrmann2014" narrative /> give an
+accessible tutorial aimed at ERP researchers.
+
 <Demo title="Wavelet convolution, one position at a time" caption="The signal contains a 20 Hz burst at 0.45 s and an 8 Hz burst at 1.3 s. Slide the wavelet along the signal: the output (bottom) is large only where the signal contains activity at the wavelet's frequency. Change the wavelet frequency to 20 Hz to pick up the other burst, and change the number of cycles to see the output get sharper or smoother in time.">
   <ConvolutionDemo client:visible />
 </Demo>
@@ -49,7 +57,7 @@ uncertainty principle (see [Why time-frequency?](../tf-introduction/)).
 
 The most useful way to describe a wavelet is the **full width at half maximum**
 (<Term id="fwhm">FWHM</Term>) of its envelope in time and of its response in frequency
-([Cohen, 2019](#key-references)). Unlike "number of cycles", the FWHM directly tells you how much
+<Cite id="cohen2019" />. Unlike "number of cycles", the FWHM directly tells you how much
 temporal and spectral smoothing your map contains.
 
 <Demo title="Build a Morlet wavelet" caption="The shaded bands show the full width at half maximum in time (left) and frequency (right). Increase the number of cycles: the wavelet gets longer and its frequency response narrower. Raise the frequency at a fixed number of cycles: the wavelet gets shorter and its frequency response wider. The product of the two widths never changes.">
@@ -78,7 +86,7 @@ There are three common strategies, and the demo lets you try each:
   [short-time Fourier transform](../stft/) with a Gaussian window. At low frequencies it can also
   mean fewer than two cycles, which is barely an oscillation.
 - **Cycles increasing more slowly than frequency**, e.g. logarithmically from 3 cycles at the lowest
-  frequency to 10 at the highest ([Cohen, 2014](#key-references)). A compromise: reasonable
+  frequency to 10 at the highest <Cite id="cohen2014" />. A compromise: reasonable
   spectral precision at low frequencies and reasonable temporal precision at high ones.
 
 | Frequency | 3 cycles | 7 cycles | n = f / 2 |
@@ -88,6 +96,26 @@ There are three common strategies, and the demo lets you try each:
 | 40 Hz | 28 ms · 31 Hz | 66 ms · 13 Hz | 187 ms · 4.7 Hz |
 
 *Temporal FWHM · spectral FWHM for common settings.*
+
+## Edge effects and padding
+
+Near the start and end of an epoch, part of the wavelet hangs over the edge of the data. The
+convolution then treats the missing samples as zeros, and the estimated power drops even if the
+oscillation continues. How far in from the edge this matters depends on the wavelet's length: for
+7 cycles it is about 0.3 s at 10 Hz, but more than 0.8 s at 4 Hz. The region affected by the edges
+is called the *cone of influence* because it widens towards low frequencies
+<Cite id="torrence1998" />.
+
+There are three ways to deal with it. **Cut longer epochs and crop** the result: the only solution
+that adds no assumptions. **Mirror the data** at the edges ("reflection padding"): this removes
+the artificial drop for ongoing rhythms, but it invents data, which can duplicate a burst that
+happens to sit near the edge. **Accept zero-padding** and simply do not interpret the affected
+zone. In all cases, the baseline window must lie outside the edge zone at the lowest frequency you
+analyse.
+
+<Demo title="Edge effects" caption="A 10 Hz rhythm runs with constant amplitude through the whole 2 s epoch, and a brief 22 Hz burst occurs at 1.38 s, close to the end. With zeros beyond the edges (MNE's default), the 10 Hz amplitude falls to about half at both edges. Mirroring fixes the 10 Hz rhythm, but it also creates a mirror copy of the 22 Hz burst just beyond the edge, so the burst's estimate stays too high towards the edge. Only the longer epoch gets both right. More cycles widen the affected zone.">
+  <EdgeDemo client:visible />
+</Demo>
 
 <TheMath>
 A complex Morlet wavelet with peak frequency $f$ is
@@ -127,7 +155,7 @@ the convolution is computed with the FFT: multiply the spectra of the signal and
 transform back (convolution theorem), which is much faster than sliding the wavelet sample by
 sample.
 
-**Across trials.** Total power is the average of single-trial power,
+**Across trials** <Cite id="roach2008" />. Total power is the average of single-trial power,
 $\bar P(\tau, f) = \frac{1}{N}\sum_k |c_k(\tau, f)|^2$. It contains both phase-locked (evoked) and
 non-phase-locked (induced) activity (see [evoked vs induced power](../evoked-induced/)).
 <Term id="itc">Inter-trial phase coherence</Term> is the length of the average unit phase vector,
@@ -139,6 +167,48 @@ depends on $\sigma_t$. The demos on this page instead scale wavelets so that a s
 $a$ gives an output of magnitude $a$. After [baseline normalization](../baseline-normalization/)
 (dB, percent change, z-score) the choice makes no difference, because the constant cancels.
 </TheMath>
+
+## A classic result
+
+<ClassicResult cite="tallonbaudry1996" title="Induced gamma that the ERP cannot see">
+
+#### The study
+
+Eight participants viewed three kinds of stimuli: an illusory (Kanizsa) triangle, a real
+triangle, and a "no-triangle" stimulus whose elements did not form a coherent shape. Their task was to count a rare target, a curved illusory triangle. The authors computed
+a wavelet time-frequency decomposition of every single trial, then averaged the resulting power
+across trials. This keeps activity whose phase varies from trial to trial, which averaging the EEG first
+would cancel.
+
+#### What they found
+
+Two 40 Hz responses with different properties. An early, **phase-locked** (evoked) component,
+maximal at central electrodes, did not differ between stimuli. A second component around
+**280 ms** was **not phase-locked** to stimulus onset (induced) and was stronger for the coherent
+triangles, real or illusory, than for the no-triangle stimulus. The authors proposed that it could
+reflect feature binding through high-frequency synchronization.
+
+<Demo title="The pattern, simulated" caption="Simulated data reproducing the pattern described in the paper (not the original recordings): 60 trials per condition, an early phase-locked 40 Hz burst at ~100 ms in both conditions, and a later 38 Hz burst at ~280 ms with random phase and jittered latency, stronger for coherent triangles. Applying wavelets to single trials shows both bursts; applying them to the ERP keeps only the phase-locked one. The induced burst leaves no trace in the ERP itself. Wavelets with 7 cycles. Both views are in dB relative to the same reference, the pre-stimulus (−300 to −100 ms) total power, so in the ERP view everything except phase-locked activity falls far below zero.">
+  <ClassicInducedGamma client:visible />
+</Demo>
+
+#### Why it matters for this method
+
+The result made the distinction between evoked and induced activity central to EEG research, and
+it depends entirely on *when* you apply the wavelet: to single trials (total power, evoked +
+induced) or to the average (evoked power only). See [evoked vs induced power](../evoked-induced/).
+
+#### Later critique
+
+<Cite id="yuvalgreenberg2008" narrative /> recorded EEG together with eye tracking and showed that
+the broadband induced gamma increase commonly reported around 200–300 ms in scalp EEG is tightly
+time-locked to small involuntary eye movements (microsaccades). It reflects the saccadic "spike
+potential" generated by the eye muscles, not neural oscillations. Microsaccades are inhibited just
+after stimulus onset and then rebound, which produces exactly this latency. Studies of induced
+gamma with scalp EEG now need to control for this artifact, for example with eye tracking or by
+removing spike potentials before analysis.
+
+</ClassicResult>
 
 <Choosing>
 - **Assumes:** the activity of interest is oscillatory and reasonably sinusoidal, and a Gaussian
@@ -153,12 +223,12 @@ $a$ gives an output of magnitude $a$. After [baseline normalization](../baseline
     several tapers reduces variance ([multitaper](../multitaper-tf/));
   - you want the same resolution at all frequencies ([STFT](../stft/), or n = f / k);
   - the signal is strongly non-sinusoidal (e.g. sharp mu rhythm waveforms), which spreads power into
-    harmonics that look like separate oscillations;
+    harmonics that look like separate oscillations <Cite id="cole2017" />;
   - the epochs are too short for the wavelets at your lowest frequency (see edge effects below).
 - **Alternatives:** [STFT](../stft/), [filter-Hilbert](../hilbert/), [multitaper](../multitaper-tf/).
   They are compared side by side in [Compare: time-frequency decompositions](../compare-tf/).
   With matched resolution, wavelets and filter-Hilbert give nearly identical results
-  ([Bruns, 2004](#key-references)): the parameters matter more than the method.
+  <Cite id="bruns2004" />: the parameters matter more than the method.
 </Choosing>
 
 <Decisions>
@@ -186,8 +256,11 @@ $a$ gives an output of magnitude $a$. After [baseline normalization](../baseline
   Report the FWHM at a few frequencies, or the full `n_cycles` definition.
 - **Too few cycles at low frequencies.** With n = f / 2 the wavelet at 2 Hz has a single cycle,
   which is too few to separate delta from theta.
-- **Raw power maps.** Because EEG power falls roughly as 1/f, raw maps are dominated by low
-  frequencies. Use [baseline normalization](../baseline-normalization/) before comparing frequencies.
+- **Microsaccade artifacts in the gamma band.** Broadband "induced gamma" around 200–300 ms in scalp
+  EEG can be produced by saccadic spike potentials <Cite id="yuvalgreenberg2008" />. Control for eye
+  movements before interpreting it as neural activity.
+- **Raw power maps.** Because EEG power falls roughly as 1/f <Cite id="donoghue2020" />, raw maps are
+  dominated by low frequencies. Use [baseline normalization](../baseline-normalization/) before comparing frequencies.
 - **Mismatched defaults across functions.** In MNE, `Epochs.compute_tfr(method="morlet")` uses
   `zero_mean=False` by default while `mne.time_frequency.tfr_array_morlet` uses `zero_mean=True`. The
   difference is negligible above ~3 cycles, but matters for very short wavelets.
@@ -230,7 +303,8 @@ Report: the frequency range, number and spacing of frequencies; the number of cy
 values) **and** the resulting temporal and spectral FWHM at representative frequencies; the
 wavelet normalization if absolute power is shown; epoch length and how edges were handled; whether
 power was averaged over trials (total power) or computed on the ERP; the baseline window and
-normalization; and the software and version.
+normalization; and the software and version. These items follow the publication guidelines of
+<Cite id="keil2014" narrative /> and the COBIDAS-MEEG recommendations <Cite id="pernet2020" />.
 
 > *"Time-frequency decompositions were computed by convolving single-trial data with complex
 > Morlet wavelets (MNE-Python 1.13; Gramfort et al., 2013) at 30 logarithmically spaced frequencies
@@ -242,19 +316,17 @@ normalization; and the software and version.
 
 ## Key references
 
-- **Cohen, M. X. (2019).** A better way to define and describe Morlet wavelets for time-frequency
-  analysis. *NeuroImage, 199*, 81–86. — Argues for specifying wavelets by their FWHM; the source of
-  the reporting advice above.
-- **Cohen, M. X. (2014).** *Analyzing Neural Time Series Data: Theory and Practice.* MIT Press. —
-  Chapters 12–13 cover wavelet convolution step by step, including the choice of cycles.
-- **Tallon-Baudry, C., Bertrand, O., Delpuech, C., & Pernier, J. (1996).** Stimulus specificity of
-  phase-locked and non-phase-locked 40 Hz visual responses in human. *Journal of Neuroscience,
-  16*(13), 4240–4249. — Classic use of Morlet wavelets for evoked and induced EEG responses.
-- **Herrmann, C. S., Rach, S., Vosskuhl, J., & Strüber, D. (2014).** Time–frequency analysis of
-  event-related potentials: A brief tutorial. *Brain Topography, 27*(4), 438–450. — Accessible
-  introduction for ERP researchers.
-- **Bruns, A. (2004).** Fourier-, Hilbert- and wavelet-based signal analysis: Are they really
-  different approaches? *Journal of Neuroscience Methods, 137*(2), 321–332. — Shows the methods are
-  formally equivalent when their parameters are matched.
-- **Gramfort, A., et al. (2013).** MEG and EEG data analysis with MNE-Python. *Frontiers in
-  Neuroscience, 7*, 267. — Software reference.
+<References
+  ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'yuvalgreenberg2008', 'herrmann2014', 'roach2008', 'bruns2004', 'torrence1998', 'cole2017', 'tallonbaudry1999', 'goupillaud1984', 'donoghue2020', 'keil2014', 'pernet2020', 'gramfort2013']}
+  notes={{
+    cohen2019: 'Argues for specifying wavelets by their FWHM; the source of the reporting advice on this page.',
+    cohen2014: 'Chapters 12–13 walk through wavelet convolution step by step, including the choice of cycles.',
+    tallonbaudry1996: 'The classic result above: evoked and induced 40 Hz responses separated with wavelets.',
+    yuvalgreenberg2008: 'Essential reading before interpreting induced gamma in scalp EEG.',
+    herrmann2014: 'Accessible tutorial on time-frequency analysis for ERP researchers.',
+    roach2008: 'Clear definitions of total power, evoked power and phase locking, with a clinical application.',
+    bruns2004: 'Shows that Fourier, Hilbert and wavelet methods are equivalent when their parameters are matched.',
+    torrence1998: 'The standard practical introduction to wavelet analysis outside neuroscience; defines the cone of influence.',
+    cole2017: 'Why non-sinusoidal waveforms matter for spectral and time-frequency analyses.',
+  }}
+/>

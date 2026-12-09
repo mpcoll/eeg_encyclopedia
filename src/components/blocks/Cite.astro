@@ -1,0 +1,47 @@
+---
+/**
+ * In-text citation linking to the page's reference list.
+ *   <Cite id="cohen2019" />                 → (Cohen, 2019)
+ *   <Cite id="cohen2019,bruns2004" />       → (Cohen, 2019; Bruns, 2004)
+ *   <Cite id="cohen2019" narrative />       → Cohen (2019)
+ */
+import { getReference } from '../../data/references';
+interface Props { id: string; narrative?: boolean }
+const { id, narrative = false } = Astro.props;
+const ids = id.split(',').map((s) => s.trim());
+const items = ids.map((i) => ({ id: i, ref: getReference(i) }));
+---
+{
+  narrative ? (
+    <span class="cite">
+      {items.map((it, k) => (
+        <>
+          {k > 0 && '; '}
+          {it.ref.short} (<a href={`#ref-${it.id}`}>{it.ref.year}</a>)
+        </>
+      ))}
+    </span>
+  ) : (
+    <span class="cite">
+      (
+      {items.map((it, k) => (
+        <>
+          {k > 0 && '; '}
+          <a href={`#ref-${it.id}`}>
+            {it.ref.short}, {it.ref.year}
+          </a>
+        </>
+      ))}
+      )
+    </span>
+  )
+}
+
+<style>
+  .cite a {
+    text-decoration: none;
+  }
+  .cite a:hover {
+    text-decoration: underline;
+  }
+</style>

@@ -8,5 +8,8 @@ import TheMath from './TheMath.astro';
 import Term from './Term.astro';
 import Demo from './Demo.astro';
 import Notebook from './Notebook.astro';
+import Cite from './Cite.astro';
+import References from './References.astro';
+import ClassicResult from './ClassicResult.astro';
 
-export const mdxComponents = { TLDR, Choosing, Decisions, Pitfalls, Reporting, TheMath, Term, Demo, Notebook };
+export const mdxComponents = { TLDR, Choosing, Decisions, Pitfalls, Reporting, TheMath, Term, Demo, Notebook, Cite, References, ClassicResult };

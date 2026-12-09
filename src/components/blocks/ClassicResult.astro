@@ -1,0 +1,62 @@
+---
+/**
+ * "Classic result": a landmark study that used the method, what it showed,
+ * and why it matters for how the method is used today.
+ *   <ClassicResult cite="tallonbaudry1996" title="Induced gamma to illusory contours"> … </ClassicResult>
+ */
+import { getReference } from '../../data/references';
+interface Props { cite: string; title: string }
+const { cite, title } = Astro.props;
+const r = getReference(cite);
+---
+<section class="classic">
+  <div class="classic-head">
+    <span class="classic-tag">Classic result</span>
+    <span class="classic-title">{title}</span>
+    <a class="classic-cite" href={`#ref-${cite}`}>{r.short} ({r.year}), <em>{r.source}</em></a>
+  </div>
+  <div class="classic-body"><slot /></div>
+</section>
+
+<style>
+  .classic {
+    --bc: var(--c-classic);
+    border: 1px solid color-mix(in srgb, var(--bc) 35%, var(--border));
+    border-top: 4px solid var(--bc);
+    background: color-mix(in srgb, var(--bc) 5%, var(--bg-elev));
+    border-radius: var(--radius);
+    padding: 0.9rem 1.15rem 0.6rem;
+    margin: 1.5rem 0;
+  }
+  .classic-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.7rem;
+  }
+  .classic-tag {
+    font-weight: 650;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bc);
+  }
+  .classic-title {
+    font-weight: 650;
+    font-size: 1.05rem;
+  }
+  .classic-cite {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .classic-body :global(h4) {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin: 1rem 0 0.2rem;
+  }
+  .classic-body :global(> :last-child) {
+    margin-bottom: 0.4rem;
+  }
+</style>

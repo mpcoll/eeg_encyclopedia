@@ -92,3 +92,27 @@ describe('n_cycles strategies', () => {
     expect(widths[0]).toBeCloseTo(widths[2], 12);
   });
 });
+
+describe('padding', () => {
+  it('reflect padding keeps a stationary sinusoid flat at the edges', () => {
+    const sfreq = 200;
+    const { trials } = simulateTrials({
+      sfreq, tmin: 0, tmax: 2, nTrials: 1, noise: 0,
+      bursts: [{ freq: 10, center: 1, fwhm: 1000, amplitude: 1, phaseLocked: true }],
+    });
+    const zero = tfrMorlet(trials, { sfreq, freqs: [10], nCycles: 7, norm: 'amplitude' });
+    const refl = tfrMorlet(trials, { sfreq, freqs: [10], nCycles: 7, norm: 'amplitude', pad: 'reflect' });
+    expect(Math.sqrt(zero.power[0][0])).toBeLessThan(0.6); // zero-padding halves the edge estimate
+    expect(Math.sqrt(refl.power[0][0])).toBeGreaterThan(0.9);
+    expect(refl.power[0].length).toBe(trials[0].length);
+  });
+});
+
+describe('baseline', () => {
+  it('dB is 0 in the baseline for constant power', async () => {
+    const { applyBaseline } = await import('../baseline');
+    const out = applyBaseline([Float64Array.from([2, 2, 2, 4])], [0, 1, 2, 3], [0, 2], 'db');
+    expect(out[0][0]).toBeCloseTo(0);
+    expect(out[0][3]).toBeCloseTo(10 * Math.log10(2));
+  });
+});

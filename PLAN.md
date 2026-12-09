@@ -80,9 +80,10 @@ reporting, with a strong focus on **analysis** and on **choosing between methods
 - **3e. Cross-frequency coupling** — PAC methods and pitfalls
   — **Compare:** PAC estimators
 - **3f. Regression approaches** — mass-univariate GLM, rERPs, overlap correction
-  (Unfold), single-trial models (LIMO)
+  (Unfold), single-trial models (LIMO), temporal response functions (TRF) for continuous
+  stimuli: forward/encoding and backward/decoding models (mTRF)
 - **3g. Multivariate** — time-resolved decoding, temporal generalization, RSA,
-  encoding models (mTRF), cross-validation pitfalls
+  cross-validation pitfalls
   — **Compare:** classifiers and cross-validation schemes
 - **3h. Other** — microstates, entropy/complexity measures
 
@@ -183,13 +184,15 @@ Every method page follows the same structure:
 2. **Intuition** — plain-language explanation with a figure
 3. **Interactive demo**
 4. **The math** — collapsible, KaTeX
-5. **Choosing this method** — assumptions, when to use, when it fails, alternatives
-6. **Decisions you'll make** — parameters, recommended defaults, trade-offs, with citations
-7. **Common pitfalls**
-8. **MNE-Python code** — copyable snippet + downloadable/Colab notebook on open data
-9. **How to report it** — suggested methods-section wording and what must be reported
-10. **Key references**
-11. **Previous / next step in the pipeline**
+5. **A classic result** — a landmark or high-impact study using the method: design, findings,
+   why it matters for the method, later critiques, and a simulated demo of the reported pattern
+6. **Choosing this method** — assumptions, when to use, when it fails, alternatives
+7. **Decisions you'll make** — parameters, recommended defaults, trade-offs, with citations
+8. **Common pitfalls**
+9. **MNE-Python code** — copyable snippet + downloadable/Colab notebook on open data
+10. **How to report it** — suggested methods-section wording and what must be reported
+11. **Key references** (DOIs verified against Crossref)
+12. **Previous / next step in the pipeline**
 
 Compare pages use a shorter template: comparison table → comparison arena → decision
 guide → references.

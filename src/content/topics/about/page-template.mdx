@@ -54,7 +54,35 @@ X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-i 2\pi f t}\, dt
 $$
 </TheMath>
 
-## 5. Choosing this method
+## 5. A classic result
+
+A landmark or high-impact study that used the method: what was done, what was found, why it
+matters for how the method is used, and (where relevant) later critiques. Include a demo that
+simulates the reported pattern, clearly labelled as simulated.
+
+<ClassicResult cite="tallonbaudry1996" title="Short title of the finding">
+#### The study
+Design, participants and how the method was applied.
+
+#### What they found
+The key result, staying close to what the paper reports.
+
+#### Why it matters for this method
+What the result teaches about using the method.
+
+#### Later critique
+Replications, failures to replicate, or artifacts discovered later.
+</ClassicResult>
+
+```mdx
+<ClassicResult cite="tallonbaudry1996" title="…">
+#### The study
+…
+</ClassicResult>
+```
+
+
+## 6. Choosing this method
 
 <Choosing>
 - **Assumes:** what must be true for the method to work.
@@ -63,7 +91,7 @@ $$
 - **Alternatives:** links to the competing methods and the relevant Compare page.
 </Choosing>
 
-## 6. Decisions you'll make
+## 7. Decisions you'll make
 
 <Decisions>
 | Parameter | Recommended default | Trade-off |
@@ -71,13 +99,13 @@ $$
 | Example parameter | Value, with citation | What you gain and lose by changing it |
 </Decisions>
 
-## 7. Common pitfalls
+## 8. Common pitfalls
 
 <Pitfalls>
 - Mistakes that are common in published work, and how to avoid them.
 </Pitfalls>
 
-## 8. MNE-Python code
+## 9. MNE-Python code
 
 A minimal, copyable snippet. Longer examples live in a companion notebook (set `notebook:` in the
 page frontmatter to add *View on GitHub* / *Open in Colab* links at the end of the page).
@@ -89,7 +117,7 @@ raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "
 raw.pick("eeg").filter(l_freq=0.1, h_freq=40.0)
 ```
 
-## 9. How to report it
+## 10. How to report it
 
 <Reporting>
 What a methods section must contain for this step, followed by suggested wording:
@@ -98,10 +126,20 @@ What a methods section must contain for this step, followed by suggested wording
 > (Hamming window, transition bandwidth …) as implemented in MNE-Python (version …)."*
 </Reporting>
 
-## 10. Key references
+## 11. Key references
 
 A short list of the papers a reader should actually go and read, with a one-line note on each.
+References live in `src/data/references.ts`, where every DOI is checked against Crossref
+(`python data/scripts/verify_references.py`). Cite in the text with `<Cite id="cohen2019" />`
+→ <Cite id="cohen2019" />, or `<Cite id="cohen2019" narrative />` → <Cite id="cohen2019" narrative />,
+and list them with:
 
-## 11. Previous / next
+```mdx
+<References ids={['cohen2019']} notes={{ cohen2019: 'Why it is worth reading.' }} />
+```
+
+<References ids={['cohen2019']} notes={{ cohen2019: 'Why it is worth reading.' }} />
+
+## 12. Previous / next
 
 Added automatically from the pipeline order in `src/data/structure.ts`.
