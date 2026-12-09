@@ -1,0 +1,260 @@
+---
+description: How Morlet wavelet convolution estimates power and phase over time and frequency, how to choose the number of cycles, and how to report it.
+status: review
+updated: 2026-12-09
+---
+import ConvolutionDemo from '../../../components/demos/tf/ConvolutionDemo.tsx';
+import WaveletExplorer from '../../../components/demos/tf/WaveletExplorer.tsx';
+import CyclesTradeoff from '../../../components/demos/tf/CyclesTradeoff.tsx';
+
+<TLDR>
+A Morlet wavelet is a sine wave tapered by a Gaussian. Convolving the EEG with wavelets at many
+frequencies gives power and phase at every time point and frequency. The **number of cycles**
+sets the balance between temporal and spectral precision. It is the single most consequential
+parameter, and it should be reported as the resulting resolution (FWHM), not only as a number.
+</TLDR>
+
+## Intuition
+
+To ask "how much 10 Hz activity is there at 300 ms?", take a short 10 Hz template and compare it
+with the signal around 300 ms. If the signal oscillates at 10 Hz there, template and signal line
+up and their dot product is large; if not, positive and negative products cancel out. Sliding the
+template along the whole signal and repeating at every time point is a
+<Term id="convolution">convolution</Term>. Doing it for a range of template frequencies gives a
+time-frequency map.
+
+The template is a **Morlet wavelet**: a complex sinusoid multiplied by a Gaussian window. The
+Gaussian makes the template local in time, so the result describes what happens *around* each time
+point. Because the wavelet is complex (a cosine and a sine at the same frequency), its output at
+each time point is a complex number: its **magnitude** is the amplitude of the oscillation and its
+**angle** is the phase. Squaring the magnitude gives power.
+
+<Demo title="Wavelet convolution, one position at a time" caption="The signal contains a 20 Hz burst at 0.45 s and an 8 Hz burst at 1.3 s. Slide the wavelet along the signal: the output (bottom) is large only where the signal contains activity at the wavelet's frequency. Change the wavelet frequency to 20 Hz to pick up the other burst, and change the number of cycles to see the output get sharper or smoother in time.">
+  <ConvolutionDemo client:visible />
+</Demo>
+
+Notice two things in the demo. First, the output rises *before* the burst starts and stays high
+after it ends: the wavelet has a duration, so every estimate is a weighted average over a window of
+time. Second, a wavelet at 12 Hz still responds weakly to the 8 Hz burst: the wavelet also has a
+bandwidth, so every estimate is an average over a range of frequencies. Both widths are set by the
+number of cycles.
+
+## The time–frequency trade-off
+
+A Gaussian in time is also a Gaussian in frequency, and the two widths are inversely related. A
+wavelet with **few cycles** is short in time but broad in frequency; a wavelet with **many cycles**
+is narrow in frequency but long in time. Their product is fixed: you can move precision between
+time and frequency, but you cannot have more of both. This is the time-frequency version of the
+uncertainty principle (see [Why time-frequency?](../tf-introduction/)).
+
+The most useful way to describe a wavelet is the **full width at half maximum**
+(<Term id="fwhm">FWHM</Term>) of its envelope in time and of its response in frequency
+([Cohen, 2019](#key-references)). Unlike "number of cycles", the FWHM directly tells you how much
+temporal and spectral smoothing your map contains.
+
+<Demo title="Build a Morlet wavelet" caption="The shaded bands show the full width at half maximum in time (left) and frequency (right). Increase the number of cycles: the wavelet gets longer and its frequency response narrower. Raise the frequency at a fixed number of cycles: the wavelet gets shorter and its frequency response wider. The product of the two widths never changes.">
+  <WaveletExplorer client:visible />
+</Demo>
+
+## Choosing the number of cycles
+
+On real data you rarely know the ground truth. The simulation below has one: a brief 40 Hz burst
+(75 ms long), which needs good *temporal* precision to be seen as brief, and two simultaneous
+oscillations at 20 and 26 Hz, which need good *spectral* precision to be seen as two. Background
+noise is white, so raw power can be shown without baseline normalization.
+
+<Demo title="The number-of-cycles trade-off, with ground truth" caption="30 simulated trials, each with random phases (induced activity) plus white noise. Dashed boxes mark the true bursts (time = their FWHM). With 3 cycles the 40 Hz burst is short, but 20 and 26 Hz merge into one blob. With 12 cycles the two oscillations separate, but the 40 Hz burst now looks almost twice as long as it really is. Try 'n = f / k' with k = 2 (a common choice in MNE examples): the temporal FWHM is then identical at every frequency. The shaded edges show where the wavelet extends beyond the data.">
+  <CyclesTradeoff client:visible />
+</Demo>
+
+There are three common strategies, and the demo lets you try each:
+
+- **Fixed number of cycles** (e.g. 5 or 7). Temporal precision improves with frequency and spectral
+  precision gets worse: at 7 cycles, the FWHM is 656 ms and 1.3 Hz at 4 Hz, but 66 ms and 13 Hz at
+  40 Hz. This matches the intuition that you need a few cycles to call something an oscillation.
+- **Cycles proportional to frequency** (n = f / k, e.g. MNE's `n_cycles = freqs / 2`). The temporal
+  and spectral FWHM are then the *same at every frequency* (187 ms and 4.7 Hz for k = 2). This is
+  convenient but gives up what wavelets are usually chosen for: it behaves like a
+  [short-time Fourier transform](../stft/) with a Gaussian window. At low frequencies it can also
+  mean fewer than two cycles, which is barely an oscillation.
+- **Cycles increasing more slowly than frequency**, e.g. logarithmically from 3 cycles at the lowest
+  frequency to 10 at the highest ([Cohen, 2014](#key-references)). A compromise: reasonable
+  spectral precision at low frequencies and reasonable temporal precision at high ones.
+
+| Frequency | 3 cycles | 7 cycles | n = f / 2 |
+|---|---|---|---|
+| 4 Hz | 281 ms · 3.1 Hz | 656 ms · 1.3 Hz | 187 ms · 4.7 Hz |
+| 10 Hz | 112 ms · 7.9 Hz | 262 ms · 3.4 Hz | 187 ms · 4.7 Hz |
+| 40 Hz | 28 ms · 31 Hz | 66 ms · 13 Hz | 187 ms · 4.7 Hz |
+
+*Temporal FWHM · spectral FWHM for common settings.*
+
+<TheMath>
+A complex Morlet wavelet with peak frequency $f$ is
+
+$$
+w(t) = A \, e^{\,i 2\pi f t} \, e^{-t^2 / 2\sigma_t^2},
+\qquad
+\sigma_t = \frac{n}{2\pi f},
+$$
+
+where $n$ is the number of cycles and $A$ a normalization constant. Its Fourier transform is a
+Gaussian centred on $f$ with standard deviation
+
+$$
+\sigma_f = \frac{1}{2\pi\sigma_t} = \frac{f}{n}.
+$$
+
+The full widths at half maximum are $\text{FWHM} = 2\sqrt{2\ln 2}\,\sigma \approx 2.355\,\sigma$, so
+
+$$
+\text{FWHM}_t = \frac{2\sqrt{2\ln 2}\; n}{2\pi f} \approx 0.375\,\frac{n}{f}\ \text{s},
+\qquad
+\text{FWHM}_f = 2\sqrt{2\ln 2}\;\frac{f}{n} \approx 2.355\,\frac{f}{n}\ \text{Hz},
+$$
+
+and their product $\text{FWHM}_t \cdot \text{FWHM}_f = 4\ln 2 / \pi \approx 0.88$ does not depend on
+$f$ or $n$.
+
+**Convolution.** For a signal $x(t)$, the wavelet coefficient at time $\tau$ is
+
+$$
+c(\tau, f) = \int x(t)\, w(\tau - t)\, dt,
+$$
+
+with power $P(\tau, f) = |c(\tau, f)|^2$ and phase $\varphi(\tau, f) = \arg c(\tau, f)$. In practice
+the convolution is computed with the FFT: multiply the spectra of the signal and the wavelet and
+transform back (convolution theorem), which is much faster than sliding the wavelet sample by
+sample.
+
+**Across trials.** Total power is the average of single-trial power,
+$\bar P(\tau, f) = \frac{1}{N}\sum_k |c_k(\tau, f)|^2$. It contains both phase-locked (evoked) and
+non-phase-locked (induced) activity (see [evoked vs induced power](../evoked-induced/)).
+<Term id="itc">Inter-trial phase coherence</Term> is the length of the average unit phase vector,
+$\text{ITC} = \left|\frac{1}{N}\sum_k c_k / |c_k|\right|$ (see [ITC](../itc/)).
+
+**Normalization.** The constant $A$ only scales the output. MNE-Python scales each wavelet to unit
+energy ($\lVert w\rVert = \sqrt{2}$), so absolute power differs across frequencies by a factor that
+depends on $\sigma_t$. The demos on this page instead scale wavelets so that a sinusoid of amplitude
+$a$ gives an output of magnitude $a$. After [baseline normalization](../baseline-normalization/)
+(dB, percent change, z-score) the choice makes no difference, because the constant cancels.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the activity of interest is oscillatory and reasonably sinusoidal, and a Gaussian
+  window in time and frequency is an acceptable description of it.
+- **Use it when:** you want event-related changes in power or phase across a broad range of
+  frequencies, with temporal precision that improves at higher frequencies. It is the default
+  choice for most event-related time-frequency analyses of EEG.
+- **It falls short when:**
+  - you need explicit control over a frequency band's edges ([filter-Hilbert](../hilbert/) is more
+    natural);
+  - you analyse high-frequency (e.g. gamma) activity in noisy single trials, where averaging over
+    several tapers reduces variance ([multitaper](../multitaper-tf/));
+  - you want the same resolution at all frequencies ([STFT](../stft/), or n = f / k);
+  - the signal is strongly non-sinusoidal (e.g. sharp mu rhythm waveforms), which spreads power into
+    harmonics that look like separate oscillations;
+  - the epochs are too short for the wavelets at your lowest frequency (see edge effects below).
+- **Alternatives:** [STFT](../stft/), [filter-Hilbert](../hilbert/), [multitaper](../multitaper-tf/).
+  They are compared side by side in [Compare: time-frequency decompositions](../compare-tf/).
+  With matched resolution, wavelets and filter-Hilbert give nearly identical results
+  ([Bruns, 2004](#key-references)): the parameters matter more than the method.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Frequency range** | From ~2–4 Hz (limited by epoch length) to well below the low-pass cutoff | Low frequencies need long epochs; high frequencies need a clean signal and adequate sampling rate. |
+| **Frequency spacing** | 20–40 log-spaced frequencies | Log spacing gives equal coverage per octave. Spacing finer than the spectral FWHM adds computation but no information. |
+| **Number of cycles** | Increasing with frequency, e.g. 3 → 10 log-spaced (or a fixed 5–7) | Few cycles: precise timing, smeared frequencies. Many cycles: the opposite. Decide based on your hypothesis (brief bursts or close frequencies?) and report the resulting FWHM. |
+| **Epoch length and padding** | At least 3 σ<sub>t</sub> of the *lowest* frequency beyond the analysis window on each side (≈ 0.8 s for 7 cycles at 4 Hz), then crop | Too short: edge artifacts and baselines contaminated by zero-padding. Longer epochs may overlap adjacent trials. |
+| **Baseline window** | Ends at least half the temporal FWHM before stimulus onset at the lowest frequency of interest | Wavelets smear post-stimulus activity backwards in time into the baseline (and vice versa). |
+| **Total vs evoked** | Average single-trial power (total power) | Wavelet-transforming the ERP instead gives evoked power only. See [evoked vs induced](../evoked-induced/). |
+| **Decimation** | Decimate the *output* (MNE's `decim`) to keep files small | Never downsample the data before convolution without an anti-aliasing filter. |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting smoothing as duration.** A burst always looks at least as long as the temporal FWHM:
+  with 7 cycles, any 10 Hz event looks at least 262 ms long, however brief it was. The apparent onset of a power change can precede the true onset by up to half the temporal FWHM:
+  never claim that an effect "starts before the stimulus" without checking the resolution.
+- **Baseline contamination.** With long wavelets, the baseline period contains smeared post-stimulus
+  activity (and edge artifacts if epochs are short). The baseline-normalized effect is then
+  underestimated or even reversed.
+- **Edge artifacts.** Where the wavelet extends beyond the epoch, the data are implicitly padded with
+  zeros. Results within ~3 σ<sub>t</sub> of the epoch edges should be cropped, not interpreted.
+- **Reporting only "7 cycles".** Without the frequencies, readers cannot compute the resolution.
+  Report the FWHM at a few frequencies, or the full `n_cycles` definition.
+- **Too few cycles at low frequencies.** With n = f / 2 the wavelet at 2 Hz has a single cycle,
+  which is too few to separate delta from theta.
+- **Raw power maps.** Because EEG power falls roughly as 1/f, raw maps are dominated by low
+  frequencies. Use [baseline normalization](../baseline-normalization/) before comparing frequencies.
+- **Mismatched defaults across functions.** In MNE, `Epochs.compute_tfr(method="morlet")` uses
+  `zero_mean=False` by default while `mne.time_frequency.tfr_array_morlet` uses `zero_mean=True`. The
+  difference is negligible above ~3 cycles, but matters for very short wavelets.
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+from mne.time_frequency import fwhm
+
+# epochs: an mne.Epochs object, e.g. -2 to 5 s around movement cues
+freqs = np.logspace(np.log10(4), np.log10(40), 30)    # 4–40 Hz, log-spaced
+n_cycles = np.geomspace(3, 10, len(freqs))            # 3 cycles at 4 Hz → 10 at 40 Hz
+
+power, itc = epochs.compute_tfr(
+    method="morlet",
+    freqs=freqs,
+    n_cycles=n_cycles,
+    average=True,       # average power over trials (total power)
+    return_itc=True,    # also inter-trial phase coherence
+    decim=2,            # downsample the output after convolution
+)
+
+# Report the resolution you actually get
+for f, n in zip(freqs[[0, 14, -1]], n_cycles[[0, 14, -1]]):
+    print(f"{f:5.1f} Hz: {n:4.1f} cycles, temporal FWHM {fwhm(f, n) * 1e3:4.0f} ms, "
+          f"spectral FWHM {2.355 * f / n:4.1f} Hz")
+#   4.0 Hz:  3.0 cycles, temporal FWHM  281 ms, spectral FWHM  3.1 Hz
+#  12.2 Hz:  5.4 cycles, temporal FWHM  165 ms, spectral FWHM  5.3 Hz
+#  40.0 Hz: 10.0 cycles, temporal FWHM   94 ms, spectral FWHM  9.4 Hz
+
+# Baseline-normalize (log10 ratio) and plot, cropping the edges
+power.plot(picks="C3", baseline=(-1.5, -0.5), mode="logratio", tmin=-1.0, tmax=4.5)
+```
+
+<Reporting>
+Report: the frequency range, number and spacing of frequencies; the number of cycles (rule or
+values) **and** the resulting temporal and spectral FWHM at representative frequencies; the
+wavelet normalization if absolute power is shown; epoch length and how edges were handled; whether
+power was averaged over trials (total power) or computed on the ERP; the baseline window and
+normalization; and the software and version.
+
+> *"Time-frequency decompositions were computed by convolving single-trial data with complex
+> Morlet wavelets (MNE-Python 1.13; Gramfort et al., 2013) at 30 logarithmically spaced frequencies
+> from 4 to 40 Hz. The number of cycles increased logarithmically from 3 to 10, giving a temporal
+> FWHM of 281 ms and spectral FWHM of 3.1 Hz at 4 Hz, and 94 ms and 9.4 Hz at 40 Hz. Power was
+> averaged across trials (total power), cropped to −1 to 4.5 s to avoid edge artifacts, and
+> expressed as log10 ratio relative to a −1.5 to −0.5 s baseline."*
+</Reporting>
+
+## Key references
+
+- **Cohen, M. X. (2019).** A better way to define and describe Morlet wavelets for time-frequency
+  analysis. *NeuroImage, 199*, 81–86. — Argues for specifying wavelets by their FWHM; the source of
+  the reporting advice above.
+- **Cohen, M. X. (2014).** *Analyzing Neural Time Series Data: Theory and Practice.* MIT Press. —
+  Chapters 12–13 cover wavelet convolution step by step, including the choice of cycles.
+- **Tallon-Baudry, C., Bertrand, O., Delpuech, C., & Pernier, J. (1996).** Stimulus specificity of
+  phase-locked and non-phase-locked 40 Hz visual responses in human. *Journal of Neuroscience,
+  16*(13), 4240–4249. — Classic use of Morlet wavelets for evoked and induced EEG responses.
+- **Herrmann, C. S., Rach, S., Vosskuhl, J., & Strüber, D. (2014).** Time–frequency analysis of
+  event-related potentials: A brief tutorial. *Brain Topography, 27*(4), 438–450. — Accessible
+  introduction for ERP researchers.
+- **Bruns, A. (2004).** Fourier-, Hilbert- and wavelet-based signal analysis: Are they really
+  different approaches? *Journal of Neuroscience Methods, 137*(2), 321–332. — Shows the methods are
+  formally equivalent when their parameters are matched.
+- **Gramfort, A., et al. (2013).** MEG and EEG data analysis with MNE-Python. *Frontiers in
+  Neuroscience, 7*, 267. — Software reference.

@@ -52,6 +52,22 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
 }
 
 /* ---------- Line plot ---------- */
+/** SVG path through the points, with gaps where y is NaN. */
+function linePath(x: number[], y: ArrayLike<number>, sx: (v: number) => number, sy: (v: number) => number): string {
+  let d = '';
+  let pen = false;
+  for (let j = 0; j < y.length; j++) {
+    const v = y[j];
+    if (!Number.isFinite(v)) {
+      pen = false;
+      continue;
+    }
+    d += `${pen ? 'L' : 'M'}${sx(x[j]).toFixed(1)},${sy(v).toFixed(1)}`;
+    pen = true;
+  }
+  return d;
+}
+
 export const seriesColors = ['var(--accent)', 'var(--c-pitfall)', 'var(--c-decide)', 'var(--c-choose)', 'var(--c-math)'];
 
 export function LinePlot(props: {
@@ -62,21 +78,40 @@ export function LinePlot(props: {
   yDomain?: [number, number];
   xDomain?: [number, number];
   height?: number;
+  /** Shaded x-intervals, e.g. a FWHM. */
+  spans?: { x0: number; x1: number; label?: string; color?: string }[];
+  /** Vertical reference lines. */
+  vlines?: { x: number; label?: string; color?: string }[];
+  /** Highlighted points. */
+  dots?: { x: number; y: number; color?: string }[];
+  title?: string;
+  /** Width of the drawing coordinate system; use ~400 for plots shown side by side. */
+  width?: number;
 }) {
-  const { x, series, xLabel, yLabel, height = 240 } = props;
-  const W = 640;
+  const { x, series, xLabel, yLabel, height = 240, spans, vlines, dots, title, width = 640 } = props;
+  const W = width;
   const H = height;
-  const m = { top: 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
+  const m = { top: title ? 24 : 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
   const xDomain = props.xDomain ?? [x[0], x[x.length - 1]];
   const allY = series.flatMap((s) => s.y);
   const yDomain = props.yDomain ?? [Math.min(...allY), Math.max(...allY)];
-  const sx = linearScale(xDomain, [m.left, W - m.right]);
-  const sy = linearScale(yDomain, [H - m.bottom, m.top]);
+  const sx0 = linearScale(xDomain, [m.left, W - m.right]);
+  const sx = (v: number) => Math.max(m.left, Math.min(W - m.right, sx0(v)));
+  const syRaw = linearScale(yDomain, [H - m.bottom, m.top]);
+  // Clamp so out-of-range values don't draw outside the plot.
+  const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v)));
   const xt = niceTicks(xDomain[0], xDomain[1], 6);
   const yt = niceTicks(yDomain[0], yDomain[1], 4);
 
   return (
-    <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={yLabel && xLabel ? `${yLabel} vs ${xLabel}` : 'plot'}>
+    <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? (yLabel && xLabel ? `${yLabel} vs ${xLabel}` : 'plot')}>
+      {title && <text x={m.left} y={15} className="label" style={{ fontWeight: 600, fill: 'var(--text)' }}>{title}</text>}
+      {spans?.map((s, i) => (
+        <g key={`s${i}`}>
+          <rect x={sx(s.x0)} y={m.top} width={Math.max(0, sx(s.x1) - sx(s.x0))} height={H - m.top - m.bottom} fill={s.color ?? 'var(--accent)'} opacity={0.12} />
+          {s.label && <text x={(sx(s.x0) + sx(s.x1)) / 2} y={m.top + 12} className="tick" textAnchor="middle">{s.label}</text>}
+        </g>
+      ))}
       {yt.map((v) => (
         <g key={`y${v}`}>
           <line x1={m.left} x2={W - m.right} y1={sy(v)} y2={sy(v)} className="grid" />
@@ -88,14 +123,23 @@ export function LinePlot(props: {
       ))}
       <line x1={m.left} x2={W - m.right} y1={H - m.bottom} y2={H - m.bottom} className="axis" />
       {series.map((s, i) => (
-        <polyline
+        <path
           key={i}
           fill="none"
           stroke={s.color ?? seriesColors[i % seriesColors.length]}
           strokeWidth={1.6}
           strokeDasharray={s.dashed ? '5 4' : undefined}
-          points={s.y.map((v, j) => `${sx(x[j]).toFixed(1)},${sy(v).toFixed(1)}`).join(' ')}
+          d={linePath(x, s.y, sx, sy)}
         />
+      ))}
+      {vlines?.map((v, i) => (
+        <g key={`v${i}`}>
+          <line x1={sx(v.x)} x2={sx(v.x)} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
+          {v.label && <text x={sx(v.x) + 4} y={m.top + 10} className="tick">{v.label}</text>}
+        </g>
+      ))}
+      {dots?.map((d, i) => (
+        <circle key={`d${i}`} cx={sx(d.x)} cy={sy(d.y)} r={4} fill={d.color ?? 'var(--c-pitfall)'} stroke="var(--bg-elev)" strokeWidth={1.5} />
       ))}
       {xLabel && <text x={(m.left + W - m.right) / 2} y={H - 6} className="label" textAnchor="middle">{xLabel}</text>}
       {yLabel && (
@@ -103,4 +147,33 @@ export function LinePlot(props: {
       )}
     </svg>
   );
+}
+
+/* ---------- Segmented control & checkbox ---------- */
+export function Segmented<T extends string>(props: { label?: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div>
+      {props.label && <div className="demo-sub">{props.label}</div>}
+      <div className="demo-seg" role="group" aria-label={props.label}>
+        {props.options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={o.value === props.value} onClick={() => props.onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Checkbox(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="demo-check">
+      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
+      {props.label}
+    </label>
+  );
+}
+
+export function fmt(v: number, digits = 2): string {
+  return Number.isFinite(v) ? Number(v.toPrecision(digits + 1)).toString() : '–';
 }
