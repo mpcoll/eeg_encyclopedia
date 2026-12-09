@@ -16,9 +16,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-SRC = "\n".join(
-    f.read_text(encoding="utf-8") for f in [Path("src/data/references.ts"), *sorted(Path("src/data/refs-pending").glob("*.ts"))]
-)
+SRC = Path("src/data/references.ts").read_text(encoding="utf-8")
 
 
 def field(block, name):

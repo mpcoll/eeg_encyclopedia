@@ -98,61 +98,67 @@ The simulated signal has a spectrum that is known exactly: a sum of autoregressi
 a steep aperiodic background (roughly 1/f² above a few Hz), a narrow alpha peak at 10 Hz and a weaker
 beta peak at 21 Hz, sampled at 128 Hz. With the low-pass ticked, it is also filtered at 40 Hz (as
 many shared datasets are, or as an anti-aliasing filter does before downsampling) before white
-amplifier noise is added, so its spectrum drops by about 70 dB between the alpha peak and 60 Hz:
-a hard test of leakage. Each estimator runs on 48 independent realizations; their mean shows the
+amplifier noise is added, so its spectrum drops by nearly 80 dB between the alpha peak and 60 Hz:
+a hard test of leakage. Each estimator runs on 64 independent realizations; their mean shows the
 bias and their spread the variance.
 
-<Demo title="Three estimators, known truth" caption="Simulated EEG with a known PSD (dashed). Grey: one realization; blue: the mean over 48 realizations. Defaults: 4 s of data, a rectangular periodogram, Welch with 2 s Hann segments and 50% overlap, and a 2 Hz multitaper. Above 40 Hz, the rectangular periodogram and the non-adaptive multitaper sit far above the truth, while the Hann-windowed Welch follows it; at 10 Hz, the multitaper flattens the alpha peak the most. Tick ‘Adaptive weights’ or change the windows, and lengthen the data: the relative SD of the periodogram stays near 1.">
+<Demo title="Three estimators, known truth" caption="Simulated EEG with a known PSD (dashed). Grey: one realization; blue: the mean over 64 realizations. Defaults: 4 s of data, a rectangular periodogram, Welch with 2 s Hann segments and 50% overlap, and a 2 Hz multitaper. Above 50 Hz, the rectangular periodogram overestimates the PSD by 24 dB and the non-adaptive multitaper by 16 dB, while the Hann-windowed Welch follows the truth (+0.4 dB); at 10 Hz, the multitaper flattens the alpha peak the most (−4.4 dB). Tick ‘Adaptive weights’, change the windows, and lengthen the data: the relative SD of the periodogram stays near 1.">
   <CSArena client:visible />
 </Demo>
 
 **What to look for**
 
 - **Variance does not fall with more data, unless you average.** The periodogram's relative SD
-  stays at about 1.0 whether T is 2 or 16 s; its single realization (grey) scatters by ±10 dB around
-  the truth. Welch with 2 s segments goes from 3 segments (relative SD 0.59) at 4 s to 15 segments
-  (0.27) at 16 s, close to 1/√K each time.
+  stays at 1.00–1.05 whether T is 2, 4 or 16 s, and its single realization (grey) dips 10 dB and more
+  below the truth. Welch with 2 s segments goes from 3 segments (relative SD 0.59) at 4 s to 15
+  segments (0.27) at 16 s, close to 1/√K each time.
 - **Matched resolution, matched variance.** At 16 s, Welch with 2 s Hann segments (ENBW 0.75 Hz, 15
-  segments) and a 1 Hz multitaper (ENBW 0.95 Hz, 15 tapers) both have a relative SD of 0.26–0.27.
-  Wider multitaper bandwidths buy lower variance (0.19 at 2 Hz, 0.15 at 4 Hz) at the price of
-  resolution.
-- **Resolution bias at the alpha peak.** The narrow peak is underestimated by about 1–2 dB with 2 s
-  Welch segments, 3–4 dB with a 2 Hz multitaper or 1 s segments, and 5–6 dB with a 4 Hz multitaper or
-  0.5 s segments. Smoothing also lifts the steep lowest frequencies: the 4 Hz multitaper overestimates
-  1–3 Hz by about 3 dB.
+  segments) and a 1 Hz multitaper (ENBW 0.95 Hz, 15 tapers) both have a relative SD of 0.27. Wider
+  multitaper bandwidths buy lower variance (0.19 at 2 Hz, 0.14 at 4 Hz) at the price of resolution.
+- **Resolution bias at the alpha peak.** With 4 s of data, the narrow peak is underestimated by about
+  2 dB with 2 s Welch segments, 4 dB with 1 s segments or a 2 Hz multitaper, and 6–7 dB with 0.5 s
+  segments or a 4 Hz multitaper. The same smoothing lifts the steep lowest frequencies: the 4 Hz
+  multitaper overestimates 1–3 Hz by 3–4 dB. (Each Monte-Carlo bias carries the standard error shown;
+  the exact expected biases for 2 s and 1 s Hann segments are −1.7 and −3.4 dB.)
 - **Broadband bias above the low-pass.** With 4 s of data, the rectangular periodogram overestimates
-  52–62 Hz by more than 20 dB, Hamming by about 7 dB, Hann by nothing measurable. Welch with
-  rectangular or Hamming segments shows the same problem; Hann segments do not. The non-adaptive
-  multitaper is 15–17 dB too high at any bandwidth: its outer tapers leak. Tick **Adaptive weights**
-  and the bias disappears (below 1 dB), with no change in variance or resolution.
+  52–62 Hz by 24 dB, the Hamming-windowed one by 7 dB, the Hann-windowed one by 0.2 dB. Welch
+  segments behave the same way (rectangular +26 dB, Hamming +9 dB). The non-adaptive multitaper is
+  16–17 dB too high at every bandwidth, and still 8–11 dB at 16 s: its outer tapers leak. Tick
+  **Adaptive weights** and the bias drops to about 1 dB or less, with the same variance and
+  resolution.
 - **Mean or median.** On clean data, the median costs variance: with 2 s segments at 16 s, the
-  relative SD rises from 0.27 to 0.36, about the 1.4 × predicted for many segments; with only 3
-  segments (4 s), the median is also noisier and slightly biased.
-- **Cost.** Periodogram and Welch take well under a millisecond. Multitaper takes milliseconds to a
-  few hundred milliseconds, mostly to compute the tapers, and its cost grows with the data length
-  times the number of tapers.
+  relative SD rises from 0.27 to 0.36, close to the 1.44 × predicted for many segments; with only 3
+  segments (4 s), from 0.59 to 0.74.
+- **Cost.** Periodogram and Welch take well under a millisecond. The multitaper takes 13 ms for 4 s
+  at 2 Hz and about 150 ms for 16 s at 4 Hz (62 tapers), mostly to compute the tapers; its cost grows
+  with the data length times the number of tapers.
 
 ## On real data
 
 The truth is unknown in real EEG, but the same contrasts are visible. Eyes-closed resting EEG from
 the PhysioNet EEG Motor Movement/Imagery dataset <Cite id="schalk2004,goldberger2000" /> has a large
-alpha peak and 60 Hz line noise, which is a strong, narrow peak of the kind that leaks.
+alpha peak and 60 Hz line noise.
 
-<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). The periodogram is so ragged that its alpha peak frequency is a single noisy bin; Welch and multitaper agree on the shape. Shorten the data to 4 s: the periodogram and the multitaper keep their noise level, Welch has only three segments left and becomes noisy too.">
+<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). With 60 s, Welch (59 segments) and the multitaper (58 tapers) overlap almost everywhere, with alpha power of 27.8 and 28.2 dB re 1 µV²/Hz and peaks at 10.00 and 9.97 Hz; the periodogram has the same band power (28.5 dB) but no readable shape. Shorten the data to 4 s: Welch and the multitaper are left with 3 segments and 3 tapers, and are equally ragged.">
   <CSRealData client:visible />
 </Demo>
 
 **What to look for**
 
 - **The periodogram is not a better spectrum, only a finer one.** With 60 s it has bins every
-  0.017 Hz, but each one is as noisy as in the arena: the band means are similar to Welch's, the
-  shape is not readable, and the "peak frequency" jumps between neighbouring bins.
-- **Welch and multitaper agree** once their resolutions are similar (0.75 Hz and 1 Hz here). The
-  multitaper is smoother at 60 s because it averages 59 tapers, Welch 59 segments.
-- **Line noise.** Switch the periodogram to a rectangular window: the 60 Hz peak spreads into a
-  broad skirt, and the floor around it rises.
-- **Short data.** At 4 s, Welch with 2 s segments averages only 3 segments; the multitaper still
-  averages 3 tapers at 1 Hz but can widen its bandwidth without changing the data length.
+  0.017 Hz, each as noisy as in the arena. Its alpha band power is within 1 dB of the others, but its
+  maximum (9.83 Hz) is one noisy bin among many.
+- **Welch and multitaper agree** at similar resolutions (0.75 and 1 Hz) and similar numbers of
+  averages (59 segments, 58 tapers): the curves are hard to tell apart.
+- **No visible leakage here.** Switch the periodogram to a rectangular window: nothing changes
+  visibly. This spectrum falls by only about 40 dB between 1 and 70 Hz, too little for the sidelobes
+  to matter. Leakage shows where spectra are steep, as above the low-pass in the arena.
+- **Short data.** At 4 s, Welch with 2 s segments averages 3 segments and the 1 Hz multitaper 3
+  tapers: they are equally ragged. Widening the multitaper to 2 Hz gives 7 tapers, at the cost of
+  resolution. The first 4 s also have about 2 dB less alpha power than the whole minute: with short
+  data, the brain's own variability adds to that of the estimator.
+- **Cost.** Welch takes a few milliseconds for 60 s; the multitaper takes about 0.8 s at 1 Hz (58
+  tapers) and 1.6 s at 2 Hz (118 tapers) in this browser, which briefly freezes the page.
 
 ## Artefacts: mean or median Welch
 
@@ -161,16 +167,19 @@ muscle burst can contain more high-frequency power than the rest of the recordin
 **median** ignores a minority of outlying segments. MNE divides it by a bias factor so that it
 estimates the mean of an exponential distribution <Cite id="allen2012" />.
 
-<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Defaults: two 1 s muscle bursts of 10 µV RMS touch 4 of the 59 segments and lift the mean spectrum above 20 Hz by several dB; the median stays within about 1 dB of the truth. Switch to slow movements: the mean is now wrong at low frequencies.">
+<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Defaults: two 1 s muscle bursts of 10 µV RMS touch 6 of the 59 segments and lift the mean spectrum by 6.6 dB in the 30–45 Hz band; the median stays within 0.6 dB of the truth in every band. Switch to movements: the mean is now 8.7 dB too high at 1–4 Hz, the median 0.8 dB.">
   <CSArtifact client:visible />
 </Demo>
 
-The median is not free. On clean data its variance is about twice that of the mean (relative SD
-≈ 1.44/√K instead of 1/√K for many segments), and its bias correction assumes that, across segments,
-power at each frequency is exponentially distributed, as for stationary Gaussian noise. Real alpha
-activity waxes and wanes, so power across segments is more skewed, and the median then
-**underestimates** the mean power, typically by 1–2 dB at the alpha peak (see the eyes-closed numbers
-on [Power spectra](../power-spectra/)). Use the median as a safeguard against residual artefacts,
+The median protects as long as a minority of segments is affected: with six 1 s bursts (18 of 59
+segments), the mean is 9.9 dB too high at 30–45 Hz and the median 1.3 dB. It is not free. On clean
+data its variance is about twice that of the mean (relative SD ≈ 1.44/√K instead of 1/√K for many
+segments), and its bias correction assumes that, across segments, power at each frequency is
+exponentially distributed, as for stationary Gaussian noise. Real alpha activity waxes and wanes, so
+power across segments is more skewed, and the median then **underestimates** the mean power: in
+the real-data demo above, by 1.3 dB at 8–12 Hz for participant 1 with eyes open (12.2 vs 13.5 dB),
+and by about 0.8 and 1.4 dB with eyes closed and open on average over the 20 participants (see
+[Power spectra](../power-spectra/)). Use the median as a safeguard against residual artefacts,
 not as a substitute for cleaning, and do not compare median-based and mean-based spectra.
 
 <Pitfalls>

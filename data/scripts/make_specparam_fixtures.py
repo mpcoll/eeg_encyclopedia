@@ -5,6 +5,10 @@ Run from the repository root after make_eegbci_rest_data.py:
 
 Writes src/lib/dsp/__tests__/fixtures/specparam_ref.json: Welch spectra of a few resting-state
 recordings (and one simulated spectrum), the settings, and specparam's fitted parameters.
+
+Needs the specparam package, which is not in data/requirements.txt because CI does not run
+this script (the fixture is committed). Install it separately: pip install --pre specparam
+(fixture made with 2.0.0rc7).
 """
 
 import json
