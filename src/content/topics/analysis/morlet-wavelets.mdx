@@ -121,7 +121,7 @@ analyse.
 
 ## On real data
 
-The same analysis on real EEG, from the PhysioNet EEG Motor Movement/Imagery dataset
+The same analysis on real EEG, from the [PhysioNet EEG Motor Movement/Imagery dataset](https://physionet.org/content/eegmmidb/1.0.0/)
 <Cite id="schalk2004,goldberger2000" />. Participants opened and closed their left or right fist
 for about 4 seconds while a target was shown on a screen, then relaxed. The demo uses ten
 participants (about 22 trials per hand each), average-referenced, at electrodes C3 and C4 over the
@@ -140,7 +140,7 @@ What to look for:
 - **The effect of the number of cycles.** Switch between few and many cycles and watch the mu and
   beta bands merge or separate, and the onsets and offsets sharpen or blur.
 
-<Demo title="Movement-related mu and beta changes (real EEG)" caption="PhysioNet EEG Motor Movement/Imagery dataset (participants 1–10, fist-movement runs; Open Data Commons Attribution License v1.0). Average reference, 1–35 Hz band-pass, downsampled to 80 Hz. Total power in dB relative to −1.5 to −0.5 s before the cue; 'stop' marks the end of the movement period. The companion notebook reproduces this analysis in MNE-Python.">
+<Demo title="Movement-related mu and beta changes (real EEG)" dataset="eegbci" caption="Participants 1–10, fist-movement runs (Open Data Commons Attribution License v1.0). Average reference, 1–35 Hz band-pass, downsampled to 80 Hz. Total power in dB relative to −1.5 to −0.5 s before the cue; 'stop' marks the end of the movement period. The companion notebook reproduces this analysis in MNE-Python.">
   <RealDataTFR client:visible />
 </Demo>
 
@@ -358,5 +358,6 @@ normalization; and the software and version. These items follow the publication 
     cole2017: 'Why non-sinusoidal waveforms matter for spectral and time-frequency analyses.',
     pfurtscheller1999: 'The reference review on event-related desynchronization and synchronization, as seen in the real-data demo.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}
 />

@@ -21,7 +21,7 @@ def morlet_wavelets():
 Companion notebook for the [Morlet wavelets](https://mpcoll.github.io/eeg_encyclopedia/analysis/morlet-wavelets/)
 page of the EEG Encyclopedia. [Open in Colab]({COLAB}{path})
 
-We use the PhysioNet **EEG Motor Movement/Imagery** dataset (Schalk et al., 2004; Goldberger et al., 2000):
+We use the [PhysioNet **EEG Motor Movement/Imagery** dataset](https://physionet.org/content/eegmmidb/1.0.0/) (Schalk et al., 2004; Goldberger et al., 2000):
 participants opened and closed their left or right fist for ~4 s after a cue. Movement is accompanied by a
 decrease in mu and beta power over the contralateral motor cortex (event-related desynchronization), followed
 by a beta increase after the movement stops (Pfurtscheller & Lopes da Silva, 1999).

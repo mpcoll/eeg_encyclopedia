@@ -6,7 +6,9 @@ import { useMemo, useState } from 'react';
 import { morletKernel, tfrKernels } from '../../../lib/dsp/kernels';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
+import CodeBlock from '../CodeBlock';
 import { LinePlot, Segmented, Slider } from '../ui';
+import { SIMULATED_NOTE, conditionBaselineCode } from './code/baselines';
 
 const fix1 = (v: number) => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
 
@@ -128,6 +130,7 @@ export default function ConditionBaselineDemo() {
         <span>after (0.5–0.9 s) <b>{approach === 'raw' ? res.post.toPrecision(2) : fix1(res.post)}</b> {unit}</span>
         <span>true post-stimulus alpha power: identical in A and B</span>
       </div>
+      <CodeBlock code={conditionBaselineCode(approach)} title="MNE-Python: the same analysis on your own epochs" note={SIMULATED_NOTE} />
     </div>
   );
 }

@@ -69,7 +69,7 @@ evoked to total power (see [evoked vs induced](../evoked-induced/)).
 
 ## ITC on real data
 
-<Demo title="Phase-locking to a visual cue, real data" caption="Real data: ITC of 219 right-fist trials from 10 participants (PhysioNet EEG Motor Movement/Imagery dataset) around the visual cue. With all trials, phase-locking stands out at 3–6 Hz in the first 0.3 s after the cue (and again around 1.1 s), against a background of about 0.06. Reduce the number of trials: the background rises (0.28 with 10 trials) and soon hides the response. Switch to the PPC: its background stays near zero whatever the number of trials, and only its noise grows.">
+<Demo title="Phase-locking to a visual cue, real data" dataset="eegbci" caption="Real data: ITC of 219 right-fist trials from 10 participants around the visual cue. With all trials, phase-locking stands out at 3–6 Hz in the first 0.3 s after the cue (and again around 1.1 s), against a background of about 0.06. Reduce the number of trials: the background rises (0.28 with 10 trials) and soon hides the response. Switch to the PPC: its background stays near zero whatever the number of trials, and only its noise grows.">
   <ITCMapDemo client:visible />
 </Demo>
 
@@ -201,7 +201,7 @@ Z) and how it was tested.
 ## Key references
 
 <References
-  ids={['makeig2002', 'yeung2004', 'sauseng2007', 'vinck2010', 'tallonbaudry1996', 'makeig1993', 'delorme2004', 'cohen2014']}
+  ids={['makeig2002', 'yeung2004', 'sauseng2007', 'vinck2010', 'tallonbaudry1996', 'makeig1993', 'delorme2004', 'cohen2014', 'schalk2004', 'goldberger2000']}
   notes={{
     makeig2002: 'The classic result above: ERPs attributed to partial phase resetting of ongoing rhythms.',
     yeung2004: 'Simulations showing that phase-resetting criteria, including ITC, are met by added evoked responses.',
@@ -211,5 +211,7 @@ Z) and how it was tested.
     makeig1993: 'The event-related spectral perturbation, ITC\'s companion measure of power.',
     delorme2004: 'EEGLAB, which made ERSP and ITC standard outputs of single-trial EEG analysis.',
     cohen2014: 'Textbook chapter on inter-trial phase clustering, its bias and statistics.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}
 />

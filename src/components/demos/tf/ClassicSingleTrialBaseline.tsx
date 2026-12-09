@@ -9,7 +9,9 @@ import { forEachTrialPower, morletKernel } from '../../../lib/dsp/kernels';
 import { frequencies } from '../../../lib/dsp/morlet';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
+import CodeBlock from '../CodeBlock';
 import Heatmap from '../Heatmap';
+import { SIMULATED_NOTE, singleTrialBaselineCode } from './code/baselines';
 import { LinePlot, Segmented, Slider } from '../ui';
 
 const SFREQ = 200;
@@ -139,6 +141,7 @@ export default function ClassicSingleTrialBaseline() {
         <span>baseline <b>{BASELINE[0]} to {BASELINE[1]} s</b></span>
         <span>noisy trial: a 0.5 s burst of 15–90 Hz noise after the stimulus</span>
       </div>
+      <CodeBlock code={singleTrialBaselineCode(method)} title="MNE-Python: the same analysis on your own epochs" note={SIMULATED_NOTE} />
     </div>
   );
 }

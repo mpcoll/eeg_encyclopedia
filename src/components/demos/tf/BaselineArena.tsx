@@ -9,7 +9,9 @@ import { forEachTrialPower, morletKernel } from '../../../lib/dsp/kernels';
 import { frequencies } from '../../../lib/dsp/morlet';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
+import CodeBlock from '../CodeBlock';
 import Heatmap, { type Rect } from '../Heatmap';
+import { SIMULATED_NOTE, baselineArenaCode } from './code/baselines';
 import { Checkbox, Segmented, Slider, fmt } from '../ui';
 
 const SFREQ = 200;
@@ -202,6 +204,7 @@ export default function BaselineArena() {
         <span>Morlet wavelets, 5 cycles (temporal FWHM 620 ms at 3 Hz, 41 ms at 45 Hz)</span>
         <span>readouts: mean inside each box</span>
       </div>
+      <CodeBlock code={baselineArenaCode(WINDOWS[win].win, single, nTrials)} title="MNE-Python: the same analysis on your own epochs" note={SIMULATED_NOTE} />
     </div>
   );
 }

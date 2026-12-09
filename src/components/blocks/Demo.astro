@@ -1,12 +1,25 @@
 ---
-/** Frame for an interactive demo. Put a hydrated React component inside. */
-interface Props { title: string; caption?: string }
-const { title, caption } = Astro.props;
+/** Frame for an interactive demo. Put a hydrated React component inside.
+ *  dataset: id from src/data/datasets.ts, for demos on real data (adds a linked source line). */
+import { DATASETS, type DatasetId } from '../../data/datasets';
+import Cite from './Cite.astro';
+interface Props { title: string; caption?: string; dataset?: DatasetId; datasetLabel?: string }
+const { title, caption, dataset, datasetLabel = 'Data' } = Astro.props;
+const ds = dataset ? DATASETS[dataset] : undefined;
 ---
 <figure class="demo">
   <div class="demo-head"><span class="demo-tag">Interactive</span> {title}</div>
   <div class="demo-body"><slot /></div>
-  {caption && <figcaption>{caption}</figcaption>}
+  {(caption || ds) && (
+    <figcaption>
+      {caption}
+      {ds && (
+        <span class="demo-source">
+          {datasetLabel}: <a href={ds.url} target="_blank" rel="noopener">{ds.name}</a> <Cite id={ds.cite.join(',')} />.
+        </span>
+      )}
+    </figcaption>
+  )}
 </figure>
 
 <style>
@@ -38,6 +51,10 @@ const { title, caption } = Astro.props;
   }
   .demo-body {
     padding: 1rem;
+  }
+  .demo-source {
+    display: block;
+    margin-top: 0.4rem;
   }
   figcaption {
     padding: 0 1rem 0.9rem;

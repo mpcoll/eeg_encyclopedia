@@ -87,7 +87,7 @@ dashed boxes show the truth:
 - **broadband activity from 44 to 58 Hz** (1.65–2.15 s), the kind of high-frequency increase for
   which multitapers were designed.
 
-<Demo title="Four methods, same data" caption="Simulated trials with a pink-noise background; every oscillation has a random phase on every trial, so only power (not the ERP) reveals it. Each method has its own controls under its map. With the real data, all four use the same right-fist trials (10 participants, electrode C3) and the same baseline. The bottom plots show the resolution each method's current settings give, measured from its kernels.">
+<Demo title="Four methods, same data" dataset="eegbci" datasetLabel="Real-data option" caption="Simulated trials with a pink-noise background; every oscillation has a random phase on every trial, so only power (not the ERP) reveals it. Each method has its own controls under its map. With the real data, all four use the same right-fist trials (10 participants, electrode C3) and the same baseline. The bottom plots show the resolution each method's current settings give, measured from its kernels.">
   <TFArena client:visible />
 </Demo>
 
@@ -234,7 +234,7 @@ each frequency <Cite id="cohen2019" />, together with how the edges and baseline
 ## Key references
 
 <References
-  ids={['bruns2004', 'lequyen2001', 'vanvugt2007', 'cohen2019', 'cohen2014', 'gabor1946', 'slepian1978', 'thomson1982', 'mitra1999', 'prerau2017']}
+  ids={['bruns2004', 'lequyen2001', 'vanvugt2007', 'cohen2019', 'cohen2014', 'gabor1946', 'slepian1978', 'thomson1982', 'mitra1999', 'prerau2017', 'schalk2004', 'goldberger2000']}
   notes={{
     bruns2004: 'The formal equivalence of Fourier, Hilbert and wavelet analysis, the starting point of this page.',
     lequyen2001: 'Hilbert and wavelet phase synchrony compared on simulated, intracranial and scalp data.',
@@ -243,5 +243,7 @@ each frequency <Cite id="cohen2019" />, together with how the edges and baseline
     cohen2014: 'Textbook chapters on each of the four methods, with code.',
     gabor1946: 'The time-frequency uncertainty principle and the Gaussian window that minimizes it.',
     prerau2017: 'An accessible tutorial on multitaper spectrograms, with sleep EEG examples.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}
 />

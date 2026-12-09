@@ -147,7 +147,7 @@ the underlying rhythm. The decreases were short-lasting and localized: they occu
 stimulation, and before the imperative signal and the motor response in the CNV paradigm. They named
 the phenomenon **event-related desynchronization (ERD)**.
 
-<Demo title="ERD in modern data" caption="Real data, not the original recordings, analysed in the same spirit: cued opening and closing of the fist (PhysioNet EEG Motor Movement/Imagery dataset). Top: the average of the trials (the ERP), which shows responses to the cue and to the stop signal, but nothing that lasts through the movement. Bottom: band power computed on each trial before averaging, as a percentage of the reference period. Mu (8–12 Hz) and beta (16–24 Hz) power drop by 30–50% throughout the movement and beta rebounds above baseline after it stops, none of which is visible in the ERP. Compare C3 and C4: the decrease is stronger over the hemisphere opposite the moving hand.">
+<Demo title="ERD in modern data" dataset="eegbci" caption="Real data, not the original recordings, analysed in the same spirit: cued opening and closing of the fist. Top: the average of the trials (the ERP), which shows responses to the cue and to the stop signal, but nothing that lasts through the movement. Bottom: band power computed on each trial before averaging, as a percentage of the reference period. Mu (8–12 Hz) and beta (16–24 Hz) power drop by 30–50% throughout the movement and beta rebounds above baseline after it stops, none of which is visible in the ERP. Compare C3 and C4: the decrease is stronger over the hemisphere opposite the moving hand.">
   <ClassicERD client:visible />
 </Demo>
 
@@ -232,7 +232,7 @@ evoked or induced power, and the baseline period and normalization <Cite id="coh
 ## Key references
 
 <References
-  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'keil2014', 'cole2017']}
+  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'keil2014', 'cole2017', 'schalk2004', 'goldberger2000']}
   notes={{
     pfurtscheller1977: 'The classic result above: event-related desynchronization measured by single-trial power.',
     pfurtscheller1999: 'Review of event-related desynchronization and synchronization: principles and recommendations.',
@@ -243,5 +243,7 @@ evoked or induced power, and the baseline period and normalization <Cite id="coh
     cohen2014: 'Textbook introduction to time-frequency analysis of EEG, with code.',
     keil2014: 'Publication guidelines for EEG and MEG, including time-frequency analyses.',
     cole2017: 'Why non-sinusoidal waveforms complicate the interpretation of power and phase.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}
 />

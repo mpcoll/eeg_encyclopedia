@@ -29,7 +29,7 @@ the event-related change: a decrease to half the baseline power means the same t
 desynchronization and synchronization <Cite id="pfurtscheller1977,pfurtscheller1999" /> and of the
 event-related spectral perturbation <Cite id="makeig1993" />.
 
-<Demo title="Normalizing real time-frequency power" caption="Real data: Morlet power averaged over 219 right-fist trials from 10 participants (PhysioNet EEG Motor Movement/Imagery dataset). Raw power (in dB, so that it fits on one colour scale) shows mainly that low frequencies have more power, as the baseline spectrum below confirms. Every normalization (the dashed box marks the baseline window) reveals the mu and beta decrease during movement and the beta rebound after it. Compare the colour scales: a ratio of 0.5 and of 2 are equally far from 1 in the brain's terms but not on a linear scale, while dB places them at −3 and +3. Then drag the baseline end past 0 s: the baseline now includes part of the response, and the decrease shrinks. The code below the demo reproduces the current map with MNE-Python.">
+<Demo title="Normalizing real time-frequency power" dataset="eegbci" caption="Real data: Morlet power averaged over 219 right-fist trials from 10 participants. Raw power (in dB, so that it fits on one colour scale) shows mainly that low frequencies have more power, as the baseline spectrum below confirms. Every normalization (the dashed box marks the baseline window) reveals the mu and beta decrease during movement and the beta rebound after it. Compare the colour scales: a ratio of 0.5 and of 2 are equally far from 1 in the brain's terms but not on a linear scale, while dB places them at −3 and +3. Then drag the baseline end past 0 s: the baseline now includes part of the response, and the decrease shrinks. The code below the demo reproduces the current map with MNE-Python.">
   <BaselineExplorer client:visible />
 </Demo>
 
@@ -235,7 +235,7 @@ baselines, and how noisy trials were handled. State the units on every colour ba
 ## Key references
 
 <References
-  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014']}
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014', 'schalk2004', 'goldberger2000']}
   notes={{
     grandchamp2011: 'The classic result above: single-trial normalization reduces the influence of noisy trials.',
     hu2014: 'Single-trial percent change is biased; subtract single-trial baselines instead (nociceptive EEG data).',
@@ -244,5 +244,7 @@ baselines, and how noisy trials were handled. State the units on every colour ba
     pfurtscheller1977: 'The origin of expressing event-related power relative to a reference period.',
     makeig1993: 'The event-related spectral perturbation, in dB relative to a pre-stimulus baseline.',
     cohen2014: 'Textbook chapter on baseline normalization, with code.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}
 />
