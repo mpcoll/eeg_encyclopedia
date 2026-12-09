@@ -1,0 +1,6 @@
+# Python packages for data/scripts and the companion notebooks
+mne>=1.9
+matplotlib
+nbformat
+nbclient
+ipykernel

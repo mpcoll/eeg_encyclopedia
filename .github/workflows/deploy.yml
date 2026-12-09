@@ -2,7 +2,7 @@ name: Build and deploy
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +15,9 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MNE_DATA: /home/runner/mne_data
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,13 +27,55 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data/requirements.txt
+      - name: Cache MNE datasets
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/mne_data
+          key: mne-data-eegbci-v1
+      - run: pip install -r data/requirements.txt
+      - name: Generate real-data demo files
+        run: python data/scripts/make_eegbci_data.py --out public/data --mne-data /home/runner/mne_data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-data
+          path: public/data
       - run: npm ci
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
+
+  notebooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data/requirements.txt
+      - name: Restore MNE datasets
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/mne_data
+          key: mne-data-eegbci-v1
+      - run: pip install -r data/requirements.txt
+      - name: Execute notebooks
+        env:
+          MPLBACKEND: Agg
+        run: python data/scripts/run_notebooks.py --out executed_notebooks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: executed-notebooks
+          path: executed_notebooks
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
