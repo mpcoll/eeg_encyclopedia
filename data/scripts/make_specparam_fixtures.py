@@ -39,7 +39,7 @@ for name, cond, s, ch, frange, settings in [
     psd, f = psd_array_welch(recording(cond, s, ch), sfreq, fmin=frange[0], fmax=frange[1], n_fft=int(2 * sfreq), n_overlap=int(sfreq), verbose="error")
     fm = SpectralModel(verbose=False, **settings)
     fm.fit(f, psd, frange)
-    m = fm.get_metrics()
+    m = fm.results.metrics.results
     cases.append({
         "name": name,
         "freqs": fm.data.freqs.tolist(),

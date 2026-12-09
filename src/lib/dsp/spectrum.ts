@@ -114,7 +114,7 @@ export function medianBias(n: number): number {
 }
 
 export interface WelchOptions {
-  /** FFT length (default 256, as in MNE; at most the signal length). */
+  /** FFT length (default 256, as in MNE). Longer than the signal only if nPerSeg is given (zero-padding). */
   nFft?: number;
   /** Segment length (default nFft). */
   nPerSeg?: number;
@@ -129,8 +129,10 @@ export interface WelchOptions {
 /** Per-segment one-sided densities (what Welch averages), and the frequencies. */
 export function welchSegments(x: ArrayLike<number>, sfreq: number, opts: WelchOptions = {}): { freqs: Float64Array; segments: Float64Array[] } {
   const n = x.length;
-  const nFft = Math.min(opts.nFft ?? 256, n);
-  const nPerSeg = Math.min(opts.nPerSeg ?? nFft, nFft);
+  // As in MNE: n_fft may exceed the signal (zero-padding) only when the segment length is given;
+  // without it MNE raises an error, here n_fft is clipped to the signal length instead.
+  const nFft = opts.nPerSeg === undefined ? Math.min(opts.nFft ?? 256, n) : (opts.nFft ?? 256);
+  const nPerSeg = Math.min(opts.nPerSeg ?? nFft, nFft, n);
   const nOverlap = opts.nOverlap ?? 0;
   const step = Math.max(nPerSeg - nOverlap, 1);
   const w = getWindow(opts.window ?? 'hamming', nPerSeg);

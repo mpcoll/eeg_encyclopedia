@@ -1,0 +1,338 @@
+---
+description: "Periodic vs aperiodic activity: the 1/f-like background of EEG power spectra, why band power mixes it with oscillations, and how to separate the two with specparam (FOOOF), its settings and its pitfalls."
+status: review
+updated: 2026-12-09
+---
+import APSpectrumBuilder from '../../../components/demos/spectral/APSpectrumBuilder.tsx';
+import APFitExplorer from '../../../components/demos/spectral/APFitExplorer.tsx';
+import APClassic from '../../../components/demos/spectral/APClassic.tsx';
+
+<TLDR>
+An EEG power spectrum has two parts: an **aperiodic** component, power that falls smoothly with
+frequency roughly as 1/f<sup>χ</sup>, and **periodic** components, peaks where there is an
+oscillation (alpha, beta). The aperiodic part is described by an **offset** (overall level), an
+**exponent** χ (steepness) and sometimes a **knee** (a bend at low frequencies). Fixed-band power
+mixes the two: a steeper or flatter background changes theta, alpha and beta power, and ratios such as
+theta/beta, without any change in oscillations. **specparam** (formerly FOOOF) fits the log spectrum as
+an aperiodic curve plus Gaussian peaks, and reports each peak's frequency, height **above** the
+aperiodic component and bandwidth. Choose the fit range, peak width limits, number of peaks and
+aperiodic mode deliberately, check the fit quality, and look at the fits. Interpretations of the
+exponent, such as excitation/inhibition balance, are hypotheses, not measurements.
+</TLDR>
+
+## Intuition
+
+Plot almost any EEG spectrum on log-log axes and most of it is close to a straight line sloping
+down: power falls as a power law of frequency, P(f) ∝ 1/f<sup>χ</sup>. This **aperiodic** (also
+called scale-free, fractal or 1/f) activity has no characteristic frequency: it is present at every
+frequency and is not an oscillation <Cite id="he2014" />. On top of it sit **peaks**, bumps in a
+limited frequency range, which are what we usually mean by oscillations: alpha at rest with the eyes
+closed, beta over motor cortex, theta in some tasks.
+
+Three numbers describe the aperiodic part:
+
+- the **offset**, the overall level (in specparam, log10 power extrapolated to 1 Hz): a broadband shift
+  up or down of the whole spectrum;
+- the **exponent** χ, the steepness: on log-log axes the slope is −χ, so a larger exponent means a
+  steeper spectrum, a smaller one a **flatter** spectrum;
+- optionally a **knee**, a frequency below which the spectrum flattens. Knees are clear in intracranial
+  recordings over wide frequency ranges <Cite id="miller2009" />; in scalp EEG fitted over a few to
+  40 Hz, a straight line in log-log is often adequate.
+
+The consequence for analysis is that **an oscillation is a peak above the aperiodic component, not
+power in a band**. Power in 8–12 Hz is the sum of whatever alpha peak there is and of the aperiodic
+background at those frequencies. If the background changes (between groups, conditions or ages),
+band power changes too, even when no oscillation does. And a band can have power with no oscillation
+at all <Cite id="donoghue2022" />.
+
+<Demo title="Build a spectrum" caption="CAPTION_BUILDER">
+  <APSpectrumBuilder client:visible />
+</Demo>
+
+### Why band power and band ratios are ambiguous
+
+A fixed band integrates everything in its range. Lowering the exponent at a fixed offset raises power
+at every frequency above 1 Hz, more so at high frequencies; rotating the spectrum around some frequency
+lowers power on one side and raises it on the other. Each of these changes band power and band ratios,
+just as changes in oscillations would. <Cite id="donoghue2020" narrative /> showed that standard
+band-based analyses conflate periodic parameters (centre frequency, power, bandwidth) with aperiodic
+ones (offset, exponent). For band ratios, <Cite id="donoghue2020b" narrative /> found in simulations
+that periodic and aperiodic changes can produce the same change in a ratio, and in EEG that the
+theta/beta ratio, long studied in ADHD, mostly reflected differences in aperiodic activity rather than
+theta or beta oscillations.
+
+Peak frequency and bandwidth are affected as well: a peak riding on a steep background has its maximum
+pulled towards lower frequencies, and its edges are hard to tell apart from the background without a
+model of it.
+
+## Separating the two: specparam
+
+**specparam** ("spectral parameterization", originally released as FOOOF, "fitting oscillations and
+one over f") models the power spectrum, in log10 power, as an aperiodic component plus a sum of
+Gaussian peaks <Cite id="donoghue2020" />. It needs no predefined bands: peaks are found where the data
+rise above the aperiodic fit, and each is described by
+
+- its **centre frequency** (CF, Hz);
+- its **power** (PW), the height of the model above the aperiodic fit at the centre frequency, in log10
+  units (PW = 0.5 means about 10<sup>0.5</sup> ≈ 3.2 times the aperiodic power at that frequency);
+- its **bandwidth** (BW, Hz), twice the standard deviation of the Gaussian.
+
+The algorithm, in outline:
+
+1. **Initial aperiodic fit**: fit the aperiodic function to the whole spectrum, then refit it to the
+   lowest points of the flattened spectrum only (by default the bottom 2.5%), so that peaks do not pull
+   it up.
+2. **Flatten**: subtract this fit from the log spectrum.
+3. **Find peaks iteratively**: take the highest point of the flattened spectrum; if it is above the
+   peak threshold (by default 2 standard deviations of the flattened spectrum) and the minimum peak
+   height, fit a Gaussian there (its width estimated from the half-maximum points, within the peak width
+   limits), subtract it, and repeat, up to the maximum number of peaks.
+4. **Clean up**: drop peaks too close to the edges of the fit range and, of two overlapping peaks, the
+   smaller one.
+5. **Fit all peaks together**, then **refit the aperiodic component** to the spectrum with the peaks
+   removed, and combine the two into the full model.
+6. **Report goodness of fit**: R² between the model and the data, and the mean absolute error, both in
+   log10 power.
+
+<Demo title="specparam on resting EEG" dataset="eegbci" caption="CAPTION_EXPLORER">
+  <APFitExplorer client:visible />
+</Demo>
+
+### The settings that matter
+
+- **Frequency range.** The exponent is only defined for the range fitted: the same spectrum gives
+  different exponents over 1–40 Hz and 3–30 Hz if it is not a perfect power law. Start above the
+  high-pass filter's influence and below line noise and anti-aliasing filters; extend the range only
+  with the knee mode if the spectrum bends.
+- **Aperiodic mode.** `"fixed"` (a straight line in log-log) or `"knee"` (with a bend). Use the knee mode
+  when the log-log spectrum clearly flattens at low frequencies over the range you fit; otherwise the
+  extra parameter is poorly constrained.
+- **Peak width limits.** The range of bandwidths allowed. The lower limit should be at least about twice
+  the frequency resolution, or single noisy bins become peaks; the upper limit stops broad bumps from
+  absorbing part of the aperiodic component. [1, 8] Hz is a common choice for 0.5 Hz bins.
+- **Maximum number of peaks** and **minimum peak height.** Limits on how many peaks are fitted and how
+  small they may be (in log10 units above the aperiodic fit). They protect against fitting noise; set
+  them from what you expect in your data and check that real peaks are not missed.
+- **Peak threshold.** Relative threshold in standard deviations of the flattened spectrum; raise it to
+  fit fewer, more prominent peaks.
+
+The defaults are permissive (no limit on the number of peaks, no minimum height); with
+noisy spectra they fit many small peaks. Settings should be chosen once, on representative data and
+before looking at group differences, and applied to all spectra.
+
+<TheMath>
+specparam models the log power spectrum as
+
+$$
+\log_{10} P(f) = L(f) + \sum_{n=1}^{N} G_n(f),
+$$
+
+with the aperiodic component
+
+$$
+L(f) = b - \log_{10}\!\left(k + f^{\chi}\right),
+$$
+
+where *b* is the offset, χ the exponent and *k* the knee parameter (*k* = 0 in the fixed mode, so that
+L is a straight line of slope −χ in log-log coordinates). The knee parameter is in units of
+Hz<sup>χ</sup>: the bend is near *f*<sub>k</sub> = *k*<sup>1/χ</sup> Hz. Each peak is a Gaussian
+
+$$
+G_n(f) = a_n \exp\!\left(-\frac{(f - c_n)^2}{2 w_n^2}\right),
+$$
+
+with centre *c*<sub>n</sub>, height *a*<sub>n</sub> and standard deviation *w*<sub>n</sub>; specparam
+reports BW = 2*w*<sub>n</sub> and PW as the full model minus L at *c*<sub>n</sub> (which equals
+*a*<sub>n</sub> when peaks do not overlap). Parameters are found by least squares in log10 power, so the
+fit weights all frequency bins equally and relative (multiplicative) deviations equally at every
+frequency. Goodness of fit is reported as R² (squared correlation between model and data) and mean
+absolute error, both in log10 units <Cite id="donoghue2020" />.
+
+Because fixed-mode L is linear in log10 *f*, offset and exponent are correlated estimates: a flatter
+fit that rotates around the middle of the range needs a lower offset. A change in exponent with a
+change in offset is therefore often one rotation, not two effects.
+</TheMath>
+
+## What does the exponent mean?
+
+The aperiodic component was long treated as noise to be removed. It is now studied in its own right,
+and several interpretations have been proposed. Treat them as hypotheses.
+
+- **Excitation/inhibition balance.** <Cite id="gao2017" narrative /> built a computational model in
+  which local field potentials arise from excitatory and inhibitory synaptic currents with different
+  time constants, and showed that the exponent then tracks the ratio of excitation to inhibition: more
+  inhibition, steeper spectrum. They supported the model with data from rats and macaques, including a
+  steepening of the spectrum under general anaesthesia in macaques. The model concerns a specific
+  frequency range and local field potentials; scalp EEG mixes many sources, and other factors also
+  change the exponent.
+- **Neural noise.** <Cite id="voytek2015" narrative /> interpreted a flatter spectrum as more
+  asynchronous, noise-like background activity (see the classic result below).
+- **State.** The exponent changes with arousal; for instance, it is larger (steeper spectra) during sleep
+  than during wakefulness <Cite id="wen2016" />.
+
+Non-neural factors change the exponent too: muscle activity adds broadband power at high frequencies and
+flattens the spectrum; filters, the reference, the fit range and the presence of a knee all change the
+fitted value. A difference in exponent between groups is a difference in the shape of the spectrum;
+what it means physiologically needs separate evidence.
+
+## Alternatives
+
+- **A straight line in log-log.** Linear regression of log power on log frequency is the simplest
+  estimate of the exponent. It is biased by peaks unless they are excluded (for instance, fitting
+  outside the alpha band), and it gives nothing about the peaks themselves. Try it in the classic-result
+  demo below.
+- **IRASA** (irregular-resampling auto-spectral analysis) separates the two components without a model of
+  the peaks <Cite id="wen2016" />. The signal is resampled by pairs of non-integer factors (e.g. 1.1 and
+  1/1.1): resampling shifts oscillatory peaks to other frequencies but leaves a scale-free component's
+  shape unchanged, so the median, across factors, of the geometric mean of each pair's spectra estimates the aperiodic
+  component; the
+  periodic part is what remains. It needs the time series (not just a spectrum), and its usable range
+  shrinks by the largest resampling factor. It is implemented, for instance, in the YASA package.
+- **Comparisons.** <Cite id="gerster2022" narrative /> compared FOOOF and IRASA on EEG, MEG and LFP
+  spectra and on simulations, identified spectral features that make the separation difficult, quantified
+  each method's errors on simulated spectra, and gave recommendations for both.
+
+## A classic result
+
+<ClassicResult cite="voytek2015" title="The spectrum flattens with age">
+
+#### The question
+
+Ageing is accompanied by decline in several cognitive domains. One explanation, the neural noise
+hypothesis, proposes that ageing increases spontaneous, noisy background activity. <Cite id="voytek2015" narrative />
+tested it from a 1/f perspective: if background activity becomes noisier, the power spectrum should
+flatten towards white noise.
+
+#### What was done
+
+They analysed two datasets: intracranial electrocorticography from 15 participants aged 15 to 53, and
+scalp EEG from younger (20–30 years) and older (60–70 years) adults, together with the latter's visual
+working memory performance. They estimated the 1/f slope (exponent) of each participant's power
+spectrum.
+
+#### What was found
+
+In both datasets, older age went with a flatter (smaller exponent) spectrum, even at rest. Visual
+cortical 1/f activity statistically mediated the age-related decline in working memory
+performance. The authors interpreted this as electrophysiological support for the neural noise
+hypothesis of ageing. Later, <Cite id="donoghue2020" narrative /> used specparam to revisit age-related
+changes in EEG and working memory as one of their demonstrations.
+
+<Demo title="Age-related flattening, simulated" caption="CAPTION_CLASSIC">
+  <APClassic client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+A flatter spectrum in older adults that rotates around a frequency in the beta range lowers power at
+low frequencies, alpha included. A band-power analysis would report less alpha in older adults even if
+their alpha oscillations were unchanged. Separating the aperiodic component is what allows the two
+explanations, fewer oscillations or a different background, to be told apart.
+
+#### Caveats
+
+The design is cross-sectional, and mediation is a statistical, not causal, relation. "Noise" is an
+interpretation of a flatter spectrum, one of several (see above). Group differences in muscle activity,
+skull thickness or electrode impedance could also change spectral shape, and need to be considered
+before a physiological interpretation.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the log spectrum is an aperiodic curve (a power law, possibly with a knee) plus peaks that
+  are roughly Gaussian in log power; the spectrum is estimated well enough (long enough data) that noise
+  is small compared with the peaks.
+- **Use it when:** you compare spectra between groups, conditions or ages and want to know whether
+  oscillations or the background differ; you want peak frequency and peak power above the background
+  (e.g. [individual alpha frequency](../bands-alpha/)); you want to check whether a band contains an
+  oscillation at all.
+- **It falls short when:**
+  - spectra have knees, plateaus or noise floors that neither aperiodic mode describes, or several
+    broad, overlapping peaks: overlapping peaks are split arbitrarily, and parameters become unstable;
+  - data are short or noisy: peaks and exponents are then unreliable, and fits should be checked one by
+    one;
+  - you need temporal dynamics: specparam fits a spectrum, although it can be applied to sliding windows
+    or a time-frequency representation.
+- **Alternatives:** a log-log line fit outside the peaks (exponent only); IRASA (no peak model; needs
+  the time series); classic band power, if aperiodic differences are ruled out. See
+  [Compare: spectral estimators](../compare-spectral/) for estimating the spectrum itself.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Spectrum** | Welch, 2–4 s Hann segments, 50% overlap, on ≥ 1 min of clean data (see [power spectra](../power-spectra/)) | Shorter segments: coarser bins, smoother spectra; less data: noisier spectra and spurious peaks. |
+| **Fit range** | About 2–40 Hz for scalp EEG; the same for every spectrum | Lower: high-pass filter and knee effects; higher: muscle, line noise, anti-aliasing filter. |
+| **Aperiodic mode** | `"fixed"`; `"knee"` only if the log-log spectrum bends inside the range | The knee parameter is poorly constrained; the exponent changes with the mode. |
+| **Peak width limits** | [1, 8] Hz for 0.5 Hz bins (lower limit ≥ 2 × resolution) | Narrower lower limit: noise fitted as peaks; wider upper limit: aperiodic power absorbed into broad peaks. |
+| **Max peaks / min height** | 4–6 peaks; 0.05–0.15 log10 | Too permissive: overfitting; too strict: real peaks missed and left in the aperiodic fit. |
+| **Fit quality** | Report R² and error; inspect fits; set an exclusion rule in advance | A high R² does not guarantee meaningful parameters. |
+| **Level** | Fit each participant (and channel), then average parameters | Fitting the grand-average spectrum blurs individual peaks and can create broad ones. |
+</Decisions>
+
+<Pitfalls>
+- **Line noise inside the fit range.** 50 or 60 Hz line noise (60 Hz in the demo data) is fitted as a
+  narrow peak or distorts the aperiodic fit. Stop the range below it, or notch-filter and still avoid it.
+- **Filters at the edges.** A high-pass filter attenuates the lowest frequencies and an anti-aliasing
+  low-pass the highest, both bending the spectrum. Keep the fit range well inside the passband.
+- **Fitting a fixed line across a knee.** If the spectrum flattens at low frequencies, a straight line
+  underestimates the exponent and leaves a systematic residual. Narrow the range or use the knee mode.
+- **Overfitting.** With permissive settings, small bumps of noise become peaks and broad peaks take over
+  part of the aperiodic component. Look at the flattened spectrum and residuals; tune settings on a few
+  representative spectra, then fix them.
+- **Overlapping peaks.** Two Gaussians can describe an asymmetric alpha peak in several nearly equivalent
+  ways (two peaks of different heights, or one wide peak). Individual parameters of overlapping peaks are
+  not well identified; summarize per band (e.g. the strongest peak in 8–13 Hz).
+- **Unstable knee values.** The knee parameter trades off against offset and exponent; very different
+  knee values give nearly identical fits. Avoid interpreting it unless the range clearly contains the bend.
+- **Too little data.** Spectra from a few seconds are noisy: exponents vary from fit to fit and spurious
+  peaks appear. Use enough data per spectrum, or average spectra (not parameters) across epochs first.
+- **Comparing exponents fitted differently.** Exponents from different fit ranges, modes, references or
+  spectral estimators are not comparable.
+- **Reading the exponent as a measure of E/I balance.** It is one hypothesis, derived for a specific
+  model and frequency range; many factors change the exponent.
+- **Band power after all.** Reporting "alpha power" from specparam (PW) and from a band integral are
+  different quantities: say which.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+PAGE_CODE
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the spectral estimate (method, segment length, window, overlap, amount of data), the software
+and version (e.g. specparam 2.0), the fit range, the aperiodic mode, all peak settings (width limits,
+maximum number, minimum height, threshold), how peaks were assigned to bands, the goodness of fit (and
+any exclusion rule based on it), and show representative fits, including poor ones.
+
+> *"Power spectra (Welch's method, 2 s Hann windows, 50% overlap, 0.5 Hz resolution) of 60 s of resting
+> EEG were parameterized with specparam 2.0 between 2 and 40 Hz, using the fixed aperiodic mode, peak
+> width limits of 1–8 Hz, at most 6 peaks, a minimum peak height of 0.1 (log10 power) and a peak
+> threshold of 2 SD. Mean R² was 0.97 (range ...); no fits were excluded (criterion R² < 0.9). Alpha was
+> the highest-power peak between 8 and 13 Hz; participants without such a peak were assigned a power of 0."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['donoghue2020', 'donoghue2020b', 'donoghue2022', 'gerster2022', 'wen2016', 'gao2017', 'voytek2015', 'he2014', 'miller2009', 'schalk2004', 'goldberger2000']}
+  notes={{
+    donoghue2020: 'The specparam (FOOOF) algorithm, its validation and applications.',
+    donoghue2020b: 'Why band ratios such as theta/beta mix periodic and aperiodic activity.',
+    donoghue2022: 'Practical recommendations for studying oscillations, including checking that a peak exists.',
+    gerster2022: 'FOOOF and IRASA compared on real and simulated spectra, with recommendations.',
+    wen2016: 'IRASA, the main model-free alternative.',
+    gao2017: 'The excitation/inhibition interpretation of the exponent.',
+    voytek2015: 'The classic result above: flatter spectra with age.',
+    he2014: 'Review of scale-free (aperiodic) brain activity.',
+    miller2009: 'Power-law scaling and knees in intracranial recordings.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

@@ -42,3 +42,13 @@ describe('power spectra match MNE', () => {
   it('multitaper, 2 Hz bandwidth', () => check(multitaper(x, sf, { bandwidth: 2 }), fx.multitaper_bw2));
   it('multitaper, default bandwidth', () => check(multitaper(x, sf), fx.multitaper_default));
 });
+
+describe('zero-padding', () => {
+  it('periodogram with nFft > n interpolates the same spectrum', () => {
+    const x = fx.signal.slice(0, 200);
+    const a = periodogram(x, fx.sfreq);
+    const b = periodogram(x, fx.sfreq, { nFft: 800 });
+    expect(b.freqs.length).toBe(401);
+    for (let k = 0; k < a.freqs.length; k++) expect(b.psd[4 * k]).toBeCloseTo(a.psd[k], 10);
+  });
+});

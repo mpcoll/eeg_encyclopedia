@@ -1,0 +1,300 @@
+---
+description: "Power spectra of EEG: what the power spectral density is, how the periodogram, Welch's method and multitapers estimate it, and how window length, windows, averaging and units shape the result."
+status: review
+updated: 2026-12-09
+---
+import PSLeakage from '../../../components/demos/spectral/PSLeakage.tsx';
+import PSExplorer from '../../../components/demos/spectral/PSExplorer.tsx';
+import PSClassicBerger from '../../../components/demos/spectral/PSClassicBerger.tsx';
+
+<TLDR>
+The **power spectral density** (PSD) says how the variance of a signal is distributed across
+frequencies, in µV²/Hz. It can only be **estimated**, and every estimator trades three things:
+**frequency resolution**, set by the length of data in each window (about 1/T); **variance**, reduced
+by averaging several segments (Welch) or several tapers (multitaper); and **leakage** of power into
+neighbouring frequencies, controlled by the window shape. The raw periodogram of a whole recording has
+fine resolution but is so noisy that each bin is about as uncertain as its own value. For resting EEG,
+Welch's method with segments of 2–4 s, a Hann window and 50% overlap is a good default.
+</TLDR>
+
+## Intuition
+
+A power spectrum decomposes a signal into sinusoids and reports how much each frequency contributes
+to its variance. For EEG this is usually a **density**: power per unit of frequency, in µV²/Hz, so
+that the area under the curve between two frequencies is the variance of the signal in that band, and
+the area under the whole curve is the variance of the signal (Parseval's theorem). Because EEG power
+falls steeply with frequency, spectra are usually plotted in decibels, 10·log₁₀ of the density (for
+example in dB re 1 µV²/Hz), which turns multiplicative differences into equal distances and makes the
+alpha peak and the beta band visible on the same axis.
+
+The spectrum of a recording is not something we can measure exactly. We have a finite stretch of a
+random signal, and every estimate is a compromise:
+
+- **Resolution.** Frequencies closer together than about 1/T, where T is the duration of data the
+  Fourier transform sees, cannot be separated. One second of data resolves about 1 Hz.
+- **Leakage.** Cutting a finite piece out of a signal smears each frequency into its neighbours.
+  Tapering the edges of each piece with a window reduces leakage to distant frequencies, at the cost
+  of a wider main peak.
+- **Variance.** The squared Fourier coefficient of a noisy signal fluctuates as much as its own mean,
+  however long the recording. Only averaging reduces it: over segments (Welch's method), over
+  tapers (multitaper), or over neighbouring frequencies.
+
+Longer windows improve resolution but leave fewer segments to average, so resolution and variance
+pull in opposite directions. Choosing an estimator means choosing where to sit on that trade-off.
+
+## Resolution, zero-padding and leakage
+
+The Fourier transform of N samples at a sampling rate f<sub>s</sub> returns values at frequencies
+spaced by f<sub>s</sub>/N = 1/T. Zero-padding (appending zeros before the transform) gives more
+closely spaced **bins**, but it does not add information: it interpolates the same smooth curve, and
+two peaks that the data cannot separate stay merged. Resolution is set by T, not by the number of bins.
+
+The window determines the shape of that curve. A rectangular window (no tapering) has the narrowest
+main peak but high side lobes that fall off slowly, so a strong rhythm can bury a weak one several
+hertz away. Hann, Hamming and Blackman windows trade a wider main peak for much lower side lobes
+<Cite id="harris1978" />.
+
+<Demo title="Resolution, zero-padding and leakage" caption="Simulated: a 10.3 Hz sinusoid plus a second one 40 dB weaker at 12 Hz, 2 s at 200 Hz. With the rectangular window, leakage from the strong sinusoid keeps the spectrum at 12 Hz at −19 dB, so the weak one is hidden. With a Hann window the side lobes fall away and the spectrum at 12 Hz reads −38 dB, close to the weak sinusoid's own −40 dB, which appears as a shoulder. Zero-padding ×4 gives bins every 0.125 Hz instead of 0.5 Hz, but the grey dots (the unpadded bins) lie on the same curve: the peaks are no narrower. Raise the second sinusoid to 0 dB, choose Hann and shorten T to 0.5 s (resolution 2 Hz): the two peaks fuse into one broad hump with a shallow dip, their maxima shifted away from the true frequencies, and padding only draws that hump more smoothly.">
+  <PSLeakage client:visible />
+</Demo>
+
+## Reducing the variance: Welch and multitaper
+
+The **periodogram**, the squared magnitude of the Fourier transform of the whole recording, is the
+most direct estimate, and the worst behaved: with 60 s of EEG it has bins every 1/60 Hz, each of which
+is approximately a chi-square variable with two degrees of freedom, so its standard deviation equals
+its mean. A longer recording gives more bins, not less noise.
+
+**Welch's method** cuts the recording into segments of length L, windows each one, computes its
+periodogram and averages them <Cite id="welch1967" />. With K independent segments, the variance falls
+by a factor of about K, and the resolution becomes about 1/L. Overlapping segments by 50% recovers
+data that a tapered window would otherwise down-weight, and gives more segments for the same
+recording. MNE averages segments with the mean by default; the **median** (with a bias correction)
+is robust to a few segments containing artefacts, at the cost of slightly higher variance when the
+data are clean.
+
+The **multitaper** method keeps the whole recording but computes several periodograms, each with a
+different orthogonal taper (discrete prolate spheroidal sequences, or Slepian tapers), and averages
+them <Cite id="thomson1982,slepian1978" />. For a chosen frequency smoothing of ±W Hz around each
+frequency, a recording of T seconds supports about 2TW − 1 well-concentrated tapers: wider smoothing
+gives more tapers and lower variance. The tapers are designed to minimize leakage outside ±W, so
+multitapers give a good balance of bias and variance for a given resolution
+<Cite id="percival1993,babadi2014" />. For a long resting recording, Welch and multitaper give very
+similar results once their resolutions are matched; the comparison of estimators is on
+[Compare: spectral estimators](../compare-spectral/).
+
+<Demo title="Power spectra of resting EEG" dataset="eegbci" caption="Eyes-open and eyes-closed resting EEG, 60 s each, 20 participants. Default (Welch, 2 s Hann segments, 50% overlap, O1): bins every 0.5 Hz, 59 segments per recording, mean alpha (8–12 Hz) power 13.4 µV²/Hz with eyes open and 148 µV²/Hz with eyes closed, a ratio of 11.1; relative alpha is 9% and 58% of 1–40 Hz power. The periodogram of the same recordings has bins every 0.017 Hz and stays ragged even averaged over 20 participants, although its band means (13.7 and 162) are close to Welch's. The median average gives lower alpha (9.7 and 124), as power across segments is more skewed than its bias correction assumes: alpha waxes and wanes. Multitaper with MNE's default bandwidth uses 7 tapers and smooths over only 0.13 Hz, so it remains noisy. Extend the axis to 80 Hz to see the 60 Hz line noise.">
+  <PSExplorer client:visible />
+</Demo>
+
+## Axes, units and band power
+
+- **Decibels or linear power.** On a linear axis the spectrum is dominated by the largest values (the
+  low frequencies and the alpha peak); on a dB axis, multiplicative differences such as "twice as much
+  power" look the same at every frequency. Statistics on band power are usually done on log power,
+  whose distribution across people is closer to normal.
+- **Linear or logarithmic frequency.** A logarithmic frequency axis spreads out the low frequencies
+  and, on a log-log plot, turns the 1/f-like background into a roughly straight line. Separating that
+  background from oscillatory peaks is the subject of [Periodic vs aperiodic activity](../aperiodic/).
+- **Absolute and relative band power.** Absolute band power is the mean density in the band
+  (µV²/Hz), or its integral over the band (µV²); report which. It depends on everything between the
+  brain and the electrode, including skull thickness, electrode impedance and the reference, so it
+  varies a lot between people. Relative power divides by the power in a broad range (e.g. 1–40 Hz)
+  and removes overall amplitude differences, but then a change in any band changes every band's
+  relative power. Which bands to use, and individualized bands, are discussed in
+  [Frequency bands and individual alpha frequency](../bands-alpha/).
+
+<TheMath>
+For N samples $x_n$ at sampling rate $f_s$ (period $\Delta t = 1/f_s$), with a window $w_n$, the
+one-sided windowed periodogram at frequency $f_k = k f_s / N$ is
+
+$$
+\hat S(f_k) = \frac{2}{f_s \sum_n w_n^2} \left| \sum_{n=0}^{N-1} w_n x_n \, e^{-i 2\pi k n / N} \right|^2 ,
+$$
+
+with the factor 2 omitted at 0 Hz and at the Nyquist frequency. With $w_n = 1$ this is the classical
+periodogram. Its integral over frequency equals the variance of $x$ (Parseval). For a stationary
+Gaussian signal, $\hat S(f_k) / S(f_k)$ is approximately $\chi^2_2 / 2$, so its standard deviation
+equals its mean, whatever $N$.
+
+**Welch:** split $x$ into $K$ segments of length $L$ (overlapping by $L - D$ samples), compute the
+windowed periodogram $\hat S_j$ of each, and average: $\hat S_W = \frac{1}{K}\sum_j \hat S_j$. With
+independent segments, $\mathrm{Var}[\hat S_W] \approx S^2 / K$; the resolution is about $f_s/L$,
+widened by the window's main lobe.
+
+**Multitaper:** with the first $K$ discrete prolate spheroidal sequences $v^{(k)}$ for a time-half-
+bandwidth product $NW$ (here $W$ in Hz, $N\!W = T W$), compute the tapered periodograms $\hat S_k$ and
+average them, weighted by the tapers' concentrations $\lambda_k$:
+$\hat S_{MT} = \sum_k \lambda_k \hat S_k / \sum_k \lambda_k$. About $K = 2TW - 1$ tapers have
+$\lambda_k$ close to 1; the estimate has about $2K$ degrees of freedom and a resolution of $2W$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="berger1929" title="The alpha rhythm and its blocking">
+
+#### The question
+
+Can the electrical activity of the human brain be recorded through the skull, and what does it look
+like? <Cite id="berger1929" narrative />, a psychiatrist in Jena, had worked on the question for years
+before publishing the first report of the human electroencephalogram.
+
+#### What was done
+
+Berger recorded from the human head with a sensitive galvanometer, first in patients with skull
+defects and then through the intact scalp, and photographed the traces. He described the waves by
+measuring their durations and amplitudes on the records by eye; frequency analysis of the EEG came
+later.
+
+#### What was found
+
+The EEG contained a regular rhythm of about 10 waves per second, later called the **alpha rhythm**,
+and smaller, faster waves. The regular rhythm was largest when the participant rested with the eyes
+closed and was reduced when the eyes were opened or the participant was mentally active: the
+**alpha blocking** or "Berger effect". <Cite id="adrian1934" narrative /> confirmed the rhythm,
+located it over the occipital lobes and showed that it was blocked by visual attention, which
+convinced the wider physiological community that it was genuine.
+
+<Demo title="Alpha blocking in modern data" dataset="eegbci" caption="Modern data, not Berger's recordings: the PhysioNet eyes-open and eyes-closed baselines (60 s each). Participant 1 shows a regular rhythm of about 10 waves per second at O1 with the eyes closed, which largely disappears with the eyes open. Averaged over 20 participants, the occipital (O1, O2) Welch spectrum has a large alpha peak with the eyes closed. Alpha power is higher with the eyes closed in 20 of 20 participants, by a median factor of 7.8, but the size of the effect varies widely, from ×1.02 (participant 6) to ×55 (participant 4).">
+  <PSClassicBerger client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The alpha rhythm and its reactivity remain the most robust features of the resting EEG, and the
+eyes-closed versus eyes-open contrast is a standard check that a recording, a montage and a spectral
+pipeline work. It also shows why spectra exist: by eye, the alpha rhythm is obvious in some people and
+invisible in others, while the spectrum quantifies it in every recording, including when the rhythm
+is weak, intermittent or mixed with other activity.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the signal is approximately stationary over the data used: its spectrum does not change
+  within the recording (or within each epoch). For changes over time, see
+  [time-frequency analysis](../tf-introduction/).
+- **Use it when:** you want the average spectral content of a resting recording, of task blocks or of
+  epochs: band power, peak frequencies, the aperiodic background, or a quality check (line noise,
+  muscle activity, alpha reactivity).
+- **Periodogram:** only for long, clean, stationary signals where you need the finest resolution and
+  will smooth or average afterwards (e.g. across many epochs).
+- **Welch:** the default for EEG. Simple, robust, and easy to report; the median variant resists a few
+  artefact-contaminated segments.
+- **Multitaper:** when data are short (single epochs, short blocks) and you need the best
+  bias-variance balance for a given resolution, or when you want explicit control over frequency
+  smoothing.
+- **It falls short when:** the activity is transient (bursts), non-stationary, or locked to events: a
+  spectrum averages it with everything else. Power at a frequency does not prove an oscillation: the
+  1/f background and non-sinusoidal waveforms also produce power <Cite id="donoghue2020,cole2017" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Estimator** | Welch for continuous resting data; multitaper for short epochs | The periodogram has the finest resolution and the highest variance. |
+| **Segment length (Welch)** | 2–4 s for resting EEG (resolution 0.5–0.25 Hz); at least a few cycles of the lowest frequency of interest | Longer: finer resolution, fewer segments, noisier estimate. Shorter: smoother, coarser. |
+| **Window** | Hann (MNE's Welch default is Hamming; both are fine) | Rectangular: narrowest peak, worst leakage. Blackman: least leakage, widest peak. |
+| **Overlap** | 50% with a Hann window | More overlap adds little; none wastes the tapered edges of each segment. |
+| **Averaging** | Mean; median if some segments contain artefacts you could not remove | The median is less efficient on clean data. |
+| **Multitaper bandwidth** | Set it explicitly (e.g. 1–2 Hz); MNE's default (time-half-bandwidth 4) gives only 8/T Hz, 0.13 Hz for 60 s | Wider: more tapers, lower variance, coarser resolution. |
+| **Units** | Density in µV²/Hz, shown in dB; log-transform band power for statistics | State whether band power is a mean density or an integral, absolute or relative. |
+</Decisions>
+
+<Pitfalls>
+- **Mistaking zero-padding for resolution.** Padding gives more bins, not the ability to separate
+  close frequencies. Only longer windows do.
+- **The raw periodogram of a long recording.** Its fine detail is noise. Average segments, tapers or
+  epochs.
+- **MNE's multitaper units.** In MNE 1.13, `compute_psd(method="multitaper")` defaults to
+  `normalization="length"`, which returns the density multiplied by the sampling rate. Pass
+  `normalization="full"` to obtain µV²/Hz comparable with Welch (the Welch default already is).
+- **Segments shorter than the slowest rhythm.** A 0.5 s segment resolves only about 2 Hz and cannot
+  represent delta or slow theta activity properly.
+- **Line noise and its harmonics.** A peak at 50 or 60 Hz (the demo data were recorded in the United
+  States, at 60 Hz) can leak into neighbouring frequencies with a rectangular window. Inspect it, and
+  exclude or notch it before computing broadband measures.
+- **Comparing absolute power across people or montages.** Skull thickness, impedance and the reference
+  change absolute power. Compare within participants, use log power, or use relative power, knowing
+  what each implies.
+- **Artefacts.** Eye movements add power below 4 Hz, muscle activity adds broadband power above about
+  20 Hz. Reject or correct them, or use median Welch, before interpreting those ranges.
+- **Reading peaks as oscillations without looking at the background.** A band-power difference can
+  come from a shift of the 1/f background rather than an oscillation; see
+  [Periodic vs aperiodic activity](../aperiodic/).
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+# raw: a continuous mne.io.Raw recording (e.g. a resting-state run), cleaned of artefacts
+
+# 1) Welch: 2 s Hann segments with 50% overlap (resolution 0.5 Hz)
+sfreq = raw.info["sfreq"]
+n_seg = int(2 * sfreq)
+spectrum = raw.compute_psd(method="welch", fmin=1.0, fmax=45.0, picks="eeg",
+                           n_fft=n_seg, n_per_seg=n_seg, n_overlap=n_seg // 2,
+                           window="hann", average="mean")   # average="median" resists artefacts
+spectrum.plot(dB=True, average=False)                     # dB re 1 µV²/Hz per channel
+psd = spectrum.get_data()                                 # (n_channels, n_freqs), V²/Hz
+freqs = spectrum.freqs
+
+# 2) Multitaper with an explicit 1 Hz bandwidth, in the same units as Welch
+spectrum_mt = raw.compute_psd(method="multitaper", fmin=1.0, fmax=45.0, picks="eeg",
+                              bandwidth=1.0, normalization="full")
+
+# 3) Band power: absolute (mean density, µV²/Hz), its log, and relative to 1-45 Hz
+alpha = (freqs >= 8) & (freqs <= 12)
+alpha_abs = psd[:, alpha].mean(axis=1) * 1e12             # µV²/Hz
+alpha_db = 10 * np.log10(alpha_abs)                       # dB re 1 µV²/Hz
+df = freqs[1] - freqs[0]
+alpha_rel = psd[:, alpha].sum(axis=1) * df / (psd.sum(axis=1) * df)
+
+# 4) Epoched data (e.g. task blocks): average the spectra of the epochs
+# epochs_spectrum = epochs.compute_psd(method="multitaper", fmin=1.0, fmax=45.0,
+#                                      bandwidth=2.0, normalization="full")
+# psd_epochs = epochs_spectrum.average().get_data()
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the estimator (periodogram, Welch or multitaper) and the software; for Welch, the segment
+length, window, overlap and averaging (mean or median); for multitaper, the bandwidth (or
+time-half-bandwidth product) and the number of tapers; the resulting frequency resolution; the
+amount of data that entered each spectrum and how artefacts were handled; the units (µV²/Hz, dB) and
+how band power was defined (mean density or integral, absolute or relative, band edges). See
+<Cite id="keil2014" narrative /> and <Cite id="pernet2020" narrative /> for reporting guidelines.
+
+> *"Power spectral density was estimated with Welch's method (MNE-Python 1.13) from 60 s of
+> artefact-free eyes-closed EEG per participant, using 2 s Hann-windowed segments with 50% overlap
+> (frequency resolution 0.5 Hz, 59 segments, mean across segments). Alpha power was the mean density
+> between 8 and 12 Hz, log-transformed (dB re 1 µV²/Hz) before statistical analysis."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['welch1967', 'harris1978', 'thomson1982', 'slepian1978', 'percival1993', 'babadi2014', 'berger1929', 'adrian1934', 'donoghue2020', 'cole2017', 'keil2014', 'pernet2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  notes={{
+    welch1967: 'Averaging windowed, overlapping segment periodograms: the method behind most EEG spectra.',
+    harris1978: 'The classic reference on windows, leakage and resolution.',
+    thomson1982: 'The multitaper method: averaging spectra computed with orthogonal Slepian tapers.',
+    slepian1978: 'The discrete prolate spheroidal sequences used as tapers.',
+    percival1993: 'Textbook treatment of the periodogram, Welch and multitaper estimators and their bias and variance.',
+    babadi2014: 'A readable review of multitaper spectral analysis for biomedical signals.',
+    berger1929: 'The classic result above: the first report of the human EEG and the alpha rhythm.',
+    adrian1934: 'Confirmation of the Berger rhythm, its occipital origin and its blocking by visual attention.',
+    donoghue2020: 'Why spectral peaks must be separated from the aperiodic background.',
+    cole2017: 'Non-sinusoidal waveforms add power at harmonics that are not separate oscillations.',
+    keil2014: 'Guidelines for reporting EEG and MEG studies, including spectral analyses.',
+    pernet2020: 'COBIDAS-MEEG recommendations for reporting.',
+    gramfort2013: 'MNE-Python, used for the code on this page.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demos (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

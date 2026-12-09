@@ -1,0 +1,399 @@
+---
+description: "Frequency bands in EEG: where the canonical delta to gamma bands come from and why their edges are conventions, how to estimate the individual alpha frequency (peak vs centre of gravity), when to anchor bands to it, absolute vs relative band power, and why band ratios are hard to interpret."
+status: review
+updated: 2026-12-09
+---
+import BAIafExplorer from '../../../components/demos/spectral/BAIafExplorer.tsx';
+import BAAlignedSpectra from '../../../components/demos/spectral/BAAlignedSpectra.tsx';
+import BAClassicBands from '../../../components/demos/spectral/BAClassicBands.tsx';
+
+<TLDR>
+The delta, theta, alpha, beta and gamma bands are **conventions**: their edges differ between
+labs and textbooks, and nothing in the brain switches at 8 or 13 Hz. The dominant posterior rhythm,
+alpha, peaks at a different frequency in each person (the **individual alpha frequency**, IAF),
+roughly between 8 and 13 Hz in adults. Estimate it from an eyes-closed resting recording, as the
+**peak** in a search range (if there is one) or as the **centre of gravity**, and say which. When
+groups or conditions may differ in IAF, fixed bands mix a shift in frequency with a change in power:
+anchor the bands to the IAF, or model the spectrum instead. Report band edges exactly, prefer log
+absolute power, and treat ratios such as theta/beta with suspicion: they change with the IAF and with
+the aperiodic background.
+</TLDR>
+
+## Canonical bands are conventions
+
+The names go back to Hans Berger, who first described the human EEG <Cite id="berger1929" /> and,
+in his early reports, called its large regular waves *alpha* and the smaller, faster ones *beta*
+(see [power spectra](../power-spectra/)). The other Greek letters were added later, and over the
+decades the field settled on a set of bands that most papers use, give or take a hertz:
+
+| Band | Typical range | Variants you will meet |
+|---|---|---|
+| Delta | 1–4 Hz | 0.5–4, 1–3.5, 2–4 Hz |
+| Theta | 4–8 Hz | 3.5–7.5, 4–7, 5–7 Hz |
+| Alpha | 8–13 Hz | 8–12, 7.5–12.5 Hz; split into lower (8–10) and upper (10–12) alpha |
+| Beta | 13–30 Hz | 12–30, 13–25, 15–30 Hz; often split into beta 1 and beta 2 (or low, mid, high) |
+| Gamma | > 30 Hz | 30–45 (below line noise), 30–80, 40–100 Hz; "high gamma" above ~60–80 Hz |
+
+The boundaries are not natural kinds. They were chosen by eye on recordings from a few people, and
+they are kept because they make studies roughly comparable. Three consequences follow.
+
+- **Edges matter.** A difference "in theta" with a 4–8 Hz band and a null result with a 4–7 Hz band
+  may be the same data. Always give the exact edges, and whether they are inclusive (with 4–8 and
+  8–13 Hz, the 8 Hz bin must belong to one band only).
+- **A band is not a rhythm.** Band power counts everything in the range: an oscillation if there
+  is one, the tail of a neighbouring rhythm, and the broadband aperiodic background that is present
+  at every frequency (see [aperiodic activity](../aperiodic/)).
+- **Bands are not specific markers.** A review of 184 resting-state studies across psychiatric
+  disorders found that changes in the same bands were reported for many different disorders
+  <Cite id="newson2019" />. A band-power difference says where in the spectrum something changed,
+  not what changed.
+
+Bands are summaries of a [power spectrum](../power-spectra/). When you can, look at the full
+spectrum first, then decide whether a band summary is fair to it.
+
+## The individual alpha frequency
+
+Alpha is the clearest peak in most resting EEG spectra, but its frequency varies a lot between
+people. In 1498 healthy participants aged 6–86, alpha frequency rose through childhood and fell in
+older age, was higher over occipital than anterior sites, and about 44% of the participants showed
+more than one distinct alpha peak <Cite id="chiang2011" />. Alpha peak frequency also shifts within
+a person: in MEG it increased from rest to a working-memory task, and more with higher memory load
+<Cite id="haegens2014" />. Yet over repeated sessions, measured under the same conditions, it is
+one of the most reliable EEG measures, stable enough to count as a trait marker in younger and
+older adults <Cite id="grandy2013" />.
+
+There are two common ways to put a number on it.
+
+- **Peak alpha frequency (PAF):** the frequency of the largest value of the spectrum in a search
+  range, typically 7–13 Hz. It is simple and easy to check by eye. It fails when there is no peak
+  (the maximum then sits on an edge of the range, often the lower one, where the 1/f background is
+  higher), when there are two peaks, and it is quantized to the frequency bins.
+- **Centre of gravity (CoG):** the power-weighted mean frequency in the range. It always returns a
+  value and uses the whole alpha bump, so it copes better with split or broad peaks. But it also
+  weighs the aperiodic background in the range, so it depends on the range edges and is pulled
+  towards the lower edge when the peak is small.
+
+<Cite id="corcoran2018" narrative /> automated both estimators: they smooth the spectrum with a
+Savitzky–Golay filter, accept a peak only if it stands out clearly, and find the alpha range of
+each person from the smoothed spectrum. In their 63 adults, the method returned a PAF for 61 and a CoG
+for 62.
+
+<Demo title="Estimating the IAF" dataset="eegbci" caption="CAPTION_IAF">
+  <BAIafExplorer client:visible />
+</Demo>
+
+Practical choices that change the estimate:
+
+- **Recording state.** Eyes-closed rest gives the largest, clearest alpha peak. Eyes-open or task
+  recordings work less often, and the IAF is not the same quantity in each state
+  <Cite id="haegens2014" />.
+- **Spectral resolution and smoothing.** With 4 s Welch windows, the bins are 0.25 Hz apart, enough
+  for an IAF. Two-second windows quantize the PAF to 0.5 Hz; longer windows give noisier spectra
+  with spurious local maxima unless smoothed. Smoothing (Savitzky–Golay, or averaging over channels)
+  helps the PAF more than the CoG.
+- **Channels.** Alpha is strongest over parieto-occipital sites. Averaging the spectra of a few
+  posterior channels (O1, O2, Pz, POz) is more robust than one channel.
+- **Search range.** 7–13 Hz suits most young adults; children and older adults may need a range
+  extending lower. A wide range lets the CoG drift with the background, a narrow one cuts off real
+  peaks.
+- **No clear peak.** Decide in advance what you will do: use the CoG, exclude the participant from
+  analyses that need an IAF, or fall back to fixed bands, and report how many were affected.
+
+## What the IAF relates to
+
+The best-supported correlate is **age**: the IAF increases through childhood and decreases in
+older adulthood <Cite id="klimesch1999" /><Cite id="chiang2011" />. Reported links with
+**cognition** are suggestive but less secure. Klimesch's review linked a higher alpha frequency
+with better memory performance <Cite id="klimesch1999" />. A widely cited experiment found that
+people with faster alpha could separate two flashes presented closer in time
+<Cite id="samaha2015" />, but a later study of temporal binding found that alpha frequency did not
+influence observers' sensitivity in the same kind of task <Cite id="buergers2022" />. Treat such
+correlations with the usual caveats: modest samples, many possible estimators and channels, and
+confounds with age, arousal and alpha power.
+
+## Individualized bands
+
+If one person's alpha peaks at 8.5 Hz and another's at 11.5 Hz, a fixed 8–13 Hz band cuts the first
+person's alpha in half and pushes the rest into "theta". <Cite id="klimesch1999" narrative /> argued
+that the dissociation he reviewed (good performance going with high resting alpha but low resting
+theta, and with large task-related alpha decreases but theta increases) can be seen only if fixed
+bands are abandoned, and proposed bands defined relative to each person's IAF: for example theta
+from IAF − 6 to IAF − 4 Hz, lower alpha from IAF − 4 to IAF Hz (sometimes split into two 2 Hz bands)
+and upper alpha from IAF to IAF + 2 Hz. <Cite id="doppelmayr1998" narrative /> defined the bands as
+fixed percentages of the IAF instead, and found that event-related band power computed this way
+separated conditions better than with fixed bands.
+
+<Demo title="Spectra aligned to each IAF" dataset="eegbci" caption="CAPTION_ALIGNED">
+  <BAAlignedSpectra client:visible />
+</Demo>
+
+Individualized bands matter most when:
+
+- the groups or conditions you compare may differ in IAF (children vs adults, younger vs older
+  adults, patients vs controls, medication, sleep deprivation);
+- you split alpha into lower and upper bands, or analyse theta just below alpha, where a 1–2 Hz
+  shift moves power across a band edge;
+- a fixed band would include the tail of a neighbouring peak.
+
+They matter less when the bands are wide relative to the spread of IAFs, when the people you compare
+are similar in age and state, or when you test the whole spectrum frequency by frequency (with a
+correction for multiple comparisons) instead of using bands. They also cost something: the IAF must
+be estimated, which fails for some people, and the individualized bands sit at different absolute
+frequencies, where the aperiodic background differs (see the demo below).
+
+## A classic result
+
+<ClassicResult cite="klimesch1999" title="Bands anchored to the individual alpha frequency">
+
+#### The question
+
+By the late 1990s, studies relating alpha and theta power to cognition gave inconsistent results.
+<Cite id="klimesch1999" narrative /> asked whether part of the inconsistency came from analysing
+everyone with the same fixed bands, although alpha frequency varies between people and with age.
+
+#### What was done
+
+Klimesch reviewed studies of alpha and theta in relation to cognitive and memory performance, many
+from his own laboratory, distinguishing tonic (resting, between-person) differences from phasic
+(event-related) changes. In the analyses he favoured, the bands were defined for each participant
+relative to the IAF instead of at fixed frequencies.
+
+#### What was found
+
+Good memory performance went with two patterns: a tonic increase in alpha but a decrease in theta
+power, and a large phasic decrease in alpha but increase in theta during the task. Because alpha
+frequency differs between people in ways related to age and memory performance, this double
+dissociation was visible only with IAF-anchored bands. Upper-alpha desynchronization was related to
+semantic long-term memory performance, theta synchronization to the encoding of new information.
+
+<Demo title="Fixed vs anchored bands, simulated" caption="CAPTION_CLASSIC">
+  <BAClassicBands client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The review made IAF-anchored bands a standard option, and its argument applies to any band
+analysis: when the frequency of a rhythm differs between people or conditions, power in a fixed
+band confounds frequency with amplitude. The same logic explained a well-known clinical finding:
+the higher theta/beta ratio reported in boys with ADHD was mediated by a slower alpha peak, whose
+power fell into the fixed theta band, and was not significant with bands individualized to the
+alpha peak <Cite id="lansbergen2011" />.
+
+#### Later perspective
+
+Anchored bands correct for shifts in the alpha peak, but they do not separate a rhythm from the
+aperiodic background, and the anchors themselves are conventions (2 Hz offsets or percentages).
+Spectral parameterization, which fits peaks and the aperiodic component separately
+<Cite id="donoghue2020" />, now addresses both problems more directly
+(see [aperiodic activity](../aperiodic/)).
+
+</ClassicResult>
+
+## Absolute and relative band power, and ratios
+
+**Absolute band power** is the power spectral density summed (or averaged) over the band, in µV²
+(or µV²/Hz for the average). It is what the electrodes recorded, but differences between people in
+skull and scalp thickness, head size and electrode placement scale it up or down at all frequencies.
+Its distribution is strongly right-skewed: take the logarithm (or use dB) before statistics.
+
+**Relative band power** divides band power by the power over a broad range, for example 1–40 Hz.
+It removes overall scaling, which helps between-person comparisons, but makes the bands
+interdependent: if alpha doubles, relative theta and beta fall although nothing changed in them. It
+also depends on the total range chosen, and on artefacts or line noise inside it. When you report
+relative power, report absolute power too, so that readers can see which band actually changed.
+
+**Ratios** such as theta/beta, theta/alpha or alpha/theta are compact but hard to interpret. The
+theta/beta ratio was proposed as a marker of ADHD; a meta-analysis found that its effect size had
+decreased over the years and varied strongly between studies, and concluded that it cannot be
+considered a reliable diagnostic measure <Cite id="arns2013" />. Part of the reason is that a ratio
+of two band powers changes for several reasons other than the balance of two oscillations: a slower
+alpha peak moves power into the theta band <Cite id="lansbergen2011" />, and a steeper aperiodic
+background raises low-frequency power relative to high-frequency power. In resting EEG, the
+theta/beta ratio reflected differences in aperiodic activity more than theta or beta oscillations
+<Cite id="donoghue2020b" />. Before interpreting a band difference, look at the
+[spectra being compared](../compare-spectral/) and check whether the aperiodic component differs.
+The same caution applies to differences between hemispheres, such as frontal
+[alpha asymmetry](../asymmetry/).
+
+<TheMath>
+With a power spectral density $P(f)$ estimated at frequencies $f_k$ spaced $\Delta f$ apart, and
+an alpha search range $R = [f_\text{lo}, f_\text{hi}]$:
+
+$$
+\text{PAF} = \arg\max_{f_k \in R} P(f_k), \qquad
+\text{CoG} = \frac{\sum_{f_k \in R} f_k \, P(f_k)}{\sum_{f_k \in R} P(f_k)} .
+$$
+
+The PAF counts as a peak only if $P$ at that frequency is larger than at both neighbouring bins;
+otherwise the maximum is on the edge of $R$ and there is no peak inside it.
+
+Band power in a band $[f_1, f_2)$ and relative band power over a total range $T$ (e.g. 1–40 Hz) are
+
+$$
+B = \sum_{f_1 \le f_k < f_2} P(f_k)\,\Delta f, \qquad
+B_\text{rel} = \frac{B}{\sum_{f_k \in T} P(f_k)\,\Delta f} .
+$$
+
+IAF-anchored bands (Klimesch style) replace fixed edges by offsets from the IAF, e.g.
+theta $= [\text{IAF} - 6, \text{IAF} - 4)$, lower alpha $= [\text{IAF} - 4, \text{IAF})$ and upper
+alpha $= [\text{IAF}, \text{IAF} + 2)$ Hz.
+
+Why ratios depend on the aperiodic background: for a pure power law $P(f) = b\,f^{-\chi}$ with no
+oscillation at all, the band power is $b\,(f_2^{1-\chi} - f_1^{1-\chi})/(1-\chi)$ (or
+$b \ln(f_2/f_1)$ for $\chi = 1$). The theta/beta ratio with 4–8 and 13–30 Hz bands is then about
+0.83 for $\chi = 1$, 1.5 for $\chi = 1.5$ and 2.9 for $\chi = 2$: a steeper background alone more
+than triples it.
+</TheMath>
+
+<Choosing>
+- **Assumes (IAF-anchored bands):** each person has one identifiable alpha peak, measured in a
+  state comparable to the one analysed, and theta and alpha shift together with it.
+- **Use them when:** groups or conditions may differ in alpha frequency (age, clinical groups,
+  drugs, fatigue), when you split alpha into lower and upper alpha, or when a band edge sits close to
+  the alpha peak.
+- **They fall short when:** many participants have no clear peak (eyes-open data, some older or
+  clinical participants), when the IAF changes between the conditions you compare, or when the
+  question is about the aperiodic background, which anchoring does not remove.
+- **Alternatives:** fixed bands with a check that the groups do not differ in IAF; frequency-by-
+  frequency statistics on the whole spectrum; or spectral parameterization, which estimates peak
+  frequency, peak power and the aperiodic component separately
+  ([aperiodic activity](../aperiodic/), [Compare: spectral measures](../compare-spectral/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Band edges** | State them exactly, half-open (e.g. theta [4, 8), alpha [8, 13) Hz) | Different edges change results; a bin on a shared edge must not be counted twice. |
+| **Recording for the IAF** | Eyes-closed rest, at least 1–2 min | Eyes-open or task data give smaller peaks and a state-dependent IAF. |
+| **Estimator** | PAF when peaks are clear, CoG as a check or fallback; or an automated method <Cite id="corcoran2018" /> | PAF fails without a peak and is quantized; CoG depends on the range and the background. |
+| **Spectral resolution** | Welch, 4 s Hann windows, 50% overlap (0.25 Hz bins) | Shorter windows quantize the PAF; longer ones need smoothing. |
+| **Smoothing** | Savitzky–Golay over ~2–3 Hz, or averaging over posterior channels | Too much smoothing merges split peaks and flattens small ones. |
+| **Channels** | Mean spectrum of posterior channels (O1, O2, Pz, POz) | A single channel is noisier; frontal channels have smaller, sometimes different peaks. |
+| **Search range** | 7–13 Hz in adults; lower for children and older adults | Wide ranges pull the CoG towards the background; narrow ones cut off real peaks. |
+| **No clear peak** | Pre-specify: CoG, exclusion or fixed bands; report the count | Excluding people without a peak can bias the sample (e.g. older participants). |
+| **Band anchoring** | IAF-anchored bands when IAF may differ between groups | Requires an IAF for everyone; anchored bands sit on different parts of the 1/f background. |
+| **Power measure** | Log absolute power; relative power as a complement | Absolute power includes non-neural scaling; relative bands are interdependent. |
+| **Ratios** | Avoid as primary outcomes; report the component bands and the aperiodic fit | A ratio mixes peak frequency, peak power and aperiodic slope. |
+</Decisions>
+
+<Pitfalls>
+- **Taking the maximum as a peak.** If the largest value in the search range sits on its edge,
+  there is no alpha peak there. Reporting it as the IAF (typically 7 or 8 Hz in eyes-open data) adds
+  artefactual "slow alpha".
+- **Unstated or overlapping band edges.** "Alpha power" without numbers cannot be reproduced. With
+  closed intervals 4–8 and 8–13 Hz, the 8 Hz bin is counted twice.
+- **Comparing fixed bands across groups that differ in IAF.** Older adults or patients with slower
+  alpha show "more theta" and "less alpha" with fixed bands even if their spectra are only shifted
+  (see the classic result above).
+- **Over-reading relative power.** A rise in relative theta may be a fall in alpha. Look at absolute
+  power and at the spectra.
+- **Interpreting ratios as a balance of rhythms.** Theta/beta and similar ratios change with the
+  alpha peak frequency and with the aperiodic slope <Cite id="donoghue2020b" />.
+- **Confusing bin spacing with precision.** Zero-padding a 2 s window to 0.1 Hz bins does not make
+  the PAF more precise than about 0.5 Hz.
+- **Estimating the IAF in one state and applying it to another.** Alpha frequency shifts with task
+  demands <Cite id="haegens2014" />; say which recording the IAF came from.
+- **Choosing bands after looking at the group difference.** Picking the edges where the effect is
+  largest is circular; fix the bands (or the IAF procedure) in advance.
+</Pitfalls>
+
+## MNE-Python code
+
+The IAF and band power of one eyes-closed resting recording, with fixed and IAF-anchored bands.
+The Savitzky–Golay method of <Cite id="corcoran2018" narrative /> is also available for MNE in the
+`philistine` package (`philistine.mne.savgol_iaf`; not tested here).
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.datasets import eegbci
+from scipy.signal import savgol_filter
+
+# Eyes-closed resting EEG (run 2) of one participant of the PhysioNet EEG Motor Movement/Imagery
+# Dataset; replace with your own mne.io.Raw.
+(fname,) = eegbci.load_data(1, [2])
+raw = mne.io.read_raw_edf(fname, preload=True)
+eegbci.standardize(raw)
+raw.set_eeg_reference("average")
+raw.filter(0.5, None)
+
+# Welch PSD: 4 s Hann windows, 50% overlap -> 0.25 Hz bins
+sfreq = raw.info["sfreq"]
+n = int(4 * sfreq)
+spec = raw.compute_psd(method="welch", fmin=1.0, fmax=40.0, n_fft=n, n_per_seg=n,
+                       n_overlap=n // 2, window="hann")
+freqs = spec.freqs
+psd = spec.get_data() * 1e12                          # (n_channels, n_freqs), µV²/Hz
+
+# Posterior average, lightly smoothed (Savitzky-Golay, 11 bins = 2.75 Hz, order 5)
+posterior = ["O1", "Oz", "O2", "Pz", "POz"]
+p = psd[[spec.ch_names.index(ch) for ch in posterior]].mean(axis=0)
+p_smooth = savgol_filter(p, window_length=11, polyorder=5)
+
+# Individual alpha frequency in 7-13 Hz: peak (PAF) and centre of gravity (CoG)
+rng = np.flatnonzero((freqs >= 7) & (freqs <= 13))
+k = rng[np.argmax(p_smooth[rng])]
+has_peak = p_smooth[k] > p_smooth[k - 1] and p_smooth[k] > p_smooth[k + 1]
+paf = freqs[k] if has_peak else np.nan
+cog = np.sum(freqs[rng] * p[rng]) / np.sum(p[rng])
+iaf = paf if has_peak else cog                        # pre-specified fallback
+print(f"PAF {paf:.2f} Hz, CoG {cog:.2f} Hz -> IAF {iaf:.2f} Hz")
+
+
+def band_power(psd, f1, f2):
+    """Power in [f1, f2) Hz (µV²), summed over frequency bins."""
+    sel = (freqs >= f1) & (freqs < f2)
+    return psd[..., sel].sum(axis=-1) * (freqs[1] - freqs[0])
+
+
+fixed = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30)}
+anchored = {"theta": (iaf - 6, iaf - 4), "lower_alpha": (iaf - 4, iaf), "upper_alpha": (iaf, iaf + 2)}
+
+o1 = spec.ch_names.index("O1")
+total = band_power(psd, 1, 40)                        # per channel, for relative power
+for label, bands in {"fixed": fixed, "IAF-anchored": anchored}.items():
+    for name, (f1, f2) in bands.items():
+        bp = band_power(psd, f1, f2)                  # per channel
+        print(f"{label:12s} {name:12s} {f1:5.2f}-{f2:5.2f} Hz: "
+              f"log10 power at O1 {np.log10(bp[o1]):.2f}, relative {bp[o1] / total[o1]:.2f}")
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the recording used for the IAF (eyes closed or open, duration), the channels, the spectral
+estimator and its parameters (window length, overlap, taper, resulting bin spacing), any smoothing,
+the IAF search range and estimator (PAF, CoG or an automated method), how participants without a
+clear peak were handled and how many there were, the exact band edges (or anchoring rule), whether
+power was absolute or relative (and over which total range), and any log transform. If you report
+ratios, report the component band powers too, and preferably the aperiodic fit.
+
+> *"Individual alpha frequency was estimated from 3 min of eyes-closed resting EEG as the peak of the
+> mean power spectrum of O1, Oz, O2, Pz and POz (Welch's method, 4 s Hann windows, 50% overlap,
+> 0.25 Hz resolution; Savitzky–Golay smoothing, 11 bins, order 5) within 7–13 Hz. For three
+> participants without a peak in this range, the centre of gravity was used. Theta (IAF − 6 to
+> IAF − 4 Hz), lower alpha (IAF − 4 to IAF) and upper alpha (IAF to IAF + 2 Hz) power were computed
+> per channel as the sum of the spectral density over each band and log-transformed. Relative power
+> was computed with respect to 1–40 Hz."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
+  notes={{
+    klimesch1999: 'The classic result above: alpha and theta in cognition, and bands anchored to the IAF.',
+    doppelmayr1998: 'Bands defined as percentages of the IAF for event-related band power.',
+    corcoran2018: 'An automated, smoothed estimator of the PAF and CoG, with open code.',
+    haegens2014: 'Alpha peak frequency varies between people and shifts within a person with task demands.',
+    grandy2013: 'The peak alpha frequency is a stable, reliable trait measure.',
+    chiang2011: 'Age trends of alpha frequency in 1498 people, and how often alpha peaks are split.',
+    samaha2015: 'Faster alpha, finer temporal resolution of visual perception.',
+    buergers2022: 'A study in which alpha frequency did not predict temporal binding: a caveat on IAF correlates.',
+    lansbergen2011: 'The theta/beta increase in ADHD explained by a slower alpha peak.',
+    arns2013: 'A meta-analysis of theta/beta ratio research in ADHD.',
+    donoghue2020b: 'Band ratios conflate periodic and aperiodic activity.',
+  }}
+/>

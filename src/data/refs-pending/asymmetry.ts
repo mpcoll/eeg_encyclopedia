@@ -24,11 +24,11 @@ export const refs: Record<string, Reference> = {
     source: 'Biological Psychology',
     volume: '67',
     issue: '1–2',
-    pages: '7–49',
+    pages: '7–50',
     doi: '10.1016/j.biopsycho.2004.03.002',
   },
   cook1998: {
-    authors: "Cook, I. A., O'Hara, R., Uijtdehaage, S. H., Mandelkern, M., & Leuchter, A. F.",
+    authors: 'Cook, I. A., O\'Hara, R., Uijtdehaage, S. H., Mandelkern, M., & Leuchter, A. F.',
     short: 'Cook et al.',
     year: 1998,
     title: 'Assessing the accuracy of topographic EEG mapping for determining local brain function',
