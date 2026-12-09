@@ -12,6 +12,8 @@ const num = (v: number, d = 3) => {
 export type CSWindow = 'boxcar' | 'hann' | 'hamming';
 
 export interface ArenaCodeParams {
+  /** Number of realizations. */
+  R: number;
   seconds: number;
   steep: boolean;
   pgWindow: CSWindow;
@@ -58,7 +60,7 @@ export function arenaCode(p: ArenaCodeParams): string {
   return `${SIM(p.steep)}
 
 n_times = ${n}  # ${num(p.seconds, 1)} s
-x = simulate(48, n_times)  # 48 realizations, as in the demo
+x = simulate(${p.R}, n_times)  # ${p.R} realizations, as in the demo
 
 estimates = {
     # periodogram: Welch with a single segment covering the whole signal

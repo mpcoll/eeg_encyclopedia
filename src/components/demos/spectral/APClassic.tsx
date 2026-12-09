@@ -6,12 +6,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { specparam } from '../../../lib/dsp/specparam';
-import { LinePlot, Segmented, Slider, fmt } from '../ui';
+import { LinePlot, Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { classicCode } from './code/aperiodic';
 
 const FREQS = Array.from({ length: 89 }, (_, i) => 1 + 0.5 * i); // 1–45 Hz
-const BASE = { exponent: 1.4, offset: 2.0, expSd: 0.2, offSd: 0.15, alphaH: 0.6, noise: 0.05 };
+const BASE = { exponent: 1.4, offset: 2.0, expSd: 0.2, offSd: 0.1, alphaH: 0.6, noise: 0.05 };
 const PIVOT = 20;
 const FIT_IDX = FREQS.map((f, i) => (f >= 2 && f <= 40 ? i : -1)).filter((i) => i >= 0);
 const ALPHA_IDX = FREQS.map((f, i) => (f >= 8 && f <= 12 ? i : -1)).filter((i) => i >= 0);
@@ -42,6 +42,7 @@ function lineExponent(log: number[]): number {
   return -sxy / sxx;
 }
 
+const signed = (v: number) => (Math.abs(v) < 1e-9 ? '0' : `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`);
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 function tTest(a: number[], b: number[]) {
   const ma = mean(a);
@@ -64,7 +65,7 @@ export default function APClassic() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [n, setN] = useState(20);
-  const [dExp, setDExp] = useState(0.3);
+  const [dExp, setDExp] = useState(0.4);
   const [dAlpha, setDAlpha] = useState(0);
   const [estimator, setEstimator] = useState<Estimator>('specparam');
   const [seed, setSeed] = useState(1);
@@ -75,7 +76,7 @@ export default function APClassic() {
     const make = (exp: number, off: number, alpha: number): Person[] =>
       Array.from({ length: n }, () => {
         const e = exp + BASE.expSd * g();
-        const o = off + BASE.offSd * g();
+        const o = off + (e - exp) * Math.log10(PIVOT) + BASE.offSd * g(); // individual differences are rotations too
         const h = Math.max(alpha + 0.1 * g(), 0);
         const log = FREQS.map((f) => o - e * Math.log10(f) + h * Math.exp(-((f - 10) ** 2) / 2) + BASE.noise * g());
         const band = Math.log10(mean(ALPHA_IDX.map((i) => 10 ** log[i])));
@@ -115,7 +116,9 @@ export default function APClassic() {
       <div className="demo-controls">
         <Segmented<string> label="Participants per group" value={String(n)} onChange={(v) => setN(Number(v))} options={[{ value: '10', label: '10' }, { value: '20', label: '20' }, { value: '40', label: '40' }]} />
         <Segmented<Estimator> label="Exponent from" value={estimator} onChange={setEstimator} options={[{ value: 'specparam', label: 'specparam' }, { value: 'line', label: 'Log-log line, 2–40 Hz' }]} />
-        <button type="button" className="demo-button" onClick={() => setSeed((s) => s + 1)}>New sample</button>
+        <div style={{ alignSelf: 'end' }}>
+          <button type="button" className="demo-button" onClick={() => setSeed((s) => s + 1)}>New sample</button>
+        </div>
       </div>
     </>
   );
@@ -168,13 +171,13 @@ export default function APClassic() {
       </div>
       <div className="demo-readout">
         <span>
-          exponent: younger <b>{res.exponent.y.toFixed(2)}</b>, older <b>{res.exponent.o.toFixed(2)}</b>, {tTxt(res.exponent)} (simulated difference −{dExp.toFixed(2)})
+          exponent: younger <b>{res.exponent.y.toFixed(2)}</b>, older <b>{res.exponent.o.toFixed(2)}</b>, {tTxt(res.exponent)} (simulated difference {signed(-dExp)})
         </span>
       </div>
       {res.alphaPw && (
         <div className="demo-readout">
           <span>
-            alpha peak above the 1/f (specparam PW): younger <b>{res.alphaPw.y.toFixed(2)}</b>, older <b>{res.alphaPw.o.toFixed(2)}</b>, {tTxt(res.alphaPw)} (simulated difference {fmt(dAlpha, 2)})
+            alpha peak above the 1/f (specparam PW): younger <b>{res.alphaPw.y.toFixed(2)}</b>, older <b>{res.alphaPw.o.toFixed(2)}</b>, {tTxt(res.alphaPw)} (simulated difference {signed(dAlpha)})
           </span>
         </div>
       )}

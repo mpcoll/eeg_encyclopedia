@@ -13,8 +13,10 @@ import { arenaCode, type CSWindow } from './code/compareSpectral';
 const LENGTHS = [2, 4, 8, 16];
 const SEGS = [0.5, 1, 2, 4];
 const BWS = [0.5, 1, 2, 4];
-const R = 48;
+const R = 64;
 const GRID = Array.from({ length: 64 * 16 + 1 }, (_, i) => i / 16); // fine frequency grid for plotting
+const FMIN_PLOT = 0.5; // below this, the DC bin (removed by detrending) dominates the plot
+const mask = (y: number[]) => y.map((v, i) => (GRID[i] < FMIN_PLOT ? NaN : v));
 
 const WINDOWS: { value: CSWindow; label: string }[] = [
   { value: 'boxcar', label: 'Rectangular' },
@@ -39,8 +41,8 @@ function evaluate(xs: Float64Array[], spec: EstimatorSpec, truth: (f: number) =>
   return {
     run,
     sum,
-    single: interpDb(run.freqs, run.psds[0], GRID),
-    mean: interpDb(run.freqs, sum.mean, GRID),
+    single: mask(interpDb(run.freqs, run.psds[0], GRID)),
+    mean: mask(interpDb(run.freqs, sum.mean, GRID)),
     relSD: medianRelSD(sum, 2, 55),
     peak: biasDb(sum, run, 10, 10),
     low: biasDb(sum, run, 1, 3),
@@ -73,7 +75,7 @@ export default function CSArena() {
   const sim = useDeferredValue(useMemo(() => ({ seconds, steep, seed }), [seconds, steep, seed]));
   const xs = useMemo(() => (ready ? csRealizations(sim.steep, sim.seconds, R, 1000 * sim.seed + sim.seconds) : null), [ready, sim]);
   const truth = useMemo(() => csTruth(sim.steep), [sim.steep]);
-  const truthDb = useMemo(() => GRID.map((f) => 10 * Math.log10(truth(f))), [truth]);
+  const truthDb = useMemo(() => mask(GRID.map((f) => 10 * Math.log10(truth(f)))), [truth]);
 
   const pgSpec = useDeferredValue<EstimatorSpec>(useMemo(() => ({ kind: 'periodogram', window: pgWin }), [pgWin]));
   const wSpec = useDeferredValue<EstimatorSpec>(
@@ -91,7 +93,7 @@ export default function CSArena() {
   const panel = (title: string, res: Result | null, controls: ReactNode) => (
     <div style={{ marginTop: '1rem' }}>
       <div className="demo-panel-title">{title}</div>
-      <div className="demo-controls" style={{ marginTop: '0.2rem' }}>{controls}</div>
+      <div className="demo-controls" style={{ marginTop: '0.2rem', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>{controls}</div>
       {res ? (
         <LinePlot
           x={GRID}
@@ -207,7 +209,7 @@ export default function CSArena() {
         Time: one estimate in this browser, including the computation of the tapers.
       </p>
       <CodeBlock
-        code={arenaCode({ seconds, steep, pgWindow: pgWin, welch: { segSec, overlap, window: wWin, average: avg }, mt: { bandwidth, adaptive } })}
+        code={arenaCode({ R, seconds, steep, pgWindow: pgWin, welch: { segSec, overlap, window: wWin, average: avg }, mt: { bandwidth, adaptive } })}
         note="The random numbers differ from the demo's, so the Monte-Carlo values agree within their standard errors, not exactly."
       />
     </div>

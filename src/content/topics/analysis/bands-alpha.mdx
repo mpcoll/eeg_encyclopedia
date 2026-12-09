@@ -78,7 +78,7 @@ Savitzky–Golay filter, accept a peak only if it stands out clearly, and find t
 each person from the smoothed spectrum. In their 63 adults, the method returned a PAF for 61 and a CoG
 for 62.
 
-<Demo title="Estimating the IAF" dataset="eegbci" caption="CAPTION_IAF">
+<Demo title="Estimating the IAF" dataset="eegbci" caption="Real data: PhysioNet resting EEG, 20 participants, 60 s each; Welch spectra (Hann windows, 50% overlap), by default the mean of the O1 and O2 spectra. Top: one participant’s spectrum with the search range (grey), the peak alpha frequency (PAF, blue) and the centre of gravity (CoG, red). Bottom: both estimates for everyone; grey dots mark participants whose maximum sits on the edge of the range (no peak). With eyes closed and 4 s windows, all 20 participants have a peak, between 7.25 and 12.75 Hz (median 10.4 Hz), and PAF and CoG differ by less than 0.4 Hz for half of them. Participant 16 shows why they can disagree: a broad alpha plateau from about 8 to 13 Hz gives a PAF of 12.75 Hz but a CoG of 10.3 Hz. Switch to eyes open: alpha shrinks, the PAF lands on small noise bumps or on the 7 Hz edge for many participants, and every CoG falls between 9.2 and 10.9 Hz, near the middle of the range. Smoothing removes spurious bumps (12 of 20 peaks remain). Removing the 1/f background first brings PAF and CoG together where there is alpha, but for some participants leaves nothing above the fit, and the CoG is then undefined. Two-second windows quantize the PAF to 0.5 Hz; 8 s windows give noisier spectra.">
   <BAIafExplorer client:visible />
 </Demo>
 
@@ -90,7 +90,8 @@ Practical choices that change the estimate:
 - **Spectral resolution and smoothing.** With 4 s Welch windows, the bins are 0.25 Hz apart, enough
   for an IAF. Two-second windows quantize the PAF to 0.5 Hz; longer windows give noisier spectra
   with spurious local maxima unless smoothed. Smoothing (Savitzky–Golay, or averaging over channels)
-  helps the PAF more than the CoG.
+  helps the PAF more than the CoG. Welch, multitaper and other estimators are compared in
+  [Compare: spectral estimators](../compare-spectral/).
 - **Channels.** Alpha is strongest over parieto-occipital sites. Averaging the spectra of a few
   posterior channels (O1, O2, Pz, POz) is more robust than one channel.
 - **Search range.** 7–13 Hz suits most young adults; children and older adults may need a range
@@ -123,7 +124,7 @@ and upper alpha from IAF to IAF + 2 Hz. <Cite id="doppelmayr1998" narrative /> d
 fixed percentages of the IAF instead, and found that event-related band power computed this way
 separated conditions better than with fixed bands.
 
-<Demo title="Spectra aligned to each IAF" dataset="eegbci" caption="CAPTION_ALIGNED">
+<Demo title="Spectra aligned to each IAF" dataset="eegbci" caption="Real data: eyes-closed or eyes-open rest, mean of the O1 and O2 spectra (Welch, 4 s Hann windows), 20 participants. Grey: individual spectra; black: their mean in dB. In absolute frequency (shaded: fixed theta 4–8 Hz and alpha 8–13 Hz), the eyes-closed group peak reaches 19.2 dB at 10.5 Hz, but the individual peaks spread from about 7 to 13 Hz, so the group spectrum is lower and broader than most individual peaks. Re-expressed relative to each participant’s IAF (shaded: IAF-anchored theta, lower alpha and upper alpha), the alpha peaks line up. Aligned on the centre of gravity, the group peak rises modestly, to 19.9 dB. Aligned on the PAF, it rises to 21.7 dB and becomes a sharp spike, but part of that is built in: each spectrum’s own maximum is placed at 0 Hz. Switch to eyes open to see this: the group spectrum has almost no alpha bump in absolute frequency, yet PAF alignment of the 17 participants with a peak still produces a cusp at 0.">
   <BAAlignedSpectra client:visible />
 </Demo>
 
@@ -166,7 +167,7 @@ frequency differs between people in ways related to age and memory performance, 
 dissociation was visible only with IAF-anchored bands. Upper-alpha desynchronization was related to
 semantic long-term memory performance, theta synchronization to the encoding of new information.
 
-<Demo title="Fixed vs anchored bands, simulated" caption="CAPTION_CLASSIC">
+<Demo title="Fixed vs anchored bands, simulated" caption="Simulated spectra, not data from the review. Both participants have the same alpha peak (a Gaussian with SD 1.2 Hz) on the same 1/f background, and no theta rhythm at all; only the IAF differs (A 10.5 Hz, B 8.5 Hz by default). With fixed bands, B seems to have twice as much theta as A (33 vs 16 µV²) and less alpha (51 vs 67 µV²), so B’s theta/alpha ratio is 2.7 times A’s and the fixed theta/beta ratio more than doubles (2.4 vs 1.0). With bands anchored to each IAF, alpha power is similar (74 vs 69 µV²). Theta still differs (14.5 vs 8.1 µV²), because B’s anchored theta band (2.5–4.5 Hz) sits where the 1/f background is higher: anchoring corrects for the shift of the peak, not for the background. Turn the background off: the anchored values become identical, while the fixed bands still differ. Move B’s IAF above A’s to see the bias reverse.">
   <BAClassicBands client:visible />
 </Demo>
 
@@ -210,8 +211,8 @@ of two band powers changes for several reasons other than the balance of two osc
 alpha peak moves power into the theta band <Cite id="lansbergen2011" />, and a steeper aperiodic
 background raises low-frequency power relative to high-frequency power. In resting EEG, the
 theta/beta ratio reflected differences in aperiodic activity more than theta or beta oscillations
-<Cite id="donoghue2020b" />. Before interpreting a band difference, look at the
-[spectra being compared](../compare-spectral/) and check whether the aperiodic component differs.
+<Cite id="donoghue2020b" />. Before interpreting a band difference, look at the full spectra and
+check whether the aperiodic component differs ([aperiodic activity](../aperiodic/)).
 The same caution applies to differences between hemispheres, such as frontal
 [alpha asymmetry](../asymmetry/).
 
@@ -224,8 +225,8 @@ $$
 \text{CoG} = \frac{\sum_{f_k \in R} f_k \, P(f_k)}{\sum_{f_k \in R} P(f_k)} .
 $$
 
-The PAF counts as a peak only if $P$ at that frequency is larger than at both neighbouring bins;
-otherwise the maximum is on the edge of $R$ and there is no peak inside it.
+The PAF counts as a peak only if it lies inside $R$ (not on its first or last bin) and $P$ there
+is larger than at both neighbouring bins; a maximum on the edge of $R$ means there is no peak inside it.
 
 Band power in a band $[f_1, f_2)$ and relative band power over a total range $T$ (e.g. 1–40 Hz) are
 
@@ -257,7 +258,7 @@ than triples it.
 - **Alternatives:** fixed bands with a check that the groups do not differ in IAF; frequency-by-
   frequency statistics on the whole spectrum; or spectral parameterization, which estimates peak
   frequency, peak power and the aperiodic component separately
-  ([aperiodic activity](../aperiodic/), [Compare: spectral measures](../compare-spectral/)).
+  ([aperiodic activity](../aperiodic/)).
 </Choosing>
 
 <Decisions>
@@ -335,7 +336,7 @@ p_smooth = savgol_filter(p, window_length=11, polyorder=5)
 # Individual alpha frequency in 7-13 Hz: peak (PAF) and centre of gravity (CoG)
 rng = np.flatnonzero((freqs >= 7) & (freqs <= 13))
 k = rng[np.argmax(p_smooth[rng])]
-has_peak = p_smooth[k] > p_smooth[k - 1] and p_smooth[k] > p_smooth[k + 1]
+has_peak = rng[0] < k < rng[-1] and p_smooth[k] > p_smooth[k - 1] and p_smooth[k] > p_smooth[k + 1]
 paf = freqs[k] if has_peak else np.nan
 cog = np.sum(freqs[rng] * p[rng]) / np.sum(p[rng])
 iaf = paf if has_peak else cog                        # pre-specified fallback
@@ -395,5 +396,6 @@ ratios, report the component band powers too, and preferably the aperiodic fit.
     lansbergen2011: 'The theta/beta increase in ADHD explained by a slower alpha peak.',
     arns2013: 'A meta-analysis of theta/beta ratio research in ADHD.',
     donoghue2020b: 'Band ratios conflate periodic and aperiodic activity.',
+    newson2019: 'Band-power findings across psychiatric disorders overlap: bands are not specific markers.',
   }}
 />

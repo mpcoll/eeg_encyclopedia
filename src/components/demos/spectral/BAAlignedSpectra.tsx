@@ -155,7 +155,7 @@ export default function BAAlignedSpectra() {
         yLabel="dB re 1 µV²/Hz"
         spans={spans}
         series={[...res.curves.map((y) => ({ y, color: 'color-mix(in srgb, var(--text-muted) 35%, transparent)' })), { y: res.mean, color: 'var(--text)' }]}
-        vlines={aligned ? [{ x: 0, label: 'IAF', color: muted }] : []}
+        vlines={aligned ? [{ x: 0, color: muted }] : []}
       />
       <div className="demo-legend">
         <span style={{ ['--sw' as string]: muted }}>individual spectra</span>

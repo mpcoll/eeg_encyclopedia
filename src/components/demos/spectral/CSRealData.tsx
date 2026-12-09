@@ -76,7 +76,7 @@ export default function CSRealData() {
       const r = f();
       return { psd: crop(r.freqs, r.psd), ms: performance.now() - t0, resHz, k: r.nSegments ?? 1 };
     };
-    const enbwFactor = pgWin === 'boxcar' ? 1 : pgWin === 'hann' ? 1.5 : 1.36;
+    const enbwFactor = pgWin === 'boxcar' ? 1 : pgWin === 'hann' ? 1.5 : 1.363;
     return {
       pg: timed(() => welch(x, sfreq, { nFft: n, nPerSeg: n, window: pgWin }), (enbwFactor * sfreq) / n),
       wMean: timed(() => welch(x, sfreq, { nFft: seg, nPerSeg: seg, nOverlap: seg / 2, window: 'hann', average: 'mean' }), (1.5 * sfreq) / seg),
@@ -115,13 +115,14 @@ export default function CSRealData() {
     });
   };
   const order: Key[] = ['pg', 'wMedian', 'mt', 'wMean'];
+  const wDb = Array.from(fast.wMean.psd.psd, (v) => 10 * Math.log10(v));
+  const yDomain: [number, number] = [Math.floor(Math.min(...wDb) / 5) * 5 - 15, Math.ceil(Math.max(...wDb) / 5) * 5 + 5];
   const series = order.filter((k) => show[k] && ests[k]).map((k) => ({ y: onGrid(ests[k]!.psd), color: COLORS[k], label: NAMES[k] }));
 
   return (
     <div>
       <div className="demo-controls">
         <Slider label="Participant" value={subject} min={1} max={data.meta.subjects.length} step={1} onChange={setSubject} />
-        <Segmented<string> label="Channel" value={channel} onChange={setChannel} options={data.meta.channels.map((c) => ({ value: c, label: c }))} />
         <Segmented<RestCondition>
           label="Condition"
           value={cond}
@@ -134,6 +135,12 @@ export default function CSRealData() {
         <Slider label="Data length" value={durIdx} min={0} max={DURATIONS.length - 1} step={1} format={(i) => `${DURATIONS[i]} s`} onChange={setDurIdx} />
       </div>
       <div className="demo-controls">
+        <div style={{ gridColumn: 'span 2' }}>
+          <Segmented<string> label="Channel" value={channel} onChange={setChannel} options={data.meta.channels.map((c) => ({ value: c, label: c }))} />
+        </div>
+        <Slider label="Multitaper bandwidth" value={bwIdx} min={0} max={BWS.length - 1} step={1} format={(i) => `${BWS[i]} Hz`} onChange={setBwIdx} />
+      </div>
+      <div className="demo-controls">
         <Segmented<CSWindow>
           label="Periodogram window"
           value={pgWin}
@@ -144,18 +151,17 @@ export default function CSRealData() {
             { value: 'hamming', label: 'Hamming' },
           ]}
         />
-        <Slider label="Multitaper bandwidth" value={bwIdx} min={0} max={BWS.length - 1} step={1} format={(i) => `${BWS[i]} Hz`} onChange={setBwIdx} />
-        <div>
+        <div style={{ gridColumn: 'span 2' }}>
           {(Object.keys(NAMES) as Key[]).map((k) => (
             <Checkbox key={k} label={NAMES[k]} checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} />
           ))}
           <Checkbox label="Log frequency" checked={xLog} onChange={setXLog} />
         </div>
       </div>
-      <LinePlot x={grid} height={300} xLog={xLog} xLabel="Frequency (Hz)" yLabel="dB re 1 µV²/Hz" series={series} />
+      <LinePlot x={grid} height={300} xLog={xLog} yDomain={yDomain} xLabel="Frequency (Hz)" yLabel="dB re 1 µV²/Hz" series={series} />
       <p className="demo-note">
         {(Object.keys(NAMES) as Key[]).map((k) => (
-          <span key={k} style={{ color: COLORS[k], marginRight: '1rem', fontWeight: 600 }}>
+          <span key={k} style={{ color: k === 'pg' ? 'var(--text-muted)' : COLORS[k], marginRight: '1rem', fontWeight: 600 }}>
             — {NAMES[k]}
           </span>
         ))}

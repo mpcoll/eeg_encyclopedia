@@ -1,0 +1,384 @@
+---
+description: "Compare: spectral estimators. The periodogram, Welch's method and multitapers on a signal whose spectrum is known exactly: frequency resolution, leakage and broadband bias, variance, robustness to artefacts and computing cost, and how to choose."
+status: review
+updated: 2026-12-09
+---
+import CSArena from '../../../components/demos/spectral/CSArena.tsx';
+import CSRealData from '../../../components/demos/spectral/CSRealData.tsx';
+import CSArtifact from '../../../components/demos/spectral/CSArtifact.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+Every spectral estimator trades **resolution** against **variance**, and pays for both in
+**leakage**. For a fixed amount of data, the product of the two is roughly fixed: averaging K segments
+or tapers divides the relative standard deviation by about √K but widens the resolution by about K.
+At **matched resolution**, Welch and multitaper estimates have about the same variance, so the choice
+between them matters less than the resolution itself. What differs is **leakage**: the rectangular
+window (the raw periodogram) and the Hamming window let power from strong low frequencies spill tens
+of dB into steep parts of the spectrum, and so do multitapers with their default, non-adaptive
+weights; the Hann window and adaptive multitaper weights do not. Use **median** Welch when a few
+segments may contain artefacts, and with MNE's multitaper, always pass `normalization="full"`.
+</TLDR>
+
+## What differs
+
+The three estimators are introduced on [Power spectra](../power-spectra/). They all compute
+periodograms of tapered data, and differ in what they average:
+
+<div class="compare-table">
+
+| | Periodogram, rectangular | Periodogram, tapered (Hann) | Welch (Hann, 50% overlap) | Multitaper |
+|---|---|---|---|---|
+| **Averages** | nothing: one periodogram of all the data | nothing | K ≈ 2T/L − 1 segments of length L | K ≈ T·B − 1 Slepian tapers (bandwidth B) |
+| **Resolution** (equivalent noise bandwidth) | 1/T: the finest possible | 1.5/T | 1.5/L | ≈ B |
+| **Relative SD** of each bin | ≈ 1, whatever T | ≈ 1 | ≈ 1/√K (mean); ≈ 1.2–1.4/√K (median) | ≈ 1/√K |
+| **Local bias** near peaks | none beyond 1/T | small | peaks smoothed over ≈ 1.5/L | peaks smoothed over ≈ B: flatter, wider |
+| **Broadband bias** (leakage into steep, low parts of the spectrum) | large: sidelobes decay only 6 dB/octave | small: sidelobes decay 18 dB/octave | small with Hann; large with rectangular or Hamming | non-adaptive: can be large (outer tapers leak); adaptive: small |
+| **Robust to artefacts** | no | no | median: yes | no |
+| **Cost** | one FFT | one FFT | K short FFTs: the cheapest | K full-length FFTs, plus computing the tapers |
+| **MNE** | `compute_psd("welch", n_fft=n_per_seg=n_times, window=…)` | same, `window="hann"` | `compute_psd("welch", n_fft, n_per_seg, n_overlap, window, average)` | `compute_psd("multitaper", bandwidth, adaptive, normalization="full")` |
+
+</div>
+
+Three numbers describe each estimator at a given frequency:
+
+- **Resolution.** How close two peaks can be and still be separated, or how much a peak is smoothed.
+  A convenient single number is the **equivalent noise bandwidth** (ENBW) of the estimator's spectral
+  window: the width of a rectangular band that would collect the same noise power. For a rectangular
+  window of T seconds it is 1/T; tapering the data widens it (Hann: 1.5/T).
+- **Variance.** Each periodogram value is roughly the true PSD times a χ²₂/2 variable, whose standard
+  deviation equals its mean: a single periodogram is about as uncertain as its own value, however long
+  the recording. Averaging K roughly independent periodograms (segments or tapers) divides the
+  relative SD by √K.
+- **Bias.** The expected estimate is the true spectrum **smoothed by the spectral window**. Near a
+  peak, the main lobe of the window flattens and widens it (local bias). Far from the frequency of
+  interest, the sidelobes collect power from wherever the spectrum is high; where the true spectrum is
+  low (above a low-pass filter, between line-noise harmonics, at high frequencies in a steep 1/f
+  spectrum), this **broadband bias** can dominate the estimate <Cite id="harris1978,thomson1982" />.
+
+<TheMath>
+For a stationary signal with PSD $S(f)$, a periodogram computed with a data taper $w_n$ (unit energy,
+$\sum_n w_n^2 = 1$) has expectation
+
+$$
+\mathbb{E}\,\hat S(f) = \int_{-f_s/2}^{f_s/2} |W(f - \nu)|^2 \, S(\nu)\, d\nu ,
+\qquad W(f) = \sum_n w_n e^{-i2\pi f n / f_s},
+$$
+
+so the estimate is the true PSD convolved with the **spectral window** $|W|^2$ (divided by $f_s$ in
+the usual density scaling). Its equivalent noise bandwidth is
+$\mathrm{ENBW} = f_s \sum_n w_n^2 / (\sum_n w_n)^2$: $1/T$ for a rectangular window, $1.5/T$ for Hann,
+$1.36/T$ for Hamming.
+
+Away from 0 Hz and the Nyquist frequency, $\hat S(f)/\mathbb{E}\hat S(f)$ is approximately
+$\chi^2_2/2$, with relative SD 1. The mean of K independent such estimates has relative SD $1/\sqrt K$
+(χ² with 2K degrees of freedom). The **median** of K exponential variables, divided by the bias
+factor that scipy and MNE use <Cite id="allen2012" />, has a relative SD of about
+$1/(\ln 2\,\sqrt K) \approx 1.44/\sqrt K$ for large K.
+
+**Welch** with segments of length L, Hann windows and 50% overlap uses $K \approx 2T/L - 1$
+segments; adjacent segments are weakly correlated (overlap correlation 16.7%), so the variance is
+only about 5% above $S^2/K$ <Cite id="harris1978" />. **Multitaper** with full bandwidth $B$ ($W = B/2$)
+has time-half-bandwidth $N\!W = TB/2$; MNE computes $\lfloor TB \rfloor$ tapers and keeps those whose
+concentration $\lambda_k$ (fraction of energy inside $\pm W$) exceeds 0.9, about $TB - 1$. Their
+weighted average $\hat S = \sum_k \lambda_k \hat S_k / \sum_k \lambda_k$ has about 2K degrees of
+freedom. The energy outside the band, $1 - \lambda_k$, is tiny for the first tapers but reaches
+several percent for the last ones: that is the source of the broadband bias of the non-adaptive
+estimate. **Adaptive** weights $d_k(f) \propto \sqrt{\lambda_k}\, S(f) / (\lambda_k S(f) + (1-\lambda_k)\sigma^2)$,
+found iteratively, down-weight those tapers wherever the spectrum is low <Cite id="thomson1982,percival1993" />.
+
+For a fixed duration T, both methods obey the same budget: Welch has
+$K \approx \tfrac{4}{3}\,\mathrm{ENBW}\cdot T$, multitaper $K \approx \mathrm{ENBW}\cdot T$. Halving the
+relative SD costs four times the bandwidth, or four times the data.
+</TheMath>
+
+## The arena
+
+The simulated signal has a spectrum that is known exactly: a sum of autoregressive processes giving
+a steep aperiodic background (roughly 1/f² above a few Hz), a narrow alpha peak at 10 Hz and a weaker
+beta peak at 21 Hz, sampled at 128 Hz. With the low-pass ticked, it is also filtered at 40 Hz (as
+many shared datasets are, or as an anti-aliasing filter does before downsampling) before white
+amplifier noise is added, so its spectrum drops by about 70 dB between the alpha peak and 60 Hz:
+a hard test of leakage. Each estimator runs on 48 independent realizations; their mean shows the
+bias and their spread the variance.
+
+<Demo title="Three estimators, known truth" caption="Simulated EEG with a known PSD (dashed). Grey: one realization; blue: the mean over 48 realizations. Defaults: 4 s of data, a rectangular periodogram, Welch with 2 s Hann segments and 50% overlap, and a 2 Hz multitaper. Above 40 Hz, the rectangular periodogram and the non-adaptive multitaper sit far above the truth, while the Hann-windowed Welch follows it; at 10 Hz, the multitaper flattens the alpha peak the most. Tick ‘Adaptive weights’ or change the windows, and lengthen the data: the relative SD of the periodogram stays near 1.">
+  <CSArena client:visible />
+</Demo>
+
+**What to look for**
+
+- **Variance does not fall with more data, unless you average.** The periodogram's relative SD
+  stays at about 1.0 whether T is 2 or 16 s; its single realization (grey) scatters by ±10 dB around
+  the truth. Welch with 2 s segments goes from 3 segments (relative SD 0.59) at 4 s to 15 segments
+  (0.27) at 16 s, close to 1/√K each time.
+- **Matched resolution, matched variance.** At 16 s, Welch with 2 s Hann segments (ENBW 0.75 Hz, 15
+  segments) and a 1 Hz multitaper (ENBW 0.95 Hz, 15 tapers) both have a relative SD of 0.26–0.27.
+  Wider multitaper bandwidths buy lower variance (0.19 at 2 Hz, 0.15 at 4 Hz) at the price of
+  resolution.
+- **Resolution bias at the alpha peak.** The narrow peak is underestimated by about 1–2 dB with 2 s
+  Welch segments, 3–4 dB with a 2 Hz multitaper or 1 s segments, and 5–6 dB with a 4 Hz multitaper or
+  0.5 s segments. Smoothing also lifts the steep lowest frequencies: the 4 Hz multitaper overestimates
+  1–3 Hz by about 3 dB.
+- **Broadband bias above the low-pass.** With 4 s of data, the rectangular periodogram overestimates
+  52–62 Hz by more than 20 dB, Hamming by about 7 dB, Hann by nothing measurable. Welch with
+  rectangular or Hamming segments shows the same problem; Hann segments do not. The non-adaptive
+  multitaper is 15–17 dB too high at any bandwidth: its outer tapers leak. Tick **Adaptive weights**
+  and the bias disappears (below 1 dB), with no change in variance or resolution.
+- **Mean or median.** On clean data, the median costs variance: with 2 s segments at 16 s, the
+  relative SD rises from 0.27 to 0.36, about the 1.4 × predicted for many segments; with only 3
+  segments (4 s), the median is also noisier and slightly biased.
+- **Cost.** Periodogram and Welch take well under a millisecond. Multitaper takes milliseconds to a
+  few hundred milliseconds, mostly to compute the tapers, and its cost grows with the data length
+  times the number of tapers.
+
+## On real data
+
+The truth is unknown in real EEG, but the same contrasts are visible. Eyes-closed resting EEG from
+the PhysioNet EEG Motor Movement/Imagery dataset <Cite id="schalk2004,goldberger2000" /> has a large
+alpha peak and 60 Hz line noise, which is a strong, narrow peak of the kind that leaks.
+
+<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). The periodogram is so ragged that its alpha peak frequency is a single noisy bin; Welch and multitaper agree on the shape. Shorten the data to 4 s: the periodogram and the multitaper keep their noise level, Welch has only three segments left and becomes noisy too.">
+  <CSRealData client:visible />
+</Demo>
+
+**What to look for**
+
+- **The periodogram is not a better spectrum, only a finer one.** With 60 s it has bins every
+  0.017 Hz, but each one is as noisy as in the arena: the band means are similar to Welch's, the
+  shape is not readable, and the "peak frequency" jumps between neighbouring bins.
+- **Welch and multitaper agree** once their resolutions are similar (0.75 Hz and 1 Hz here). The
+  multitaper is smoother at 60 s because it averages 59 tapers, Welch 59 segments.
+- **Line noise.** Switch the periodogram to a rectangular window: the 60 Hz peak spreads into a
+  broad skirt, and the floor around it rises.
+- **Short data.** At 4 s, Welch with 2 s segments averages only 3 segments; the multitaper still
+  averages 3 tapers at 1 Hz but can widen its bandwidth without changing the data length.
+
+## Artefacts: mean or median Welch
+
+The mean of the segment periodograms is pulled up by any segment that contains an artefact: one
+muscle burst can contain more high-frequency power than the rest of the recording together. The
+**median** ignores a minority of outlying segments. MNE divides it by a bias factor so that it
+estimates the mean of an exponential distribution <Cite id="allen2012" />.
+
+<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Defaults: two 1 s muscle bursts of 10 µV RMS touch 4 of the 59 segments and lift the mean spectrum above 20 Hz by several dB; the median stays within about 1 dB of the truth. Switch to slow movements: the mean is now wrong at low frequencies.">
+  <CSArtifact client:visible />
+</Demo>
+
+The median is not free. On clean data its variance is about twice that of the mean (relative SD
+≈ 1.44/√K instead of 1/√K for many segments), and its bias correction assumes that, across segments,
+power at each frequency is exponentially distributed, as for stationary Gaussian noise. Real alpha
+activity waxes and wanes, so power across segments is more skewed, and the median then
+**underestimates** the mean power, typically by 1–2 dB at the alpha peak (see the eyes-closed numbers
+on [Power spectra](../power-spectra/)). Use the median as a safeguard against residual artefacts,
+not as a substitute for cleaning, and do not compare median-based and mean-based spectra.
+
+<Pitfalls>
+- **MNE's multitaper units.** In MNE 1.13, `compute_psd(method="multitaper")` and
+  `psd_array_multitaper` default to `normalization="length"`, which returns the density **multiplied
+  by the sampling rate**. For white noise with unit variance at 100 Hz (true one-sided density
+  0.02 V²/Hz), the default returns 1.99, `normalization="full"` 0.0199 and Welch 0.0200. Pass
+  `normalization="full"` whenever multitaper spectra are compared with Welch spectra, across datasets
+  with different sampling rates, or reported in µV²/Hz.
+- **Comparing estimators at different resolutions.** A 4 Hz multitaper and a 2 s Welch will disagree
+  on peak height and width because of their resolution, not because one is wrong. Match the ENBW
+  before comparing, and report it.
+- **The raw (rectangular) periodogram near steep spectra.** Its leakage can fill a filtered or
+  steep part of the spectrum with power from lower frequencies, which then looks like a flat
+  "noise floor" or a shallower 1/f slope. Use a Hann window; Hamming has lower near sidelobes but
+  decays slowly and leaks more at large distances.
+- **Default multitaper weights with large dynamic range.** When the spectrum spans more than about
+  40–50 dB (low-passed data, aperiodic fits up to high frequencies, line-noise harmonics), use
+  `adaptive=True`.
+- **MNE's Welch defaults.** `n_fft=256` samples, a Hamming window and no overlap: the resolution then
+  depends on the sampling rate (1.6 s segments at 160 Hz, 0.25 s at 1000 Hz). Set `n_fft`,
+  `n_per_seg`, `n_overlap` and `window` explicitly.
+- **Zero-padding is not resolution.** Padding (`n_fft > n_per_seg`) interpolates the spectrum on a
+  finer grid; it neither separates close peaks nor reduces variance.
+</Pitfalls>
+
+## What the literature says
+
+Averaging periodograms of segments to reduce variance goes back to <Cite id="bartlett1948" narrative />;
+<Cite id="welch1967" narrative /> added windowing and overlap and an FFT implementation, which is
+what most EEG software computes. <Cite id="harris1978" narrative /> remains the reference on windows:
+it tabulates the sidelobe levels, the rate at which they decay, the equivalent noise bandwidth and the
+correlation between overlapping segments that the table above relies on.
+<Cite id="thomson1982" narrative /> introduced the multitaper estimator on the Slepian sequences
+<Cite id="slepian1978" />, with adaptive weights designed for spectra of large dynamic range;
+<Cite id="bronez1992" narrative /> showed that, compared with averaging windowed segments,
+multitapers achieve a better compromise between broadband bias, variance and resolution.
+<Cite id="percival1993" narrative /> give the standard textbook account of all three estimators, and
+<Cite id="kay1981" narrative /> compare them with parametric (autoregressive) estimators, which can
+resolve close peaks in short data but depend on a model order.
+
+In neuroscience, multitapers were popularized by <Cite id="mitra1999" narrative /> and are standard
+in sleep EEG <Cite id="prerau2017" />; <Cite id="babadi2014" narrative /> review their use for
+biomedical signals. Formal comparisons on EEG are rare, and most practical guidance (Welch with 1–4 s
+Hann segments and 50% overlap for resting data) is convention rather than the result of a benchmark.
+The arena's lesson matches the theory: once resolution is matched and a well-behaved taper is used,
+the estimators differ little; leakage and averaging (mean or median) matter more. When the spectrum
+will be decomposed into aperiodic and periodic parts, broadband bias and resolution directly change
+the fitted exponent and peaks (see [Periodic vs aperiodic activity](../aperiodic/)
+<Cite id="donoghue2020" />). For time-resolved spectra, the same trade-offs reappear in
+[Compare: time-frequency methods](../compare-tf/).
+
+## Decision guide
+
+<Demo title="Which spectral estimator?" caption="A starting point, not a rule. Whatever you choose, report the resolution and the number of averages.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What do you need from the spectrum?',
+        options: [
+          { label: 'Band power or the shape of a long, stationary recording (e.g. resting state, 1 min or more)', to: 'artefacts' },
+          { label: 'Narrow peaks close together (e.g. individual alpha frequency, SSVEP frequencies)', to: 'r_resolution' },
+          { label: 'A spectrum from short data (a few seconds per condition or per epoch)', to: 'short' },
+          { label: 'The aperiodic (1/f) exponent, or power far below the peaks (high frequencies, near a filter edge)', to: 'r_dynamic' },
+        ],
+      },
+      artefacts: {
+        q: 'Could a few segments still contain artefacts (muscle bursts, movements) that you cannot remove?',
+        options: [
+          { label: 'No: the data are clean, or artefacts were rejected', to: 'r_welch' },
+          { label: 'Yes, possibly', to: 'r_median' },
+        ],
+      },
+      short: {
+        q: 'Is there one short stretch, or many epochs of the same condition?',
+        options: [
+          { label: 'One short stretch (2–10 s)', to: 'r_mt' },
+          { label: 'Many epochs (e.g. 2 s trials)', to: 'r_epochs' },
+        ],
+      },
+      r_welch: {
+        result: "Welch's method, mean",
+        href: '../power-spectra/',
+        body: 'Segments of 2–4 s (resolution 0.4–0.75 Hz with Hann), Hann window, 50% overlap, mean across segments. Cheap, well understood, and its variance falls with the number of segments.',
+        caveats: ['Choose the segment length for the resolution you need, then check that there are at least about 10 segments.', 'Set n_fft, n_per_seg, n_overlap and window explicitly: MNE\'s defaults depend on the sampling rate.'],
+        alternatives: [{ label: 'Multitaper', href: '../multitaper-tf/', why: 'same variance at matched resolution; more flexible when the data are short.' }],
+      },
+      r_median: {
+        result: "Welch's method, median",
+        body: 'As above, with average="median". A minority of contaminated segments then has little influence on the spectrum.',
+        caveats: [
+          'The median is about 1.4 times noisier than the mean on clean data, and underestimates power that waxes and wanes, such as alpha.',
+          'Do not compare median-based with mean-based spectra; clean the data first.',
+        ],
+        alternatives: [{ label: 'Reject or repair bad segments, then mean Welch', why: 'the better option when artefacts can be detected.' }],
+      },
+      r_resolution: {
+        result: 'Long segments or a narrow multitaper',
+        body: 'Resolution needs data: Welch with 4–8 s Hann segments, or a multitaper with a bandwidth of 0.25–0.5 Hz, on a long recording. Check that the resolution (ENBW) is well below the distance between the peaks.',
+        caveats: ['With fewer averages, each spectrum is noisier: estimate peak frequencies from a fit or a centre of gravity rather than the maximum bin.', 'Zero-padding does not improve resolution.'],
+        alternatives: [{ label: 'Parametric (autoregressive) spectra', why: 'can separate close peaks in short data, but depend on the model order.' }],
+      },
+      r_mt: {
+        result: 'Multitaper with a deliberate bandwidth',
+        href: '../multitaper-tf/',
+        body: 'With T seconds and a full bandwidth of B Hz, about T·B − 1 tapers are averaged: 4 s at 2 Hz gives 7 tapers (relative SD ≈ 0.38). Choose B as the coarsest resolution your question tolerates. Pass normalization="full".',
+        caveats: ['Use adaptive=True if the spectrum spans a large dynamic range.', 'Report the bandwidth and the number of tapers.'],
+        alternatives: [{ label: 'Welch with short segments', why: 'similar results with 1 s segments, but loses data at segment edges unless they overlap.' }],
+      },
+      r_epochs: {
+        result: 'A spectrum per epoch, averaged over epochs',
+        body: 'Compute a multitaper (or a tapered periodogram) for each epoch and average the spectra: the variance falls with the number of epochs times the number of tapers, and the resolution is set by the epoch length and bandwidth.',
+        caveats: ['Epochs that start at a stimulus contain evoked activity; see the evoked versus induced page.', 'Median across epochs is an option if some are contaminated.'],
+        alternatives: [{ label: 'Welch on concatenated epochs', why: 'only if the segments do not straddle the boundaries between epochs.' }],
+      },
+      r_dynamic: {
+        result: 'Hann-windowed Welch or adaptive multitaper',
+        href: '../aperiodic/',
+        body: 'Leakage from the strong low frequencies must not fill the weak parts of the spectrum: avoid the rectangular and the Hamming windows, and with multitapers use adaptive=True.',
+        caveats: ['Exclude frequencies near the low-pass filter edge and around line-noise harmonics from any fit.', 'Compare two windows: where the estimates differ, leakage dominates.'],
+        alternatives: [{ label: 'Rectangular periodogram', why: 'never for this purpose: its broadband bias can exceed 20 dB.' }],
+      },
+    }}
+  />
+</Demo>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+# raw: a continuous mne.io.Raw recording, cleaned of artefacts
+sfreq = raw.info["sfreq"]
+n_times = raw.n_times
+common = dict(fmin=1.0, fmax=45.0, picks="eeg")
+
+# 1) Periodogram: one segment covering all the data. Use a Hann window, never rectangular,
+#    if the spectrum is steep. Resolution 1.5 / T Hz, relative SD ~1 in every bin.
+pgram = raw.compute_psd(method="welch", n_fft=n_times, n_per_seg=n_times,
+                        window="hann", **common)
+
+# 2) Welch: 2 s Hann segments, 50% overlap (ENBW 0.75 Hz).
+n_seg = int(round(2 * sfreq))
+welch = raw.compute_psd(method="welch", n_fft=n_seg, n_per_seg=n_seg, n_overlap=n_seg // 2,
+                        window="hann", average="mean", **common)
+# ... robust to a few contaminated segments (more variance on clean data):
+welch_med = raw.compute_psd(method="welch", n_fft=n_seg, n_per_seg=n_seg,
+                            n_overlap=n_seg // 2, window="hann", average="median", **common)
+
+# 3) Multitaper with a 1 Hz bandwidth: about T * 1 - 1 tapers.
+#    normalization="full" gives V²/Hz like Welch; the default ("length") is sfreq times larger.
+#    adaptive=True controls broadband bias when the spectrum spans a large dynamic range.
+mt = raw.compute_psd(method="multitaper", bandwidth=1.0, adaptive=True,
+                     normalization="full", **common)
+
+# All four are Spectrum objects in V²/Hz: compare them on the same axes
+for name, spec in dict(periodogram=pgram, welch=welch, median=welch_med, multitaper=mt).items():
+    psd = spec.get_data().mean(axis=0) * 1e12  # µV²/Hz, averaged over channels
+    print(name, spec.freqs[1] - spec.freqs[0], "Hz bins", psd[:3].round(2))
+
+# Number of tapers MNE uses for a given bandwidth (those with concentration > 0.9):
+from mne.time_frequency import dpss_windows
+half_nbw = 1.0 * n_times / (2 * sfreq)
+_, ratios = dpss_windows(n_times, half_nbw, int(2 * half_nbw))
+print("tapers:", (ratios > 0.9).sum())
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the estimator and its settings in enough detail to reproduce the resolution and the number of
+averages: for a periodogram, the window and data length; for Welch, the segment length, window,
+overlap, number of segments and averaging (mean or median); for multitaper, the bandwidth (or
+time-half-bandwidth product), the number of tapers, adaptive or eigenvalue weights, and, with MNE, the
+normalization. State the resulting frequency resolution and the units.
+
+> *"Power spectra were estimated with Welch's method (MNE-Python 1.13): 2 s Hann-windowed segments
+> with 50% overlap (equivalent noise bandwidth 0.75 Hz; 59 segments per 60 s recording), median
+> across segments to limit the influence of residual artefacts."*
+>
+> *"Spectra of each 4 s epoch were estimated with multitapers (bandwidth 2 Hz, 7 Slepian tapers,
+> adaptive weights, normalization to µV²/Hz) and averaged across epochs."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['welch1967', 'bartlett1948', 'harris1978', 'thomson1982', 'slepian1978', 'bronez1992', 'percival1993', 'kay1981', 'allen2012', 'babadi2014', 'mitra1999', 'prerau2017', 'donoghue2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  notes={{
+    welch1967: 'Averaging windowed, overlapping segment periodograms: the default EEG spectrum.',
+    bartlett1948: 'The original idea of averaging the periodograms of segments to reduce variance.',
+    harris1978: 'Windows compared: sidelobes, their decay, equivalent noise bandwidth and overlap correlation.',
+    thomson1982: 'The multitaper estimator and its adaptive weights for spectra of large dynamic range.',
+    slepian1978: 'The discrete prolate spheroidal sequences used as tapers.',
+    bronez1992: 'Why multitapers can beat averaged windowed segments in the bias–variance–resolution trade-off.',
+    percival1993: 'The textbook account of periodogram, Welch and multitaper bias and variance.',
+    kay1981: 'A classic review comparing classical and parametric spectral estimators.',
+    allen2012: 'Source of the bias correction that scipy and MNE apply to median Welch averages.',
+    babadi2014: 'A review of multitaper spectral analysis for biomedical signals.',
+    mitra1999: 'Multitapers introduced to neuroscience data analysis.',
+    prerau2017: 'Multitaper spectral analysis of sleep EEG, with practical parameter choices.',
+    donoghue2020: 'Why the aperiodic background matters when interpreting spectra.',
+    gramfort2013: 'MNE-Python, used for the code on this page.',
+    schalk2004: 'Source of the resting-state data in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

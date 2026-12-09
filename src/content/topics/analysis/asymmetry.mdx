@@ -26,9 +26,10 @@ than one reference (current source density is the usual reference-free option).
 Alpha oscillations (8–13 Hz, see [Frequency bands and individual alpha frequency](../bands-alpha/))
 are strongest when a region is idling: when the eyes close, posterior alpha grows. Simultaneous
 EEG–fMRI shows that spontaneous fluctuations of alpha power go with *decreases* of the BOLD signal in
-frontal and parietal cortex <Cite id="laufs2003" />, and an early EEG–PET study related lower alpha
-power to higher regional perfusion <Cite id="cook1998" />. Asymmetry research builds on this inverse
-relation: if the left frontal electrode shows less alpha than the right one, the left frontal cortex
+frontal and parietal cortex <Cite id="laufs2003" />. Asymmetry research builds on this inverse
+relation, although how closely scalp power tracks local activity depends on the measure and the
+montage: in simultaneous EEG–PET, relative power and bipolar montages followed regional perfusion
+better than absolute power and referential montages <Cite id="cook1998" />. The logic is: if the left frontal electrode shows less alpha than the right one, the left frontal cortex
 is assumed to be relatively more active.
 
 The score compares the two sides of the head with a **log ratio**:
@@ -79,7 +80,7 @@ logarithm and subtract left from right <Cite id="allen2004,smith2017" />. Each s
 The first demo computes the score on real data for 20 participants with one minute in each
 condition, and lets you vary these choices.
 
-<Demo title="Asymmetry scores of 20 participants" dataset="eegbci" caption="CAPTION_REAL">
+<Demo title="Asymmetry scores of 20 participants" dataset="eegbci" caption="Real data: one minute of eyes-open and one minute of eyes-closed resting EEG from each of 20 participants. Each dot is one participant's ln(right) − ln(left) alpha score; the dashed line marks equal scores. With the defaults (F4 − F3, average reference, 8–13 Hz, Welch with 2 s Hamming segments), scores cluster near zero (eyes closed: mean −0.05, SD 0.23), with a few participants far below it. Eyes-open and eyes-closed scores correlate at r = 0.77, and the two halves of the eyes-closed minute at r = 0.88 (Spearman–Brown reliability 0.94 for the whole minute): within one session the score is consistent. The reference is another matter. Recomputed against Cz, the eyes-closed scores correlate only r = 0.56 with the average-reference scores, and 9 of 20 participants change sign, most of them close to zero. With eyes open, or for F8 − F7, the two references agree better (r = 0.82 to 0.98). The band (fixed or IAF ± 2 Hz) and the segment length change these numbers much less. The middle and right plots use the recording chosen under ‘Recording’. ‘Show MNE-Python code’ reproduces the current settings from the PhysioNet files.">
   <ASRealData client:visible />
 </Demo>
 
@@ -100,7 +101,7 @@ density** (the surface Laplacian) is reference-free and emphasizes local sources
 over broad, volume-conducted activity. It needs good electrode positions and enough electrodes
 around each site of interest.
 
-<Demo title="How the reference and one noisy electrode change the score" caption="CAPTION_REF">
+<Demo title="How the reference and one noisy electrode change the score" caption="Simulated: 60 s at 160 Hz. Two independent lateral alpha sources under F4 and F3 have a known asymmetry (dashed line). A midline alpha source reaches Cz fully and F3 and F4 partly, and each electrode has its own pink background noise. With the defaults (true asymmetry 0.20, midline source slightly closer to F4), the reference-free score is 0.31 and the Cz-referenced score −0.09: the two references disagree on the sign. The reference-free signals pick up more of the midline source at F4. Subtracting Cz removes too much of it, and more of what is left (with inverted sign) is at F3. As the midline alpha grows (left plot), the two scores drift away from the true value in opposite directions. Centre the midline source (shift 0): the Cz reference then pulls the score towards zero (0.08, against 0.17 reference-free). Set the true asymmetry to 0 and add contact noise at F4: the reference-free F4 spectrum rises at every frequency, and the score becomes 0.17 although both sides have the same alpha.">
   <ASReferenceDemo client:visible />
 </Demo>
 
@@ -125,7 +126,7 @@ person's state on that day, and averaging scores over sessions measures the trai
 High **within-session** reliability (agreement between halves of one recording, as in the first
 demo) is not test–retest reliability: it ignores day-to-day state, which is exactly what the
 latent state–trait analysis found to be large. Low reliability matters for group comparisons
-because it shrinks the observed effect (see [The math](#the-math) below).
+because it shrinks the observed effect (see "The math" below).
 
 ## A classic result
 
@@ -140,9 +141,9 @@ participants and controls.
 
 #### What was done
 
-Resting EEG was recorded from 15 clinically depressed participants and 13 never-depressed controls,
-and analysed with three different reference montages. Power in several frequency bands was compared
-between the left and right hemisphere at frontal, central, parietal and anterior temporal sites.
+Baseline resting EEG was recorded from 15 clinically depressed participants and 13 controls, with
+three different reference montages. Power in all frequency bands was extracted with the fast Fourier
+transform and compared between the left and right hemisphere across scalp regions.
 
 #### What was found
 
@@ -150,7 +151,7 @@ There was a Group × Hemisphere interaction at **mid-frontal** sites, only in th
 depressed group had relatively more left alpha, interpreted as left frontal hypoactivation and a
 deficit in approach.
 
-<Demo title="Small group comparisons, simulated" caption="CAPTION_CLASSIC">
+<Demo title="Small group comparisons, simulated" caption="Simulated studies, not the original recordings. Each of 200 studies compares 14 ‘controls’ with 14 ‘depressed’ participants. They are drawn from populations whose true difference in asymmetry is d, and whose scores have the chosen reliability, which shrinks the expected observed difference to d × √reliability. With the defaults (d = 0.20, reliability 0.70, expected d = 0.17), 7% of studies reach p < .05 in the expected direction and 1% in the opposite one. The significant studies report a mean |d| of 0.96, more than five times the true effect. Set d to 0: about 5% of studies are still significant, in either direction. A true d of 0.5 with 14 per group is detected in only about one study in six. With 100 per group and perfect reliability, 96% of studies detect it, and the significant ones estimate it without inflation (mean |d| = 0.52). The power curve uses a normal approximation. ‘Run 200 new studies’ draws a new set.">
   <ASClassicGroups client:visible />
 </Demo>
 
@@ -184,24 +185,24 @@ contribute to the inconsistent literature <Cite id="hagemann2004,allen2004" />.
 </ClassicResult>
 
 <TheMath>
-**The score.** With $P_R$ and $P_L$ the mean power spectral density in the alpha band at the right
+**The score.** With $P_{\mathrm{R}}$ and $P_{\mathrm{L}}$ the mean power spectral density in the alpha band at the right
 and left electrode,
 
 $$
-A = \ln P_R - \ln P_L = \ln \frac{P_R}{P_L}.
+A = \ln P_{\mathrm{R}} - \ln P_{\mathrm{L}} = \ln \frac{P_{\mathrm{R}}}{P_{\mathrm{L}}}.
 $$
 
 $A > 0$ means more alpha on the right, read as relatively greater left activity. Scaling both powers
-by the same factor $c$ leaves $A$ unchanged, since $\ln(cP_R) - \ln(cP_L) = A$.
+by the same factor $c$ leaves $A$ unchanged, since $\ln(cP_{\mathrm{R}}) - \ln(cP_{\mathrm{L}}) = A$.
 
 **Re-referencing.** If $x_i(t)$ is the signal at electrode $i$ against a distant reference, the
-Cz-referenced signal is $x_i(t) - x_{Cz}(t)$, and its power at frequency $f$ is
+Cz-referenced signal is $x_i(t) - x_{\mathrm{Cz}}(t)$, and its power at frequency $f$ is
 
 $$
-P_i^{(Cz)}(f) = P_i(f) + P_{Cz}(f) - 2\,\mathrm{Re}\,S_{i,Cz}(f),
+P_i^{(\mathrm{Cz})}(f) = P_i(f) + P_{\mathrm{Cz}}(f) - 2\,\mathrm{Re}\,S_{i,\mathrm{Cz}}(f),
 $$
 
-where $S_{i,Cz}$ is the cross-spectrum. The term $P_{Cz}$ is added to both sides, which compresses
+where $S_{i,\mathrm{Cz}}$ is the cross-spectrum. The term $P_{\mathrm{Cz}}$ is added to both sides, which compresses
 $A$ towards zero, and the cross-spectrum term differs between sides whenever Cz shares more activity
 with one electrode than with the other. The average reference subtracts the mean of all $N$
 electrodes, $x_i - \tfrac{1}{N}\sum_j x_j$, which approaches a reference-free signal only when the
@@ -211,10 +212,10 @@ electrodes cover the head densely.
 due to stable differences between people), a true standardized group difference $d$ is observed as
 
 $$
-d_{obs} = d\,\sqrt{\rho},
+d_{\mathrm{obs}} = d\,\sqrt{\rho},
 $$
 
-and the power of a two-sample t-test with $n$ per group depends on $d_{obs}\sqrt{n/2}$. Averaging $k$
+and the power of a two-sample t-test with $n$ per group depends on $d_{\mathrm{obs}}\sqrt{n/2}$. Averaging $k$
 parallel measurements (minutes, or sessions) raises reliability by the Spearman–Brown formula,
 $\rho_k = k\rho / (1 + (k-1)\rho)$; with two halves correlating $r$, the reliability of the whole is
 $2r/(1+r)$.
@@ -251,13 +252,14 @@ $2r/(1+r)$.
 - **Interpreting the sign without checking the convention.** ln(R) − ln(L) > 0 means *more right
   alpha*, read as greater *left* activity. Some papers use the opposite.
 - **A Cz or linked-mastoid reference.** Alpha at the reference enters both channels. In the first
-  demo, switching from the average reference to Cz changes the sign for 9 of 20 participants.
+  demo, switching from the average reference to Cz changes the sign for 9 of 20 participants (eyes
+  closed, F4 − F3), most of them with scores near zero.
 - **One bad electrode.** Broadband contact or muscle noise at one site adds power in the alpha band.
   Inspect both spectra, not only the score.
 - **Within-session reliability treated as stability.** Two halves of one minute can agree closely
   while scores still change between days. Measure on several occasions when the claim is about traits.
 - **Small groups and many analyses.** With about 15 people per group and several pairs, bands and
-  references, some comparison will reach p < .05 by chance, and its effect size will be inflated.
+  references, some comparison is likely to reach p < .05 by chance, and its effect size will be inflated.
 - **Asymmetry without the powers.** A difference in the score can come from the left, the right or
   both. Report left and right power as well.
 - **Mixing eyes open and eyes closed.** The two conditions differ in alpha level and can differ in

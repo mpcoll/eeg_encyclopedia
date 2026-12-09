@@ -21,7 +21,7 @@ RUNS = {"open": 1, "closed": 2}
 
 
 def load_rest(subject, run):
-    (fname,) = eegbci.load_data(subject, [run])
+    (fname,) = eegbci.load_data(subject, [run], update_path=False)
     raw = mne.io.read_raw_edf(fname, preload=True)
     eegbci.standardize(raw)  # "O1.." -> "O1"
     raw.set_eeg_reference("average")
@@ -159,14 +159,15 @@ from scipy import stats
 from specparam import SpectralModel  # pip install specparam (2.0)
 
 # Simulated spectra, not the original recordings: two groups of ${p.n}, the older group's exponent
-# lower by ${num(p.dExp, 2)} (a rotation around ${num(p.pivot, 0)} Hz) and its alpha peak ${num(p.dAlpha, 2)} log10 units higher.
+# lower by ${num(p.dExp, 2)} (a rotation around ${p.pivot} Hz) and its alpha peak height changed by ${num(p.dAlpha, 2)} (log10).
 rng = np.random.default_rng(${p.seed})
 freqs = np.arange(1, 45.5, 0.5)
 
 
 def simulate(exp_mean, offset_mean, alpha_height):
     exponent = rng.normal(exp_mean, ${num(base.expSd, 2)})
-    offset = rng.normal(offset_mean, ${num(base.offSd, 2)})
+    # individual differences are also rotations around ${p.pivot} Hz, plus some broadband offset
+    offset = offset_mean + (exponent - exp_mean) * np.log10(${p.pivot}) + rng.normal(0, ${num(base.offSd, 2)})
     alpha = max(alpha_height + rng.normal(0, 0.1), 0)
     log_power = offset - exponent * np.log10(freqs) + alpha * np.exp(-((freqs - 10) ** 2) / 2)
     return 10 ** (log_power + rng.normal(0, ${num(base.noise, 3)}, freqs.size))  # µV²/Hz, with estimation noise
@@ -174,7 +175,7 @@ def simulate(exp_mean, offset_mean, alpha_height):
 
 groups = {
     "younger": [simulate(${num(base.exponent, 2)}, ${num(base.offset, 2)}, ${num(base.alphaH, 2)}) for _ in range(${p.n})],
-    "older": [simulate(${num(base.exponent - p.dExp, 2)}, ${num(base.offset, 2)} - ${num(p.dExp, 2)} * np.log10(${num(p.pivot, 0)}), ${num(base.alphaH + p.dAlpha, 2)}) for _ in range(${p.n})],
+    "older": [simulate(${num(base.exponent - p.dExp, 2)}, ${num(base.offset, 2)} - ${num(p.dExp, 2)} * np.log10(${p.pivot}), ${num(base.alphaH + p.dAlpha, 2)}) for _ in range(${p.n})],
 }
 
 alpha_band = (freqs >= 8) & (freqs <= 12)

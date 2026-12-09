@@ -36,7 +36,7 @@ def iaf(freqs, p, fmin, fmax):
     idx = np.flatnonzero((freqs >= fmin) & (freqs <= fmax))
     k = idx[np.argmax(p[idx])]
     # A maximum on the edge of the search range is not a peak.
-    has_peak = 0 < k < len(p) - 1 and p[k] > p[k - 1] and p[k] > p[k + 1]
+    has_peak = idx[0] < k < idx[-1] and p[k] > p[k - 1] and p[k] > p[k + 1]
     w = np.clip(p[idx], 0, None)  # negative values can appear after removing the 1/f fit
     cog = np.sum(freqs[idx] * w) / np.sum(w) if np.sum(w) > 0 else np.nan
     return freqs[k], has_peak, cog

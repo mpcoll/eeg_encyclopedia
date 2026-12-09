@@ -63,8 +63,10 @@ export default function APFitExplorer() {
     <>
       <div className="demo-controls">
         <Slider label="Participant" value={subject} min={1} max={20} step={1} onChange={setSubject} />
-        <Segmented<string> label="Electrode" value={channel} onChange={setChannel} options={(data?.meta.channels ?? ['F7', 'F3', 'F4', 'F8', 'Cz', 'Pz', 'O1', 'O2']).map((c) => ({ value: c, label: c }))} />
         <Segmented<RestCondition> label="Eyes" value={cond} onChange={setCond} options={[{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />
+      </div>
+      <div className="demo-controls">
+        <Segmented<string> label="Electrode" value={channel} onChange={setChannel} options={(data?.meta.channels ?? ['F7', 'F3', 'F4', 'F8', 'Cz', 'Pz', 'O1', 'O2']).map((c) => ({ value: c, label: c }))} />
       </div>
       <div className="demo-controls">
         <Slider label="Fit from" value={fmin} min={0.5} max={6} step={0.5} unit="Hz" onChange={(v) => setFmin(Math.min(v, fmax - 10))} />

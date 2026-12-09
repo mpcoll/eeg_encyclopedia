@@ -42,10 +42,17 @@ export default function ASReferenceDemo() {
   const src = useMemo(() => {
     if (!ready) return null;
     const randn = gaussian(rng(20261209));
+    // A peaked alpha rhythm: nested bands of noise (strongest at 9–11 Hz), scaled to unit SD.
+    const alphaSource = () => {
+      const parts = [bandNoise(N, SFREQ, 9, 11, randn), bandNoise(N, SFREQ, 8, 12, randn), bandNoise(N, SFREQ, 7, 13, randn)];
+      const x = Float64Array.from(parts[0], (v, i) => v + 0.6 * parts[1][i] + 0.35 * parts[2][i]);
+      const sd = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / N);
+      return x.map((v) => v / sd);
+    };
     return {
-      right: bandNoise(N, SFREQ, 8, 12, randn),
-      left: bandNoise(N, SFREQ, 8, 12, randn),
-      mid: bandNoise(N, SFREQ, 8, 12, randn),
+      right: alphaSource(),
+      left: alphaSource(),
+      mid: alphaSource(),
       bg: ['F3', 'F4', 'Cz'].map(() => colouredNoise(N, 1, randn)),
       bad: colouredNoise(N, 1, randn),
     };

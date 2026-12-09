@@ -29,7 +29,8 @@ const BANDS: [string, number, number][] = [
 ];
 const GRID = Array.from({ length: 64 * 4 + 1 }, (_, i) => i / 4);
 const truth = csTruth(false);
-const truthDb = GRID.map((f) => 10 * Math.log10(truth(f)));
+const mask = (y: number[]) => y.map((v, i) => (GRID[i] < 0.5 ? NaN : v));
+const truthDb = mask(GRID.map((f) => 10 * Math.log10(truth(f))));
 
 export default function CSArtifact() {
   const [ready, setReady] = useState(false);
@@ -90,9 +91,9 @@ export default function CSArtifact() {
     return {
       t: Array.from({ length: x.length / step }, (_, i) => (i * step) / CS_SFREQ),
       x: Array.from({ length: x.length / step }, (_, i) => x[i * step]),
-      mean: interpDb(mean.freqs, mean.psd, GRID),
-      median: interpDb(median.freqs, median.psd, GRID),
-      ref: interpDb(ref.freqs, ref.psd, GRID),
+      mean: mask(interpDb(mean.freqs, mean.psd, GRID)),
+      median: mask(interpDb(median.freqs, median.psd, GRID)),
+      ref: mask(interpDb(ref.freqs, ref.psd, GRID)),
       errMean: err(mean.psd),
       errMedian: err(median.psd),
       errRef: err(ref.psd),
@@ -110,8 +111,8 @@ export default function CSArtifact() {
           value={kind}
           onChange={setKind}
           options={[
-            { value: 'muscle', label: 'Muscle bursts' },
-            { value: 'movement', label: 'Slow movements' },
+            { value: 'muscle', label: 'Muscle' },
+            { value: 'movement', label: 'Movement' },
           ]}
         />
         <Slider label="Number of artefacts" value={count} min={0} max={6} step={1} onChange={setCount} />

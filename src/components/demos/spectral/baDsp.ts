@@ -102,23 +102,27 @@ export interface IafEstimate {
 }
 
 /**
- * PAF and CoG in a search range. The PAF counts as a peak only if it is a local maximum (higher than
- * its neighbours on both sides, including the bins just outside the range). Negative values (possible
+ * PAF and CoG in a search range. The PAF counts as a peak only if it lies inside the range (not on its
+ * first or last bin) and is higher than its neighbours on both sides. Negative values (possible
  * after subtracting an aperiodic fit) are treated as zero for the CoG.
  */
 export function estimateIaf(freqs: ArrayLike<number>, psd: ArrayLike<number>, range: [number, number]): IafEstimate {
   let best = -1;
+  let first = -1;
+  let last = -1;
   let num = 0;
   let den = 0;
   for (let i = 0; i < freqs.length; i++) {
     const f = freqs[i];
     if (f < range[0] || f > range[1]) continue;
+    if (first < 0) first = i;
+    last = i;
     if (best < 0 || psd[i] > psd[best]) best = i;
     const p = Math.max(0, psd[i]);
     num += f * p;
     den += p;
   }
-  const hasPeak = best > 0 && best < freqs.length - 1 && psd[best] > psd[best - 1] && psd[best] > psd[best + 1];
+  const hasPeak = best > first && best < last && psd[best] > psd[best - 1] && psd[best] > psd[best + 1];
   return { paf: best >= 0 ? freqs[best] : NaN, hasPeak, cog: den > 0 ? num / den : NaN };
 }
 

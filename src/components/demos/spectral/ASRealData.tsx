@@ -105,9 +105,9 @@ export default function ASRealData() {
     <div className="demo-controls">
       <Segmented<Pair> label="Electrode pair" value={pair} onChange={setPair} options={[{ value: 'F4F3', label: 'F4 − F3' }, { value: 'F8F7', label: 'F8 − F7' }]} />
       <Segmented<Ref> label="Reference" value={ref} onChange={setRef} options={[{ value: 'average', label: 'Average' }, { value: 'Cz', label: 'Cz' }]} />
-      <Segmented<BandMode> label="Alpha band" value={band} onChange={setBand} options={[{ value: 'fixed', label: '8–13 Hz' }, { value: 'iaf', label: 'Individual (IAF ± 2 Hz)' }]} />
+      <Segmented<BandMode> label="Alpha band" value={band} onChange={setBand} options={[{ value: 'fixed', label: '8–13 Hz' }, { value: 'iaf', label: 'IAF ± 2 Hz' }]} />
       <Segmented<string> label="Welch segments" value={String(seg)} onChange={(v) => setSeg(Number(v))} options={[{ value: '1', label: '1 s' }, { value: '2', label: '2 s' }, { value: '4', label: '4 s' }]} />
-      <Segmented<Cond> label="Recording for the right-hand plots" value={cond} onChange={setCond} options={[{ value: 'closed', label: 'Eyes closed' }, { value: 'open', label: 'Eyes open' }]} />
+      <Segmented<Cond> label="Recording (halves, references)" value={cond} onChange={setCond} options={[{ value: 'closed', label: 'Eyes closed' }, { value: 'open', label: 'Eyes open' }]} />
     </div>
   );
   const code = <CodeBlock code={asymmetryRealCode({ pair, ref, band, seg, cond })} />;
@@ -137,10 +137,10 @@ export default function ASRealData() {
   return (
     <div>
       {controls}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.5rem 1rem' }}>
-        {scatter('Eyes open vs eyes closed', res.open, res.closed, 'eyes open', 'eyes closed', 'var(--accent)')}
-        {scatter(`First vs second half (${condLabel})`, res.first, res.second, 'first 30 s', 'last 30 s', 'var(--c-pitfall)')}
-        {scatter(`Average vs Cz reference (${condLabel})`, res.avg, res.cz, 'average reference', 'Cz reference', 'var(--c-choose)')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.5rem 1rem' }}>
+        {scatter('Open vs closed', res.open, res.closed, 'eyes open', 'eyes closed', 'var(--accent)')}
+        {scatter('First vs second half', res.first, res.second, 'first 30 s', 'last 30 s', 'var(--c-pitfall)')}
+        {scatter('Average vs Cz', res.avg, res.cz, 'average reference', 'Cz reference', 'var(--c-choose)')}
       </div>
       <div className="demo-readout">
         <span>score ln({R}) − ln({Lc}), {condLabel}: mean <b>{res.mean.toFixed(2)}</b>, SD across participants <b>{res.sd.toFixed(2)}</b></span>

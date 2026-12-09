@@ -45,7 +45,7 @@ background at those frequencies. If the background changes (between groups, cond
 band power changes too, even when no oscillation does. And a band can have power with no oscillation
 at all <Cite id="donoghue2022" />.
 
-<Demo title="Build a spectrum" caption="CAPTION_BUILDER">
+<Demo title="Build a spectrum" caption="Simulated spectra without noise, in log10 power. Grey: a reference with offset 2, exponent 1.5 and an alpha peak 0.6 log10 units high at 10 Hz. Blue: the current spectrum, by default identical except for a flatter exponent of 1.1. The alpha peak above the aperiodic component is unchanged (bottom panel: the two periodic parts overlap), yet power rises in every band: theta ×1.98, alpha ×2.49, beta ×3.27, and the theta/beta ratio falls from 6.77 to 4.11. A band analysis would report more alpha and a lower theta/beta ratio. Click ‘Same as reference’ and raise the peak height to 1.0 instead: alpha band power nearly doubles (×1.92) while theta and beta barely change. Add a knee (e.g. 8 Hz, with exponent 2) to see the spectrum flatten below it on log-log axes. The last line fits specparam (the browser version used in the next demo) to the current spectrum: it recovers the parameters that built it.">
   <APSpectrumBuilder client:visible />
 </Demo>
 
@@ -94,9 +94,18 @@ The algorithm, in outline:
 6. **Report goodness of fit**: R² between the model and the data, and the mean absolute error, both in
    log10 power.
 
-<Demo title="specparam on resting EEG" dataset="eegbci" caption="CAPTION_EXPLORER">
+<Demo title="specparam on resting EEG" dataset="eegbci" caption="Participant 1, O1, eyes closed: Welch spectrum (2 s Hann segments, 50% overlap) fitted between 2 and 40 Hz in the fixed mode, with peak widths 1–8 Hz, at most 6 peaks and a minimum height of 0.1. The fit gives offset 2.51, exponent 1.46, R² 0.971 and four peaks: alpha at 9.9 Hz, 2.08 log10 units (about 120 times) above the aperiodic fit, a narrow peak at 12.4 Hz, and two broad ones covering the beta bump between about 15 and 25 Hz. The specparam package gives the same aperiodic parameters and alpha peak but splits the beta bump differently (16.4 and 18.9 Hz): overlapping peaks are not uniquely identified. Extend the fit to 70 Hz: the 60 Hz line noise becomes a peak and the exponent jumps to 1.96. Then choose the knee mode from 1 Hz with log-log axes: the lowest frequencies rise instead of flattening, and the fit returns a meaningless knee (about 200,000) and an exponent of 4.4. With the eyes open, the alpha peak is far smaller (0.80 at 12.4 Hz).">
   <APFitExplorer client:visible />
 </Demo>
+
+Applied to all 20 participants (the code at the end of this page, mean spectrum of O1 and O2, 2–40 Hz),
+specparam finds an alpha peak in every eyes-closed recording but in only 11 of 20 eyes-open recordings,
+and the alpha peak power (0 where there is none) rises from 0.28 to 1.37 log10 units with the eyes closed. The aperiodic
+component changes too: exponent 1.40 with the eyes open and 1.08 closed, offset 2.12 and 1.73 (paired
+t(19) = −5.8 and −4.9), a flattening rotation. Whether this is a real change of the background or a
+consequence of fitting it under a very large alpha peak and its beta companions cannot be decided from
+these numbers alone: look at the fits, and check that the difference survives other fit ranges and
+settings before interpreting it.
 
 ### The settings that matter
 
@@ -166,7 +175,7 @@ and several interpretations have been proposed. Treat them as hypotheses.
   frequency range and local field potentials; scalp EEG mixes many sources, and other factors also
   change the exponent.
 - **Neural noise.** <Cite id="voytek2015" narrative /> interpreted a flatter spectrum as more
-  asynchronous, noise-like background activity (see the classic result below).
+  noise-like background activity (see the classic result below).
 - **State.** The exponent changes with arousal; for instance, it is larger (steeper spectra) during sleep
   than during wakefulness <Cite id="wen2016" />.
 
@@ -218,7 +227,7 @@ performance. The authors interpreted this as electrophysiological support for th
 hypothesis of ageing. Later, <Cite id="donoghue2020" narrative /> used specparam to revisit age-related
 changes in EEG and working memory as one of their demonstrations.
 
-<Demo title="Age-related flattening, simulated" caption="CAPTION_CLASSIC">
+<Demo title="Age-related flattening, simulated" caption="Simulated spectra, not the original recordings; the parameters are illustrative, not taken from the study. Two groups of 20: in the older group the exponent is 0.4 lower, as a rotation of the spectrum around 20 Hz (less power below 20 Hz, more above); individual differences are rotations too, and the alpha peaks are the same in both groups. In the default sample, alpha band power (8–12 Hz) is lower in the older group (0.88 vs 1.02 log10, t(38) = −3.8) although their alpha oscillations are not: specparam's alpha peak power does not differ reliably (0.61 vs 0.66, t = −1.6), while the exponent does (1.09 vs 1.42, t = −5.7). Set the exponent difference to 0 and the alpha difference to −0.2 for the opposite case: band power differs by a similar amount (t = −3.9), but specparam now attributes it to the peak (t = −7.7). A straight log-log line over 2–40 Hz, which includes the alpha peak, gives larger exponents than specparam (1.50 and 1.18 in the default sample). New samples vary: with 20 per group the band-power difference is not always significant.">
   <APClassic client:visible />
 </Demo>
 
@@ -300,7 +309,48 @@ before a physiological interpretation.
 <CodeToggle>
 
 ```python
-PAGE_CODE
+import numpy as np
+import mne
+from mne.datasets import eegbci
+from scipy import stats
+from specparam import SpectralGroupModel  # pip install specparam (2.0)
+from specparam.data.periodic import get_band_peak_group
+
+# Resting EEG, eyes open (run 1) and closed (run 2), PhysioNet EEG Motor Movement/Imagery Dataset
+subjects = range(1, 21)
+spectra = {"open": [], "closed": []}
+for subject in subjects:
+    for cond, run in {"open": 1, "closed": 2}.items():
+        (fname,) = eegbci.load_data(subject, [run], update_path=False)
+        raw = mne.io.read_raw_edf(fname, preload=True, verbose="error")
+        eegbci.standardize(raw)
+        raw.set_eeg_reference("average", verbose="error")
+        raw.filter(0.5, None, verbose="error")
+        raw.crop(0, 60, include_tmax=False)
+        # Welch: 2 s Hann segments, 50% overlap -> 0.5 Hz bins
+        spec = raw.compute_psd(method="welch", fmin=1.0, fmax=45.0, picks=["O1", "O2"],
+                               n_fft=320, n_per_seg=320, n_overlap=160, window="hann", verbose="error")
+        spectra[cond].append(spec.get_data().mean(axis=0) * 1e12)  # mean of O1, O2 in µV²/Hz
+freqs = spec.freqs
+
+results = {}
+for cond in spectra:
+    fg = SpectralGroupModel(peak_width_limits=[1, 8], max_n_peaks=6, min_peak_height=0.1,
+                            aperiodic_mode="fixed", verbose=False)
+    fg.fit(freqs, np.array(spectra[cond]), [2, 40])
+    r2 = fg.get_metrics("gof", "rsquared")
+    alpha = get_band_peak_group(fg, [8, 13])  # CF, PW, BW of the strongest 8-13 Hz peak (NaN if none)
+    results[cond] = dict(exponent=fg.get_params("aperiodic", "exponent"),
+                         offset=fg.get_params("aperiodic", "offset"),
+                         alpha_pw=np.nan_to_num(alpha[:, 1]), r2=r2)
+    print(cond, "R² range:", r2.min().round(3), "-", r2.max().round(3),
+          "| participants without an alpha peak:", np.isnan(alpha[:, 1]).sum())
+
+# Paired comparisons, eyes closed vs open
+for measure in ("exponent", "offset", "alpha_pw"):
+    c, o = results["closed"][measure], results["open"][measure]
+    t, p = stats.ttest_rel(c, o)
+    print(f"{measure}: open {o.mean():.2f}, closed {c.mean():.2f}, t(19) = {t:.2f}, p = {p:.3g}")
 ```
 
 </CodeToggle>
@@ -314,7 +364,7 @@ any exclusion rule based on it), and show representative fits, including poor on
 > *"Power spectra (Welch's method, 2 s Hann windows, 50% overlap, 0.5 Hz resolution) of 60 s of resting
 > EEG were parameterized with specparam 2.0 between 2 and 40 Hz, using the fixed aperiodic mode, peak
 > width limits of 1–8 Hz, at most 6 peaks, a minimum peak height of 0.1 (log10 power) and a peak
-> threshold of 2 SD. Mean R² was 0.97 (range ...); no fits were excluded (criterion R² < 0.9). Alpha was
+> threshold of 2 SD. R² ranged from 0.81 to 0.99; no fits were excluded (criterion, set in advance: R² < 0.8). Alpha was
 > the highest-power peak between 8 and 13 Hz; participants without such a peak were assigned a power of 0."*
 </Reporting>
 

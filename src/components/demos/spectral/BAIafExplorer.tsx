@@ -63,13 +63,14 @@ export default function BAIafExplorer() {
     });
     const withPeak = per.filter((r) => r.est.hasPeak);
     const pafs = withPeak.map((r) => r.est.paf);
-    const cogs = per.map((r) => r.est.cog);
-    const diffs = withPeak.map((r) => Math.abs(r.est.paf - r.est.cog));
+    const cogs = per.map((r) => r.est.cog).filter(Number.isFinite);
+    const diffs = withPeak.map((r) => Math.abs(r.est.paf - r.est.cog)).filter(Number.isFinite);
     return {
       per,
       binHz: sfreq / n,
       sg,
       nPeak: withPeak.length,
+      nCog: cogs.length,
       pafMed: median(pafs),
       pafMin: Math.min(...pafs),
       pafMax: Math.max(...pafs),
@@ -158,24 +159,27 @@ export default function BAIafExplorer() {
         height={260}
         xLabel="Frequency (Hz)"
         yLabel="dB re 1 µV²/Hz"
-        spans={[{ x0: range[0], x1: range[1], label: 'search range', color: 'var(--text-muted)' }]}
+        spans={[{ x0: range[0], x1: range[1], color: 'var(--text-muted)' }]}
         vlines={[
-          { x: r.est.paf, label: r.est.hasPeak ? 'PAF' : 'no peak', color: r.est.hasPeak ? PAF_C : NOPEAK_C },
-          { x: r.est.cog, label: 'CoG', color: COG_C },
-        ]}
+          { x: r.est.paf, color: r.est.hasPeak ? PAF_C : NOPEAK_C },
+          { x: r.est.cog, color: COG_C },
+        ].filter((v) => Number.isFinite(v.x))}
         series={series}
       />
       <div className="demo-legend">
         <span style={{ ['--sw' as string]: smooth ? 'var(--text-muted)' : 'var(--text)' }}>Welch spectrum</span>
         {smooth && <span style={{ ['--sw' as string]: 'var(--text)' }}>smoothed</span>}
         {detrend && <span style={{ ['--sw' as string]: 'var(--c-decide)' }}>1/f fit (subtracted before estimating)</span>}
+        <span style={{ ['--sw' as string]: r.est.hasPeak ? PAF_C : NOPEAK_C }}>{r.est.hasPeak ? 'PAF' : 'maximum on the edge (no peak)'}</span>
+        <span style={{ ['--sw' as string]: COG_C }}>CoG</span>
+        <span style={{ ['--sw' as string]: 'color-mix(in srgb, var(--text-muted) 30%, transparent)' }}>search range</span>
       </div>
       <div className="demo-readout">
         <span>
           PAF <b>{r.est.hasPeak ? `${fmt(r.est.paf, 3)} Hz` : 'none'}</b>
           {!r.est.hasPeak && ` (the maximum sits on the ${fmt(r.est.paf, 3)} Hz edge)`}
         </span>
-        <span>CoG <b>{fmt(r.est.cog, 3)} Hz</b></span>
+        <span>CoG <b>{Number.isFinite(r.est.cog) ? `${fmt(r.est.cog, 3)} Hz` : 'undefined (no power above the 1/f fit)'}</b></span>
         <span>bins every <b>{fmt(res.binHz, 2)}</b> Hz</span>
         {smooth && (
           <span>
@@ -196,7 +200,7 @@ export default function BAIafExplorer() {
         dots={[
           ...res.per.map((p, i) => ({ x: i + 1 - 0.15, y: p.est.cog, color: COG_C })),
           ...res.per.map((p, i) => ({ x: i + 1 + 0.15, y: p.est.paf, color: p.est.hasPeak ? PAF_C : NOPEAK_C })),
-        ]}
+        ].filter((d) => Number.isFinite(d.y))}
       />
       <div className="demo-legend">
         <span style={{ ['--sw' as string]: PAF_C }}>PAF</span>
@@ -213,7 +217,7 @@ export default function BAIafExplorer() {
           )}
         </span>
         <span>
-          CoG median <b>{fmt(res.cogMed, 3)}</b> Hz, range {fmt(res.cogMin, 3)}–{fmt(res.cogMax, 3)}
+          CoG {res.nCog < 20 && <>defined for <b>{res.nCog}</b> of 20: </>}median <b>{fmt(res.cogMed, 3)}</b> Hz, range {fmt(res.cogMin, 3)}–{fmt(res.cogMax, 3)}
         </span>
         {res.nPeak > 0 && (
           <span>
