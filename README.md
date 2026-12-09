@@ -13,6 +13,8 @@ MNE-Python.
 
 The EEG Encyclopedia is an educational resource, not an authoritative source. Always check its
 suggestions against the scientific literature and your toolbox's documentation before relying on them.
+Code examples were written and checked with MNE-Python 1.13 (see `src/data/versions.ts`); functions
+and defaults change between versions, so check that they have not changed in yours before using them.
 
 ## License
 

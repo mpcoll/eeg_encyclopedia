@@ -5,6 +5,7 @@ import { learningPaths } from '../data/paths';
 import { allTopics } from '../data/structure';
 import { getWrittenIds } from '../lib/nav';
 import { url } from '../lib/paths';
+import { MNE_VERSION } from '../data/versions';
 
 const written = await getWrittenIds();
 const total = allTopics.filter((t) => t.section.id !== 'about').length;
@@ -25,7 +26,8 @@ const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.
       </div>
       <p class="hero-note">
         A teaching resource, not an authoritative source: check its suggestions against the scientific
-        literature before relying on them. <a href={url('about/how-to-use') + '#use-with-care'}>Why?</a>
+        literature before relying on them. Code was checked with MNE-Python {MNE_VERSION}: check that
+        nothing has changed in your version. <a href={url('about/how-to-use') + '#use-with-care'}>Why?</a>
       </p>
     </section>
 

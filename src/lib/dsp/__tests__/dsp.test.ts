@@ -57,6 +57,7 @@ describe('Morlet wavelets match MNE-Python', () => {
       freqs: fixture.freqs,
       nCycles: fixture.n_cycles,
       norm: 'mne',
+      zeroMean: false, // fixture made with mne.time_frequency.morlet defaults
       itc: true,
     });
     fixture.freqs.forEach((_, fi) => {

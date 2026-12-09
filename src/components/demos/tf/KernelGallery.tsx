@@ -5,7 +5,9 @@
 import { useMemo, useState } from 'react';
 import { kernelResolution } from '../../../lib/dsp/kernels';
 import { LinePlot, Slider, fmt } from '../ui';
+import { nCyclesFor } from '../../../lib/dsp/morlet';
 import { DEFAULT_PARAMS, METHODS, METHOD_INFO, MethodControls, bankFor, type TFParams } from './methods';
+import CodePanel from './CodePanel';
 
 const SFREQ = 500;
 const T_SPAN = 0.6;
@@ -97,6 +99,27 @@ export default function KernelGallery() {
           </div>
         );
       })}
+      <CodePanel
+        params={
+          params.morlet.cycles.mode === 'ramp'
+            ? { ...params, morlet: { cycles: { mode: 'fixed', n: Math.round(nCyclesFor(params.morlet.cycles, [3, freq, 60])[1] * 10) / 10 } } }
+            : params
+        }
+        ctx={(m) => {
+          const r = rows.find((x) => x.m === m)!;
+          return {
+            freqsExpr: `np.array([${freq}.0])`,
+            freqs: [freq],
+            pick: 'C3',
+            tmin: -1,
+            tmax: 2,
+            baseline: [-0.8, -0.3],
+            fwhmT: [r.res.fwhmTime * 1000],
+            fwhmF: [r.res.fwhmFreq],
+          };
+        }}
+        note={params.morlet.cycles.mode === 'ramp' ? 'For the Morlet ramp, the code gives the number of cycles the ramp (3 → max over 3–60 Hz) assigns to this frequency.' : undefined}
+      />
     </div>
   );
 }

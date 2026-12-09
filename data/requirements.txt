@@ -1,5 +1,5 @@
 # Python packages for data/scripts and the companion notebooks
-mne>=1.9
+mne~=1.13.0  # keep in step with MNE_VERSION in src/data/versions.ts
 matplotlib
 nbformat
 nbclient

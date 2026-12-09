@@ -288,9 +288,10 @@ removing spike potentials before analysis.
   movements before interpreting it as neural activity.
 - **Raw power maps.** Because EEG power falls roughly as 1/f <Cite id="donoghue2020" />, raw maps are
   dominated by low frequencies. Use [baseline normalization](../baseline-normalization/) before comparing frequencies.
-- **Mismatched defaults across functions.** In MNE, `Epochs.compute_tfr(method="morlet")` uses
-  `zero_mean=False` by default while `mne.time_frequency.tfr_array_morlet` uses `zero_mean=True`. The
-  difference is negligible above ~3 cycles, but matters for very short wavelets.
+- **Defaults that changed between versions.** Since MNE-Python 1.8, `Epochs.compute_tfr(method="morlet")`
+  and `mne.time_frequency.tfr_array_morlet` use zero-mean wavelets by default (`zero_mean=True`); earlier
+  versions did not, and `mne.time_frequency.morlet` still defaults to `zero_mean=False`. The difference
+  is negligible above ~3 cycles but matters for very short wavelets, so state the version you used.
 </Pitfalls>
 
 ## MNE-Python code

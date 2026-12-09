@@ -2,6 +2,7 @@
 import 'katex/dist/katex.min.css';
 import '../styles/global.css';
 import { url } from '../lib/paths';
+import { MNE_VERSION } from '../data/versions';
 
 interface Props {
   title: string;
@@ -58,6 +59,8 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
       <p class="footer-disclaimer">
         This site is an educational resource, not an authoritative source. Always check its suggestions
         against the scientific literature and your toolbox's documentation before relying on them.
+        Code examples were written and checked with MNE-Python {MNE_VERSION}; functions and defaults
+        change between versions, so check that they have not changed in yours before using them.
       </p>
       <p>
         EEG Encyclopedia{' · '}Code <a href="https://github.com/mpcoll/eeg_encyclopedia/blob/main/LICENSE">MIT</a>{' · '}Content{' '}

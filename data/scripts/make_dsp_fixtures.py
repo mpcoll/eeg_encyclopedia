@@ -24,8 +24,8 @@ data = rng.standard_normal((n_trials, 1, n_times)) + np.sin(2 * np.pi * 10 * t)
 freqs = np.array([4.0, 10.0, 25.0])
 n_cycles = np.array([3.0, 5.0, 7.0])
 
-# zero_mean=False matches Epochs.compute_tfr(method="morlet"); note that
-# tfr_array_morlet itself defaults to zero_mean=True.
+# zero_mean=False matches mne.time_frequency.morlet's default (and MNE < 1.8);
+# tfr_array_morlet and Epochs.compute_tfr default to zero_mean=True since 1.8.
 kw = dict(n_cycles=n_cycles, zero_mean=False)
 power = tfr_array_morlet(data, sfreq, freqs, output="avg_power", **kw)
 itc = tfr_array_morlet(data, sfreq, freqs, output="itc", **kw)

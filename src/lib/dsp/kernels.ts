@@ -10,6 +10,7 @@
 import { dpss } from './dpss';
 import { fft, ifft, nextPow2, padded } from './fft';
 import { morlet, type WaveletNorm } from './morlet';
+import { analyticFFT } from './simulate';
 
 export interface Kernel {
   re: Float64Array;
@@ -22,6 +23,11 @@ export interface KernelSet {
   kernels: Kernel[];
   weights: number[];
   scale: number;
+  /**
+   * 'fft': filter with the real part only, then take the analytic signal of each filtered trial with
+   * an FFT (as `mne.filter` + `apply_hilbert` does). The complex kernel stays for display and resolution.
+   */
+  analytic?: 'fft';
 }
 
 export type TFMethod = 'stft' | 'morlet' | 'hilbert' | 'multitaper';
@@ -74,7 +80,8 @@ export function stftKernel(sfreq: number, freq: number, winSec: number, window: 
 
 /* ---------- Morlet wavelets ---------- */
 
-export function morletKernel(sfreq: number, freq: number, nCycles: number, norm: WaveletNorm = 'amplitude', zeroMean = false): KernelSet {
+/** zeroMean defaults to true, as Epochs.compute_tfr("morlet") and tfr_array_morlet in MNE ≥ 1.8. */
+export function morletKernel(sfreq: number, freq: number, nCycles: number, norm: WaveletNorm = 'amplitude', zeroMean = true): KernelSet {
   const w = morlet(sfreq, freq, nCycles, norm, zeroMean);
   return single(freq, { re: w.re, im: w.im });
 }
@@ -96,40 +103,55 @@ export interface HilbertDesign {
  * Pass band of width `bandwidth` centred on `freq`, with transition bands of half that width
  * (at least 1 Hz) on each side.
  */
-export function hilbertDesign(sfreq: number, freq: number, bandwidth: number, maxSeconds = 4): HilbertDesign {
-  const lFreq = Math.max(0, freq - bandwidth / 2);
+export function hilbertDesign(sfreq: number, freq: number, bandwidth: number): HilbertDesign {
+  // A lower edge below 1 Hz would need a very long filter: use a low-pass instead (as the MNE code does).
+  const lo = freq - bandwidth / 2;
+  const lFreq = lo < 1 ? 0 : lo;
   const hFreq = Math.min(sfreq / 2 - 1, freq + bandwidth / 2);
   const t = Math.max(1, bandwidth / 2);
   const lTrans = Math.min(t, lFreq);
   const hTrans = Math.min(t, sfreq / 2 - hFreq);
   const minTrans = lFreq > 0 ? Math.min(lTrans, hTrans) : hTrans;
-  return { lFreq, hFreq, lTrans, hTrans, length: oddLength(Math.min(3.3 / minTrans, maxSeconds), sfreq) };
+  // Every transition is at least 1 Hz wide, so the filter is at most 3.3 s long.
+  // MNE converts the length to samples rounding up ("3.3 / trans s").
+  const n = Math.ceil((3.3 / minTrans) * sfreq - 1e-9);
+  return { lFreq, hFreq, lTrans, hTrans, length: n % 2 ? n : n + 1 };
 }
 
 /**
- * Analytic band-pass kernel h + i·H{h}: a Hamming-windowed ideal band-pass and its Hilbert
- * transform. Convolving with it equals zero-phase FIR filtering followed by the Hilbert transform.
+ * Analytic band-pass kernel h + i·H{h}, built as MNE's firwin design builds h: a Hamming-windowed
+ * low-pass at the upper cutoff minus one at the lower cutoff, each with the length its own
+ * transition band needs (3.3 / transition s), centred and scaled to unit gain at DC.
+ * For power, tfrKernels filters with h and takes the FFT analytic signal (as apply_hilbert does).
  */
 export function hilbertKernel(sfreq: number, freq: number, bandwidth: number): KernelSet {
   const des = hilbertDesign(sfreq, freq, bandwidth);
   const L = des.length;
-  const c = (L - 1) / 2;
-  const f1 = des.lFreq > 0 ? des.lFreq - des.lTrans / 2 : 0;
-  const f2 = des.hFreq + des.hTrans / 2;
   const re = new Float64Array(L);
   const im = new Float64Array(L);
-  for (let n = 0; n < L; n++) {
-    const w = 0.54 - 0.46 * Math.cos((2 * Math.PI * n) / (L - 1));
-    const t = (n - c) / sfreq;
-    if (n === c) {
-      re[n] = w * 2 * (f2 - f1);
-      im[n] = 0;
-    } else {
-      re[n] = (w * (Math.sin(2 * Math.PI * f2 * t) - Math.sin(2 * Math.PI * f1 * t))) / (Math.PI * t);
-      im[n] = (w * (Math.cos(2 * Math.PI * f1 * t) - Math.cos(2 * Math.PI * f2 * t))) / (Math.PI * t);
+  const pieces: [number, number, number][] = [[des.hTrans, des.hFreq + des.hTrans / 2, 1]];
+  if (des.lFreq > 0) pieces.push([des.lTrans, des.lFreq - des.lTrans / 2, -1]);
+  for (const [trans, cutoff, sign] of pieces) {
+    let n = Math.round((3.3 / trans) * sfreq);
+    n += 1 - (n % 2);
+    const c = (n - 1) / 2;
+    const pr = new Float64Array(n);
+    const pi = new Float64Array(n);
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      const w = n > 1 ? 0.54 - 0.46 * Math.cos((2 * Math.PI * k) / (n - 1)) : 1;
+      const t = (k - c) / sfreq;
+      pr[k] = k === c ? w * 2 * cutoff : (w * Math.sin(2 * Math.PI * cutoff * t)) / (Math.PI * t);
+      pi[k] = k === c ? 0 : (w * (1 - Math.cos(2 * Math.PI * cutoff * t))) / (Math.PI * t);
+      sum += pr[k];
+    }
+    const off = (L - n) / 2;
+    for (let k = 0; k < n; k++) {
+      re[off + k] += (sign * pr[k]) / sum;
+      im[off + k] += (sign * pi[k]) / sum;
     }
   }
-  return single(freq, amplitudeNormalize({ re, im }, sfreq, freq));
+  return { ...single(freq, amplitudeNormalize({ re, im }, sfreq, freq)), analytic: 'fft' };
 }
 
 /* ---------- Multitapers ---------- */
@@ -216,7 +238,7 @@ export function tfrKernels(trials: ArrayLike<number>[], bank: KernelSet[], opts:
   const nfft = nextPow2(nTimes + maxLen - 1);
   const kFft = bank.map((s) =>
     s.kernels.map((k) => {
-      const p = padded(nfft, k.re, k.im);
+      const p = s.analytic === 'fft' ? padded(nfft, k.re) : padded(nfft, k.re, k.im);
       fft(p.re, p.im);
       return p;
     }),
@@ -243,9 +265,10 @@ export function tfrKernels(trials: ArrayLike<number>[], bank: KernelSet[], opts:
         ifft(bufRe, bufIm);
         const start = Math.floor((k.re.length - 1) / 2);
         const w2 = set.weights[ki] ** 2 * g;
+        const a = set.analytic === 'fft' ? analyticFFT(bufRe.subarray(start, start + nTimes)) : undefined;
         for (let t = 0; t < nTimes; t++) {
-          const r = bufRe[start + t];
-          const im = bufIm[start + t];
+          const r = a ? a.re[t] : bufRe[start + t];
+          const im = a ? a.im[t] : bufIm[start + t];
           const m2 = r * r + im * im;
           p[t] += w2 * m2;
           if (itcRe && itcIm && ki === 0) {

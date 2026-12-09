@@ -10,7 +10,7 @@ export interface TFROptions {
   freqs: number[];
   nCycles: number[] | number;
   norm?: WaveletNorm;
-  /** See morlet(): MNE's zero_mean. Default false (as in Epochs.compute_tfr). */
+  /** See morlet(): MNE's zero_mean. Default true, as in MNE ≥ 1.8 (tfr_array_morlet and Epochs.compute_tfr). */
   zeroMean?: boolean;
   /** Compute inter-trial phase coherence as well as power. */
   itc?: boolean;
@@ -36,7 +36,7 @@ export interface TFRResult {
  */
 export function tfrMorlet(trials: ArrayLike<number>[], opts: TFROptions): TFRResult {
   if (opts.pad === 'reflect') return tfrReflect(trials, opts);
-  const { sfreq, freqs, norm = 'mne', zeroMean = false, itc = false } = opts;
+  const { sfreq, freqs, norm = 'mne', zeroMean = true, itc = false } = opts;
   const nCycles = typeof opts.nCycles === 'number' ? freqs.map(() => opts.nCycles as number) : opts.nCycles;
   const nTimes = trials[0].length;
   const wavelets = freqs.map((f, i) => morlet(sfreq, f, nCycles[i], norm, zeroMean));

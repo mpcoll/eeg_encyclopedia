@@ -33,7 +33,8 @@ export const fwhmFreq = (freq: number, nCycles: number) => FWHM_FACTOR * sigmaF(
 
 /**
  * @param zeroMean Subtract the small DC offset of the oscillation (MNE's `zero_mean`), which matters
- *   only for very few cycles. Epochs.compute_tfr defaults to false; tfr_array_morlet to true.
+ *   only for very few cycles. mne.time_frequency.morlet defaults to false; tfr_array_morlet and
+ *   Epochs.compute_tfr (which uses it) default to true since MNE 1.8.
  */
 export function morlet(sfreq: number, freq: number, nCycles: number, norm: WaveletNorm = 'mne', zeroMean = false): Morlet {
   const st = sigmaT(freq, nCycles);

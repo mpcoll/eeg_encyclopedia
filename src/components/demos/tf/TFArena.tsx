@@ -11,6 +11,8 @@ import { loadEegbci, type EegbciData } from '../../../lib/data/eegbci';
 import Heatmap, { type Rect } from '../Heatmap';
 import { Checkbox, LinePlot, Segmented, Slider } from '../ui';
 import { DEFAULT_PARAMS, METHODS, METHOD_INFO, MethodControls, bankFor, type TFParams } from './methods';
+import CodePanel from './CodePanel';
+import { freqsExpression, type CodeContext } from './mneCode';
 
 type Scenario = 'testbed' | 'real';
 
@@ -210,6 +212,24 @@ export default function TFArena() {
           : 'Power is shown relative to each frequency’s median over time (≈ the background).'}{' '}
         Pale zones at the edges are where a kernel (99% of its energy) extends beyond the epoch.
       </p>
+      <CodePanel
+        params={params}
+        ctx={(m: TFMethod): CodeContext => ({
+          freqsExpr: freqsExpression(freqs),
+          freqs,
+          pick: 'C3',
+          tmin: isReal && real ? real.meta.tmin : SIM.tmin,
+          tmax: isReal && real ? real.times[real.times.length - 1] : SIM.tmax,
+          baseline: isReal ? REAL_BASELINE : [-0.4, -0.1],
+          fwhmT: results[m]?.fwhmT,
+          fwhmF: results[m]?.fwhmF,
+        })}
+        note={
+          isReal
+            ? 'Run on the real data, this reproduces the map above (MNE scales Morlet and multitaper power differently, which the baseline removes). The filter-Hilbert code filters the continuous recording rather than each epoch, so values near the epoch edges differ slightly.'
+            : 'The testbed maps are shown relative to each frequency’s median; with real epochs you would normalize to a pre-stimulus baseline, as the code does.'
+        }
+      />
     </div>
   );
 }

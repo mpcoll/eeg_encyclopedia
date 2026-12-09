@@ -3,6 +3,8 @@ description: How to navigate the EEG Encyclopedia and what each page contains.
 status: complete
 ---
 
+import { MNE_VERSION } from '../../../data/versions';
+
 ## Who this is for
 
 Graduate students and researchers who record or analyze EEG. We assume you know what an ERP is
@@ -49,6 +51,12 @@ small team, it simplifies, and it can be wrong or out of date. Treat its recomme
 starting point: check them against the primary literature cited on each page, your toolbox's
 documentation and the conventions of your field before relying on them in your own work. If you
 find an error, please [tell us](https://github.com/mpcoll/eeg_encyclopedia/issues).
+
+**Software versions.** The code examples, generated code and companion notebooks were written and
+checked with **MNE-Python {MNE_VERSION}**. Function names, arguments and defaults change between
+versions (for example, Morlet wavelets became zero-mean by default in MNE 1.8), so before you use a
+snippet, check in the documentation of your installed version that nothing it relies on has changed.
+Run `mne.sys_info()` to see which version you have.
 
 ## Code and license
 
