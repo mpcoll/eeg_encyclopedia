@@ -7,6 +7,8 @@ import { simulateTrials, type Burst } from '../../../lib/dsp/simulate';
 import { edgeSamples, tfrMorlet } from '../../../lib/dsp/tfr';
 import Heatmap from '../Heatmap';
 import { LinePlot, Segmented, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { edgeCode } from './code/morlet';
 
 const SFREQ = 200;
 const BURST_T = 1.38;
@@ -79,6 +81,7 @@ export default function EdgeDemo() {
         <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>22 Hz (burst at 1.38 s)</span>
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>dashed: true amplitudes</span>
       </div>
+      <CodeBlock code={edgeCode(pad, n)} title="MNE-Python: the same analysis on your own data" note="The signal in this demo is simulated; the code applies the same padding choice to your own data." />
     </div>
   );
 }

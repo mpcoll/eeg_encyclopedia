@@ -2,6 +2,8 @@
 import { useMemo, useState } from 'react';
 import { fwhmFreq, fwhmTime, morlet, morletResponse, sigmaT } from '../../../lib/dsp/morlet';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { waveletExplorerCode } from './code/morlet';
 
 const SFREQ = 1000;
 const T_HALF = 0.6;
@@ -93,6 +95,7 @@ export default function WaveletExplorer() {
         <span>spectral FWHM = <b>{fmt(ff, 2)} Hz</b></span>
         <span>FWHM<sub>t</sub> × FWHM<sub>f</sub> = <b>{(ft * ff).toFixed(3)}</b> (never changes)</span>
       </div>
+      <CodeBlock code={waveletExplorerCode(freq, n)} />
     </div>
   );
 }

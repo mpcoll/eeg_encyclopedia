@@ -10,6 +10,8 @@ import { loadEegbci, type EegbciData } from '../../../lib/data/eegbci';
 import Heatmap from '../Heatmap';
 import { LinePlot, Segmented } from '../ui';
 import CyclesControl from './CyclesControl';
+import CodeBlock from '../CodeBlock';
+import { realDataTFRCode } from './code/morlet';
 
 const FREQS = frequencies(4, 35, 28, 'log');
 const BASELINE: [number, number] = [-1.5, -0.5];
@@ -108,6 +110,7 @@ export default function RealDataTFR() {
         <span><b>{res.nTrials}</b> trials from <b>{data.meta.subjects.length}</b> participants</span>
         <span>baseline <b>{BASELINE[0]} to {BASELINE[1]} s</b></span>
       </div>
+      <CodeBlock code={realDataTFRCode(cond, chan, spec)} />
     </div>
   );
 }

@@ -10,6 +10,8 @@ import { edgeSamples, tfrMorlet } from '../../../lib/dsp/tfr';
 import Heatmap from '../Heatmap';
 import { Checkbox, LinePlot, fmt } from '../ui';
 import CyclesControl, { defaultCycles } from './CyclesControl';
+import CodeBlock from '../CodeBlock';
+import { cyclesTradeoffCode } from './code/morlet';
 
 const SFREQ = 200;
 const BURSTS: Burst[] = [
@@ -98,6 +100,7 @@ export default function CyclesTradeoff() {
           ))}
         </tbody>
       </table>
+      <CodeBlock code={cyclesTradeoffCode(spec)} title="MNE-Python: the same analysis on your own data" note="The trials in this demo are simulated; the code applies the same analysis to your own epochs." />
     </div>
   );
 }

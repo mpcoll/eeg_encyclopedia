@@ -10,6 +10,8 @@ import { simulateTrials, type Burst } from '../../../lib/dsp/simulate';
 import { tfrMorlet } from '../../../lib/dsp/tfr';
 import Heatmap from '../Heatmap';
 import { LinePlot, Segmented } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { inducedGammaCode } from './code/morlet';
 
 const SFREQ = 250;
 const FREQS = Array.from({ length: 21 }, (_, i) => 20 + 2 * i);
@@ -101,6 +103,7 @@ export default function ClassicInducedGamma() {
         vlines={[{ x: 0.1 }, { x: 0.28 }]}
         height={170}
       />
+      <CodeBlock code={inducedGammaCode(cond, view)} title="MNE-Python: the same analysis on your own data" note="The trials in this demo are simulated. Replace the condition names and the channel with your own." />
     </div>
   );
 }

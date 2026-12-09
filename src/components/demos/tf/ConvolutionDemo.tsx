@@ -4,6 +4,8 @@ import { morlet } from '../../../lib/dsp/morlet';
 import { simulateTrials } from '../../../lib/dsp/simulate';
 import { tfrMorlet } from '../../../lib/dsp/tfr';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { convolutionCode } from './code/morlet';
 
 const SFREQ = 250;
 const { times, trials } = simulateTrials({
@@ -81,6 +83,7 @@ export default function ConvolutionDemo() {
         <span>amplitude at {pos.toFixed(2)} s = <b>{fmt(amp[idx], 2)}</b></span>
         <span>true bursts: <b>20 Hz</b> at 0.45 s, <b>8 Hz</b> at 1.3 s (amplitude 1)</span>
       </div>
+      <CodeBlock code={convolutionCode(freq, n, pos)} />
     </div>
   );
 }
