@@ -313,7 +313,7 @@ from scipy.signal import savgol_filter
 
 # Eyes-closed resting EEG (run 2) of one participant of the PhysioNet EEG Motor Movement/Imagery
 # Dataset; replace with your own mne.io.Raw.
-(fname,) = eegbci.load_data(1, [2])
+(fname,) = eegbci.load_data(1, [2], update_path=False)
 raw = mne.io.read_raw_edf(fname, preload=True)
 eegbci.standardize(raw)
 raw.set_eeg_reference("average")

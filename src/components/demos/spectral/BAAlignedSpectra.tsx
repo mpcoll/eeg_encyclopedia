@@ -15,11 +15,15 @@ type Estimator = 'paf' | 'cog';
 
 const OFFSETS = Array.from({ length: 89 }, (_, i) => -6 + i * 0.25); // -6 ... +16 Hz
 
-function width3dB(x: number[], y: number[]): { peak: number; at: number; width: number } {
-  let k = 0;
-  y.forEach((v, i) => v > y[k] && (k = i));
-  const top = y.map((v, i) => (v >= y[k] - 3 ? i : -1)).filter((i) => i >= 0);
-  return { peak: y[k], at: x[k], width: x[top[top.length - 1]] - x[top[0]] };
+/** Group peak inside a search window, and the width of the contiguous region within 3 dB of it. */
+function width3dB(x: number[], y: number[], win: [number, number]): { peak: number; at: number; width: number } {
+  let k = -1;
+  x.forEach((v, i) => v >= win[0] && v <= win[1] && (k < 0 || y[i] > y[k]) && (k = i));
+  let lo = k;
+  let hi = k;
+  while (lo > 0 && y[lo - 1] >= y[k] - 3) lo--;
+  while (hi < y.length - 1 && y[hi + 1] >= y[k] - 3) hi++;
+  return { peak: y[k], at: x[k], width: x[hi] - x[lo] };
 }
 
 export default function BAAlignedSpectra() {
@@ -74,7 +78,7 @@ export default function BAAlignedSpectra() {
     }
     const mean = x.map((_, j) => curves.reduce((acc, c) => acc + c[j], 0) / curves.length);
     const finite = iafs.filter(Number.isFinite);
-    return { x, curves, mean, n: curves.length, ...width3dB(x, mean), iafMean: finite.reduce((a, b) => a + b, 0) / finite.length };
+    return { x, curves, mean, n: curves.length, ...width3dB(x, mean, axis === 'absolute' ? [6, 15] : [-3, 3]), iafMean: finite.reduce((a, b) => a + b, 0) / finite.length };
   }, [spectra, cond, axis, estimator]);
 
   const code = <CodeBlock code={alignedCode({ cond, aligned: axis === 'aligned', estimator })} />;

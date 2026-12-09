@@ -21,7 +21,7 @@ RUNS = {"open": 1, "closed": 2}
 
 
 def load_rest(subject, run):
-    (fname,) = eegbci.load_data(subject, [run])
+    (fname,) = eegbci.load_data(subject, [run], update_path=False)
     raw = mne.io.read_raw_edf(fname, preload=True, verbose="error")
     eegbci.standardize(raw)  # "O1.." -> "O1"
     raw.set_eeg_reference("average", verbose="error")
@@ -140,7 +140,8 @@ while lo > 0 and group[lo - 1] >= group[k] - 3:
     lo -= 1
 while hi < len(group) - 1 and group[hi + 1] >= group[k] - 3:
     hi += 1
-print(f"group peak {group[k]:.1f} dB at {x[k]:+.2f} Hz${p.aligned ? ' from the IAF' : ''}; -3 dB width {x[hi] - x[lo]:.2f} Hz")
+${p.aligned ? 'print(f"{keep.sum()} participants; group peak {group[k]:.1f} dB at IAF {x[k]:+.2f} Hz")' : 'print(f"group peak {group[k]:.1f} dB at {x[k]:.2f} Hz")'}
+print(f"-3 dB width {x[hi] - x[lo]:.2f} Hz")
 `;
 }
 
