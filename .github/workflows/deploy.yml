@@ -37,12 +37,14 @@ jobs:
         with:
           path: /home/runner/mne_data
           key: mne-data-eegbci-v2
+          restore-keys: mne-data-eegbci-
       - run: pip install -r data/requirements.txt
       - run: mkdir -p "$MNE_DATA"
       - name: Generate real-data demo files
-        run: python data/scripts/make_eegbci_data.py --out public/data --mne-data /home/runner/mne_data
+        # physionet.org sometimes times out: retry a few times
+        run: for i in 1 2 3; do python data/scripts/make_eegbci_data.py --out public/data --mne-data /home/runner/mne_data && break; [ $i = 3 ] && exit 1; sleep 60; done
       - name: Generate resting-state demo files
-        run: python data/scripts/make_eegbci_rest_data.py --out public/data --mne-data /home/runner/mne_data
+        run: for i in 1 2 3; do python data/scripts/make_eegbci_rest_data.py --out public/data --mne-data /home/runner/mne_data && break; [ $i = 3 ] && exit 1; sleep 60; done
       - uses: actions/upload-artifact@v4
         with:
           name: demo-data
@@ -70,6 +72,7 @@ jobs:
         with:
           path: /home/runner/mne_data
           key: mne-data-eegbci-v2
+          restore-keys: mne-data-eegbci-
       - run: pip install -r data/requirements.txt
       - run: mkdir -p "$MNE_DATA"
       - name: Execute notebooks
