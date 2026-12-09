@@ -51,6 +51,17 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return ticks;
 }
 
+/** Ticks for a logarithmic axis: 1, 2 and 5 times powers of ten inside [min, max] (min > 0). */
+export function logTicks(min: number, max: number): number[] {
+  const ticks: number[] = [];
+  for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++)
+    for (const m of [1, 2, 5]) {
+      const v = Number((m * 10 ** e).toPrecision(6));
+      if (v >= min * (1 - 1e-9) && v <= max * (1 + 1e-9)) ticks.push(v);
+    }
+  return ticks;
+}
+
 /* ---------- Line plot ---------- */
 /** SVG path through the points, with gaps where y is NaN. */
 function linePath(x: number[], y: ArrayLike<number>, sx: (v: number) => number, sy: (v: number) => number): string {
@@ -87,20 +98,24 @@ export function LinePlot(props: {
   title?: string;
   /** Width of the drawing coordinate system; use ~400 for plots shown side by side. */
   width?: number;
+  /** Logarithmic x axis (e.g. frequency in a log-log spectrum); points with x <= 0 are skipped. */
+  xLog?: boolean;
 }) {
-  const { x, series, xLabel, yLabel, height = 240, spans, vlines, dots, title, width = 640 } = props;
+  const { x, xLabel, yLabel, height = 240, spans, vlines, dots, title, width = 640, xLog = false } = props;
+  const series = xLog ? props.series.map((s) => ({ ...s, y: s.y.map((v, j) => (x[j] > 0 ? v : NaN)) })) : props.series;
   const W = width;
   const H = height;
   const m = { top: title ? 24 : 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
-  const xDomain = props.xDomain ?? [x[0], x[x.length - 1]];
-  const allY = series.flatMap((s) => s.y);
+  const xDomain = props.xDomain ?? (xLog ? [x.find((v) => v > 0) ?? 1, x[x.length - 1]] : [x[0], x[x.length - 1]]);
+  const allY = series.flatMap((s) => s.y).filter(Number.isFinite);
   const yDomain = props.yDomain ?? [Math.min(...allY), Math.max(...allY)];
-  const sx0 = linearScale(xDomain, [m.left, W - m.right]);
+  const sxLin = linearScale(xLog ? [Math.log10(xDomain[0]), Math.log10(xDomain[1])] : xDomain, [m.left, W - m.right]);
+  const sx0 = xLog ? (v: number) => sxLin(Math.log10(Math.max(v, 1e-12))) : sxLin;
   const sx = (v: number) => Math.max(m.left, Math.min(W - m.right, sx0(v)));
   const syRaw = linearScale(yDomain, [H - m.bottom, m.top]);
   // Clamp so out-of-range values don't draw outside the plot.
   const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v)));
-  const xt = niceTicks(xDomain[0], xDomain[1], 6);
+  const xt = xLog ? logTicks(xDomain[0], xDomain[1]) : niceTicks(xDomain[0], xDomain[1], 6);
   const yt = niceTicks(yDomain[0], yDomain[1], 4);
 
   return (

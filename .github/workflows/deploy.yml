@@ -36,11 +36,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/mne_data
-          key: mne-data-eegbci-v1
+          key: mne-data-eegbci-v2
       - run: pip install -r data/requirements.txt
       - run: mkdir -p "$MNE_DATA"
       - name: Generate real-data demo files
         run: python data/scripts/make_eegbci_data.py --out public/data --mne-data /home/runner/mne_data
+      - name: Generate resting-state demo files
+        run: python data/scripts/make_eegbci_rest_data.py --out public/data --mne-data /home/runner/mne_data
       - uses: actions/upload-artifact@v4
         with:
           name: demo-data
@@ -67,7 +69,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /home/runner/mne_data
-          key: mne-data-eegbci-v1
+          key: mne-data-eegbci-v2
       - run: pip install -r data/requirements.txt
       - run: mkdir -p "$MNE_DATA"
       - name: Execute notebooks

@@ -72,3 +72,29 @@ fixture_mt = {
 }
 OUT_MT.write_text(json.dumps(fixture_mt))
 print(f"Wrote {OUT_MT}")
+
+# ---------------------------------------------------------------------------
+# Power spectra (Welch, periodogram, multitaper): src/lib/dsp/__tests__/fixtures/spectrum_mne.json
+from mne.time_frequency import psd_array_multitaper, psd_array_welch  # noqa: E402
+
+OUT_PSD = Path("src/lib/dsp/__tests__/fixtures/spectrum_mne.json")
+n_sig = 999  # odd and not a power of two
+t_sig = np.arange(n_sig) / sfreq
+sig = rng.standard_normal(n_sig) + 2 * np.sin(2 * np.pi * 10 * t_sig) + np.sin(2 * np.pi * 23.3 * t_sig + 1)
+cases = {
+    "welch_default": psd_array_welch(sig, sfreq, verbose="error"),
+    "welch_hann_median": psd_array_welch(
+        sig, sfreq, n_fft=200, n_per_seg=150, n_overlap=75, window="hann", average="median", verbose="error"
+    ),
+    "periodogram_boxcar": psd_array_welch(sig, sfreq, n_fft=n_sig, n_per_seg=n_sig, window="boxcar", verbose="error"),
+    "multitaper_bw2": psd_array_multitaper(sig, sfreq, bandwidth=2.0, normalization="full", verbose="error"),
+    "multitaper_default": psd_array_multitaper(sig, sfreq, normalization="full", verbose="error"),
+}
+fixture_psd = {
+    "mne_version": mne.__version__,
+    "sfreq": sfreq,
+    "signal": sig.tolist(),
+    **{k: {"psd": p.tolist(), "freqs": f.tolist()} for k, (p, f) in cases.items()},
+}
+OUT_PSD.write_text(json.dumps(fixture_psd))
+print(f"Wrote {OUT_PSD}")

@@ -20,7 +20,7 @@ export interface Reference {
   book?: boolean;
 }
 
-export const references: Record<string, Reference> = {
+const core: Record<string, Reference> = {
   aru2015: {
     authors: 'Aru, J., Aru, J., Priesemann, V., Wibral, M., Lana, L., Pipa, G., Singer, W., & Vicente, R.',
     short: 'Aru et al.',
@@ -505,6 +505,15 @@ export const references: Record<string, Reference> = {
     doi: '10.1016/j.neuron.2008.03.027',
   },
 };
+
+/* Pages being written in parallel keep their new references in refs-pending/ until merged. */
+import { refs as rPowerSpectra } from './refs-pending/power-spectra';
+import { refs as rAperiodic } from './refs-pending/aperiodic';
+import { refs as rBandsAlpha } from './refs-pending/bands-alpha';
+import { refs as rAsymmetry } from './refs-pending/asymmetry';
+import { refs as rCompareSpectral } from './refs-pending/compare-spectral';
+
+export const references: Record<string, Reference> = { ...core, ...rPowerSpectra, ...rAperiodic, ...rBandsAlpha, ...rAsymmetry, ...rCompareSpectral };
 
 export function getReference(id: string): Reference {
   const r = references[id];

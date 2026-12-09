@@ -6,5 +6,6 @@ dist/
 __pycache__/
 .ipynb_checkpoints/
 
-# Generated in CI by data/scripts/make_eegbci_data.py
+# Generated in CI by data/scripts/make_eegbci_data.py and make_eegbci_rest_data.py
 public/data/eegbci_motor.*
+public/data/eegbci_rest.*
