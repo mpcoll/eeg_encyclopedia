@@ -1,0 +1,194 @@
+---
+description: The same time-frequency data under dB, percent change, z-scores and single-trial normalizations, with different baseline windows, noisy trials and per-condition or shared baselines.
+status: review
+updated: 2026-12-09
+---
+import BaselineArena from '../../../components/demos/tf/BaselineArena.tsx';
+import ConditionBaselineDemo from '../../../components/demos/tf/ConditionBaselineDemo.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+The normalization changes the **units and the shape** of a time-frequency map, but the baseline
+**window** and the **order of averaging and division** usually change the conclusions more. Use dB of
+trial-averaged power by default, end the baseline well before the event, check that it does not
+contain anticipatory activity, and decide deliberately whether conditions share a baseline: separate
+baselines hide pre-stimulus differences and can turn them into post-stimulus effects.
+</TLDR>
+
+## What differs
+
+The [baseline normalization](../baseline-normalization/) page defines each normalization. In short:
+
+<div class="compare-table">
+
+| | dB | Percent change | z-score | Single-trial normalization |
+|---|---|---|---|---|
+| **Expresses** | log ratio to baseline power | ratio to baseline power, minus 1 | change in units of baseline variability (over time points) | dB, after dividing each trial by its own baseline or by its whole epoch |
+| **Increases vs decreases** | symmetric | asymmetric: −100% to +∞ | symmetric, but scaled by baseline variability | as dB |
+| **Sensitive to** | baseline window | baseline window; large increases dominate averages | baseline window *and* baseline variability, hence trial count and noise | per-trial baselines: positive bias; whole epoch: response size |
+| **Good for** | maps, statistics, group averages | reporting ERD/ERS in the usual units | comparing electrodes or frequencies with different variability | single-trial measures, robustness to noisy trials |
+
+</div>
+
+## The arena
+
+The simulated data contain three components with known timing, shown as dashed boxes: an
+**evoked theta response** (3–6 Hz, 0–0.3 s), an **alpha decrease** (8.5–11.5 Hz, from 0.25 s), and a
+**gamma increase** (32–44 Hz, 0.05–0.45 s). The fourth box marks the baseline window.
+
+<Demo title="Four normalizations, same data" caption="Simulated trials: pink noise, an evoked 4 Hz response, a 10 Hz rhythm that decreases after the stimulus and a 32–44 Hz increase. Each map uses the same trials and baseline window; the numbers under each map are the mean inside each box, in that map's units. Change the baseline window, add anticipation or noisy trials, and change the number of trials. The fourth map compares two single-trial procedures.">
+  <BaselineArena client:visible />
+</Demo>
+
+**What to look for**
+
+- **The maps agree on the pattern, not on the sizes.** With the default window (−0.5 to −0.1 s), the
+  alpha decrease and the gamma increase have similar magnitudes in dB (about −5 and +5 dB). In
+  percent they read −68% and +240%: percent change makes increases look several times larger than
+  decreases of the same size.
+- **z-scores depend on more than the effect.** Their values are large because trial-averaged power
+  varies little over the baseline. Drop to 10 trials: the alpha z-score shrinks from about −16 to −6
+  while the dB value barely changes. Choose the short −0.3 to 0 s window: the z-scores jump (alpha to
+  about −70), because a shorter baseline varies even less.
+- **A baseline that touches the stimulus.** With −0.3 to 0 s, the 5-cycle wavelet at 4 Hz (temporal
+  FWHM about 470 ms) lets the evoked theta response leak into the baseline: theta drops from about
+  5.4 to 3.7 dB, and the low frequencies before the stimulus turn blue.
+- **Anticipation.** Tick the anticipatory alpha decrease. With the late baseline, part of the
+  decrease is already in the baseline, and the post-stimulus decrease shrinks from about −5 to −3 dB.
+  The early baseline (−1.0 to −0.6 s) recovers it and shows the decrease starting before the stimulus.
+- **Noisy trials.** Add them: in the three maps based on the trial average, three noisy trials out of
+  60 create a spurious increase above about 20 Hz. Dividing each trial by its whole epoch (fourth map)
+  largely removes it. Dividing each trial by its own baseline does not help, and it adds a positive
+  bias everywhere, even without noisy trials: the alpha decrease is halved.
+
+## Shared or per-condition baseline?
+
+When two conditions are compared, each can be normalized by its own baseline, or both by a common
+one (the mean of their baselines, or a baseline from all trials). The choice matters as soon as the
+conditions differ *before* the event, for example because attention, expectation or arousal differs
+between blocks.
+
+<Demo title="Per-condition or shared baseline" caption="Simulated 10 Hz power in two conditions. In condition B, alpha power is higher before the stimulus; after the stimulus, alpha power is the same in both conditions. With each condition's own baseline, B shows a larger decrease, and the difference after the stimulus looks like a real effect. With a shared baseline, the post-stimulus difference disappears and the pre-stimulus difference becomes visible instead. Move the slider to 1: with equal pre-stimulus power, the approaches agree.">
+  <ConditionBaselineDemo client:visible />
+</Demo>
+
+Neither approach is wrong; they answer different questions. A per-condition baseline asks *how much
+does power change relative to its own starting point?*, which is natural when the conditions are
+expected to differ only in their response. A shared baseline asks *how does power differ between
+conditions at each moment?*, and keeps pre-stimulus differences visible, which is what you want when
+they might exist. In the second case, analyse the pre-stimulus period too. With a per-condition
+baseline, always check that the baselines themselves do not differ, for example by comparing raw
+baseline power between conditions.
+
+## What the literature says
+
+Systematic comparisons of baseline procedures are fewer than comparisons of decomposition methods,
+and they focus on single-trial normalization. <Cite id="grandchamp2011" narrative /> showed that
+correcting the baseline of each trial before averaging skews post-stimulus values positively, and that
+normalizing each trial (for example by its whole epoch) before the classic baseline correction makes
+the average robust to noisy trials. <Cite id="hu2014" narrative />, analysing nociceptive EEG
+responses, showed that averaging single-trial percent changes overestimates increases and
+underestimates decreases, and recommended subtracting each trial's baseline instead.
+<Cite id="ciuparu2016" narrative /> traced these biases to the division of correlated terms and
+proposed pooling the baselines of many trials into one long reference.
+
+On the choice of normalization itself, decibels are recommended in textbooks for their symmetry and
+for putting all frequencies on a common scale <Cite id="cohen2014" />, while percent change remains the
+convention for ERD/ERS <Cite id="pfurtscheller1999" />. The baseline window, the handling of noisy
+trials and whether conditions share a baseline are rarely compared formally, which is a reason to
+report them and, where they might matter, to show that conclusions do not depend on them (see
+[multiverse analysis](../../statistics/multiverse/)).
+
+## Decision guide
+
+<Demo title="Which normalization and baseline?" caption="A starting point, not a rule. Whatever you choose, report it and state the units.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What will you do with the normalized power?',
+        options: [
+          { label: 'Show and test trial-averaged maps (within or between conditions, or groups)', to: 'pre' },
+          { label: 'Use single-trial power (e.g. regression against behaviour, decoding)', to: 'r_single' },
+          { label: 'Compare electrodes or frequencies with very different noise levels', to: 'r_z' },
+        ],
+      },
+      pre: {
+        q: 'Could the conditions differ before the event (attention, expectation, blocked designs)?',
+        options: [
+          { label: 'Yes, or I am not sure', to: 'r_shared' },
+          { label: 'No: trials of all conditions are randomly intermixed and the event is unpredictable', to: 'noisy' },
+        ],
+      },
+      noisy: {
+        q: 'Are there trials with artifacts that you cannot remove?',
+        options: [
+          { label: 'No, the data are clean', to: 'r_db' },
+          { label: 'Yes, a few', to: 'r_epoch' },
+        ],
+      },
+      r_db: {
+        result: 'dB of trial-averaged power, one baseline per condition',
+        href: '../baseline-normalization/',
+        body: 'Average power over trials, then divide by the mean of the baseline window at each frequency and take 10·log₁₀ (MNE: mode="logratio", then × 10).',
+        caveats: [
+          'End the baseline at least half a window length (at the lowest frequency) before the event.',
+          'Check that raw baseline power does not differ between conditions.',
+        ],
+        alternatives: [{ label: 'Percent change', why: 'if your field reports ERD/ERS in percent; average power, not percentages.' }],
+      },
+      r_shared: {
+        result: 'dB relative to a shared baseline',
+        body: 'Divide each condition by the same reference (the mean of the conditions\' baselines, or of all trials), so that pre-stimulus differences stay visible instead of being transferred to the post-stimulus period.',
+        caveats: [
+          'Test the pre-stimulus period too: a difference there is a result, not a nuisance.',
+          'With large differences in overall power between conditions, also show each condition normalized by its own baseline.',
+        ],
+        alternatives: [{ label: 'Per-condition baseline', why: 'if pre-stimulus power demonstrably does not differ.' }],
+      },
+      r_epoch: {
+        result: 'Whole-epoch single-trial normalization, then dB',
+        href: '../baseline-normalization/',
+        body: 'Divide each trial\'s power by its mean over the whole epoch at each frequency, average, then apply the usual dB baseline. Noisy trials no longer dominate the average.',
+        caveats: [
+          'This down-weights noisy trials; it does not remove them. Reject or repair what you can first.',
+          'A large, consistent response changes every trial\'s normalizing factor.',
+        ],
+        alternatives: [{ label: 'Robust averaging (e.g. median across trials)', why: 'another way to limit the influence of outliers.' }],
+      },
+      r_single: {
+        result: 'Single-trial dB relative to a pooled baseline',
+        body: 'Divide each trial\'s power by the baseline averaged over all trials (and the baseline window), then take 10·log₁₀. A long pooled baseline avoids the bias of dividing by noisy single-trial baselines.',
+        caveats: [
+          'Do not divide each trial by its own short baseline: this inflates power.',
+          'Pre-stimulus power varies from trial to trial and can itself predict behaviour: model it, rather than divide it out.',
+        ],
+        alternatives: [{ label: 'Single-trial baseline subtraction', why: 'recommended by Hu et al. (2014) to avoid the bias of percent change.' }],
+      },
+      r_z: {
+        result: 'z-scores, with care',
+        body: 'Dividing by the baseline standard deviation puts frequencies and electrodes with different variability on a common scale.',
+        caveats: [
+          'Do not compare z-scores between conditions or groups whose baselines differ in variability or trial count.',
+          'Prefer dB for statistics, and use z-scores for display or screening.',
+        ],
+        alternatives: [{ label: 'dB', why: 'when the comparison is between conditions rather than electrodes.' }],
+      },
+    }}
+  />
+</Demo>
+
+## Key references
+
+<References
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'cohen2014', 'makeig1993']}
+  notes={{
+    grandchamp2011: 'Single-trial normalization and the influence of noisy trials.',
+    hu2014: 'Bias of single-trial percent change and the single-trial subtraction alternative.',
+    ciuparu2016: 'A general account of normalization bias and the pooled-baseline fix.',
+    pfurtscheller1999: 'The ERD/ERS convention of percent change relative to a reference period.',
+    cohen2014: 'Textbook treatment of baseline normalization choices, with code.',
+    makeig1993: 'The ERSP in dB relative to a pre-stimulus baseline.',
+  }}
+/>

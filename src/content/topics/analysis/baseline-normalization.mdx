@@ -1,0 +1,248 @@
+---
+description: Why time-frequency power is expressed relative to a baseline, how dB, percent change, ratios and z-scores differ, how to choose the baseline window, and when to normalize single trials.
+status: review
+updated: 2026-12-09
+---
+import BaselineExplorer from '../../../components/demos/tf/BaselineExplorer.tsx';
+import ClassicSingleTrialBaseline from '../../../components/demos/tf/ClassicSingleTrialBaseline.tsx';
+
+<TLDR>
+Raw EEG power falls steeply with frequency and differs between participants and electrodes, so
+event-related changes are expressed **relative to a baseline period, separately for each
+frequency**. Decibels (10·log₁₀ of the ratio to baseline) are the usual default: increases and
+decreases are symmetric and average sensibly. Percent change is intuitive but asymmetric, and
+z-scores depend on how variable the baseline is. The baseline window must end before the
+stimulus by at least half a window length, and averaging should usually come **before** the division.
+</TLDR>
+
+## Why normalize?
+
+A map of raw power is dominated by two things that have little to do with the event. First, EEG
+power decreases roughly as 1/*f*: power at 4 Hz can be a hundred times larger than at 30 Hz, so a 50%
+change at 30 Hz is invisible next to the low frequencies. Second, the overall amplitude of the EEG
+differs between participants, electrodes and sessions, for reasons such as skull thickness and
+electrode impedance. Both act roughly as *multiplicative* factors on power at each frequency.
+
+Dividing power at each frequency by its mean in a reference period removes both factors and leaves
+the event-related change: a decrease to half the baseline power means the same thing at 4 and at
+30 Hz, and in a participant with high or low overall amplitude. This is the logic of event-related
+desynchronization and synchronization <Cite id="pfurtscheller1977,pfurtscheller1999" /> and of the
+event-related spectral perturbation <Cite id="makeig1993" />.
+
+<Demo title="Normalizing real time-frequency power" caption="Real data: Morlet power averaged over 219 right-fist trials from 10 participants (PhysioNet EEG Motor Movement/Imagery dataset). Raw power (in dB, so that it fits on one colour scale) shows mainly that low frequencies have more power, as the baseline spectrum below confirms. Every normalization (the dashed box marks the baseline window) reveals the mu and beta decrease during movement and the beta rebound after it. Compare the colour scales: a ratio of 0.5 and of 2 are equally far from 1 in the brain's terms but not on a linear scale, while dB places them at −3 and +3. Then drag the baseline end past 0 s: the baseline now includes part of the response, and the decrease shrinks. The code below the demo reproduces the current map with MNE-Python.">
+  <BaselineExplorer client:visible />
+</Demo>
+
+## The common normalizations
+
+With *P*(*t*, *f*) the power at each time and frequency and *B*(*f*) its mean over the baseline window:
+
+<div class="compare-table">
+
+| Normalization | Formula | No change | Power doubled | Power halved | MNE `apply_baseline` mode |
+|---|---|---|---|---|---|
+| **Ratio** | *P* / *B* | 1 | 2 | 0.5 | `"ratio"` |
+| **Decibel (dB)** | 10·log₁₀(*P* / *B*) | 0 | +3.0 | −3.0 | `"logratio"` (log₁₀; multiply by 10) |
+| **Percent change** | 100·(*P* − *B*) / *B* | 0 | +100% | −50% | `"percent"` (a fraction; multiply by 100) |
+| **z-score** | (*P* − *B*) / SD of the baseline | 0 | depends on the baseline's variability | | `"zscore"` |
+| **Subtraction** | *P* − *B* | 0 | +*B* | −*B*/2 | `"mean"` (keeps the 1/*f* scaling) |
+
+</div>
+
+**Decibels are the usual default.** Doubling and halving are equally far from zero, so increases and
+decreases can be compared and averaged: two participants with +100% and −50% average to +25%, which
+suggests an increase, whereas in dB they average to 0. Log-transformed power is also closer to a
+normal distribution, which suits parametric statistics. **Percent change** is easy to explain and is
+standard in the ERD/ERS literature, but it is bounded at −100% for decreases and unbounded for
+increases. **Ratios** have the same asymmetry on a linear colour scale.
+
+**z-scores** divide by the standard deviation over baseline *time points*. They express a change in
+units of baseline variability, which helps compare across frequencies and electrodes, but they mix two
+things: the size of the response and the stability of the baseline. With trial-averaged power the
+baseline varies little, so z-scores become very large, and a condition with a noisier baseline gets
+smaller z-scores for the same change in power. MNE's `"zlogratio"` applies the same idea to log ratios.
+
+<TheMath>
+For trial *k*, let $P_k(t,f)$ be single-trial power. Total power is $\bar P(t,f) = \frac{1}{K}\sum_k P_k(t,f)$
+and its baseline $\bar B(f)$ is the mean of $\bar P$ over the baseline window. The classic decibel map is
+
+$$
+\mathrm{dB}(t,f) = 10 \log_{10} \frac{\bar P(t,f)}{\bar B(f)} .
+$$
+
+Normalizing each trial first, $\frac{1}{K}\sum_k P_k(t,f)/B_k(f)$, gives a different result: because
+$1/B$ is convex, the average of the ratios is larger than the ratio of the averages when the
+single-trial baselines $B_k$ are noisy (Jensen's inequality). This is one source of the positive
+bias of single-trial baseline correction <Cite id="grandchamp2011,hu2014,ciuparu2016" />. Averaging
+single-trial decibels, $\frac{1}{K}\sum_k 10\log_{10}(P_k/B_k)$, differs again: it is the log of a
+geometric mean, which down-weights trials with high power.
+</TheMath>
+
+## Choosing the baseline window
+
+- **End it before the event, with a margin.** Power at each time point is computed from a window
+  around it. At 4 Hz, a 3-cycle Morlet wavelet has a temporal FWHM of about 280 ms, and its tails
+  extend further, so a baseline that ends at 0 s already contains part of the response at low
+  frequencies. End the baseline at least half the window length (at the lowest frequency) before the
+  event, or more.
+- **Make it long enough.** Several cycles of the lowest frequency, and in practice a few hundred
+  milliseconds or more, so that *B*(*f*) is a stable estimate.
+- **Keep it free of task activity.** A baseline right after a warning cue, or during anticipation of
+  a predictable stimulus, contains preparatory activity: changes relative to it are changes relative
+  to an active state, not to rest. A fixation period, the inter-trial interval or a separate
+  pre-cue period may be cleaner.
+- **Use enough data around it.** The baseline itself must be free of edge effects, so the epoch has to
+  start well before it.
+- **Decide how conditions share it.** A baseline per condition, a baseline averaged over conditions,
+  or no baseline (comparing conditions directly) answer different questions. See
+  [Compare: baseline normalizations](../compare-baselines/).
+
+## A classic result
+
+<ClassicResult cite="grandchamp2011" title="Single-trial normalization and noisy trials">
+
+#### The question
+
+The event-related spectral perturbation (ERSP) is usually computed by averaging single-trial power
+and then dividing by the baseline. Correcting each trial's baseline before averaging is an
+alternative. <Cite id="grandchamp2011" narrative /> asked how these choices behave, in particular
+when a few trials contain artifacts with very high power.
+
+#### What was done
+
+They compared baseline correction applied after averaging with correction applied to each trial
+before averaging, and introduced single-trial procedures that first normalize each trial (dividing it
+by its power over the whole epoch) or centre it, and then apply the classic baseline correction to the
+average. They characterized the methods' time-frequency responses and their robustness to outliers in
+statistical tests.
+
+#### What was found
+
+Correcting the baseline of each trial before averaging produced positively skewed post-stimulus ERSP
+values. Normalizing each trial before the classic baseline correction minimized the contribution of
+artifactual trials with high-amplitude spectral estimates, and made statistical inference more robust
+to outliers.
+
+<Demo title="Three ways to combine trials and baseline, simulated" caption="Simulated data, not the original recordings: 60 trials of pink noise with a 10 Hz rhythm that decreases after the stimulus. Some trials also contain a 0.5 s burst of broadband, muscle-like noise at a random time after the stimulus. Without noisy trials, averaging first (blue) and normalizing each trial by its whole epoch (purple) agree. Dividing each trial by its own baseline (orange) pushes the alpha band upwards everywhere outside the baseline window: each trial's short baseline is a noisy estimate, and dividing by noisy estimates inflates the ratios. Add noisy trials: with averaging first, three bad trials out of 60 create a spurious broadband increase of up to 5 dB above 20 Hz. Normalizing each trial by its whole epoch reduces it to about 1 dB, because the noisy trials no longer dominate the average.">
+  <ClassicSingleTrialBaseline client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+Baseline correction is not only a display choice made at the end of an analysis. Where the division
+happens relative to the averaging changes the result: dividing each trial by its own short baseline
+inflates power, while dividing by a long, stable reference makes the average robust to trials with
+unusually high power.
+
+#### Later critiques
+
+<Cite id="hu2014" narrative /> showed that averaging percent changes computed on single trials
+overestimates increases and underestimates decreases, and recommended subtracting each trial's
+baseline instead of dividing by it. <Cite id="ciuparu2016" narrative /> traced this family of biases
+to the division of correlated terms, which affects many normalizations, and proposed pooling the
+baselines of many trials into one long baseline. Whole-epoch normalization also has a cost: the
+normalizing factor includes the response itself, so a large, consistent response changes every
+trial's scaling, and noisy trials are down-weighted rather than removed. Rejecting or repairing
+artifactual trials remains the first line of defence.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** event-related changes are multiplicative relative to the ongoing power at each
+  frequency, and the baseline window reflects a comparable, task-free state.
+- **Use dB** for most event-related maps, statistics and group averages.
+- **Use percent change** when the field reports ERD/ERS in percent and the changes are modest; avoid
+  averaging large percent increases with decreases.
+- **Use z-scores** with care: to compare electrodes or frequencies with very different variability,
+  not to compare conditions whose baselines differ in variability.
+- **Normalize single trials** (whole-epoch normalization, or subtraction of a pooled baseline) when you
+  need single-trial values, for example for regression against behaviour, or when a few noisy trials
+  cannot be removed.
+- **Alternatives:** compare conditions directly without a baseline (e.g. the dB difference between
+  conditions), or model raw power with participant and frequency as factors. See
+  [Compare: baseline normalizations](../compare-baselines/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Normalization** | Decibels: `mode="logratio"`, then × 10 | Percent: intuitive but asymmetric. z-score: depends on baseline variability. |
+| **Baseline window** | A few hundred ms or more, ending at least half a window length (at the lowest frequency) before the event | Longer: more stable but more likely to include other activity. Ending at 0 s contaminates low frequencies. |
+| **Order of averaging and division** | Average power across trials, then divide by the baseline | Dividing each trial by its own baseline inflates power; normalize single trials only with a long, stable reference. |
+| **Baseline per condition or shared** | Depends on the question: see [Compare: baseline normalizations](../compare-baselines/) | Per condition: hides pre-stimulus differences and can create post-stimulus ones. Shared: keeps them. |
+| **Noisy trials** | Reject or repair them before the time-frequency analysis | Single-trial normalization reduces their influence but does not remove it. |
+</Decisions>
+
+<Pitfalls>
+- **A baseline that touches the event.** Low-frequency windows reach across zero, so the response leaks
+  into the baseline and shrinks. Move the baseline end past 0 s in the first demo to see it.
+- **Averaging percent changes.** +100% and −50% average to +25%. Average power (or dB), then express
+  the result in percent if needed.
+- **Dividing each trial by its own baseline.** Short single-trial baselines are noisy, and dividing by
+  them inflates power at every frequency.
+- **Comparing z-scores across conditions.** A condition with a more variable baseline gets smaller
+  z-scores for the same change in power.
+- **Forgetting MNE's units.** `mode="logratio"` returns log₁₀ ratios and `mode="percent"` returns
+  fractions. Multiply by 10 or 100 before labelling the colour bar in dB or percent.
+- **Baselining a difference.** Normalize each condition, then subtract; or subtract raw power and
+  normalize by a shared baseline. Applying a baseline to a difference map mixes the two conditions'
+  baselines in a way that is hard to interpret.
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+freqs = np.geomspace(4, 35, 28)
+n_cycles = np.geomspace(3, 10, len(freqs))
+
+# 1) The usual approach: average power over trials, then normalize (in dB)
+power = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks="C3", average=True)
+power_db = power.copy().apply_baseline(baseline=(-1.5, -0.5), mode="logratio")
+power_db.data *= 10                                    # log10 ratio -> dB
+
+power_pct = power.copy().apply_baseline(baseline=(-1.5, -0.5), mode="percent")
+power_pct.data *= 100                                  # fraction -> percent
+
+# 2) Single-trial normalization by the whole epoch (Grandchamp & Delorme, 2011),
+#    then the classic baseline correction of the average
+tfr = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks="C3", average=False)
+tfr_norm = tfr.copy()
+tfr_norm.data /= tfr_norm.data.mean(axis=-1, keepdims=True)  # each trial, channel and frequency
+power_norm = tfr_norm.average()
+power_norm.apply_baseline(baseline=(-1.5, -0.5), mode="logratio")
+power_norm.data *= 10
+
+# 3) Single-trial values for regression: dB relative to a pooled (trial-averaged) baseline
+tmask = (tfr.times >= -1.5) & (tfr.times <= -0.5)
+pooled = tfr.data[..., tmask].mean(axis=(0, -1), keepdims=True)
+single_trial_db = 10 * np.log10(tfr.data / pooled)     # (n_trials, n_channels, n_freqs, n_times)
+```
+
+<Reporting>
+Report the baseline window, the normalization (and its formula if it is not standard), whether it
+was applied to trial-averaged or single-trial power, whether conditions had separate or shared
+baselines, and how noisy trials were handled. State the units on every colour bar.
+
+> *"Power was averaged across trials and expressed in decibels relative to the mean power between −1.5
+> and −0.5 s before the cue, separately for each frequency and condition (MNE-Python 1.13,
+> `apply_baseline` with `mode="logratio"`, multiplied by 10). The baseline ended 0.5 s before the cue,
+> more than half the wavelet's duration at the lowest frequency (temporal FWHM 280 ms at 4 Hz)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014']}
+  notes={{
+    grandchamp2011: 'The classic result above: single-trial normalization reduces the influence of noisy trials.',
+    hu2014: 'Single-trial percent change is biased; subtract single-trial baselines instead (nociceptive EEG data).',
+    ciuparu2016: 'Why dividing by correlated terms biases normalization, and pooling baselines as a fix.',
+    pfurtscheller1999: 'ERD/ERS in percent of a reference period: principles and recommendations.',
+    pfurtscheller1977: 'The origin of expressing event-related power relative to a reference period.',
+    makeig1993: 'The event-related spectral perturbation, in dB relative to a pre-stimulus baseline.',
+    cohen2014: 'Textbook chapter on baseline normalization, with code.',
+  }}
+/>

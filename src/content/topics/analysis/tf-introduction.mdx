@@ -1,0 +1,234 @@
+---
+description: Why event-related EEG is analysed in time and frequency together, what averaging and spectra miss, the time-frequency uncertainty principle, and the standard analysis pipeline.
+status: review
+updated: 2026-12-09
+---
+import WhyTFDemo from '../../../components/demos/tf/WhyTFDemo.tsx';
+import UncertaintyDemo from '../../../components/demos/tf/UncertaintyDemo.tsx';
+import ClassicERD from '../../../components/demos/tf/ClassicERD.tsx';
+
+<TLDR>
+Much of the EEG's response to an event is a change in the **amplitude of rhythms whose phase differs
+from trial to trial**. Averaging trials (the ERP) cancels it, and a power spectrum of the whole epoch
+hides when it happens. Time-frequency analysis estimates power at every time and frequency **on each
+trial**, then averages, so these changes survive. The price is the uncertainty principle: no
+estimate can be precise in both time and frequency, so every method is a choice of resolution.
+</TLDR>
+
+## What averaging and spectra miss
+
+The ERP is the average of many trials time-locked to an event. Averaging keeps activity that has
+the same waveform, and therefore the same phase, on every trial, and cancels everything else. That
+is what makes it work: background activity that is unrelated to the event averages out. But it
+also cancels responses that *are* related to the event and are not phase-locked to it, such as a
+decrease of the alpha rhythm after a stimulus or a burst of gamma activity whose phase varies
+across trials. Their amplitude changes systematically, while their phase does not.
+
+A power spectrum has the opposite problem. Power does not depend on phase, so it keeps these
+responses, but a spectrum of the whole epoch shows *which* frequencies are present, not *when*.
+
+Time-frequency analysis combines the two: it estimates power in short, overlapping windows, at each
+frequency, separately on every trial. Because power is computed before averaging, activity that
+is not phase-locked survives the average. The demo below shows the same simulated trials in four
+ways.
+
+<Demo title="Four views of the same trials" caption="Simulated trials with a pink-noise background and three event-related components: an evoked response (the same waveform on every trial), a decrease of a 10 Hz rhythm from about 0.3 to 1 s, and a 40 Hz burst around 0.5 s (both with a random phase on every trial). The single trial (1) shows none of them clearly. The ERP (2) shows only the evoked response. The spectrum (3) shows an alpha peak, but not that it decreases. The time-frequency map (4) shows all three, with their timing. Untick the evoked response: the ERP becomes flat although the brain's response is still there. Then reduce the number of trials to see how noisy single-trial estimates are.">
+  <WhyTFDemo client:visible />
+</Demo>
+
+Activity that is phase-locked to the event is called **evoked**; activity whose timing, but not
+phase, is related to the event is called **induced**. Total power, the average of the single-trial
+maps, contains both. The [evoked vs induced](../evoked-induced/) page explains how to separate
+them, and [Evoked, induced and ongoing activity](../../foundations/evoked-induced-ongoing/)
+discusses what they may reflect.
+
+## The uncertainty principle
+
+To say how much 10 Hz activity there is at a given moment, you have to look at a stretch of
+signal around that moment: a single sample has no frequency. A longer stretch pins the frequency
+down more precisely but blurs the timing; a shorter one does the opposite. This trade-off is
+fundamental, not a limitation of a particular method: a windowed oscillation cannot be both brief and
+narrow-band <Cite id="gabor1946" />.
+
+Every time-frequency method is therefore a choice of window, and the two common choices tile the
+time-frequency plane differently:
+
+- a **fixed duration** at every frequency (the [short-time Fourier transform](../stft/)) gives the
+  same temporal and spectral resolution everywhere;
+- a **fixed number of cycles** ([Morlet wavelets](../morlet-wavelets/)) gives windows that shorten
+  as frequency increases: fine frequency resolution at low frequencies, where rhythms are close
+  together, and fine temporal resolution at high frequencies, where bursts are brief.
+
+<Demo title="Resolution is a trade-off" caption="Top: a Gaussian-windowed oscillation (the kernel used to estimate power at one frequency) and its frequency response; the shaded bands are their full widths at half maximum (FWHM). Bottom: the tiles each window covers in the time-frequency plane, with the tile at the selected frequency highlighted. Every tile has the same area. Make the window shorter: the tiles become narrower and taller. With a fixed number of cycles, tiles are wide and short at low frequencies, and narrow and tall at high frequencies.">
+  <UncertaintyDemo client:visible />
+</Demo>
+
+<TheMath>
+Define the duration $\Delta t$ and bandwidth $\Delta f$ of a window $g(t)$ as the standard deviations
+of its energy $|g(t)|^2$ in time and of $|G(f)|^2$ in frequency. Then
+
+$$
+\Delta t \, \Delta f \ \ge \ \frac{1}{4\pi},
+$$
+
+with equality only for a Gaussian window <Cite id="gabor1946" />. For a Gaussian window of standard
+deviation $\sigma_t$ (in amplitude), the frequency response is a Gaussian with standard deviation
+$\sigma_f = 1/(2\pi\sigma_t)$. In terms of the full widths at half maximum used on this site
+($\mathrm{FWHM} = 2\sqrt{2\ln 2}\,\sigma$),
+
+$$
+\mathrm{FWHM}_t \cdot \mathrm{FWHM}_f = \frac{4 \ln 2}{\pi} \approx 0.88 .
+$$
+
+A Morlet wavelet with $n$ cycles at frequency $f$ has $\sigma_t = n/(2\pi f)$ and $\sigma_f = f/n$:
+its frequency resolution is proportional to $f$, so its tiles have a constant ratio of bandwidth to
+centre frequency.
+</TheMath>
+
+The practical consequence is that "power at 10 Hz and 300 ms" always means power averaged over a
+range of frequencies and times around that point. Report that range (the FWHM in time and
+frequency at a few frequencies), and remember that activity can appear *before* the event in a map
+simply because the window around a post-event time point reaches back into the pre-event period
+<Cite id="cohen2019" />.
+
+## From trials to a map
+
+Most event-related time-frequency analyses follow the same steps:
+
+1. **Epoch** the continuous data around events, with enough extra data before and after the period
+   of interest to absorb edge effects (at least half a window at the lowest frequency).
+2. **Decompose each trial** by convolving it with a set of windowed complex oscillations:
+   [Morlet wavelets](../morlet-wavelets/), the [STFT](../stft/), [filter-Hilbert](../hilbert/) or
+   [multitapers](../multitaper-tf/). The choice matters less than the resolution it gives
+   (see [Compare: time-frequency decompositions](../compare-tf/)).
+3. **Take the power** (squared magnitude) of the result, and its phase if you need it, for example
+   for [inter-trial phase coherence](../itc/).
+4. **Average** power across trials. This is *total* power. Optionally separate
+   [evoked and induced](../evoked-induced/) power.
+5. **Normalize** to a baseline period, frequency by frequency. Raw EEG power falls steeply with
+   frequency, so without normalization a map shows little more than the 1/f spectrum
+   ([baseline normalization](../baseline-normalization/), [Compare: baselines](../compare-baselines/)).
+6. **Test** the result statistically, usually with methods that handle the many time-frequency
+   points, such as [cluster-based permutation](../../statistics/cluster-permutation/).
+
+## A classic result
+
+<ClassicResult cite="pfurtscheller1977" title="Event-related desynchronization">
+
+#### The question
+
+The alpha rhythm was long known to block when the eyes open or attention is engaged.
+<Cite id="pfurtscheller1977" narrative /> asked whether such changes of the background EEG could be
+quantified, time-locked to events, at the same time as the evoked potentials that averaging
+reveals.
+
+#### What was done
+
+They recorded scalp EEG in human participants during visual and auditory stimulation and during a
+contingent negative variation (CNV) paradigm, in which a warning signal precedes an imperative
+signal that calls for a movement. Rather than averaging the EEG itself, they computed the power of
+rhythmic activity in the alpha band in overlapping segments of each trial, and averaged these
+**power** measurements across trials.
+
+#### What was found
+
+Alpha-band power decreased during these events, which they interpreted as a desynchronization of
+the underlying rhythm. The decreases were short-lasting and localized: they occurred during sensory
+stimulation, and before the imperative signal and the motor response in the CNV paradigm. They named
+the phenomenon **event-related desynchronization (ERD)**.
+
+<Demo title="ERD in modern data" caption="Real data, not the original recordings, analysed in the same spirit: cued opening and closing of the fist (PhysioNet EEG Motor Movement/Imagery dataset). Top: the average of the trials (the ERP), which shows responses to the cue and to the stop signal, but nothing that lasts through the movement. Bottom: band power computed on each trial before averaging, as a percentage of the reference period. Mu (8–12 Hz) and beta (16–24 Hz) power drop by 30–50% throughout the movement and beta rebounds above baseline after it stops, none of which is visible in the ERP. Compare C3 and C4: the decrease is stronger over the hemisphere opposite the moving hand.">
+  <ClassicERD client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+Two ideas from this work underlie every event-related time-frequency map: compute power on single
+trials *before* averaging, so that activity which is not phase-locked survives; and express it as a
+change relative to a reference period, which removes the steep fall of EEG power with frequency and
+differences in overall amplitude. Event-related increases in power were later called event-related
+synchronization (ERS), and ERD/ERS became a standard measure of cortical activation, reviewed by
+<Cite id="pfurtscheller1999" narrative />. Time-frequency maps such as the event-related spectral
+perturbation <Cite id="makeig1993" /> extend the same logic from one band to all frequencies.
+
+#### Later critiques
+
+Band power computed on single trials contains evoked as well as induced activity, so an evoked
+potential in the band can mask a decrease; <Cite id="kalcher1995" narrative /> proposed subtracting
+the average response first (see [evoked vs induced](../evoked-induced/)). The size of an ERD depends
+on the reference period and on how the change is expressed: a percentage is bounded at −100% for
+decreases but unbounded for increases (see [baseline normalization](../baseline-normalization/)).
+And "desynchronization" is an interpretation: a decrease of scalp power can reflect a loss of
+synchrony among neurons, fewer active neurons, or a change in the rhythm's frequency.
+
+</ClassicResult>
+
+<Pitfalls>
+- **Reading a map as if it had the ERP's timing.** Power at each time point is a weighted average over
+  a window that can last hundreds of milliseconds at low frequencies. Effects start earlier and end
+  later in the map than in the brain.
+- **Treating every blob as an oscillation.** A brief evoked potential, an artifact or a sharp,
+  non-sinusoidal waveform has power at many frequencies and produces a vertical streak or a
+  "rhythm" at the window's frequency <Cite id="cole2017" />. Look at the single trials and the ERP.
+- **Interpreting raw power.** Raw EEG power is dominated by low frequencies and by differences in
+  overall amplitude between participants and electrodes. Normalize, or compare conditions within
+  the same frequency.
+- **Ignoring the edges.** Convolution needs data on both sides of each time point. Epochs that are too
+  short leave the beginning and end of the map distorted, especially at low frequencies.
+- **Assuming more trials only reduce noise.** Some measures, such as inter-trial phase coherence and
+  evoked power, are biased upwards with few trials. Compare conditions with equal trial counts or use
+  unbiased measures (see [ITC](../itc/)).
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+# epochs: mne.Epochs with extra time on both sides (e.g. tmin=-2.5, tmax=7.0)
+freqs = np.geomspace(4, 35, 28)                      # log-spaced frequencies (Hz)
+n_cycles = np.geomspace(3, 10, len(freqs))           # 3 cycles at 4 Hz up to 10 at 35 Hz
+
+# Steps 2-4: decompose each trial, take the power, average across trials (total power)
+power = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, average=True)
+
+# Step 5: normalize each frequency to the baseline period, in dB
+power.apply_baseline(baseline=(-1.5, -0.5), mode="logratio")   # log10(P / mean baseline)
+power.data *= 10                                                # dB
+power.plot(picks="C3", tmin=-1.0, tmax=6.5, vlim=(-3, 3), cmap="RdBu_r")
+
+# The time-frequency resolution these settings give (FWHM of the Gaussian window)
+fwhm_t = n_cycles * np.sqrt(2 * np.log(2)) / (np.pi * freqs)   # s
+fwhm_f = 4 * np.log(2) / (np.pi * fwhm_t)                      # Hz
+```
+
+<Reporting>
+Report the decomposition method and its parameters, the resulting temporal and spectral resolution
+at a few frequencies (e.g. the FWHM at the lowest and highest frequency), the frequencies analysed and
+their spacing, the epoch length and how edges were handled, whether power was averaged as total,
+evoked or induced power, and the baseline period and normalization <Cite id="cohen2019,keil2014" />.
+
+> *"Time-frequency power was computed on single trials with Morlet wavelets (MNE-Python 1.13) at 28
+> logarithmically spaced frequencies from 4 to 35 Hz, with the number of cycles increasing
+> logarithmically from 3 to 10 (temporal FWHM 280 ms at 4 Hz and 107 ms at 35 Hz; spectral FWHM 3.1
+> and 8.2 Hz). Epochs extended from −2.5 to 7 s to avoid edge effects. Power was averaged across
+> trials and expressed in dB relative to the mean of −1.5 to −0.5 s, separately for each frequency."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'keil2014', 'cole2017']}
+  notes={{
+    pfurtscheller1977: 'The classic result above: event-related desynchronization measured by single-trial power.',
+    pfurtscheller1999: 'Review of event-related desynchronization and synchronization: principles and recommendations.',
+    gabor1946: 'The time-frequency uncertainty principle and the Gaussian window that minimizes it.',
+    makeig1993: 'The event-related spectral perturbation: event-related power changes across all frequencies.',
+    kalcher1995: 'Separating phase-locked from non-phase-locked activity in band power.',
+    cohen2019: 'Why to report the resolution (FWHM) rather than only the number of wavelet cycles.',
+    cohen2014: 'Textbook introduction to time-frequency analysis of EEG, with code.',
+    keil2014: 'Publication guidelines for EEG and MEG, including time-frequency analyses.',
+    cole2017: 'Why non-sinusoidal waveforms complicate the interpretation of power and phase.',
+  }}
+/>

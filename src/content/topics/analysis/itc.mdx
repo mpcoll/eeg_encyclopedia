@@ -1,0 +1,215 @@
+---
+description: "Inter-trial phase coherence (ITC): how consistent the phase is across trials at each time and frequency, its bias with few trials, bias-free alternatives, and what it can and cannot tell you about phase resetting."
+status: review
+updated: 2026-12-09
+---
+import PhaseCircleDemo from '../../../components/demos/tf/PhaseCircleDemo.tsx';
+import ITCMapDemo from '../../../components/demos/tf/ITCMapDemo.tsx';
+import ClassicPhaseReset from '../../../components/demos/tf/ClassicPhaseReset.tsx';
+
+<TLDR>
+**Inter-trial phase coherence** (ITC, also called the phase-locking factor or ITPC) is the length of the
+average of the trials' phase angles, treated as unit vectors, at each time and frequency: 0 when phases
+are random, 1 when they are identical. It ignores amplitude. It is **biased upwards with few trials**
+(about 0.89/√N for random phases), so compare conditions with equal trial counts, or use the
+bias-free pairwise phase consistency or Rayleigh's Z. And a rise in ITC shows that phases align, not
+*why*: an evoked response added to the EEG raises ITC just as a phase reset of ongoing rhythms does.
+</TLDR>
+
+## Intuition
+
+The complex time-frequency coefficient of each trial has an amplitude and a phase. ITC discards the
+amplitude: each trial becomes a unit vector pointing in the direction of its phase, and ITC is the
+length of the average of these vectors. If the phases cluster, the vectors add up and the average is
+long; if they are spread around the circle, they cancel and the average is short.
+
+<Demo title="Phases on the unit circle" caption="Each dot is one trial's phase at one time and frequency; the orange arrow is their mean vector, whose length is the ITC. With a concentration of 0 the phases are random, yet with 20 trials the ITC is around 0.2, the dashed circle (left) and dashed grey curve (right). Increase the number of trials: the ITC of random phases shrinks towards 0. Raise the concentration to 1: the true phase-locking (blue line) is about 0.45, and with few trials the estimate scatters around it. Draw new trials to see how much it varies from sample to sample. The pairwise phase consistency (PPC) estimates the square of the true ITC without bias, at the cost of being noisier, and can be negative.">
+  <PhaseCircleDemo client:visible />
+</Demo>
+
+Because amplitude is discarded, a trial with a tiny, noise-dominated oscillation counts as much as a
+trial with a large one. ITC therefore measures *consistency*, not strength, and it can be high where
+power is low. In practice, phase is only meaningful where there is enough power for it to be
+estimated: where power is weak, phases are mostly noise and ITC falls towards its chance level.
+
+## Bias, significance and bias-free alternatives
+
+With *N* trials of random phase, the expected ITC is not 0 but about √(π / 4*N*) ≈ 0.89/√*N*: 0.28 with 10
+trials, 0.13 with 50, 0.09 with 100. This bias matters whenever conditions, groups or time windows have
+different numbers of trials: the one with fewer trials has higher ITC by chance.
+
+- **Equalize trial counts** across the conditions you compare, by randomly dropping trials.
+- **Rayleigh's Z** = *N*·ITC² puts ITC on a scale whose null distribution does not depend on *N*; for
+  large *N*, the probability of observing a value at least as large by chance is about e<sup>−Z</sup>.
+- **The pairwise phase consistency** (PPC) is the average cosine of the phase difference over all pairs
+  of trials. Its expected value equals the square of the population ITC, whatever the number of trials,
+  and it is zero on average for random phases <Cite id="vinck2010" />. It equals
+  (*N*·ITC² − 1)/(*N* − 1), so it can be computed from ITC directly.
+
+<TheMath>
+With $a_k(t,f)$ the complex coefficient of trial $k$ and $\phi_k$ its phase,
+
+$$
+\mathrm{ITC}(t,f) = \left| \frac{1}{N} \sum_{k=1}^{N} \frac{a_k(t,f)}{|a_k(t,f)|} \right|
+= \left| \frac{1}{N} \sum_{k=1}^{N} e^{i\phi_k(t,f)} \right| .
+$$
+
+For uniformly random phases, $N\,\mathrm{ITC}^2$ is approximately exponentially distributed with mean 1,
+so $E[\mathrm{ITC}] \approx \sqrt{\pi/(4N)}$ and $P(N\,\mathrm{ITC}^2 \ge Z) \approx e^{-Z}$ (Rayleigh test,
+large $N$). The pairwise phase consistency is
+
+$$
+\mathrm{PPC} = \frac{2}{N(N-1)} \sum_{j<k} \cos(\phi_j - \phi_k) = \frac{N\,\mathrm{ITC}^2 - 1}{N - 1},
+$$
+
+an unbiased estimator of the squared population ITC <Cite id="vinck2010" />. Weighting each trial by its
+amplitude instead of normalizing it gives $|\sum_k a_k| / \sum_k |a_k|$, which is related to the ratio of
+evoked to total power (see [evoked vs induced](../evoked-induced/)).
+</TheMath>
+
+## ITC on real data
+
+<Demo title="Phase-locking to a visual cue, real data" caption="Real data: ITC of 219 right-fist trials from 10 participants (PhysioNet EEG Motor Movement/Imagery dataset) around the visual cue. With all trials, phase-locking stands out at 3–6 Hz in the first 0.3 s after the cue (and again around 1.1 s), against a background of about 0.06. Reduce the number of trials: the background rises (0.28 with 10 trials) and soon hides the response. Switch to the PPC: its background stays near zero whatever the number of trials, and only its noise grows.">
+  <ITCMapDemo client:visible />
+</Demo>
+
+These data pool trials across participants, whose responses differ in latency, so the phase-locking
+is weaker than it would be within one participant. In a group study, compute ITC within each
+participant and condition, then compare across participants.
+
+## A classic result
+
+<ClassicResult cite="makeig2002" title="Do ERPs come from phase resetting?">
+
+#### The question
+
+The ERP is usually modelled as an evoked response *added* to ongoing background EEG that is unrelated
+to the event. An alternative is that the event *resets the phase* of ongoing rhythms, so that they
+align across trials and survive averaging. <Cite id="makeig2002" narrative /> asked which of the two
+generates the averaged responses recorded from the scalp.
+
+#### What was done
+
+They recorded EEG during a visual selective attention task and analysed the responses to nontarget
+stimuli. Independent component analysis decomposed the single-trial data into components; for each
+component they examined event-related changes in phase consistency across trials (ITC) and in power.
+
+#### What was found
+
+They concluded that the nontarget ERPs were mainly generated by partial, stimulus-induced phase
+resetting of multiple EEG processes. At least eight classes of components contributed, including
+posterior alpha, left and right mu, and frontal midline theta rhythms, with scalp maps consistent with
+compact cortical sources.
+
+<Demo title="Phase reset or added response? Simulated" caption="Simulated data, not the original recordings: 100 trials of ongoing 9–11 Hz activity with a random phase on each trial. Blue: at time 0, each trial's phase is partially reset towards the same value. Orange (dashed): the ongoing activity is unchanged, and an evoked response equal to the blue ERP is added. The two ERPs are identical, and both models raise ITC sharply. Power distinguishes them: it rises with an added response, and does not with a phase reset (the brief dip comes from the change of frequency each trial undergoes while its phase shifts, which moves power to neighbouring frequencies). Increase the background noise: the power increase of the additive model shrinks, and the ITC of both falls, so the absence of a power increase becomes weak evidence.">
+  <ClassicPhaseReset client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The study made ITC, computed alongside the event-related spectral perturbation <Cite id="makeig1993" />,
+a standard part of single-trial EEG analysis, and it turned the question "evoked or reset?" into one
+that could be asked of data. ITC and event-related power are both standard outputs of EEGLAB's
+time-frequency analysis <Cite id="delorme2004" /> and of MNE-Python.
+
+#### Later critiques
+
+<Cite id="yeung2004" narrative /> simulated EEG by adding phasic peaks to noise with the power
+spectrum of real EEG, without any phase resetting. The methods used to argue for phase resetting
+still produced results that had been interpreted as evidence for synchronized oscillations: an
+increase in ITC, in particular, is expected from any added evoked response. <Cite id="sauseng2007"
+narrative /> reviewed the evidence for both models and its limits. The demo shows the crux: phase
+concentration alone does not distinguish the models, and the power criterion is weak when the
+background is strong. ITC is a measure of phase-locking, not of its mechanism.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** there is enough power at the time and frequency of interest for the phase to be
+  estimated; trials are comparable (same condition, participant and session).
+- **Use it when:** you want to know whether activity is phase-locked to an event, independently of its
+  amplitude; to compare phase-locking between conditions with equal trial counts; as a complement to
+  total and evoked power.
+- **It falls short when:**
+  - trial counts differ between conditions (use PPC or Rayleigh's Z, or equalize counts);
+  - power is low: the phase, and therefore ITC, is dominated by noise;
+  - you want to infer the mechanism (phase reset vs added response): ITC cannot decide it
+    <Cite id="yeung2004" />.
+- **Alternatives:** PPC <Cite id="vinck2010" />; evoked power, which weights trials by amplitude; for
+  phase relations *between* signals rather than across trials, see
+  [connectivity](../connectivity-intro/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Measure** | ITC with equal trial counts; PPC or Rayleigh's Z when counts differ | PPC is unbiased but noisier and can be negative. |
+| **Trial counts** | Equalize across conditions (random subsampling) | Discards data; repeat the subsampling to check stability. |
+| **Resolution** | As for power; low frequencies need wavelets long enough for a stable phase | Short wavelets: better timing, noisier phase. |
+| **Statistics** | Within participants: Rayleigh test (per point, corrected); across participants: compare ITC or PPC between conditions with cluster-based tests | Uncorrected per-point tests over a whole map produce many false positives. |
+| **Baseline** | Usually none (ITC already has a chance level); show the chance level | Subtracting a baseline ITC removes the bias only if trial counts match. |
+</Decisions>
+
+<Pitfalls>
+- **Comparing ITC across unequal trial counts.** The condition with fewer trials has higher ITC by
+  chance. Equalize, or use PPC.
+- **Reading high ITC as a strong response.** ITC ignores amplitude; a small but consistent deflection
+  gives high ITC. Look at power and the ERP too.
+- **Reading high ITC as a phase reset.** An added evoked response produces the same ITC increase
+  <Cite id="yeung2004,sauseng2007" />.
+- **Pooling trials across participants.** Differences in latency between participants lower ITC. Compute
+  it per participant.
+- **Forgetting the chance level on plots.** With 30 trials, ITC = 0.16 is at chance; mark the expected
+  value or the significance threshold on the colour scale.
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+freqs = np.geomspace(3, 35, 26)
+n_cycles = np.geomspace(3, 8, len(freqs))
+
+# Equal trial counts before comparing conditions (randomly drops trials)
+mne.epochs.equalize_epoch_counts([epochs_a, epochs_b], method="random")
+
+power, itc = epochs_a.compute_tfr(
+    "morlet", freqs=freqs, n_cycles=n_cycles, average=True, return_itc=True
+)
+n = len(epochs_a)
+chance = np.sqrt(np.pi / (4 * n))                  # expected ITC of random phases
+ppc = (n * itc.data ** 2 - 1) / (n - 1)            # pairwise phase consistency (Vinck et al., 2010)
+rayleigh_z = n * itc.data ** 2
+p_uncorrected = np.exp(-rayleigh_z)                # large-N approximation, per point
+
+itc.plot(picks="C3", vlim=(0, 0.4), cmap="viridis")
+```
+
+<Reporting>
+Report the decomposition and its resolution, the number of trials per condition (and whether counts
+were equalized), whether ITC was computed per participant, which measure was used (ITC, PPC, Rayleigh's
+Z) and how it was tested.
+
+> *"Inter-trial phase coherence was computed for each participant and condition from Morlet wavelet
+> coefficients (3 to 8 cycles, 3–35 Hz; MNE-Python 1.13) after randomly equalizing trial counts across
+> conditions (60 trials each; expected ITC of random phases 0.11). Conditions were compared across
+> participants with a cluster-based permutation test on the pairwise phase consistency."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['makeig2002', 'yeung2004', 'sauseng2007', 'vinck2010', 'tallonbaudry1996', 'makeig1993', 'delorme2004', 'cohen2014']}
+  notes={{
+    makeig2002: 'The classic result above: ERPs attributed to partial phase resetting of ongoing rhythms.',
+    yeung2004: 'Simulations showing that phase-resetting criteria, including ITC, are met by added evoked responses.',
+    sauseng2007: 'A critical review of the evidence for phase reset and evoked models of the ERP.',
+    vinck2010: 'The pairwise phase consistency, an unbiased alternative to phase-locking values.',
+    tallonbaudry1996: 'The phase-locking factor, used to separate phase-locked and non-phase-locked gamma activity.',
+    makeig1993: 'The event-related spectral perturbation, ITC\'s companion measure of power.',
+    delorme2004: 'EEGLAB, which made ERSP and ITC standard outputs of single-trial EEG analysis.',
+    cohen2014: 'Textbook chapter on inter-trial phase clustering, its bias and statistics.',
+  }}
+/>

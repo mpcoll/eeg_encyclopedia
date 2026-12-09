@@ -289,6 +289,57 @@ export function tfrKernels(trials: ArrayLike<number>[], bank: KernelSet[], opts:
   return res;
 }
 
+/**
+ * Single-trial power, one trial at a time: calls `cb(trialIndex, power)` with power[f][t] for each
+ * trial (zero padding, as tfrKernels). The arrays are reused between calls: copy what you keep.
+ */
+export function forEachTrialPower(
+  trials: ArrayLike<number>[],
+  bank: KernelSet[],
+  cb: (trial: number, power: Float64Array[]) => void,
+): void {
+  const nTimes = trials[0].length;
+  const maxLen = Math.max(...bank.flatMap((s) => s.kernels.map((k) => k.re.length)));
+  const nfft = nextPow2(nTimes + maxLen - 1);
+  const kFft = bank.map((s) =>
+    s.kernels.map((k) => {
+      const p = s.analytic === 'fft' ? padded(nfft, k.re) : padded(nfft, k.re, k.im);
+      fft(p.re, p.im);
+      return p;
+    }),
+  );
+  const wNorm = bank.map((s) => s.weights.reduce((a, w) => a + w * w, 0));
+  const power = bank.map(() => new Float64Array(nTimes));
+  const bufRe = new Float64Array(nfft);
+  const bufIm = new Float64Array(nfft);
+  trials.forEach((x, tr) => {
+    const X = padded(nfft, x);
+    fft(X.re, X.im);
+    bank.forEach((set, fi) => {
+      const p = power[fi];
+      p.fill(0);
+      const g = set.scale / wNorm[fi];
+      set.kernels.forEach((k, ki) => {
+        const W = kFft[fi][ki];
+        for (let i = 0; i < nfft; i++) {
+          bufRe[i] = X.re[i] * W.re[i] - X.im[i] * W.im[i];
+          bufIm[i] = X.re[i] * W.im[i] + X.im[i] * W.re[i];
+        }
+        ifft(bufRe, bufIm);
+        const start = Math.floor((k.re.length - 1) / 2);
+        const w2 = set.weights[ki] ** 2 * g;
+        const a = set.analytic === 'fft' ? analyticFFT(bufRe.subarray(start, start + nTimes)) : undefined;
+        for (let t = 0; t < nTimes; t++) {
+          const r = a ? a.re[t] : bufRe[start + t];
+          const im = a ? a.im[t] : bufIm[start + t];
+          p[t] += w2 * (r * r + im * im);
+        }
+      });
+    });
+    cb(tr, power);
+  });
+}
+
 function tfrKernelsReflect(trials: ArrayLike<number>[], bank: KernelSet[], opts: KernelTFROptions): KernelTFRResult {
   const n = trials[0].length;
   const maxHalf = Math.max(...bank.flatMap((s) => s.kernels.map((k) => Math.floor(k.re.length / 2))));

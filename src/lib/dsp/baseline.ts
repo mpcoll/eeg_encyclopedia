@@ -1,5 +1,49 @@
-/** Baseline normalization of time-frequency power (rows = frequencies). */
-export type BaselineMode = 'db' | 'percent' | 'zscore' | 'ratio';
+/**
+ * Baseline normalization of time-frequency power (rows = frequencies), following
+ * mne.baseline.rescale. Differences from MNE's output, for display:
+ *   'db'      = 10 · MNE's 'logratio' (MNE returns log10, not dB);
+ *   'percent' = 100 · MNE's 'percent' (MNE returns a fraction).
+ * 'zscore' and 'zlogratio' divide by the standard deviation over baseline time points
+ * (ddof = 0, as np.std in MNE).
+ */
+export type BaselineMode = 'db' | 'percent' | 'zscore' | 'ratio' | 'logratio' | 'zlogratio' | 'mean';
+
+export function baselineIndices(times: ArrayLike<number>, window: [number, number]): number[] {
+  const idx: number[] = [];
+  for (let i = 0; i < times.length; i++) if (times[i] >= window[0] && times[i] <= window[1]) idx.push(i);
+  if (idx.length === 0) throw new Error('applyBaseline: empty baseline window');
+  return idx;
+}
+
+function sd0(row: ArrayLike<number>, idx: number[], f: (v: number) => number = (v) => v): number {
+  let m = 0;
+  for (const i of idx) m += f(row[i]);
+  m /= idx.length;
+  let s = 0;
+  for (const i of idx) s += (f(row[i]) - m) ** 2;
+  return Math.sqrt(s / idx.length) || 1;
+}
+
+/** Normalize one row with a given reference value (baseline mean) and baseline indices. */
+export function normalizeRow(row: ArrayLike<number>, ref: number, idx: number[], mode: BaselineMode): Float64Array {
+  const out = new Float64Array(row.length);
+  const sd =
+    mode === 'zscore' ? sd0(row, idx)
+    : mode === 'zlogratio' ? sd0(row, idx, (v) => Math.log10(v / ref))
+    : 1;
+  for (let t = 0; t < row.length; t++) {
+    const v = row[t];
+    out[t] =
+      mode === 'db' ? 10 * Math.log10(v / ref)
+      : mode === 'logratio' ? Math.log10(v / ref)
+      : mode === 'percent' ? (100 * (v - ref)) / ref
+      : mode === 'zscore' ? (v - ref) / sd
+      : mode === 'zlogratio' ? Math.log10(v / ref) / sd
+      : mode === 'mean' ? v - ref
+      : v / ref;
+  }
+  return out;
+}
 
 export function applyBaseline(
   power: ArrayLike<number>[],
@@ -7,28 +51,11 @@ export function applyBaseline(
   window: [number, number],
   mode: BaselineMode = 'db',
 ): Float64Array[] {
-  const idx: number[] = [];
-  for (let i = 0; i < times.length; i++) if (times[i] >= window[0] && times[i] <= window[1]) idx.push(i);
-  if (idx.length === 0) throw new Error('applyBaseline: empty baseline window');
+  const idx = baselineIndices(times, window);
   return power.map((row) => {
     let mean = 0;
     for (const i of idx) mean += row[i];
-    mean /= idx.length;
-    let sd = 0;
-    if (mode === 'zscore') {
-      for (const i of idx) sd += (row[i] - mean) ** 2;
-      sd = Math.sqrt(sd / (idx.length - 1)) || 1;
-    }
-    const out = new Float64Array(row.length);
-    for (let t = 0; t < row.length; t++) {
-      const v = row[t];
-      out[t] =
-        mode === 'db' ? 10 * Math.log10(v / mean)
-        : mode === 'percent' ? (100 * (v - mean)) / mean
-        : mode === 'zscore' ? (v - mean) / sd
-        : v / mean;
-    }
-    return out;
+    return normalizeRow(row, mean / idx.length, idx, mode);
   });
 }
 

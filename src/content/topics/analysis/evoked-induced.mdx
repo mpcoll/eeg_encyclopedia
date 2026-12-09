@@ -1,0 +1,212 @@
+---
+description: How total time-frequency power splits into evoked (phase-locked) and induced (non-phase-locked) power, how to compute each, and why the split is less clean than it looks.
+status: review
+updated: 2026-12-09
+---
+import EvokedInducedExplorer from '../../../components/demos/tf/EvokedInducedExplorer.tsx';
+import ClassicIntertrialVariance from '../../../components/demos/tf/ClassicIntertrialVariance.tsx';
+
+<TLDR>
+**Total power** is the average of single-trial power; **evoked power** is the power of the ERP, the
+part that is phase-locked to the event; **induced power** is what remains when the ERP is subtracted
+from every trial before the transform, and it equals total minus evoked. The split assumes that the
+evoked response is identical on every trial: when its latency or amplitude varies, part of it ends
+up in "induced" power. With few trials, evoked power also contains noise. Treat the split as a
+description of phase-locking, not as two separate brain mechanisms.
+</TLDR>
+
+## Three kinds of power
+
+A time-frequency transform can be applied at two places in the analysis:
+
+- **Total power**: transform each trial, take the power, then average across trials. It contains
+  everything that changes power at a given time and frequency, whatever its phase.
+- **Evoked power**: average the trials first (the ERP), then transform the average. Only activity
+  with the same phase on every trial survives the averaging, so this is the power of the
+  phase-locked response.
+- **Induced power**: subtract the ERP from each trial, then compute total power on what remains. It
+  contains activity whose timing is related to the event but whose phase varies across trials, such
+  as an increase of gamma activity or a decrease of alpha.
+
+<Cite id="tallonbaudry1999" narrative /> popularized this distinction for gamma activity, and the
+classic result on the [Morlet wavelet page](../morlet-wavelets/) shows why it matters: an induced
+gamma response can be strong in total power and absent from the ERP. The
+[evoked, induced and ongoing activity](../../foundations/evoked-induced-ongoing/) page discusses
+what the three kinds of activity may reflect.
+
+<Demo title="Total, evoked and induced power" caption="Simulated trials: pink noise, an evoked 6 Hz response (the same waveform on every trial) and an induced 40 Hz burst (random phase). All maps are in dB relative to total power in the baseline, so they can be compared directly; the evoked map is dark blue almost everywhere because, away from the response, the ERP contains only the residual noise of the average. With the defaults, the evoked response appears in the total and evoked maps, and the induced burst in the total and induced maps. Add latency jitter: the evoked map loses power because the ERP gets smaller and wider, and the lost power reappears in the induced map, although nothing about the brain's response has changed except its timing. Amplitude variability does the same. Then reduce the number of trials and watch the evoked map's noise floor rise.">
+  <EvokedInducedExplorer client:visible />
+</Demo>
+
+<TheMath>
+Let $a_k(t,f)$ be the complex time-frequency coefficient of trial $k$ (wavelet convolution is linear),
+and $\bar a = \frac{1}{K}\sum_k a_k$ the coefficient of the ERP. Then
+
+$$
+\underbrace{\frac{1}{K}\sum_k |a_k|^2}_{\text{total}} \;=\; \underbrace{|\bar a|^2}_{\text{evoked}} \;+\; \underbrace{\frac{1}{K}\sum_k |a_k - \bar a|^2}_{\text{induced}} .
+$$
+
+The decomposition is exact: subtracting the ERP before the transform and subtracting evoked from total
+power afterwards give the same induced power. If each trial is a fixed response $s$ plus noise with
+power $\sigma^2$, the expected evoked power is $|s|^2 + \sigma^2/K$, and the expected induced power is
+$\sigma^2(1 - 1/K)$: with few trials, noise leaks into evoked power. Multiplying induced power by
+$K/(K-1)$ removes its bias. If instead the response varies across trials, $s_k = s + \delta_k$, the
+variable part $\delta_k$ is counted as induced power even though it is time-locked to the event
+<Cite id="truccolo2002" />.
+</TheMath>
+
+## Computing it
+
+- **Subtract the ERP of the same condition**, and ideally of the same participant and session, from
+  each trial. Subtracting a grand average leaves participant-specific evoked activity in the residuals.
+- **Use the same reference for all three maps.** Normalizing evoked power to its own baseline divides
+  by noise (the ERP's baseline power is about 1/*K* of the trials'), which exaggerates it. Divide all
+  three by total baseline power instead, or show raw power.
+- **Equalize trial counts** when comparing evoked or induced power between conditions, because both
+  depend on *K* through the noise terms.
+- **Phase-locking factor.** Inter-trial phase coherence measures phase-locking without the amplitude
+  weighting of evoked power, and often complements the split (see [ITC](../itc/)).
+
+## A classic result
+
+<ClassicResult cite="kalcher1995" title="Removing the evoked potential before measuring band power">
+
+#### The question
+
+Event-related desynchronization (ERD) and synchronization (ERS) were quantified as band power:
+band-pass filter each trial, square, average across trials. An evoked potential that has energy in the
+same band adds phase-locked power to this average. <Cite id="kalcher1995" narrative /> asked how to
+separate phase-locked from non-phase-locked event-related activity.
+
+#### What was done
+
+They quantified ERD and ERS in two ways: from **instantaneous band power**, computed on the trials as
+recorded, and from the **inter-trial variance**, which measures the power that remains after the
+average response is removed. They applied both to data from sensory stimulation and movement
+experiments.
+
+#### What was found
+
+With instantaneous band power, the ERD or ERS could be masked by an event-related potential; with the
+inter-trial variance it was not. Comparing the two methods therefore separates phase-locked from
+non-phase-locked changes.
+
+<Demo title="Band power vs inter-trial variance, simulated" caption="Simulated data, not the original recordings: 80 trials containing an alpha rhythm whose amplitude halves after the stimulus, plus an evoked potential with energy in the alpha band. Band power (blue) includes the evoked potential: right after the stimulus it shows an increase where the alpha rhythm is in fact decreasing. The inter-trial variance (orange) removes the average response first and shows the decrease from the start. Set the evoked potential to 0: the two curves coincide. Make it larger: the masking grows.">
+  <ClassicIntertrialVariance client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The inter-trial variance is induced power computed for one frequency band: subtract the average,
+then measure power. The same logic, applied at every frequency, gives the induced power maps above,
+and comparing total with induced power shows which parts of a response are phase-locked.
+
+#### Later critiques
+
+Subtracting the average assumes that the evoked response is the same on every trial.
+<Cite id="truccolo2002" narrative /> showed that, when the response varies in amplitude or latency,
+a phase-locked component remains in the residuals, and power computed from them is modulated by the
+shape of the average response. Such modulations can be mistaken for changes of ongoing activity or of
+connectivity. <Cite id="david2006" narrative /> used a neural mass model to show that evoked and
+induced power do not map cleanly onto distinct mechanisms: mechanisms usually associated with
+induced responses can appear in evoked power, and variable inputs can produce induced power. They
+proposed an *adjusted power* that is unaffected by trial-to-trial variations in input.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** each trial is a fixed evoked response plus activity that is unrelated to the event's
+  phase; the evoked response does not vary in latency or amplitude.
+- **Use it when:** you want to know whether an effect in total power is phase-locked (for example, an
+  early gamma response that might be evoked), or you want to remove the evoked response's
+  contribution from a power change such as an ERD.
+- **It falls short when:**
+  - the evoked response varies across trials (reaction-time-locked components, habituation, fatigue):
+    its variable part is counted as induced;
+  - trials are few: evoked power contains noise of about 1/*K* of total power;
+  - the question is about mechanisms: evoked and induced are operational definitions
+    <Cite id="david2006" />.
+- **Alternatives:** [inter-trial phase coherence](../itc/) to quantify phase-locking directly;
+  single-trial estimation of the evoked response (e.g. with latency correction) before subtraction;
+  modelling single-trial power with the ERP amplitude as a covariate.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Which ERP to subtract** | The average of the same condition, participant and session | A grand average leaves individual evoked activity in "induced" power. |
+| **Reference for normalization** | Total power in the baseline, for all three maps | A separate baseline for evoked power divides by noise and inflates it. |
+| **Bias correction** | Multiply induced power by *K*/(*K* − 1); equalize *K* across conditions | Without it, conditions with fewer trials have more evoked and less induced power. |
+| **Variable evoked responses** | Check latency variability (e.g. ERP image); consider latency-corrected averaging | Ignoring it moves evoked power into induced power. |
+</Decisions>
+
+<Pitfalls>
+- **Calling every non-ERP effect "induced oscillations".** A response that varies in latency is
+  phase-locked on each trial but appears as induced power. Look at an ERP image (single trials sorted
+  by latency) before interpreting induced power.
+- **Normalizing evoked power to its own baseline.** The ERP's baseline contains only residual noise,
+  so the ratio is huge and meaningless. Use total power in the baseline.
+- **Comparing conditions with different trial counts.** Evoked power is biased upwards by about
+  total power divided by *K*, and induced power downwards.
+- **Subtracting the wrong average.** The average across conditions, or across participants, does not
+  remove each condition's or participant's own evoked response.
+- **Forgetting edge effects of subtraction.** The ERP is subtracted from every sample of every trial,
+  including the epoch edges; padding and edge handling apply as for total power.
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+# epochs: long enough for the longest wavelet (6 cycles at 3 Hz span about 3.2 s in MNE)
+freqs = np.geomspace(3, 60, 30)
+n_cycles = 6.0
+
+# Total power: transform each trial, then average
+total = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, average=True)
+
+# Evoked power: transform the ERP
+evoked = epochs.average().compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles)
+
+# Induced power: subtract the ERP of this condition from each trial, then transform
+epochs_induced = epochs.copy().subtract_evoked()
+induced = epochs_induced.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, average=True)
+induced.data *= len(epochs) / (len(epochs) - 1)       # remove the 1/K bias
+
+# The same reference for all three: total power in the baseline, per channel and frequency
+tmask = (total.times >= -0.5) & (total.times <= -0.2)
+ref = total.data[..., tmask].mean(axis=-1, keepdims=True)
+total_db, evoked_db, induced_db = (10 * np.log10(tfr.data / ref) for tfr in (total, evoked, induced))
+
+# With several conditions, subtract each condition's own ERP:
+# induced_by_cond = {c: epochs[c].copy().subtract_evoked() for c in epochs.event_id}
+```
+
+<Reporting>
+State which kind of power you analysed (total, evoked, induced), how induced power was obtained
+(which average was subtracted, per condition and participant), how all three were normalized, and the
+trial counts per condition.
+
+> *"Induced power was computed by subtracting each participant's condition-specific ERP from every
+> trial before the time-frequency transform (Morlet wavelets, 6 cycles; MNE-Python 1.13) and
+> multiplying the trial-averaged power by K/(K − 1). Total, evoked and induced power were expressed in
+> dB relative to total power from −0.5 to −0.2 s. Trial counts were equalized across conditions
+> (K = 60)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['kalcher1995', 'tallonbaudry1999', 'tallonbaudry1996', 'truccolo2002', 'david2006', 'pfurtscheller1999', 'cohen2014']}
+  notes={{
+    kalcher1995: 'The classic result above: band power vs inter-trial variance.',
+    tallonbaudry1999: 'Review of evoked and induced gamma activity and their interpretation.',
+    tallonbaudry1996: 'Phase-locked and non-phase-locked 40 Hz responses to visual stimuli (see the Morlet wavelet page).',
+    truccolo2002: 'Why trial-to-trial variability of the evoked response contaminates "induced" measures.',
+    david2006: 'A modelling view of what evoked and induced power do and do not say about mechanisms.',
+    pfurtscheller1999: 'ERD/ERS methods, including the inter-trial variance approach.',
+    cohen2014: 'Textbook chapter on total, phase-locked and non-phase-locked power.',
+  }}
+/>
