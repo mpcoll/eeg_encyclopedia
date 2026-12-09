@@ -11,7 +11,8 @@ import ClassicERD from '../../../components/demos/tf/ClassicERD.tsx';
 Much of the EEG's response to an event is a change in the **amplitude of rhythms whose phase differs
 from trial to trial**. Averaging trials (the ERP) cancels it, and a power spectrum of the whole epoch
 hides when it happens. Time-frequency analysis estimates power at every time and frequency **on each
-trial**, then averages, so these changes survive. The price is the uncertainty principle: no
+trial**, then averages, so these changes survive. (Estimating it on the averaged trials, the ERP,
+instead gives *evoked* power, which keeps only phase-locked activity.) The price is the uncertainty principle: no
 estimate can be precise in both time and frequency, so every method is a choice of resolution.
 </TLDR>
 
@@ -38,8 +39,16 @@ ways.
 
 Activity that is phase-locked to the event is called **evoked**; activity whose timing, but not
 phase, is related to the event is called **induced**. Total power, the average of the single-trial
-maps, contains both. The [evoked vs induced](../evoked-induced/) page explains how to separate
-them, and [Evoked, induced and ongoing activity](../../foundations/evoked-induced-ongoing/)
+maps, contains both.
+
+The order of the two steps matters. You can also estimate time-frequency power **on the averaged
+trials**: compute the ERP first, then decompose it. This gives **evoked power**, the
+time-frequency content of the ERP. It contains only phase-locked activity, because the
+non-phase-locked activity has already cancelled in the average: for the trials above it would show the
+evoked response but neither the alpha decrease nor the gamma burst. This is useful for describing
+the frequency content of the ERP and for separating evoked from induced activity, but it is not a
+substitute for total power when the question is about rhythms. The
+[evoked vs induced](../evoked-induced/) page explains how to separate them, and [Evoked, induced and ongoing activity](../../foundations/evoked-induced-ongoing/)
 discusses what they may reflect.
 
 ## The uncertainty principle
@@ -103,8 +112,9 @@ Most event-related time-frequency analyses follow the same steps:
    (see [Compare: time-frequency decompositions](../compare-tf/)).
 3. **Take the power** (squared magnitude) of the result, and its phase if you need it, for example
    for [inter-trial phase coherence](../itc/).
-4. **Average** power across trials. This is *total* power. Optionally separate
-   [evoked and induced](../evoked-induced/) power.
+4. **Average** power across trials. This is *total* power. Decomposing the averaged trials (the
+   ERP) instead gives *evoked* power, which contains only phase-locked activity. Optionally
+   separate [evoked and induced](../evoked-induced/) power.
 5. **Normalize** to a baseline period, frequency by frequency. Raw EEG power falls steeply with
    frequency, so without normalization a map shows little more than the 1/f spectrum
    ([baseline normalization](../baseline-normalization/), [Compare: baselines](../compare-baselines/)).
@@ -192,6 +202,9 @@ n_cycles = np.geomspace(3, 10, len(freqs))           # 3 cycles at 4 Hz up to 10
 
 # Steps 2-4: decompose each trial, take the power, average across trials (total power)
 power = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, average=True)
+
+# Alternative: average first, then decompose the ERP (evoked power: phase-locked activity only)
+evoked_power = epochs.average().compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles)
 
 # Step 5: normalize each frequency to the baseline period, in dB
 power.apply_baseline(baseline=(-1.5, -0.5), mode="logratio")   # log10(P / mean baseline)
