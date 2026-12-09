@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 import { dpss } from '../../../lib/dsp/dpss';
 import { fft, padded } from '../../../lib/dsp/fft';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { taperExplorerCode } from './code/spectral';
 
 const SFREQ = 250;
 const NFFT = 4096;
@@ -97,6 +99,7 @@ export default function TaperExplorer() {
         <span>tapers kept <b>{res.kept.filter(Boolean).length}</b></span>
         <span>concentration <b>{res.ratios.map((r) => fmt(r, 3)).join(', ')}</b></span>
       </div>
+      <CodeBlock code={taperExplorerCode(win, tb)} />
     </div>
   );
 }

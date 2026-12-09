@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 import { convolveComplex, hilbertDesign, hilbertKernel, kernelResolution } from '../../../lib/dsp/kernels';
 import { analyticFFT, simulateTrials } from '../../../lib/dsp/simulate';
 import { Checkbox, LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { hilbertExplorerCode } from './code/spectral';
 
 const SFREQ = 250;
 const SIM = simulateTrials({
@@ -125,6 +127,7 @@ export default function HilbertExplorer() {
           </div>
         </>
       )}
+      <CodeBlock code={hilbertExplorerCode(fc, bw, noFilter)} note="Applied to your own recording (the demo's trial is simulated). The filter matches the demo's: MNE's default Hamming-windowed FIR with the same pass band and transition bands." />
     </div>
   );
 }

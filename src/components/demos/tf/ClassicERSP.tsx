@@ -9,6 +9,8 @@ import { stftKernel, tfrKernels } from '../../../lib/dsp/kernels';
 import { simulateTrials, type Burst } from '../../../lib/dsp/simulate';
 import Heatmap from '../Heatmap';
 import { LinePlot, Segmented } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { erspCode } from './code/spectral';
 
 const SFREQ = 250;
 const FREQS = Array.from({ length: 39 }, (_, i) => 2 + i);
@@ -79,6 +81,7 @@ export default function ClassicERSP() {
         vlines={[{ x: 0 }]}
         height={160}
       />
+      <CodeBlock code={erspCode(view)} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated. MNE has no STFT time-frequency function, so SciPy computes the spectrogram." />
     </div>
   );
 }

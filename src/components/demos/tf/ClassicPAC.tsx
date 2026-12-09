@@ -8,6 +8,8 @@ import { convolveComplex, hilbertKernel } from '../../../lib/dsp/kernels';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise } from '../../../lib/dsp/simulate';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { pacCode } from './code/spectral';
 
 const SFREQ = 500;
 const DUR = 30;
@@ -116,6 +118,7 @@ export default function ClassicPAC() {
         <span>modulation index (Tort) <b>{fmt(res.mi_tort * 1000, 2)} × 10⁻³</b></span>
         <span>normalized mean vector length <b>{fmt(res.mvl, 3)}</b></span>
       </div>
+      <CodeBlock code={pacCode()} title="MNE-Python: the same analysis on your own data" note="The coupling slider changes only the simulated signal; the analysis is the same at every setting." />
     </div>
   );
 }

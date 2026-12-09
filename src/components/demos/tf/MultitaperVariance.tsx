@@ -7,6 +7,8 @@ import { dpss } from '../../../lib/dsp/dpss';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise } from '../../../lib/dsp/simulate';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { multitaperVarianceCode } from './code/spectral';
 
 const SFREQ = 250;
 const M = 125; // 500 ms
@@ -112,6 +114,7 @@ export default function MultitaperVariance() {
         <span>multitaper <b>{fmt(res.cvMt, 2)}</b></span>
         <span>1/√K <b>{fmt(1 / Math.sqrt(res.K), 2)}</b></span>
       </div>
+      <CodeBlock code={multitaperVarianceCode(tb)} note="The demo repeats this on 400 simulated segments to measure the variance; the New segment button changes only the data." />
     </div>
   );
 }

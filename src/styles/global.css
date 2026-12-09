@@ -125,6 +125,10 @@ h3 {
   margin: 1.8rem 0 0.6rem;
 }
 
+code, pre {
+  font-variant-ligatures: none; /* show != and == as typed */
+}
+
 code {
   font-family: var(--font-mono);
   font-size: 0.88em;

@@ -7,6 +7,8 @@ import { kernelResolution, stftKernel, tfrKernels, type STFTWindow } from '../..
 import { simulateTrials } from '../../../lib/dsp/simulate';
 import Heatmap from '../Heatmap';
 import { LinePlot, Segmented, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { stftExplorerCode } from './code/spectral';
 
 const SFREQ = 250;
 const FREQS = Array.from({ length: 49 }, (_, i) => 2 + i);
@@ -92,6 +94,7 @@ export default function STFTExplorer() {
         <span>temporal FWHM <b>{fmt(res.kr.fwhmTime * 1000, 0)} ms</b></span>
         <span>spectral FWHM <b>{fmt(res.kr.fwhmFreq, 1)} Hz</b></span>
       </div>
+      <CodeBlock code={stftExplorerCode(win, shape)} note="Applied to the first trial of your own epochs (the demo's trial is simulated). MNE has no STFT time-frequency function, so SciPy computes the spectrogram." />
     </div>
   );
 }

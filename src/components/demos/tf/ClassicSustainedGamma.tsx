@@ -11,6 +11,8 @@ import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
 import Heatmap from '../Heatmap';
 import { Segmented, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { sustainedGammaCode } from './code/spectral';
 
 const SFREQ = 300;
 const TMIN = -1;
@@ -85,6 +87,7 @@ export default function ClassicSustainedGamma() {
         truth={[{ t0: 0.15, t1: 2.0, f0: 55, f1: 75, label: 'gamma' }]}
         height={280}
       />
+      <CodeBlock code={sustainedGammaCode(method, nTrials)} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated." />
     </div>
   );
 }
