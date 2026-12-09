@@ -36,7 +36,7 @@ Pull requests are built but not deployed.
    ```yaml
    ---
    description: One sentence for search engines and link previews.
-   status: draft        # draft | review | complete
+   status: draft        # draft | review; remove the line once the page has been reviewed
    notebook: notebooks/<section>/<slug>.ipynb   # optional
    ---
    ```

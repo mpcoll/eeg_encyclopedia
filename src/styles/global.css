@@ -244,7 +244,6 @@ svg {
 .badge-planned { color: var(--text-muted); border-style: dashed; }
 .badge-draft { color: var(--c-math); }
 .badge-review { color: var(--c-pitfall); }
-.badge-complete { color: var(--c-decide); }
 
 /* ---------- Cards ---------- */
 .card-grid {

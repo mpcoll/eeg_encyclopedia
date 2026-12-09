@@ -13,7 +13,8 @@ const topics = defineCollection({
     title: z.string().optional(),
     /** One-sentence description used for SEO and link previews. */
     description: z.string().optional(),
-    status: z.enum(['draft', 'review', 'complete']).default('draft'),
+    /** Omit once a page has been reviewed: it then shows no status badge. */
+    status: z.enum(['draft', 'review']).optional(),
     updated: z.coerce.date().optional(),
     /** Link to the companion notebook in notebooks/, relative to the repo root. */
     notebook: z.string().optional(),

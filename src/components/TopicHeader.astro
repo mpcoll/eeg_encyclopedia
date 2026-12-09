@@ -4,11 +4,12 @@ import { url } from '../lib/paths';
 interface Props {
   topic: FlatTopic;
   title: string;
-  status: 'planned' | 'draft' | 'review' | 'complete';
+  /** Undefined for a reviewed page: no status badge. */
+  status?: 'planned' | 'draft' | 'review';
 }
 const { topic, title, status } = Astro.props;
 const kind = topic.kind ?? 'concept';
-const statusLabel = { planned: 'Planned', draft: 'Draft', review: 'In review', complete: 'Complete' }[status];
+const statusLabel = status ? { planned: 'Planned', draft: 'Draft', review: 'In review' }[status] : undefined;
 ---
 
 <header class="topic-header" style={`--sc: var(--s-${topic.section.id})`}>
@@ -20,7 +21,7 @@ const statusLabel = { planned: 'Planned', draft: 'Draft', review: 'In review', c
   <p class="summary">{topic.summary}</p>
   <div class="badges">
     <span class={`badge badge-${kind}`}>{kindLabels[kind]}</span>
-    <span class={`badge badge-${status}`}>{statusLabel}</span>
+    {statusLabel && <span class={`badge badge-${status}`}>{statusLabel}</span>}
   </div>
 </header>
 
