@@ -38,6 +38,7 @@ jobs:
           path: /home/runner/mne_data
           key: mne-data-eegbci-v1
       - run: pip install -r data/requirements.txt
+      - run: mkdir -p "$MNE_DATA"
       - name: Generate real-data demo files
         run: python data/scripts/make_eegbci_data.py --out public/data --mne-data /home/runner/mne_data
       - uses: actions/upload-artifact@v4
@@ -53,6 +54,7 @@ jobs:
           path: dist
 
   notebooks:
+    needs: build  # reuse the dataset cache saved by the build job
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +69,7 @@ jobs:
           path: /home/runner/mne_data
           key: mne-data-eegbci-v1
       - run: pip install -r data/requirements.txt
+      - run: mkdir -p "$MNE_DATA"
       - name: Execute notebooks
         env:
           MPLBACKEND: Agg

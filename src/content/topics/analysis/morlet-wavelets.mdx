@@ -1,6 +1,7 @@
 ---
 description: How Morlet wavelet convolution estimates power and phase over time and frequency, how to choose the number of cycles, and how to report it.
 status: review
+notebook: notebooks/analysis/morlet-wavelets.ipynb
 updated: 2026-12-09
 ---
 import ConvolutionDemo from '../../../components/demos/tf/ConvolutionDemo.tsx';
@@ -8,6 +9,7 @@ import WaveletExplorer from '../../../components/demos/tf/WaveletExplorer.tsx';
 import CyclesTradeoff from '../../../components/demos/tf/CyclesTradeoff.tsx';
 import EdgeDemo from '../../../components/demos/tf/EdgeDemo.tsx';
 import ClassicInducedGamma from '../../../components/demos/tf/ClassicInducedGamma.tsx';
+import RealDataTFR from '../../../components/demos/tf/RealDataTFR.tsx';
 
 <TLDR>
 A Morlet wavelet is a sine wave tapered by a Gaussian. Convolving the EEG with wavelets at many
@@ -115,6 +117,31 @@ analyse.
 
 <Demo title="Edge effects" caption="A 10 Hz rhythm runs with constant amplitude through the whole 2 s epoch, and a brief 22 Hz burst occurs at 1.38 s, close to the end. With zeros beyond the edges (MNE's default), the 10 Hz amplitude falls to about half at both edges. Mirroring fixes the 10 Hz rhythm, but it also creates a mirror copy of the 22 Hz burst just beyond the edge, so the burst's estimate stays too high towards the edge. Only the longer epoch gets both right. More cycles widen the affected zone.">
   <EdgeDemo client:visible />
+</Demo>
+
+## On real data
+
+The same analysis on real EEG, from the PhysioNet EEG Motor Movement/Imagery dataset
+<Cite id="schalk2004,goldberger2000" />. Participants opened and closed their left or right fist
+for about 4 seconds while a target was shown on a screen, then relaxed. The demo uses ten
+participants (about 22 trials per hand each), average-referenced, at electrodes C3 and C4 over the
+left and right sensorimotor cortex. The wavelet convolution runs in your browser on the single
+trials, so every setting below recomputes the map from the data.
+
+What to look for:
+
+- **Desynchronization during movement.** Power in the mu (~8–12 Hz) and beta (~13–30 Hz) bands drops
+  while the fist moves: an event-related desynchronization <Cite id="pfurtscheller1999" />. It is
+  strongest over the hemisphere *opposite* the moving hand: compare C3 and C4 for each hand.
+- **Beta rebound after movement.** About a second after the movement stops, beta power rises above
+  baseline at the contralateral electrode (post-movement beta synchronization).
+- **A brief low-frequency increase after the cue**, at both electrodes. Much of it is the
+  phase-locked evoked response to the visual cue, which total power includes.
+- **The effect of the number of cycles.** Switch between few and many cycles and watch the mu and
+  beta bands merge or separate, and the onsets and offsets sharpen or blur.
+
+<Demo title="Movement-related mu and beta changes (real EEG)" caption="PhysioNet EEG Motor Movement/Imagery dataset (participants 1–10, fist-movement runs; Open Data Commons Attribution License v1.0). Average reference, 1–35 Hz band-pass, downsampled to 80 Hz. Total power in dB relative to −1.5 to −0.5 s before the cue; 'stop' marks the end of the movement period. The companion notebook reproduces this analysis in MNE-Python.">
+  <RealDataTFR client:visible />
 </Demo>
 
 <TheMath>
@@ -317,7 +344,7 @@ normalization; and the software and version. These items follow the publication 
 ## Key references
 
 <References
-  ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'yuvalgreenberg2008', 'herrmann2014', 'roach2008', 'bruns2004', 'torrence1998', 'cole2017', 'tallonbaudry1999', 'goupillaud1984', 'donoghue2020', 'keil2014', 'pernet2020', 'gramfort2013']}
+  ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'yuvalgreenberg2008', 'herrmann2014', 'roach2008', 'bruns2004', 'torrence1998', 'cole2017', 'pfurtscheller1999', 'tallonbaudry1999', 'goupillaud1984', 'donoghue2020', 'keil2014', 'pernet2020', 'schalk2004', 'goldberger2000', 'gramfort2013']}
   notes={{
     cohen2019: 'Argues for specifying wavelets by their FWHM; the source of the reporting advice on this page.',
     cohen2014: 'Chapters 12–13 walk through wavelet convolution step by step, including the choice of cycles.',
@@ -328,5 +355,7 @@ normalization; and the software and version. These items follow the publication 
     bruns2004: 'Shows that Fourier, Hilbert and wavelet methods are equivalent when their parameters are matched.',
     torrence1998: 'The standard practical introduction to wavelet analysis outside neuroscience; defines the cone of influence.',
     cole2017: 'Why non-sinusoidal waveforms matter for spectral and time-frequency analyses.',
+    pfurtscheller1999: 'The reference review on event-related desynchronization and synchronization, as seen in the real-data demo.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
   }}
 />

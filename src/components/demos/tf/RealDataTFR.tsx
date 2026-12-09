@@ -13,7 +13,7 @@ import CyclesControl from './CyclesControl';
 
 const FREQS = frequencies(4, 35, 28, 'log');
 const BASELINE: [number, number] = [-1.5, -0.5];
-const VIEW: [number, number] = [-1, 6];
+const VIEW: [number, number] = [-1, 6.5];
 const BANDS = { mu: [8, 12], beta: [15, 25] } as const;
 
 type Cond = 'right' | 'left';
