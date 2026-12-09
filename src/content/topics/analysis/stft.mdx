@@ -1,0 +1,241 @@
+---
+description: How the short-time Fourier transform estimates power over time with a sliding window, how window length and shape set its resolution and leakage, and how to report it.
+status: review
+updated: 2026-12-09
+---
+import STFTExplorer from '../../../components/demos/tf/STFTExplorer.tsx';
+import ClassicERSP from '../../../components/demos/tf/ClassicERSP.tsx';
+
+<TLDR>
+The short-time Fourier transform (STFT) slides a window along the signal and computes a Fourier
+spectrum inside it. The **window length** sets the resolution, identical at every frequency: long
+windows separate close frequencies but blur timing, short windows the opposite. The **window
+shape** controls how much power leaks into distant frequencies. Use a tapered window (e.g. Hann),
+never a rectangular one.
+</TLDR>
+
+## Intuition
+
+A Fourier transform of a whole epoch tells you which frequencies are present, but not when.
+The STFT cuts the signal into short, overlapping segments, multiplies each by a window that fades
+in and out, and computes the spectrum of each segment. Stacking the spectra side by side gives a
+**spectrogram**: power as a function of time (the centre of each window) and frequency.
+
+Because the same window is used at every frequency, the STFT has the **same temporal and spectral
+resolution everywhere** on the map. That is its defining property, and the main difference from
+[Morlet wavelets](../morlet-wavelets/), whose windows usually get shorter as frequency increases.
+The idea of analysing a signal in short windows, and the limit on how precise it can be in time and
+frequency at once, go back to <Cite id="gabor1946" narrative />. A Gaussian window gives the best
+possible compromise; an STFT with a Gaussian window is also called a Gabor transform.
+
+The window also decides how cleanly frequencies are separated. Cutting a segment out of a
+signal abruptly (a rectangular window) creates **side lobes**: a strong rhythm then appears, at a
+lower level, at many other frequencies. This **spectral leakage** can hide weak activity at
+frequencies far from a strong rhythm. Tapered windows such as Hann suppress the side lobes, at the
+cost of a slightly wider main lobe <Cite id="harris1978" />.
+
+<Demo title="Window length and shape" caption="One simulated trial with a strong, sustained 10 Hz rhythm, a weak 23 Hz rhythm 30 dB below it, and a brief 40 Hz burst at 1.5 s. Power is in dB relative to the peak. With a 400 ms Hann window the weak 23 Hz rhythm is visible as a separate line. Switch to the rectangular window: the 10 Hz rhythm's side lobes rise above the 23 Hz rhythm and hide it. The bottom plot shows why: at 13 Hz from the window's centre frequency, the rectangular window's side lobes are far higher than Hann's. Shorten the window to 150 ms: the burst becomes brief, but 10 Hz smears over a wide frequency range.">
+  <STFTExplorer client:visible />
+</Demo>
+
+## Window length: one resolution for all frequencies
+
+For a Hann window of length *T*, the temporal FWHM is *T*/2 and the spectral FWHM is about 2/*T*
+(200 ms and 5 Hz for *T* = 400 ms; the demo above measures both). Every point of the spectrogram is
+an average over that time span and that frequency band.
+
+The window length is therefore a choice about which features you need to resolve:
+
+- **Low frequencies need long windows.** A window should contain at least a few cycles of the
+  lowest frequency of interest: a 400 ms window holds only 1.6 cycles of 4 Hz, so theta is poorly
+  defined in it.
+- **Brief events need short windows.** A 400 ms window makes any burst look at least 200 ms long.
+- **One length rarely suits 4–40 Hz.** If you need both, either compute two spectrograms (long
+  windows for low frequencies, short ones for high frequencies) or use wavelets, which do this
+  automatically.
+
+Two parameters are often confused with resolution. The **hop size** (step between windows) only
+sets how densely the map is sampled in time. **Zero-padding** each window (a longer FFT) only
+interpolates the spectrum between frequency bins. Neither improves resolution, which depends only
+on the window.
+
+<TheMath>
+For a signal *x* sampled at times *τ*, a window *w* of *L* samples centred on time *t*, and frequency
+*f*:
+
+$$
+X(t, f) = \sum_{\tau} x(\tau)\, w(\tau - t)\, e^{-i 2\pi f (\tau - t)}, \qquad P(t, f) = |X(t, f)|^2 .
+$$
+
+This is a convolution of *x* with the kernel *w*(τ)·e<sup>i2πfτ</sup> (time-reversed), the same
+operation as wavelet convolution except that *w* does not depend on *f*
+<Cite id="bruns2004" />. Evaluating it on the FFT grid gives frequencies spaced by
+*f*<sub>s</sub>/*N*<sub>FFT</sub>; the resolution, however, is set by the width of *w*'s
+Fourier transform *W*(*f*), because the STFT equals the true spectrum convolved with
+|*W*(*f*)|².
+
+For a Hann window of duration *T*, the main lobe of |*W*| is about 2/*T* wide at half maximum, the
+first side lobe is 31 dB below the peak and the side lobes fall by 18 dB per octave. For a
+rectangular window, the first side lobe is only 13 dB down and they fall by 6 dB per octave
+<Cite id="harris1978" />. For event-related analyses, power is usually averaged over trials and
+expressed relative to a pre-stimulus baseline, which gives the event-related spectral perturbation
+(ERSP) <Cite id="makeig1993" />.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="makeig1993" title="The event-related spectral perturbation">
+
+#### The question
+
+By the early 1990s, EEG responses to sensory events were studied almost only through the ERP,
+which keeps only activity that is phase-locked to the stimulus. <Cite id="makeig1993" narrative />
+asked how the whole EEG spectrum changes after an auditory stimulus, including changes that are
+not phase-locked.
+
+#### What was done
+
+Twenty-eight participants took part in a four-day study of the effects of 24 hours of exposure to
+intermittent trains of loud (89 dB) low-frequency tones. During daily evoked-response tests the same
+tones were presented through headphones, in random order, at 5 s intervals, together with target
+pips presented in some of the intervals between tones. For each response epoch, Makeig estimated the
+EEG spectrum over time after stimulus onset and expressed it relative to the pre-stimulus spectrum.
+He introduced this measure as the **event-related spectral perturbation (ERSP)**.
+
+#### What was found
+
+The ERSP revealed event-related dynamics that the ERP of the same epochs did not contain. The most
+prominent feature was a ridge of increased EEG amplitude from 11 to 18 Hz, peaking 1–1.5 s after
+stimulus onset. It was larger after target pips than after tones. After 3–11 h of free-field exposure,
+this feature was significantly smaller in the tone-induced ERSPs, although the participants' hearing
+thresholds did not change.
+
+<Demo title="The ERSP idea, simulated" caption="Simulated data, not the original recordings: 60 trials with a pink-noise background, ongoing 10 Hz alpha unrelated to the stimulus, a phase-locked ERP, and a non-phase-locked 11–18 Hz increase peaking around 1.25 s. STFT with a 500 ms Hann window. In raw power, the map is dominated by the 1/f background and the alpha rhythm, and the increase is barely visible. Expressed relative to the pre-stimulus spectrum (the ERSP), it stands out. The ERP shows only the early phase-locked deflection; the low-frequency patch near 0 s in the ERSP is the ERP's own power.">
+  <ClassicERSP client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The ERSP turned sliding-window spectral analysis into a standard tool for event-related EEG. Its
+two ingredients are still the basis of most time-frequency analyses: power estimated in short
+windows on **single trials** (so that non-phase-locked activity survives averaging), and
+normalization by the **pre-stimulus spectrum** (so that changes are visible despite the 1/f
+background). The ERSP is implemented in EEGLAB, where it can be computed with either short-time
+Fourier or wavelet decompositions <Cite id="delorme2004" />.
+
+#### Later perspective
+
+The ERSP made clear that an analysis's resolution and baseline choices shape what it reveals: the
+same data can show or hide a feature depending on the window length and the baseline period. These
+choices are discussed in [baseline normalization](../baseline-normalization/) and compared across
+methods in [Compare: time-frequency decompositions](../compare-tf/).
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the signal is approximately stationary within each window, and one temporal and
+  spectral resolution is acceptable for every frequency you analyse.
+- **Use it when:** you want constant resolution across frequencies (for example, to compare the
+  timing of effects at different frequencies directly), when you analyse long continuous
+  recordings, or when you need a simple, fast, transparent method.
+- **It falls short when:**
+  - your frequency range is broad (e.g. 3–80 Hz): a window long enough for theta smears gamma
+    bursts in time ([Morlet wavelets](../morlet-wavelets/) adapt their length to frequency);
+  - you need low-variance estimates of broadband high-frequency activity in few trials
+    ([multitapers](../multitaper-tf/));
+  - you need explicit band edges, for instance to extract a band's phase ([filter-Hilbert](../hilbert/)).
+- **Alternatives:** all three are run on the same data in
+  [Compare: time-frequency decompositions](../compare-tf/). A Morlet analysis with
+  n<sub>cycles</sub> proportional to frequency is a Gaussian-window STFT.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Window length** | 300–500 ms for event-related analyses from theta to beta; several seconds for spectrograms of continuous data | Longer: finer frequency, coarser timing, larger edge zones. Shorter: the opposite. Keep at least ~3 cycles of the lowest frequency inside the window. |
+| **Window shape** | Hann | Rectangular windows leak; Gaussian windows have the best time-frequency concentration; Hamming has a lower first side lobe than Hann but slower decay. |
+| **Hop size** | 10–25 ms (or one output sample per decimated sample) | Smaller hops give smoother maps and more computation; they do not change resolution. |
+| **FFT length (zero-padding)** | Next power of two ≥ window, or one giving 1 Hz bins | Only interpolates the spectrum. Do not report the bin spacing as the resolution. |
+| **Edge handling** | Keep only windows that lie entirely within the epoch | Windows that extend beyond the data mix in padding. Epochs must be longer than the analysis window by half a window on each side. |
+| **Normalization** | dB relative to a pre-stimulus baseline (ERSP) | See [baseline normalization](../baseline-normalization/). The baseline must end at least half a window before stimulus onset. |
+</Decisions>
+
+<Pitfalls>
+- **Rectangular windows.** Cutting segments without a taper spreads strong rhythms (alpha, line
+  noise) across the spectrum and can create or hide effects at other frequencies.
+- **Confusing bin spacing with resolution.** Zero-padding a 250 ms window to a 1 s FFT gives
+  1 Hz bins, but the spectral resolution is still about 8 Hz (for Hann).
+- **Mislabelled window times.** Some implementations label each window by its first sample
+  rather than its centre, which shifts the whole map by half a window. Check which convention your
+  software uses; the code below uses window centres.
+- **One window for everything.** With a fixed window, low frequencies get only a cycle or two
+  per window while high frequencies are averaged over many cycles. If your conclusions depend on
+  both, check them with a second window length or with wavelets.
+- **Baseline contamination.** A window centred 100 ms before the stimulus already contains
+  post-stimulus data if it is longer than 200 ms. Choose the baseline from window *edges*, not
+  centres.
+</Pitfalls>
+
+## Code
+
+MNE-Python's time-frequency functions use Morlet wavelets or multitapers, so the most direct way to
+compute an STFT spectrogram on MNE epochs is SciPy's `ShortTimeFFT`. A Gaussian-window STFT is also
+available in MNE, as Morlet wavelets with `n_cycles` proportional to frequency.
+
+```python
+import numpy as np
+from scipy.signal import ShortTimeFFT
+from scipy.signal.windows import hann
+
+# epochs: an mne.Epochs object, e.g. -1 to 2 s around stimulus onset
+sfreq = epochs.info["sfreq"]
+x = epochs.get_data(picks="C3")[:, 0, :] * 1e6       # (n_trials, n_times), µV
+
+win_len = int(0.4 * sfreq)                            # 400 ms Hann window
+stft = ShortTimeFFT(hann(win_len, sym=False), hop=5, fs=sfreq,
+                    mfft=int(sfreq), scale_to="magnitude")   # 1 Hz bins
+S = stft.spectrogram(x)                               # (n_trials, n_freqs, n_windows), µV²
+power = S.mean(axis=0)                                # total power (average over trials)
+times = stft.t(x.shape[-1]) + epochs.tmin             # window centres (s)
+freqs = stft.f
+
+# Keep windows that lie entirely inside the epoch, and 4-40 Hz
+half = win_len / 2 / sfreq
+inside = (times - half >= epochs.tmin) & (times + half <= epochs.tmax)
+keep = (freqs >= 4) & (freqs <= 40)
+power, freqs, times = power[keep][:, inside], freqs[keep], times[inside]
+
+# ERSP: dB relative to the pre-stimulus spectrum (windows ending before 0 s)
+base = power[:, (times >= -0.8) & (times <= -0.3)].mean(axis=1, keepdims=True)
+ersp_db = 10 * np.log10(power / base)
+
+# The Gaussian-window equivalent in MNE (constant 250 ms window duration):
+gabor = epochs.compute_tfr("morlet", freqs=np.arange(4.0, 41.0), n_cycles=np.arange(4.0, 41.0) * 0.25)
+```
+
+<Reporting>
+Report the window type and length, the hop size (or overlap), the FFT length, the resulting temporal
+and spectral resolution (e.g. FWHM), how edge windows were handled, whether power was averaged over
+single trials, and the baseline window and normalization. These follow the guidelines of
+<Cite id="keil2014" narrative /> and <Cite id="pernet2020" narrative />.
+
+> *"Spectrograms were computed for each trial with a short-time Fourier transform (Hann window of
+> 400 ms, 20 ms steps, 1 Hz frequency bins from 4 to 40 Hz; SciPy 1.16), giving a temporal FWHM of
+> 200 ms and a spectral FWHM of about 5 Hz. Windows extending beyond the epoch were discarded.
+> Power was averaged across trials and expressed in dB relative to windows centred between −0.8 and
+> −0.3 s."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['makeig1993', 'harris1978', 'gabor1946', 'bruns2004', 'cohen2014', 'delorme2004', 'keil2014', 'pernet2020']}
+  notes={{
+    makeig1993: 'The classic result above: the event-related spectral perturbation.',
+    harris1978: 'The standard reference on window shapes, side lobes and leakage.',
+    gabor1946: 'Short-time analysis and the time-frequency uncertainty principle.',
+    bruns2004: 'Why the STFT, wavelets and filter-Hilbert are formally equivalent.',
+    cohen2014: 'A textbook chapter on the short-time FFT with worked examples.',
+    delorme2004: 'EEGLAB, which implements the ERSP with Fourier or wavelet decompositions.',
+  }}
+/>

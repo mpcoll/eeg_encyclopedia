@@ -361,3 +361,22 @@ export function kernelResolution(set: KernelSet, sfreq: number): KernelResolutio
     response,
   };
 }
+
+/** Complex output of one kernel applied to one signal ("same" mode, zero padding). */
+export function convolveComplex(x: ArrayLike<number>, k: Kernel): { re: Float64Array; im: Float64Array } {
+  const n = x.length;
+  const L = k.re.length;
+  const nfft = nextPow2(n + L - 1);
+  const X = padded(nfft, x);
+  const K = padded(nfft, k.re, k.im);
+  fft(X.re, X.im);
+  fft(K.re, K.im);
+  for (let i = 0; i < nfft; i++) {
+    const r = X.re[i] * K.re[i] - X.im[i] * K.im[i];
+    X.im[i] = X.re[i] * K.im[i] + X.im[i] * K.re[i];
+    X.re[i] = r;
+  }
+  ifft(X.re, X.im);
+  const start = Math.floor((L - 1) / 2);
+  return { re: X.re.slice(start, start + n), im: X.im.slice(start, start + n) };
+}

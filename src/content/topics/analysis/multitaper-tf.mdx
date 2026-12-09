@@ -1,0 +1,222 @@
+---
+description: How multitaper time-frequency analysis averages several orthogonal Slepian tapers to reduce variance at the cost of frequency smoothing, when that trade is worth it, and how to report it.
+status: review
+updated: 2026-12-09
+---
+import TaperExplorer from '../../../components/demos/tf/TaperExplorer.tsx';
+import MultitaperVariance from '../../../components/demos/tf/MultitaperVariance.tsx';
+import ClassicSustainedGamma from '../../../components/demos/tf/ClassicSustainedGamma.tsx';
+
+<TLDR>
+A single window gives a noisy power estimate: in one segment, its standard deviation is as large
+as the power itself. Multitapers compute the spectrum with **K orthogonal Slepian tapers** and
+average them, which cuts the variance roughly K-fold. The price is **frequency smoothing**: power
+is averaged over ±W Hz. That trade suits broadband, high-frequency activity (gamma) and few trials,
+not narrow-band rhythms at low frequencies.
+</TLDR>
+
+## Intuition
+
+Estimating power from one short segment is like estimating a population's average height from one
+person: the estimate is unbiased but very noisy. For a spectrum, that noise does not shrink with a
+longer FFT. Averaging helps, and there are three ways to get more independent estimates: more trials,
+neighbouring time windows (Welch's method, at the cost of temporal resolution), or neighbouring
+frequencies (at the cost of spectral resolution).
+
+Multitapers take the third route, in an optimal way <Cite id="thomson1982" />. Instead of one
+window, they use a family of windows, the **discrete prolate spheroidal sequences** or **Slepian
+tapers** <Cite id="slepian1978" />, that are mutually orthogonal and that each concentrate as much
+of their energy as possible inside a chosen band of ±W Hz. Each taper looks at the same segment of
+data from a different angle, giving nearly independent estimates of the same band's power. Their
+average has a lower variance and a flat-topped frequency response 2W wide.
+
+How many good tapers there are depends on the **time-bandwidth product**. For a window of *T*
+seconds and a half-bandwidth of *W* Hz, about 2*TW* − 1 tapers keep more than 90% of their energy
+inside ±W. MNE-Python's `time_bandwidth` parameter is the full product 2*TW*, and it uses
+⌊`time_bandwidth` − 1⌋ tapers.
+
+<Demo title="Slepian tapers" caption="The tapers for the chosen window and time-bandwidth product (solid: kept; dashed: further tapers that leak too much energy outside ±W). Left: in time, the first taper is bell-shaped and each further taper has one more zero crossing, so together they cover the whole window, edges included. Right: each taper's spectrum, with the ±W band shaded. Bottom: the average response of the kept tapers is nearly flat inside ±W. The concentration values give the fraction of each taper's energy inside ±W. Increase the time-bandwidth product: more tapers qualify and the band widens. Lengthen the window at a fixed product: the band narrows.">
+  <TaperExplorer client:visible />
+</Demo>
+
+<Demo title="Why several tapers: variance" caption="The power spectrum of one 500 ms segment of simulated EEG (pink noise plus broadband 55–75 Hz activity, shaded), estimated with a single Hann taper (orange) and with multitapers (purple), against the expected spectrum (dashed). Click 'New 500 ms segment': the single-taper estimate jumps by 10 dB or more from one frequency to the next, and its coefficient of variation across 400 segments is about 1. The multitaper estimate follows the expected spectrum much more closely; its coefficient of variation is close to 1/√K. Lower the time-bandwidth product to 2 (one taper) to lose the advantage.">
+  <MultitaperVariance client:visible />
+</Demo>
+
+## The trade-off
+
+Multitapers decouple the two resolutions that a single window ties together. The **window length**
+*T* sets the temporal resolution, as for the [STFT](../stft/). The **time-bandwidth product** then sets
+how much frequency smoothing you accept in exchange for variance reduction: W = `time_bandwidth` / (2*T*).
+
+| Window | `time_bandwidth` | Tapers | Smoothing (±W) | Typical use |
+|---|---|---|---|---|
+| 500 ms | 2 | 1 | ±2 Hz | A single Slepian taper: no variance reduction |
+| 500 ms | 4 | 3 | ±4 Hz | Beta and low gamma |
+| 400 ms | 8 | 7 | ±10 Hz | Broadband gamma (e.g. 40–100 Hz) |
+| 4 s | 15 | 14 | ±1.9 Hz | Spectrograms of continuous recordings (e.g. sleep) |
+
+Because W is set in hertz, a smoothing that is negligible at 70 Hz can swallow the whole alpha and
+beta range at low frequencies. A common strategy is therefore to use Morlet wavelets or a single
+Hann taper below ~30 Hz and multitapers above. This is what the classic demo below does.
+
+<TheMath>
+For a data segment *x* of *N* samples and tapers *v*<sub>k</sub> (k = 0 … K − 1), each taper gives
+an eigenspectrum
+
+$$
+\hat S_k(f) = \Big| \sum_{n=0}^{N-1} v_k[n]\, x[n]\, e^{-i 2\pi f n / f_s} \Big|^2 ,
+$$
+
+and the multitaper estimate is their weighted average Ŝ(*f*) = Σ λ<sub>k</sub> Ŝ<sub>k</sub>(*f*) / Σ λ<sub>k</sub>,
+with λ<sub>k</sub> the concentration of taper *k* (MNE-Python weights each taper this way). The tapers solve
+Slepian's concentration problem: among all sequences of length *N*, *v*<sub>0</sub> maximizes the fraction
+λ of its energy inside |*f*| ≤ W, *v*<sub>1</sub> does the same while being orthogonal to *v*<sub>0</sub>,
+and so on. About 2*NW*/*f*<sub>s</sub> of them have λ close to 1 <Cite id="slepian1978,thomson1982" />.
+
+If the K eigenspectra were independent, each would follow a scaled χ² distribution with 2 degrees of
+freedom (coefficient of variation 1), and their average one with 2K degrees of freedom (coefficient of
+variation 1/√K). For time-frequency analysis, MNE-Python slides the tapers along the data as
+convolution kernels: for each frequency *f* it builds K kernels *v*<sub>k</sub>·e<sup>i2πft</sup> of
+`n_cycles`/*f* seconds, convolves each trial with each, and averages the power over tapers and trials
+<Cite id="mitra1999" />.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="hoogenboom2006" title="Sustained visual gamma, found reliably">
+
+#### The question
+
+Gamma-band synchronization (30–100 Hz) had been studied extensively in animals, but human studies
+differed widely in how often they found it. <Cite id="hoogenboom2006" narrative /> set out to
+maximize the signal-to-noise ratio with which visually induced gamma activity can be observed in
+humans, as a basis for studying its mechanisms and functions.
+
+#### What was done
+
+They recorded magnetoencephalography (MEG) while participants viewed a stimulus, within a task design
+that evokes strong gamma activity in animals. They analysed the data with multitaper spectral
+methods and localized the sources with adaptive spatial filtering (beamforming), and repeated the
+recordings across sessions.
+
+#### What was found
+
+Visually induced gamma activity was found very reliably, across participants and across recording
+sessions. It was often the spectral component with the highest signal-to-noise ratio, even though
+gamma increases were typically accompanied by alpha and beta decreases. Some participants showed two
+separate gamma bands, one around 40 Hz and one between 70 and 80 Hz. The gamma activity was
+sustained for the entire stimulation period, up to 3 s, and its sources were in the calcarine sulcus
+in all participants.
+
+<Demo title="Sustained gamma, simulated" caption="Simulated data, not the original recordings: induced 55–75 Hz activity sustained while a stimulus is on (0–2 s), accompanied by alpha and beta decreases, in a pink-noise background. Power in dB relative to −0.6 to −0.2 s. With 10 trials and 7-cycle Morlet wavelets at every frequency, the gamma increase appears as scattered, speckled patches. With multitapers above 30 Hz (400 ms windows, time-bandwidth 8: 7 tapers, ±10 Hz), it appears as a smooth band, at the cost of spreading slightly beyond 55–75 Hz. With 40 trials both methods show it clearly.">
+  <ClassicSustainedGamma client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+Sustained, broadband gamma responses are exactly where multitapers pay off: the activity is weak
+relative to the background, spread over tens of hertz, and long-lasting, so frequency smoothing and
+long windows lose little while the variance reduction makes the response stand out. The study showed
+that, with a suitable stimulus and analysis, human visual gamma can be measured reliably enough to
+study its mechanisms.
+
+#### Caveats
+
+These recordings used MEG. In scalp EEG, broadband gamma increases can also be produced by
+microsaccades <Cite id="yuvalgreenberg2008" />, and multitaper smoothing does nothing to separate
+them from neural activity: control for eye movements before interpreting gamma.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the activity is spread over a band at least 2W wide, or you are willing to average
+  over that band; and the signal is approximately stationary within each window.
+- **Use it when:** you analyse broadband high-frequency activity (gamma, high gamma); you have few
+  trials or need single-trial estimates; or you compute spectrograms of long continuous recordings
+  such as sleep EEG <Cite id="prerau2017" />.
+- **It falls short when:**
+  - you need to separate narrow-band rhythms that lie close together, especially at low frequencies
+    ([Morlet wavelets](../morlet-wavelets/) or a long [STFT](../stft/) window);
+  - you need fine temporal resolution at high frequencies: multitaper windows are usually longer than
+    high-frequency wavelets;
+  - you need phase: averaging tapers gives power, and each taper's phase is different.
+- **Alternatives:** see [Compare: time-frequency decompositions](../compare-tf/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Frequency range** | Multitapers above ~30 Hz; Morlet wavelets (or one Hann taper) below | A smoothing width suited to gamma blurs theta to beta. |
+| **Window length** | 200–500 ms for event-related gamma (`n_cycles = freqs * T`) | Longer: more tapers for the same W, coarser timing. |
+| **Smoothing (±W)** | ±5–15 Hz for broadband gamma | More smoothing, more tapers, lower variance; narrow peaks (e.g. 40 Hz vs 70 Hz bands) can merge. |
+| **Time-bandwidth product** | Follows from the two above: 2·T·W, at least 3–4 (2–3 tapers) | `time_bandwidth = 2` gives a single taper and no variance reduction. |
+| **Normalization** | dB relative to a baseline | As for other methods; see [baseline normalization](../baseline-normalization/). |
+</Decisions>
+
+<Pitfalls>
+- **Confusing half and full bandwidth.** MNE-Python's `time_bandwidth` is the full product 2TW. Other
+  toolboxes ask for the half-bandwidth product TW, or for the smoothing ±W in hertz (FieldTrip's
+  `tapsmofrq`). The same number means different smoothing in different software: always report W in Hz.
+- **Smoothing low frequencies.** ±10 Hz at 10 Hz averages from 0 to 20 Hz. Do not use gamma
+  settings for the whole spectrum.
+- **Too few tapers.** With a time-bandwidth product of 2 there is a single taper; the method then behaves
+  like an STFT with a Slepian window, with the full single-taper variance.
+- **Expecting phase.** Multitaper power is an average over tapers. For ITC or connectivity, use a
+  single taper or wavelets, or handle each taper's phase explicitly.
+- **Interpreting smoothing as spectral width.** A narrow 60 Hz response looks at least 2W wide in a
+  multitaper map, just as a brief burst looks at least as long as the window.
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+# epochs: an mne.Epochs object, e.g. -1 to 2.5 s around stimulus onset
+# Gamma with multitapers: 400 ms windows, ±10 Hz smoothing → time_bandwidth = 2 * 0.4 * 10 = 8 (7 tapers)
+freqs = np.arange(30.0, 101.0, 2.0)
+power_gamma = epochs.compute_tfr(
+    method="multitaper",
+    freqs=freqs,
+    n_cycles=freqs * 0.4,        # constant 400 ms window
+    time_bandwidth=8.0,
+    average=True,
+)
+
+# Below 30 Hz: Morlet wavelets
+freqs_low = np.arange(4.0, 30.0, 1.0)
+power_low = epochs.compute_tfr(method="morlet", freqs=freqs_low, n_cycles=freqs_low / 2.0, average=True)
+
+for p in (power_low, power_gamma):
+    p.apply_baseline((-0.6, -0.2), mode="logratio")
+power_gamma.plot(picks="Oz", tmin=-0.5, tmax=2.2)
+```
+
+<Reporting>
+Report the window length (or `n_cycles`), the smoothing half-bandwidth W in Hz, the number of tapers
+and the time-bandwidth product (and which convention, full 2TW or half TW, it follows), the frequency
+range and step, the step between windows, how lower frequencies were analysed if a different method
+was used, and the baseline normalization.
+
+> *"Power between 30 and 100 Hz (2 Hz steps) was estimated with multitapers (MNE-Python 1.13): a
+> sliding 400 ms window and seven Slepian tapers, giving ±10 Hz spectral smoothing (time-bandwidth
+> product 2TW = 8). Power below 30 Hz was estimated with Morlet wavelets (n = f/2 cycles). Power was
+> averaged across trials and expressed as log10 ratio relative to −0.6 to −0.2 s."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['thomson1982', 'slepian1978', 'mitra1999', 'hoogenboom2006', 'prerau2017', 'vanvugt2007', 'yuvalgreenberg2008', 'cohen2014']}
+  notes={{
+    thomson1982: 'The original multitaper method.',
+    slepian1978: 'The discrete prolate spheroidal sequences (Slepian tapers).',
+    mitra1999: 'Multitaper spectral and time-frequency analysis of neural data, explained for neuroscientists.',
+    hoogenboom2006: 'The classic result above: sustained visual gamma measured with multitapers.',
+    prerau2017: 'An accessible tutorial on multitaper spectrograms, with sleep EEG.',
+    vanvugt2007: 'Simulation comparison of wavelets and multitapers.',
+    yuvalgreenberg2008: 'Essential reading before interpreting gamma in scalp EEG.',
+  }}
+/>

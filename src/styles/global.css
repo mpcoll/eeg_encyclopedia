@@ -394,3 +394,8 @@ a.card:hover {
   font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
   color: var(--text-muted); margin-top: 0.5rem;
 }
+.demo-button {
+  padding: 0.4rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg);
+  color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.demo-button:hover { border-color: var(--accent); color: var(--accent); }

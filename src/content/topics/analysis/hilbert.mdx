@@ -1,0 +1,229 @@
+---
+description: How band-pass filtering followed by the Hilbert transform gives the instantaneous amplitude and phase of a frequency band, how to choose the band and filter, and how to report it.
+status: review
+updated: 2026-12-09
+---
+import HilbertExplorer from '../../../components/demos/tf/HilbertExplorer.tsx';
+import ClassicPAC from '../../../components/demos/tf/ClassicPAC.tsx';
+
+<TLDR>
+Filter-Hilbert band-pass filters the EEG and computes the **analytic signal**, whose magnitude is
+the band's amplitude envelope and whose angle is its phase, at every sample. You set the band edges
+explicitly, which makes it the natural choice when you need the time course of one band (for
+connectivity or phase-amplitude coupling). The pass band width sets the temporal resolution, and
+the band must be narrow enough for phase to mean something.
+</TLDR>
+
+## Intuition
+
+An oscillation such as *A*·cos(2π*ft* + φ) has an amplitude *A* and a phase 2π*ft* + φ, but a single
+sample of it does not tell you either: a value of 0 could be a peak of a small wave or a zero
+crossing of a large one. The **Hilbert transform** supplies the missing information. It shifts every
+frequency component of a signal by a quarter cycle (90°), turning cosines into sines. Using the
+original as the real part and the shifted copy as the imaginary part gives the **analytic signal**,
+a complex number at each sample that rotates as the oscillation advances. Its length is the
+amplitude envelope and its angle is the phase.
+
+This only works for narrow-band signals. Applied to broadband EEG, the "envelope" and "phase" mix
+all frequencies at once and have no clear interpretation. So the signal is first **band-pass
+filtered** to the band of interest, and the Hilbert transform is applied to the filtered signal.
+The result is equivalent to convolving the data with a complex kernel whose shape is set by the
+filter, which is why filter-Hilbert, wavelets and the STFT give equivalent results when their
+bandwidths are matched <Cite id="bruns2004,lequyen2001" />.
+
+<Demo title="Band-pass, envelope and phase" caption="One simulated trial: pink noise plus alpha bursts around 1.0 and 2.6 s and a beta burst at 1.9 s. The band-passed signal (green) follows the alpha rhythm, its envelope (orange) rises during the bursts, and its phase advances steadily, except where there is little alpha power (around 1.7–2.2 s), where it slips. Narrow the pass band to 1 Hz: the envelope becomes smoother and slower and lags behind the bursts. Widen it to 16 Hz: the envelope follows fast changes but now mixes alpha and beta. Tick 'Skip the band-pass filter' to see what the Hilbert transform does to broadband EEG.">
+  <HilbertExplorer client:visible />
+</Demo>
+
+## Choosing the band
+
+The pass band width is the method's resolution parameter. The envelope cannot change faster than
+the band is wide: a 4 Hz wide band gives an envelope with a temporal FWHM of about 200 ms (see the
+readout above), a 1 Hz band one of almost a second. A wide band follows faster amplitude changes but
+merges neighbouring rhythms and makes phase less well defined.
+
+- **For amplitude** (e.g. alpha power over time), a band that spans the rhythm's peak, often
+  defined individually, with 2–4 Hz on either side of the peak, is typical.
+- **For phase**, the band must be narrow relative to its centre frequency, and there must be
+  enough power in it. Where power is low, the phase is dominated by noise.
+- **For broadband high-frequency activity** (e.g. high gamma, 80–150 Hz), wide bands are fine for
+  amplitude. They are meaningless for phase.
+
+## Filter design
+
+The filter matters as much as the band. Zero-phase FIR filters are the usual choice because they
+do not shift the signal in time <Cite id="widmann2015" />. The **transition bands** around each edge set the filter's length:
+for MNE's default Hamming-windowed FIR design, the length is about 3.3 divided by the narrowest
+transition width (in Hz) seconds, so 2 Hz transitions need a 1.65 s filter. Long filters smear
+sharp events in time and need long data around the period of interest. Filter the continuous
+recording before epoching, then epoch the amplitude or phase. The
+[filtering page](../../preprocessing/filtering/) discusses filter design in detail.
+
+<TheMath>
+For a band-passed signal *x*<sub>f</sub>(*t*), the Hilbert transform H multiplies every positive
+frequency by −*i* and every negative frequency by +*i* (a −90° and +90° phase shift). The analytic
+signal is
+
+$$
+z(t) = x_f(t) + i\,\mathcal{H}\{x_f\}(t) = A(t)\, e^{i\phi(t)},
+$$
+
+with amplitude envelope *A*(*t*) = |*z*(*t*)|, phase φ(*t*) = arg *z*(*t*), and instantaneous frequency
+(1/2π) dφ/d*t*. In the frequency domain, *z* keeps the positive frequencies of *x*<sub>f</sub>
+(doubled) and removes the negative ones, which is how it is computed in practice with the FFT.
+
+If the filter has impulse response *h*, then $z = x \ast (h + i\,\mathcal{H}\{h\})$: filter-Hilbert is
+convolution with a complex kernel, like wavelet convolution. A Morlet wavelet is such a kernel
+for a Gaussian-shaped pass band <Cite id="bruns2004" />. The interpretation of *A* and φ as an
+oscillation's amplitude and phase requires the band to be narrow enough that *A* varies slowly
+compared with the oscillation itself.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="canolty2006" title="Theta phase organizes high-gamma power">
+
+#### The question
+
+Do brain rhythms at different frequencies interact? <Cite id="canolty2006" narrative /> asked whether
+the amplitude of fast activity in the human cortex depends on the phase of slower rhythms, a form of
+cross-frequency coupling proposed to coordinate activity across brain areas.
+
+#### What was done
+
+They recorded the electrocorticogram (ECoG) from electrodes on the cortical surface of patients
+undergoing epilepsy surgery, during several behavioural tasks. The phase of the theta rhythm
+(4–8 Hz) and the amplitude of the high-gamma band (80–150 Hz) were each obtained by band-pass
+filtering followed by the Hilbert transform, and combined to measure how strongly high-gamma
+amplitude depended on theta phase.
+
+#### What was found
+
+Theta phase robustly modulated high-gamma power, and the modulation was stronger when theta
+amplitude was higher. Different behavioural tasks evoked distinct patterns of theta–high-gamma
+coupling across the cortex.
+
+<Demo title="Phase-amplitude coupling, simulated" caption="Simulated data, not the original recordings: 30 s of a wandering 5–7 Hz theta rhythm, 80–150 Hz high-gamma noise whose amplitude depends on theta phase, and a pink-noise background. Filter-Hilbert extracts theta phase (4–8 Hz band) and high-gamma amplitude (80–150 Hz band); the bottom plot averages the high-gamma amplitude in 18 theta phase bins. With coupling, high gamma is strongest near the theta trough (±180°). Set the coupling strength to 0: the distribution flattens to the dashed uniform line, and both coupling measures drop towards zero. They never reach exactly zero, which is why real analyses compare them against surrogate data.">
+  <ClassicPAC client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The analysis needs, at every sample, the phase of one band and the amplitude of another, defined
+by explicit band edges. That is exactly what filter-Hilbert provides, and it became the standard
+first step of phase-amplitude coupling analyses. <Cite id="tort2010" narrative /> later reviewed the
+coupling measures built on these phase and amplitude time series and proposed the modulation index
+shown in the demo.
+
+#### Later critiques
+
+Apparent cross-frequency coupling can arise without any interaction between rhythms, for example
+from spectral correlations caused by shared non-stationarities <Cite id="aru2015" />, and from
+non-sinusoidal waveforms, whose sharp edges create power at high frequencies that is locked to the
+slow rhythm's phase <Cite id="cole2017" />. The filter bandwidths matter too: the amplitude band must
+be wide enough to contain the modulation side bands. Coupling results therefore need surrogate
+statistics and a check of the raw waveforms. See [phase-amplitude coupling](../pac/).
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the activity of interest is narrow-band enough, within the chosen pass band, for its
+  amplitude and phase to be well defined.
+- **Use it when:** you need the amplitude envelope or phase of a predefined band at every sample,
+  for example for phase synchrony, amplitude correlations or phase-amplitude coupling; when band edges
+  are part of your hypothesis; or when you want a band-power time course rather than a full map.
+- **It falls short when:**
+  - you want a map across many frequencies: a filter bank works, but [Morlet wavelets](../morlet-wavelets/)
+    do the same more conveniently;
+  - the band has little power, so its phase is mostly noise;
+  - the band is narrow and the epochs are short: long filters produce edge artifacts unless you filter
+    the continuous data;
+  - the waveform is strongly non-sinusoidal: filtering turns its harmonics into apparent oscillations
+    <Cite id="cole2017" />.
+- **Alternatives:** Morlet wavelets give equivalent amplitude and phase when matched in bandwidth
+  <Cite id="lequyen2001" />. See [Compare: time-frequency decompositions](../compare-tf/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Band edges** | From the literature or the individual peak frequency (e.g. alpha peak ± 2 Hz) | Wider: faster envelope, mixed rhythms, poorer phase. Narrower: slower envelope, longer filters. |
+| **Filter type** | Zero-phase FIR (MNE's default: Hamming-windowed, `phase="zero"`) | IIR filters are shorter but distort phase unless applied forwards and backwards. |
+| **Transition bandwidth** | Set explicitly (e.g. 1–2 Hz for low-frequency bands, wider for high gamma) | Narrow transitions: sharper band edges, longer filters, more smearing and larger edge zones. |
+| **When to filter** | On the continuous recording, before epoching | Filtering short epochs creates edge artifacts that can span the whole epoch. |
+| **Amplitude or power** | Amplitude for coupling measures; power (amplitude²), baseline-normalized, for event-related changes | Report which one you used. |
+</Decisions>
+
+<Pitfalls>
+- **Hilbert on broadband data.** Without a band-pass filter, the envelope and phase mix all
+  frequencies. Tick "Skip the band-pass filter" above to see it.
+- **Interpreting phase where there is no oscillation.** The analytic signal always has a phase,
+  even in pure noise. Check power in the band, and consider discarding samples with low amplitude
+  for phase analyses.
+- **Filter ringing and smearing.** A narrow filter turns a single sharp transient (a spike, an
+  artifact) into a burst of "oscillation" at the band's centre frequency. Inspect the raw data around
+  apparent bursts.
+- **Edge artifacts in epochs.** Filtering or applying the Hilbert transform to short epochs distorts
+  the beginning and end. Filter continuous data, or discard a filter length at each edge.
+- **Comparing bands of different widths.** Wider bands contain more power. Compare amplitudes across
+  bands only after normalization (e.g. to a baseline).
+</Pitfalls>
+
+## MNE-Python code
+
+```python
+import numpy as np
+import mne
+
+# raw: continuous mne.io.Raw; events: from mne.find_events or annotations
+# 1) Alpha amplitude and phase: filter the continuous data, then the analytic signal
+raw_alpha = raw.copy().filter(8.0, 12.0, l_trans_bandwidth=2.0, h_trans_bandwidth=2.0, phase="zero")
+raw_alpha.apply_hilbert(envelope=False)               # complex analytic signal
+epochs_alpha = mne.Epochs(raw_alpha, events, tmin=-1.0, tmax=2.0, baseline=None, preload=True)
+z = epochs_alpha.get_data(picks="C3")[:, 0, :]        # (n_trials, n_times), complex
+amplitude, phase = np.abs(z), np.angle(z)
+alpha_power = (amplitude ** 2).mean(axis=0)           # trial-averaged band power
+
+# 2) A time-frequency map from a filter bank (4 Hz wide bands, 2 Hz transitions)
+centres = np.arange(6.0, 41.0, 2.0)
+tfr = []
+for fc in centres:
+    band = raw.copy().filter(fc - 2, fc + 2, l_trans_bandwidth=2.0, h_trans_bandwidth=2.0, phase="zero")
+    band.apply_hilbert(envelope=True)                 # amplitude envelope only
+    ep = mne.Epochs(band, events, tmin=-1.0, tmax=2.0, baseline=None, preload=True)
+    tfr.append((ep.get_data(picks="C3")[:, 0, :] ** 2).mean(axis=0))
+tfr = np.array(tfr)                                   # (n_bands, n_times)
+times = ep.times
+base = tfr[:, (times >= -0.8) & (times <= -0.2)].mean(axis=1, keepdims=True)
+tfr_db = 10 * np.log10(tfr / base)
+```
+
+<Reporting>
+Report the pass band of each filter, the filter type, design and order (or length), the transition
+bandwidths, whether it was zero-phase, whether filtering was applied to continuous data or epochs,
+whether you used amplitude or power, and how the Hilbert transform was computed. For phase-based
+measures, also report how low-amplitude periods were handled and which surrogate procedure was used.
+<Cite id="widmann2015" narrative /> list what to report about filters.
+
+> *"Continuous EEG was band-pass filtered between 8 and 12 Hz (zero-phase FIR filter, Hamming
+> window, 2 Hz transition bands, filter length 1.65 s; MNE-Python 1.13) before epoching. The
+> amplitude envelope and phase were obtained from the analytic signal (Hilbert transform). Alpha
+> power (squared amplitude) was averaged across trials and expressed in dB relative to −0.8 to
+> −0.2 s."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bruns2004', 'lequyen2001', 'canolty2006', 'tort2010', 'aru2015', 'cole2017', 'widmann2015', 'cohen2014']}
+  notes={{
+    bruns2004: 'Filter-Hilbert, wavelets and Fourier analysis are formally equivalent.',
+    lequyen2001: 'Hilbert and wavelet phase estimates compared on simulated and real recordings.',
+    canolty2006: 'The classic result above: theta phase modulates high-gamma amplitude.',
+    tort2010: 'A review of phase-amplitude coupling measures and the modulation index.',
+    aru2015: 'How apparent cross-frequency coupling can arise without interaction, with recommendations.',
+    cole2017: 'Why non-sinusoidal waveforms matter for filtering, phase and coupling.',
+    widmann2015: 'A practical guide to filter design for EEG, including what to report.',
+    cohen2014: 'Textbook chapter on the filter-Hilbert method with worked examples.',
+  }}
+/>

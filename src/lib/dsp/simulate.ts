@@ -88,3 +88,46 @@ export function simulateTrials(opts: SimOptions): { times: Float64Array; trials:
   }
   return { times, trials };
 }
+
+/** Gaussian noise band-limited to [f1, f2] Hz (FFT mask), unit variance. */
+export function bandNoise(n: number, sfreq: number, f1: number, f2: number, randn: () => number): Float64Array {
+  const nfft = nextPow2(n);
+  const re = new Float64Array(nfft);
+  const im = new Float64Array(nfft);
+  for (let i = 0; i < nfft; i++) re[i] = randn();
+  fft(re, im);
+  for (let k = 0; k < nfft; k++) {
+    const f = (Math.min(k, nfft - k) * sfreq) / nfft;
+    if (f < f1 || f > f2) {
+      re[k] = 0;
+      im[k] = 0;
+    }
+  }
+  ifft(re, im);
+  const out = re.slice(0, n);
+  let sd = 0;
+  for (const v of out) sd += v * v;
+  sd = Math.sqrt(sd / n) || 1;
+  for (let i = 0; i < n; i++) out[i] /= sd;
+  return out;
+}
+
+/** Analytic signal of a real signal via the FFT (no band-pass filter). */
+export function analyticFFT(x: ArrayLike<number>): { re: Float64Array; im: Float64Array } {
+  const n = x.length;
+  const nfft = nextPow2(n);
+  const re = new Float64Array(nfft);
+  const im = new Float64Array(nfft);
+  re.set(x as ArrayLike<number>);
+  fft(re, im);
+  for (let k = 1; k < nfft / 2; k++) {
+    re[k] *= 2;
+    im[k] *= 2;
+  }
+  for (let k = nfft / 2 + 1; k < nfft; k++) {
+    re[k] = 0;
+    im[k] = 0;
+  }
+  ifft(re, im);
+  return { re: re.slice(0, n), im: im.slice(0, n) };
+}

@@ -21,6 +21,16 @@ export interface Reference {
 }
 
 export const references: Record<string, Reference> = {
+  aru2015: {
+    authors: 'Aru, J., Aru, J., Priesemann, V., Wibral, M., Lana, L., Pipa, G., Singer, W., & Vicente, R.',
+    short: 'Aru et al.',
+    year: 2015,
+    title: 'Untangling cross-frequency coupling in neuroscience',
+    source: 'Current Opinion in Neurobiology',
+    volume: '31',
+    pages: '51–61',
+    doi: '10.1016/j.conb.2014.08.002',
+  },
   bruns2004: {
     authors: 'Bruns, A.',
     short: 'Bruns',
@@ -146,6 +156,17 @@ export const references: Record<string, Reference> = {
     volume: '2',
     pages: '236',
     doi: '10.3389/fpsyg.2011.00236',
+  },
+  harris1978: {
+    authors: 'Harris, F. J.',
+    short: 'Harris',
+    year: 1978,
+    title: 'On the use of windows for harmonic analysis with the discrete Fourier transform',
+    source: 'Proceedings of the IEEE',
+    volume: '66',
+    issue: '1',
+    pages: '51–83',
+    doi: '10.1109/PROC.1978.10837',
   },
   herrmann2014: {
     authors: 'Herrmann, C. S., Rach, S., Vosskuhl, J., & Strüber, D.',
@@ -330,6 +351,17 @@ export const references: Record<string, Reference> = {
     issue: '1',
     pages: '61–78',
     doi: '10.1175/1520-0477(1998)079<0061:APGTWA>2.0.CO;2',
+  },
+  tort2010: {
+    authors: 'Tort, A. B. L., Komorowski, R., Eichenbaum, H., & Kopell, N.',
+    short: 'Tort et al.',
+    year: 2010,
+    title: 'Measuring phase-amplitude coupling between neuronal oscillations of different frequencies',
+    source: 'Journal of Neurophysiology',
+    volume: '104',
+    issue: '2',
+    pages: '1195–1210',
+    doi: '10.1152/jn.00106.2010',
   },
   vanvugt2007: {
     authors: 'van Vugt, M. K., Sederberg, P. B., & Kahana, M. J.',
