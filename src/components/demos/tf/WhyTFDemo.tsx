@@ -12,6 +12,8 @@ import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
 import Heatmap from '../Heatmap';
 import { Checkbox, LinePlot, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { whyTFCode } from './code/phaseInduced';
 
 const SFREQ = 250;
 const TIMES = timeVector(SFREQ, -0.8, 1.6);
@@ -130,6 +132,7 @@ export default function WhyTFDemo() {
         <span>Morlet wavelets, 7 cycles</span>
         <span>baseline <b>{BASELINE[0]} to {BASELINE[1]} s</b></span>
       </div>
+      <CodeBlock code={whyTFCode({ nTrials })} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated; the code applies the same steps to an mne.Epochs object." />
     </div>
   );
 }

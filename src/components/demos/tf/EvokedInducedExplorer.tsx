@@ -11,6 +11,8 @@ import { gaussian, rng } from '../../../lib/dsp/random';
 import { colouredNoise, timeVector } from '../../../lib/dsp/simulate';
 import Heatmap, { type Rect } from '../Heatmap';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { evokedInducedCode } from './code/phaseInduced';
 
 const SFREQ = 250;
 const TIMES = timeVector(SFREQ, -0.8, 1.4);
@@ -157,6 +159,7 @@ export default function EvokedInducedExplorer() {
       <div className="demo-readout">
         <span>evoked map before the stimulus (its noise floor) <b>{fmt(res.floor, 2)} dB</b>, about −10·log₁₀(trials) = <b>{fmt(-10 * Math.log10(nTrials), 2)} dB</b></span>
       </div>
+      <CodeBlock code={evokedInducedCode({ nTrials })} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated; the code applies the same steps to an mne.Epochs object." />
     </div>
   );
 }

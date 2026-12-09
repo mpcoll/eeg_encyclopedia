@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 import { itcBias, itcCritical, itcStats, vonMises } from '../../../lib/dsp/phase';
 import { rng } from '../../../lib/dsp/random';
 import { LinePlot, Slider, fmt } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { phaseCircleCode } from './code/phaseInduced';
 
 /** Modified Bessel functions I0 and I1 (power series). */
 function bessel(x: number): [number, number] {
@@ -93,6 +95,7 @@ export default function PhaseCircleDemo() {
         <span>PPC <b>{st.ppc.toFixed(3)}</b> (true ITC² = <b>{(rho * rho).toFixed(3)}</b>)</span>
         <span>Rayleigh Z <b>{fmt(st.z, 2)}</b>, p ≈ <b>{st.p < 0.001 ? '< 0.001' : st.p.toFixed(3)}</b></span>
       </div>
+      <CodeBlock code={phaseCircleCode({ n, kappa })} title="Python: the same statistics, and how to get phases from EEG with MNE" />
     </div>
   );
 }

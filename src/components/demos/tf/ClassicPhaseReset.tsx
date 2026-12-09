@@ -9,6 +9,8 @@ import { morletKernel, tfrKernels } from '../../../lib/dsp/kernels';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { colouredNoise, timeVector } from '../../../lib/dsp/simulate';
 import { LinePlot, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { phaseResetCode } from './code/phaseInduced';
 
 const SFREQ = 250;
 const TIMES = timeVector(SFREQ, -1, 1.5);
@@ -99,6 +101,7 @@ export default function ClassicPhaseReset() {
         <span style={{ ['--sw' as string]: B }}>evoked response added to unchanged ongoing activity</span>
       </div>
       <Slider label="Background noise (pink)" value={noiseLevel} min={0} max={2} step={0.1} format={(v) => v.toFixed(1)} onChange={setNoiseLevel} />
+      <CodeBlock code={phaseResetCode()} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated; the code applies the same steps to an mne.Epochs object." />
     </div>
   );
 }

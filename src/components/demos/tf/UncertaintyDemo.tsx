@@ -5,6 +5,8 @@
  */
 import { useMemo, useState } from 'react';
 import { LinePlot, Segmented, Slider, fmt, linearScale, niceTicks } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { uncertaintyCode } from './code/phaseInduced';
 
 type Mode = 'duration' | 'cycles';
 const K = 2 * Math.sqrt(2 * Math.LN2); // FWHM / SD of a Gaussian
@@ -140,6 +142,7 @@ export default function UncertaintyDemo() {
         <span>frequency FWHM <b>{fmt(kernel.ff, 2)} Hz</b></span>
         <span>product <b>{fmt(kernel.ft * kernel.ff, 2)}</b> (the same for every Gaussian window: halve the duration and the bandwidth doubles)</span>
       </div>
+      <CodeBlock code={uncertaintyCode({ mode, dur, cycles, freq })} title="MNE-Python: the resolution of these settings" />
     </div>
   );
 }

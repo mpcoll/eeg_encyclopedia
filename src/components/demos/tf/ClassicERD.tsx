@@ -9,6 +9,8 @@ import { average } from '../../../lib/dsp/baseline';
 import { hilbertKernel, tfrKernels } from '../../../lib/dsp/kernels';
 import { loadEegbci, type EegbciData } from '../../../lib/data/eegbci';
 import { LinePlot, Segmented } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { classicERDCode } from './code/phaseInduced';
 
 const REF: [number, number] = [-1.5, -0.5];
 const VIEW: [number, number] = [-1.6, 6.5]; // the first ~0.85 s are within a filter half-length of the epoch start
@@ -96,6 +98,7 @@ export default function ClassicERD() {
         <span><b>{res.nTrials}</b> trials from <b>{data.meta.subjects.length}</b> participants</span>
         <span>band power: zero-phase band-pass filter, squared envelope, averaged over trials</span>
       </div>
+      <CodeBlock code={classicERDCode({ cond, chan })} />
     </div>
   );
 }

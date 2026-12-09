@@ -10,6 +10,8 @@ import { convolveComplex, hilbertKernel } from '../../../lib/dsp/kernels';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { bandNoise, colouredNoise, timeVector } from '../../../lib/dsp/simulate';
 import { LinePlot, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { intertrialVarianceCode } from './code/phaseInduced';
 
 const SFREQ = 128;
 const TIMES = timeVector(SFREQ, -2, 3);
@@ -93,6 +95,7 @@ export default function ClassicIntertrialVariance() {
         <span><b>{N_TRIALS}</b> simulated trials</span>
         <span>the alpha rhythm loses 75% of its power from about 0.3 to 1.4 s</span>
       </div>
+      <CodeBlock code={intertrialVarianceCode()} title="MNE-Python: the same analysis on your own data" note="The demo's trials are simulated; the code applies the same steps to an mne.Epochs object." />
     </div>
   );
 }

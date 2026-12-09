@@ -10,6 +10,8 @@ import { rng } from '../../../lib/dsp/random';
 import { loadEegbci, type EegbciData } from '../../../lib/data/eegbci';
 import Heatmap from '../Heatmap';
 import { Segmented, Slider } from '../ui';
+import CodeBlock from '../CodeBlock';
+import { itcMapCode } from './code/phaseInduced';
 
 const FREQS = frequencies(3, 35, 26, 'log');
 const NCYC = nCyclesFor({ mode: 'ramp', nMin: 3, nMax: 8 }, FREQS);
@@ -81,6 +83,7 @@ export default function ITCMapDemo() {
         <span>p &lt; 0.05 above <b>{itcCritical(res.n).toFixed(3)}</b> (one point, uncorrected)</span>
         <span>Morlet wavelets, 3 → 8 cycles</span>
       </div>
+      <CodeBlock code={itcMapCode({ nTrials: res.n, nTotal: data.trials.right[chan].length, measure, chan })} />
     </div>
   );
 }
