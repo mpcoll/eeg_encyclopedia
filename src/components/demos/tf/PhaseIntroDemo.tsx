@@ -175,7 +175,14 @@ export default function PhaseIntroDemo() {
       <Slider label="Time of interest" value={tCursor} min={(data?.view ?? SIM_VIEW)[0]} max={(data?.view ?? SIM_VIEW)[1]} step={0.01} unit="s" onChange={setTCursor} />
       <Slider label="Trial shown" value={trial} min={1} max={data?.trials.length ?? 40} step={1} onChange={setTrial} />
       {source === 'sim' && (
-        <Slider label="Phase-locking of the 4 Hz response (true ITC)" value={locking} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)} onChange={setLocking} />
+        <Slider label="Phase-locking of the 4 Hz response (true ITC)" value={locking} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)}
+          onChange={(v) => {
+            setLocking(v);
+            // The slider acts on the 4 Hz response: show that frequency, at a time inside the response.
+            if (Math.abs(freq - 4) > 1) setFreq(4);
+            if (tCursor < 0 || tCursor > 0.6) setTCursor(0.3);
+          }}
+        />
       )}
     </div>
   );
