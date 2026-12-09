@@ -25,19 +25,76 @@ const SIM_TIMES = timeVector(SIM_SFREQ, -1.5, 2);
 const SIM_VIEW: [number, number] = [-0.6, 1.2];
 const REAL_VIEW: [number, number] = [-1, 2];
 
-/** 40 simulated trials: pink noise, ongoing 8–12 Hz activity (random phase) and an evoked ~4 Hz wave. */
-const SIM = (() => {
+/**
+ * 40 simulated trials: pink noise, ongoing 8–12 Hz activity (random phase) and an evoked ~4 Hz wave
+ * whose phase on each trial is drawn from a von Mises distribution. Each trial keeps a fixed uniform
+ * draw that is mapped through the inverse CDF, so the trials change smoothly with the phase-locking.
+ */
+const SIM_BASE = (() => {
   const rand = rng(47);
   const randn = gaussian(rand);
   const n = SIM_TIMES.length;
-  const evoked = Float64Array.from(SIM_TIMES, (t) => 5 * Math.exp(-((t - 0.3) ** 2) / (2 * 0.15 ** 2)) * Math.cos(2 * Math.PI * 4 * (t - 0.3)));
   return Array.from({ length: 40 }, () => {
     const x = colouredNoise(n, 1, randn);
     const a = bandNoise(n, SIM_SFREQ, 8, 12, randn);
-    for (let i = 0; i < n; i++) x[i] = 4 * x[i] + 4 * a[i] + evoked[i];
+    for (let i = 0; i < n; i++) x[i] = 4 * x[i] + 4 * a[i];
     return x;
   });
 })();
+const SIM_U = (() => {
+  const rand = rng(470);
+  return SIM_BASE.map(() => rand());
+})();
+const EVOKED_ENV = Float64Array.from(SIM_TIMES, (t) => 5 * Math.exp(-((t - 0.3) ** 2) / (2 * 0.15 ** 2)));
+
+const GRID = Float64Array.from({ length: 4096 }, (_, i) => -Math.PI + ((i + 0.5) * 2 * Math.PI) / 4096);
+/** Mean resultant length of a von Mises distribution, I1(κ)/I0(κ), computed on a grid (stable for large κ). */
+function meanResultant(kappa: number): number {
+  let num = 0;
+  let den = 0;
+  for (const th of GRID) {
+    const w = Math.exp(kappa * (Math.cos(th) - 1));
+    num += w * Math.cos(th);
+    den += w;
+  }
+  return num / den;
+}
+/** κ giving a population ITC of rho (bisection on a log scale). */
+function kappaFor(rho: number): number {
+  if (rho <= 0) return 0;
+  let lo = 1e-4;
+  let hi = 5000;
+  for (let it = 0; it < 60; it++) {
+    const mid = Math.sqrt(lo * hi);
+    if (meanResultant(mid) < rho) lo = mid;
+    else hi = mid;
+  }
+  return Math.sqrt(lo * hi);
+}
+/** Phases with population ITC rho (centred on 0), one per uniform draw, via the von Mises inverse CDF. */
+function lockedPhases(rho: number, u: number[]): number[] {
+  if (rho >= 0.999) return u.map(() => 0);
+  const kappa = kappaFor(rho);
+  const cdf = new Float64Array(GRID.length);
+  let acc = 0;
+  GRID.forEach((th, i) => (cdf[i] = acc += Math.exp(kappa * (Math.cos(th) - 1))));
+  return u.map((v) => {
+    const target = v * acc;
+    let lo = 0;
+    let hi = GRID.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cdf[mid] < target) lo = mid + 1;
+      else hi = mid;
+    }
+    return GRID[lo];
+  });
+}
+
+function simTrials(rho: number): Float64Array[] {
+  const ph = lockedPhases(rho, SIM_U);
+  return SIM_BASE.map((x, k) => Float64Array.from(x, (v, i) => v + EVOKED_ENV[i] * Math.cos(2 * Math.PI * 4 * (SIM_TIMES[i] - 0.3) + ph[k])));
+}
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -46,6 +103,7 @@ export default function PhaseIntroDemo() {
   const [freq, setFreq] = useState(10);
   const [tCursor, setTCursor] = useState(0.3);
   const [trial, setTrial] = useState(1);
+  const [locking, setLocking] = useState(1);
   const [real, setReal] = useState<EegbciData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -56,10 +114,10 @@ export default function PhaseIntroDemo() {
 
   const data = useMemo(() => {
     if (!ready) return null;
-    if (source === 'sim') return { sfreq: SIM_SFREQ, times: SIM_TIMES, trials: SIM, view: SIM_VIEW, unit: 'a.u.' };
+    if (source === 'sim') return { sfreq: SIM_SFREQ, times: SIM_TIMES, trials: simTrials(locking), view: SIM_VIEW, unit: 'a.u.' };
     if (!real) return null;
     return { sfreq: real.meta.sfreq, times: real.times, trials: real.trials.right.C3, view: REAL_VIEW, unit: 'µV' };
-  }, [ready, source, real]);
+  }, [ready, source, real, locking]);
 
   const res = useMemo(() => {
     if (!data) return null;
@@ -116,6 +174,9 @@ export default function PhaseIntroDemo() {
       <Slider label="Frequency" value={freq} min={3} max={30} step={0.5} unit="Hz" onChange={setFreq} />
       <Slider label="Time of interest" value={tCursor} min={(data?.view ?? SIM_VIEW)[0]} max={(data?.view ?? SIM_VIEW)[1]} step={0.01} unit="s" onChange={setTCursor} />
       <Slider label="Trial shown" value={trial} min={1} max={data?.trials.length ?? 40} step={1} onChange={setTrial} />
+      {source === 'sim' && (
+        <Slider label="Phase-locking of the 4 Hz response (true ITC)" value={locking} min={0} max={1} step={0.05} format={(v) => v.toFixed(2)} onChange={setLocking} />
+      )}
     </div>
   );
   const code = <CodeBlock code={phaseIntroCode({ source, freq, nCycles: N_CYCLES, tCursor, trial })} />;
