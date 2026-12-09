@@ -1,0 +1,50 @@
+---
+import { kindLabels, type FlatTopic } from '../data/structure';
+import { url } from '../lib/paths';
+interface Props {
+  topic: FlatTopic;
+  title: string;
+  status: 'planned' | 'draft' | 'review' | 'complete';
+}
+const { topic, title, status } = Astro.props;
+const kind = topic.kind ?? 'concept';
+const statusLabel = { planned: 'Planned', draft: 'Draft', review: 'In review', complete: 'Complete' }[status];
+---
+
+<header class="topic-header" style={`--sc: var(--s-${topic.section.id})`}>
+  <div class="crumbs">
+    <a href={url(topic.section.id)}>{topic.section.title}</a>
+    {topic.section.groups.length > 1 && <span> / {topic.group.title}</span>}
+  </div>
+  <h1>{title}</h1>
+  <p class="summary">{topic.summary}</p>
+  <div class="badges">
+    <span class={`badge badge-${kind}`}>{kindLabels[kind]}</span>
+    <span class={`badge badge-${status}`}>{statusLabel}</span>
+  </div>
+</header>
+
+<style>
+  .topic-header {
+    margin-bottom: 1.5rem;
+  }
+  .crumbs {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+  }
+  .crumbs a {
+    color: var(--sc);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .summary {
+    font-size: 1.12rem;
+    color: var(--text-muted);
+    margin: 0 0 0.7rem;
+  }
+  .badges {
+    display: flex;
+    gap: 0.4rem;
+  }
+</style>

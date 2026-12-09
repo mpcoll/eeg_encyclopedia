@@ -1,0 +1,107 @@
+---
+description: The structure every method page follows, with a live example of each building block.
+status: complete
+---
+import SineDemo from '../../../components/demos/SineDemo.tsx';
+
+Every method page uses the sections below, in this order. This page doubles as a reference for
+authors: each block is shown live, and the MDX source is at
+`src/content/topics/about/page-template.mdx`.
+
+## 1. TL;DR
+
+<TLDR>
+Two or three sentences: what the method does, when you'd use it, and the one thing to remember.
+</TLDR>
+
+```mdx
+<TLDR>Two or three sentences…</TLDR>
+```
+
+## 2. Intuition
+
+Plain-language explanation with a figure, before any equation. Glossary terms get hover cards:
+an <Term id="epoch">epoch</Term> or <Term id="itc">inter-trial phase coherence</Term>.
+
+```mdx
+<Term id="itc">inter-trial phase coherence</Term>
+```
+
+## 3. Interactive demo
+
+Demos are React components in `src/components/demos/`, imported in the MDX file and hydrated with
+`client:visible`, wrapped in a `<Demo>` frame.
+
+<Demo title="A sine wave in noise" caption="Drag the sliders. Demos are built from shared primitives (sliders, plots) in src/components/demos/ui.tsx.">
+  <SineDemo client:visible />
+</Demo>
+
+```mdx
+import SineDemo from '../../../components/demos/SineDemo.tsx';
+
+<Demo title="A sine wave in noise" caption="…">
+  <SineDemo client:visible />
+</Demo>
+```
+
+## 4. The math
+
+<TheMath>
+Math is written in LaTeX and rendered with KaTeX. Inline: $x(t) = A \sin(2\pi f t + \phi)$. Display:
+
+$$
+X(f) = \int_{-\infty}^{\infty} x(t)\, e^{-i 2\pi f t}\, dt
+$$
+</TheMath>
+
+## 5. Choosing this method
+
+<Choosing>
+- **Assumes:** what must be true for the method to work.
+- **Use it when:** the situations where it is the best choice.
+- **It fails when:** known failure modes.
+- **Alternatives:** links to the competing methods and the relevant Compare page.
+</Choosing>
+
+## 6. Decisions you'll make
+
+<Decisions>
+| Parameter | Recommended default | Trade-off |
+|---|---|---|
+| Example parameter | Value, with citation | What you gain and lose by changing it |
+</Decisions>
+
+## 7. Common pitfalls
+
+<Pitfalls>
+- Mistakes that are common in published work, and how to avoid them.
+</Pitfalls>
+
+## 8. MNE-Python code
+
+A minimal, copyable snippet. Longer examples live in a companion notebook (set `notebook:` in the
+page frontmatter to add *View on GitHub* / *Open in Colab* links at the end of the page).
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif")
+raw.pick("eeg").filter(l_freq=0.1, h_freq=40.0)
+```
+
+## 9. How to report it
+
+<Reporting>
+What a methods section must contain for this step, followed by suggested wording:
+
+> *"Data were band-pass filtered between 0.1 and 40 Hz using a zero-phase FIR filter
+> (Hamming window, transition bandwidth …) as implemented in MNE-Python (version …)."*
+</Reporting>
+
+## 10. Key references
+
+A short list of the papers a reader should actually go and read, with a one-line note on each.
+
+## 11. Previous / next
+
+Added automatically from the pipeline order in `src/data/structure.ts`.

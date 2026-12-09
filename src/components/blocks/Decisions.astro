@@ -1,0 +1,7 @@
+---
+/** "Decisions you'll make": parameters, recommended defaults, trade-offs. */
+import Block from './Block.astro';
+interface Props { title?: string }
+const { title = "Decisions you'll make" } = Astro.props;
+---
+<Block variant="decide" title={title} icon="✓"><slot /></Block>

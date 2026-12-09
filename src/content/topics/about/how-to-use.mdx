@@ -1,0 +1,49 @@
+---
+description: How to navigate the EEG Encyclopedia and what each page contains.
+status: complete
+---
+
+## Who this is for
+
+Graduate students and researchers who record or analyze EEG. We assume you know what an ERP is
+and have seen a spectrum; the [Foundations](../../foundations/) section is a refresher, not an
+introductory course.
+
+## Three ways in
+
+- **The pipeline map** on the [homepage](../../) follows a study from design to reporting. Click a
+  step to open its section.
+- **[Learning paths](../../learning-paths/)** are curated reading orders: a first ERP study,
+  oscillations and time-frequency, going to source space, choosing methods, or reviewing a paper.
+- **The sidebar** lists every page. Grey entries are planned but not written yet; entries marked
+  ⇄ are *Compare* pages.
+
+## The core idea: choices and trade-offs
+
+Almost every step of an EEG analysis involves a choice between methods that rest on different
+assumptions. This site never presents a method on its own:
+
+1. Every method page has a <span style="color: var(--c-choose); font-weight: 600">Choosing this method</span>
+   block: its assumptions, when it is the right choice, when it fails, and what to use instead.
+2. Each family of methods has a **Compare** page that runs the alternatives on the same data, side
+   by side.
+3. Decision guides walk you from your situation (signal, design, electrode count…) to a
+   recommendation with caveats.
+
+## What a page contains
+
+Method pages follow a fixed structure, so you always know where to look. See the
+[page template](../page-template/) for a live example of each block.
+
+## Page status
+
+Each page shows a status badge: <span class="badge badge-planned">Planned</span>{' '}
+<span class="badge badge-draft">Draft</span> <span class="badge badge-review">In review</span>{' '}
+<span class="badge badge-complete">Complete</span>. Draft pages may still contain gaps or errors;
+please [report them](https://github.com/mpcoll/eeg_encyclopedia/issues).
+
+## Code and license
+
+Code examples use [MNE-Python](https://mne.tools). The site's code is MIT-licensed and the written
+content is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): reuse it in your teaching with
+attribution.

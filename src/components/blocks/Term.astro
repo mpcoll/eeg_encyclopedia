@@ -1,0 +1,50 @@
+---
+/** Inline glossary term with a hover/focus card. Usage: <Term id="itc">ITC</Term> */
+import { glossary } from '../../data/glossary';
+import { url } from '../../lib/paths';
+interface Props { id: string }
+const { id } = Astro.props;
+const entry = glossary[id];
+if (!entry) throw new Error(`Unknown glossary term: "${id}" (add it to src/data/glossary.ts)`);
+---
+<span class="term" tabindex="0">
+  <a href={url(`reference/glossary#${id}`)}><slot /></a>
+  <span class="term-card" role="tooltip">
+    <strong>{entry.term}</strong>
+    <span>{entry.definition}</span>
+    {entry.see && <a href={url(entry.see)}>Read more →</a>}
+  </span>
+</span>
+
+<style>
+  .term {
+    position: relative;
+  }
+  .term > a {
+    color: inherit;
+    text-decoration: underline dotted var(--accent);
+    text-underline-offset: 3px;
+  }
+  .term-card {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 30;
+    width: min(320px, 80vw);
+    margin-top: 0.3rem;
+    padding: 0.7rem 0.85rem;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .term:hover .term-card,
+  .term:focus-within .term-card {
+    display: flex;
+  }
+</style>

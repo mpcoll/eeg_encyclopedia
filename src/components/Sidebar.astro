@@ -1,0 +1,143 @@
+---
+import { sections } from '../data/structure';
+import { url } from '../lib/paths';
+import { getWrittenIds } from '../lib/nav';
+
+interface Props {
+  currentId?: string; // "section/slug"
+  currentSection?: string;
+}
+const { currentId, currentSection } = Astro.props;
+const written = await getWrittenIds();
+const activeSection = currentSection ?? currentId?.split('/')[0];
+---
+
+<nav class="sidebar" aria-label="Encyclopedia sections">
+  {
+    sections.map((section) => {
+      const open = section.id === activeSection;
+      return (
+        <details class="sb-section" open={open} style={`--sc: var(--s-${section.id})`}>
+          <summary>
+            <span class="sb-dot" aria-hidden="true" />
+            {section.title}
+          </summary>
+          <a class:list={['sb-overview', { active: !currentId && open }]} href={url(section.id)}>
+            Overview
+          </a>
+          {section.groups.map((group) => (
+            <div class="sb-group">
+              {section.groups.length > 1 && <div class="sb-group-title">{group.title}</div>}
+              <ul>
+                {group.topics.map((t) => {
+                  const id = `${section.id}/${t.slug}`;
+                  const isWritten = written.has(id) || t.custom;
+                  return (
+                    <li>
+                      <a
+                        href={url(id)}
+                        class:list={{ active: id === currentId, planned: !isWritten, compare: t.kind === 'compare' }}
+                        aria-current={id === currentId ? 'page' : undefined}
+                      >
+                        {t.title}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </details>
+      );
+    })
+  }
+  <p class="sb-legend"><span class="planned">Grey</span> = planned page</p>
+</nav>
+
+<style>
+  .sidebar {
+    font-size: 0.9rem;
+    padding: 1.25rem 0.75rem 2rem 1.25rem;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.35rem 0.4rem;
+    border-radius: 6px;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover {
+    background: var(--bg-muted);
+  }
+  .sb-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--sc);
+    flex: none;
+  }
+  .sb-section {
+    margin-bottom: 0.15rem;
+  }
+  .sb-section[open] > summary {
+    color: var(--sc);
+  }
+  .sb-group-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 0.7rem 0 0.2rem 1.3rem;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  a {
+    display: block;
+    color: var(--text);
+    text-decoration: none;
+    padding: 0.22rem 0.5rem 0.22rem 1.3rem;
+    border-left: 2px solid transparent;
+    margin-left: 0.4rem;
+    line-height: 1.4;
+  }
+  a:hover {
+    color: var(--sc, var(--accent));
+  }
+  a.planned {
+    color: var(--text-muted);
+    opacity: 0.75;
+  }
+  a.compare::before {
+    content: '⇄ ';
+    color: var(--c-choose);
+  }
+  a.active {
+    border-left-color: var(--sc);
+    color: var(--sc);
+    font-weight: 600;
+    opacity: 1;
+  }
+  .sb-overview {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .sb-legend {
+    margin-top: 1.5rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    padding-left: 0.4rem;
+  }
+  .sb-legend .planned {
+    opacity: 0.75;
+  }
+</style>

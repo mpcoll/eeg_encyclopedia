@@ -1,0 +1,305 @@
+/* ---------- Design tokens ---------- */
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg: #fbfbfa;
+  --bg-elev: #ffffff;
+  --bg-muted: #f2f2ef;
+  --text: #1d1f23;
+  --text-muted: #5b6070;
+  --border: #e2e2dd;
+  --accent: #2f5fd0;
+  --accent-soft: #e8eefc;
+  --link: #2a56c0;
+
+  /* Block colours (page template) */
+  --c-tldr: #2f5fd0;
+  --c-choose: #7a4cc2;
+  --c-decide: #0e8a6a;
+  --c-pitfall: #c2410c;
+  --c-report: #4b5563;
+  --c-math: #8a6d0e;
+
+  /* Section colours (pipeline map) */
+  --s-foundations: #64748b;
+  --s-design-recording: #0e7490;
+  --s-preprocessing: #0e8a6a;
+  --s-analysis: #2f5fd0;
+  --s-source: #7a4cc2;
+  --s-statistics: #c2410c;
+  --s-reporting: #a16207;
+  --s-reference: #475569;
+  --s-about: #475569;
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.04);
+  --header-h: 56px;
+  --sidebar-w: 270px;
+  --toc-w: 220px;
+  --content-w: 760px;
+}
+
+:root[data-theme='dark'] {
+  --bg: #111317;
+  --bg-elev: #181b21;
+  --bg-muted: #1f232b;
+  --text: #e6e7ea;
+  --text-muted: #9aa0ad;
+  --border: #2c313b;
+  --accent: #7ea2ff;
+  --accent-soft: #1f2a44;
+  --link: #8fb0ff;
+
+  --c-tldr: #7ea2ff;
+  --c-choose: #b18cf0;
+  --c-decide: #3fc9a3;
+  --c-pitfall: #f59e6b;
+  --c-report: #a5adbb;
+  --c-math: #e0bf54;
+
+  --s-foundations: #94a3b8;
+  --s-design-recording: #38bdd8;
+  --s-preprocessing: #3fc9a3;
+  --s-analysis: #7ea2ff;
+  --s-source: #b18cf0;
+  --s-statistics: #f59e6b;
+  --s-reporting: #e0bf54;
+  --s-reference: #a5adbb;
+  --s-about: #a5adbb;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 2.1rem;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.45rem;
+  margin: 2.4rem 0 0.8rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+h3 {
+  font-size: 1.15rem;
+  margin: 1.8rem 0 0.6rem;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-muted);
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+}
+
+pre {
+  font-size: 0.85rem;
+  line-height: 1.55;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+/* Shiki dual themes */
+.astro-code,
+.astro-code span {
+  background-color: var(--shiki-light-bg) !important;
+  color: var(--shiki-light);
+}
+
+:root[data-theme='dark'] .astro-code,
+:root[data-theme='dark'] .astro-code span {
+  background-color: var(--shiki-dark-bg) !important;
+  color: var(--shiki-dark) !important;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+  margin: 1.2rem 0;
+  display: block;
+  overflow-x: auto;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+  background: var(--bg-muted);
+}
+
+blockquote {
+  margin: 1.2rem 0;
+  padding: 0.2rem 1rem;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.3rem 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge-concept { color: var(--text-muted); }
+.badge-method { color: var(--c-decide); }
+.badge-compare { color: var(--c-choose); }
+.badge-guide { color: var(--c-tldr); }
+.badge-planned { color: var(--text-muted); border-style: dashed; }
+.badge-draft { color: var(--c-math); }
+.badge-review { color: var(--c-pitfall); }
+.badge-complete { color: var(--c-decide); }
+
+/* ---------- Cards ---------- */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: block;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+a.card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+/* ---------- Demo primitives (see src/components/demos/ui.tsx) ---------- */
+.demo-plot {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.demo-plot .grid { stroke: var(--border); stroke-width: 1; }
+.demo-plot .axis { stroke: var(--text-muted); stroke-width: 1; }
+.demo-plot .tick { font-size: 11px; fill: var(--text-muted); font-family: var(--font-sans); }
+.demo-plot .label { font-size: 12px; fill: var(--text-muted); font-family: var(--font-sans); }
+
+.demo-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.8rem 1.5rem;
+  margin-top: 0.8rem;
+}
+.demo-slider label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.demo-slider output {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--accent);
+}
+.demo-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}

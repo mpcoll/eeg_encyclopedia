@@ -1,0 +1,80 @@
+---
+import { getCollection, render } from 'astro:content';
+import DocLayout from '../../layouts/DocLayout.astro';
+import TopicHeader from '../../components/TopicHeader.astro';
+import PrevNext from '../../components/PrevNext.astro';
+import Notebook from '../../components/blocks/Notebook.astro';
+import { mdxComponents } from '../../components/blocks';
+import { allTopics, type FlatTopic } from '../../data/structure';
+import { getPrevNext } from '../../lib/nav';
+import { url } from '../../lib/paths';
+
+export function getStaticPaths() {
+  return allTopics
+    .filter((t) => !t.custom)
+    .map((t) => ({ params: { section: t.section.id, topic: t.slug }, props: { topic: t } }));
+}
+
+const { topic } = Astro.props as { topic: FlatTopic };
+const entry = (await getCollection('topics')).find((e) => e.id === topic.id);
+const rendered = entry ? await render(entry) : undefined;
+const { prev, next } = getPrevNext(topic.id);
+const title = entry?.data.title ?? topic.title;
+const status = entry ? entry.data.status : 'planned';
+const siblings = topic.group.topics.filter((t) => t.slug !== topic.slug);
+---
+
+<DocLayout
+  title={title}
+  description={entry?.data.description ?? topic.summary}
+  currentId={topic.id}
+  headings={rendered?.headings}
+>
+  <TopicHeader topic={topic} title={title} status={status} />
+  {
+    rendered ? (
+      <>
+        <rendered.Content components={mdxComponents} />
+        {entry?.data.notebook && <Notebook path={entry.data.notebook} />}
+      </>
+    ) : (
+      <div class="planned-box">
+        <p>
+          <strong>This page is planned but not written yet.</strong> See the{' '}
+          <a href="https://github.com/mpcoll/eeg_encyclopedia/blob/main/PLAN.md">project plan</a> for the roadmap, or{' '}
+          <a href="https://github.com/mpcoll/eeg_encyclopedia/issues">suggest content</a>.
+        </p>
+        {siblings.length > 0 && (
+          <>
+            <p class="planned-sub">Related pages in {topic.group.title}:</p>
+            <ul>
+              {siblings.map((s) => (
+                <li>
+                  <a href={url(`${topic.section.id}/${s.slug}`)}>{s.title}</a> — {s.summary}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    )
+  }
+  <PrevNext prev={prev} next={next} />
+</DocLayout>
+
+<style>
+  .planned-box {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    background: var(--bg-elev);
+  }
+  .planned-sub {
+    margin-bottom: 0.3rem;
+    color: var(--text-muted);
+    font-size: 0.93rem;
+  }
+  .planned-box ul {
+    font-size: 0.93rem;
+  }
+</style>

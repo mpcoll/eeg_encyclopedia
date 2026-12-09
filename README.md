@@ -5,7 +5,9 @@ to reporting, with a focus on analysis and on the choices and trade-offs between
 methods. Aimed at graduate students and researchers who use EEG; code examples use
 MNE-Python.
 
-**Status:** planning. See [PLAN.md](PLAN.md) for the full structure and roadmap.
+**Site:** https://mpcoll.github.io/eeg_encyclopedia/
+
+**Status:** skeleton online, content in progress. See [PLAN.md](PLAN.md) for the full structure and roadmap, and [CONTRIBUTING.md](CONTRIBUTING.md) to run the site locally or write a page.
 
 ## License
 

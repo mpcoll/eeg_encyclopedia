@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { url } from '../lib/paths';
+---
+<BaseLayout title="Page not found">
+  <main id="main" style="max-width: 640px; margin: 4rem auto; padding: 0 1.25rem; text-align: center;">
+    <h1>Page not found</h1>
+    <p>This page doesn't exist (yet). Try the <a href={url()}>pipeline map</a> or the <a href={url('learning-paths')}>learning paths</a>.</p>
+  </main>
+</BaseLayout>

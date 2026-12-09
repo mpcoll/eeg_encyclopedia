@@ -1,0 +1,29 @@
+---
+/** Links to a companion notebook in the repo (GitHub view + Colab). */
+interface Props { path: string } // e.g. "notebooks/analysis/morlet-wavelets.ipynb"
+const { path } = Astro.props;
+const gh = `https://github.com/mpcoll/eeg_encyclopedia/blob/main/${path}`;
+const colab = `https://colab.research.google.com/github/mpcoll/eeg_encyclopedia/blob/main/${path}`;
+---
+<div class="nb">
+  <span>Companion notebook (MNE-Python):</span>
+  <a href={gh}>View on GitHub</a>
+  <a href={colab}>Open in Colab</a>
+</div>
+
+<style>
+  .nb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    align-items: center;
+    font-size: 0.9rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    margin: 1rem 0;
+  }
+  span {
+    color: var(--text-muted);
+  }
+</style>

@@ -1,0 +1,12 @@
+/** Components available in every MDX topic page without importing them. */
+import TLDR from './TLDR.astro';
+import Choosing from './Choosing.astro';
+import Decisions from './Decisions.astro';
+import Pitfalls from './Pitfalls.astro';
+import Reporting from './Reporting.astro';
+import TheMath from './TheMath.astro';
+import Term from './Term.astro';
+import Demo from './Demo.astro';
+import Notebook from './Notebook.astro';
+
+export const mdxComponents = { TLDR, Choosing, Decisions, Pitfalls, Reporting, TheMath, Term, Demo, Notebook };

@@ -1,0 +1,86 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import Sidebar from '../components/Sidebar.astro';
+import Toc from '../components/Toc.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  currentId?: string;
+  currentSection?: string;
+  headings?: MarkdownHeading[];
+}
+const { title, description, currentId, currentSection, headings = [] } = Astro.props;
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="doc-shell">
+    <aside class="doc-sidebar">
+      <Sidebar currentId={currentId} currentSection={currentSection} />
+    </aside>
+    <main id="main" class="doc-main">
+      <article class="doc-content">
+        <slot />
+      </article>
+    </main>
+    <aside class="doc-toc">
+      <Toc headings={headings} />
+    </aside>
+  </div>
+</BaseLayout>
+
+<style is:global>
+  .doc-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--toc-w);
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  .doc-sidebar,
+  .doc-toc {
+    position: sticky;
+    top: var(--header-h);
+    height: calc(100vh - var(--header-h));
+    overflow-y: auto;
+  }
+  .doc-sidebar {
+    border-right: 1px solid var(--border);
+  }
+  .doc-main {
+    min-width: 0;
+    padding: 2rem 2.5rem 2rem;
+  }
+  .doc-content {
+    max-width: var(--content-w);
+    margin: 0 auto;
+  }
+  @media (max-width: 1200px) {
+    .doc-shell {
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+    }
+    .doc-toc {
+      display: none;
+    }
+  }
+  @media (max-width: 900px) {
+    .doc-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .doc-sidebar {
+      display: none;
+      position: fixed;
+      inset: var(--header-h) 0 0 0;
+      z-index: 40;
+      height: auto;
+      background: var(--bg);
+      padding-top: 3rem;
+    }
+    .nav-open .doc-sidebar {
+      display: block;
+    }
+    .doc-main {
+      padding: 1.5rem 1.1rem;
+    }
+  }
+</style>

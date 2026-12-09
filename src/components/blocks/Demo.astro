@@ -1,0 +1,47 @@
+---
+/** Frame for an interactive demo. Put a hydrated React component inside. */
+interface Props { title: string; caption?: string }
+const { title, caption } = Astro.props;
+---
+<figure class="demo">
+  <div class="demo-head"><span class="demo-tag">Interactive</span> {title}</div>
+  <div class="demo-body"><slot /></div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .demo {
+    margin: 1.8rem 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .demo-head {
+    padding: 0.6rem 1rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-muted);
+  }
+  .demo-tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+    margin-right: 0.4rem;
+    vertical-align: 2px;
+  }
+  .demo-body {
+    padding: 1rem;
+  }
+  figcaption {
+    padding: 0 1rem 0.9rem;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+</style>

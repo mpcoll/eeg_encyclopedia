@@ -1,0 +1,7 @@
+---
+/** "How to report it": what to report, plus suggested methods-section wording. */
+import Block from './Block.astro';
+interface Props { title?: string }
+const { title = 'How to report it' } = Astro.props;
+---
+<Block variant="report" title={title} icon="✎"><slot /></Block>

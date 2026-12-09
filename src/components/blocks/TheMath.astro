@@ -1,0 +1,30 @@
+---
+/** Collapsible math section. */
+interface Props { title?: string; open?: boolean }
+const { title = 'The math', open = false } = Astro.props;
+---
+<details class="math" open={open}>
+  <summary><span aria-hidden="true">∑</span> {title}</summary>
+  <div class="math-body"><slot /></div>
+</details>
+
+<style>
+  .math {
+    border: 1px solid color-mix(in srgb, var(--c-math) 35%, var(--border));
+    border-radius: var(--radius);
+    margin: 1.5rem 0;
+    background: var(--bg-elev);
+  }
+  summary {
+    cursor: pointer;
+    padding: 0.7rem 1.1rem;
+    font-weight: 650;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--c-math);
+  }
+  .math-body {
+    padding: 0 1.15rem 0.6rem;
+  }
+</style>

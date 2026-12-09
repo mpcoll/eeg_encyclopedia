@@ -1,0 +1,64 @@
+---
+import DocLayout from '../layouts/DocLayout.astro';
+import { learningPaths } from '../data/paths';
+import { allTopics } from '../data/structure';
+import { getWrittenIds } from '../lib/nav';
+import { url } from '../lib/paths';
+
+const written = await getWrittenIds();
+const byId = new Map(allTopics.map((t) => [t.id, t]));
+for (const p of learningPaths) for (const id of p.topics) if (!byId.has(id)) throw new Error(`Learning path "${p.id}" references unknown topic ${id}`);
+const headings = learningPaths.map((p) => ({ depth: 2, slug: p.id, text: p.title }));
+---
+
+<DocLayout title="Learning paths" headings={headings}>
+  <h1>Learning paths</h1>
+  <p class="summary">Curated reading orders through the encyclopedia, depending on what you are trying to do.</p>
+  {
+    learningPaths.map((p) => (
+      <section>
+        <h2 id={p.id}>{p.title}</h2>
+        <p>{p.description}</p>
+        <ol class="path">
+          {p.topics.map((id) => {
+            const t = byId.get(id)!;
+            return (
+              <li class:list={{ planned: !written.has(id) }} style={`--sc: var(--s-${t.section.id})`}>
+                <a href={url(id)}>{t.title}</a>
+                <span>{t.section.title}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    ))
+  }
+</DocLayout>
+
+<style>
+  .summary {
+    color: var(--text-muted);
+    font-size: 1.1rem;
+  }
+  .path {
+    padding-left: 1.4rem;
+  }
+  .path li {
+    margin: 0.3rem 0;
+  }
+  .path li::marker {
+    color: var(--sc);
+    font-weight: 700;
+  }
+  .path a {
+    font-weight: 550;
+  }
+  .path span {
+    color: var(--text-muted);
+    font-size: 0.83rem;
+    margin-left: 0.5rem;
+  }
+  .path li.planned a {
+    color: var(--text-muted);
+  }
+</style>

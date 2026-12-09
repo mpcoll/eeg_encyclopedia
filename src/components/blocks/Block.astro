@@ -1,0 +1,47 @@
+---
+/** Coloured content block used by the page-template components. */
+interface Props {
+  variant: 'tldr' | 'choose' | 'decide' | 'pitfall' | 'report';
+  title: string;
+  icon?: string;
+}
+const { variant, title, icon } = Astro.props;
+---
+
+<section class={`block block-${variant}`}>
+  <div class="block-title">
+    {icon && <span class="block-icon" aria-hidden="true">{icon}</span>}
+    {title}
+  </div>
+  <div class="block-body"><slot /></div>
+</section>
+
+<style>
+  .block {
+    --bc: var(--c-tldr);
+    border: 1px solid color-mix(in srgb, var(--bc) 35%, var(--border));
+    border-left: 4px solid var(--bc);
+    background: color-mix(in srgb, var(--bc) 6%, var(--bg-elev));
+    border-radius: var(--radius);
+    padding: 0.85rem 1.15rem 0.6rem;
+    margin: 1.5rem 0;
+  }
+  .block-choose { --bc: var(--c-choose); }
+  .block-decide { --bc: var(--c-decide); }
+  .block-pitfall { --bc: var(--c-pitfall); }
+  .block-report { --bc: var(--c-report); }
+  .block-title {
+    font-weight: 650;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bc);
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .block-body :global(> :first-child) { margin-top: 0.4rem; }
+  .block-body :global(> :last-child) { margin-bottom: 0.4rem; }
+  .block-body :global(ul) { padding-left: 1.2rem; }
+  .block-body :global(li) { margin: 0.25rem 0; }
+</style>

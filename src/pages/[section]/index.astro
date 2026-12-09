@@ -1,0 +1,67 @@
+---
+import DocLayout from '../../layouts/DocLayout.astro';
+import { sections, kindLabels, type Section } from '../../data/structure';
+import { getWrittenIds } from '../../lib/nav';
+import { url } from '../../lib/paths';
+
+export function getStaticPaths() {
+  return sections.map((s) => ({ params: { section: s.id }, props: { section: s } }));
+}
+
+const { section } = Astro.props as { section: Section };
+const written = await getWrittenIds();
+---
+
+<DocLayout title={section.title} description={section.description} currentSection={section.id}>
+  <header class="sec-header" style={`--sc: var(--s-${section.id})`}>
+    <div class="eyebrow">Section</div>
+    <h1>{section.title}</h1>
+    <p class="summary">{section.description}</p>
+  </header>
+  {
+    section.groups.map((g) => (
+      <section>
+        {section.groups.length > 1 && <h2>{g.title}</h2>}
+        <div class="card-grid">
+          {g.topics.map((t) => {
+            const id = `${section.id}/${t.slug}`;
+            const isWritten = written.has(id) || t.custom;
+            const kind = t.kind ?? 'concept';
+            return (
+              <a class:list={['card', { planned: !isWritten }]} href={url(id)}>
+                <div class="card-badges">
+                  <span class={`badge badge-${kind}`}>{kindLabels[kind]}</span>
+                  {!isWritten && <span class="badge badge-planned">Planned</span>}
+                </div>
+                <h3>{t.title}</h3>
+                <p>{t.summary}</p>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    ))
+  }
+</DocLayout>
+
+<style>
+  .eyebrow {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    color: var(--sc);
+  }
+  .summary {
+    font-size: 1.12rem;
+    color: var(--text-muted);
+  }
+  .card-badges {
+    display: flex;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+  }
+  .card.planned h3 {
+    color: var(--text-muted);
+  }
+</style>

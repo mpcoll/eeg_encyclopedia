@@ -1,0 +1,55 @@
+---
+import DocLayout from '../../layouts/DocLayout.astro';
+import { glossary } from '../../data/glossary';
+import { allTopics } from '../../data/structure';
+import { url } from '../../lib/paths';
+
+const entries = Object.entries(glossary).sort((a, b) => a[1].term.localeCompare(b[1].term));
+const titleOf = (id: string) => allTopics.find((t) => t.id === id)?.title ?? id;
+const headings = entries.map(([id, e]) => ({ depth: 3, slug: id, text: e.term }));
+---
+
+<DocLayout title="Glossary" currentId="reference/glossary" headings={headings}>
+  <h1>Glossary</h1>
+  <p class="summary">Definitions of terms used across the site. Terms with a dotted underline in the text link here.</p>
+  <dl>
+    {
+      entries.map(([id, e]) => (
+        <div class="entry" id={id}>
+          <dt>{e.term}</dt>
+          <dd>
+            {e.definition}
+            {e.see && (
+              <>
+                {' '}
+                <a href={url(e.see)}>See: {titleOf(e.see)}</a>
+              </>
+            )}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</DocLayout>
+
+<style>
+  .summary {
+    color: var(--text-muted);
+    font-size: 1.1rem;
+  }
+  .entry {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .entry:target {
+    background: var(--accent-soft);
+    border-radius: 6px;
+    padding-left: 0.6rem;
+  }
+  dt {
+    font-weight: 650;
+  }
+  dd {
+    margin: 0.2rem 0 0;
+  }
+</style>
