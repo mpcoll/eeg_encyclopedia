@@ -48,7 +48,8 @@ def simulate(n_real, n_times, burn=1500):
 
 def true_psd(freqs):
     w = 2 * np.pi * freqs / sfreq
-    p = sum(s**2 / np.abs(signal.freqz([1.0], np.r_[1.0, -np.asarray(a)], worN=w)[1]) ** 2
+    # each AR component: sigma² |1 / A(f)|², then the low-pass |H(f)|²
+    p = sum(s**2 * np.abs(signal.freqz([1.0], np.r_[1.0, -np.asarray(a)], worN=w)[1]) ** 2
             for a, s in components)
     p = p * np.abs(signal.freqz(b_lp, a_lp, worN=w)[1]) ** 2
     return 2 / sfreq * (p + white**2)  # one-sided density
