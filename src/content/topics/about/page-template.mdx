@@ -107,8 +107,11 @@ Replications, failures to replicate, or artifacts discovered later.
 
 ## 9. MNE-Python code
 
-A minimal, copyable snippet. Longer examples live in a companion notebook (set `notebook:` in the
-page frontmatter to add *View on GitHub* / *Open in Colab* links at the end of the page).
+A minimal, copyable snippet, inside `<CodeToggle>` so that it is hidden until the reader opens it.
+Longer examples live in a companion notebook (set `notebook:` in the page frontmatter to add
+*View on GitHub* / *Open in Colab* links at the end of the page).
+
+<CodeToggle>
 
 ```python
 import mne
@@ -116,6 +119,8 @@ import mne
 raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif")
 raw.pick("eeg").filter(l_freq=0.1, h_freq=40.0)
 ```
+
+</CodeToggle>
 
 ## 10. How to report it
 

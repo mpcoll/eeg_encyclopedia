@@ -296,6 +296,8 @@ removing spike potentials before analysis.
 
 ## MNE-Python code
 
+<CodeToggle>
+
 ```python
 import numpy as np
 import mne
@@ -325,6 +327,8 @@ for f, n in zip(freqs[[0, 14, -1]], n_cycles[[0, 14, -1]]):
 # Baseline-normalize (log10 ratio) and plot, cropping the edges
 power.plot(picks="C3", baseline=(-1.5, -0.5), mode="logratio", tmin=-1.0, tmax=4.5)
 ```
+
+</CodeToggle>
 
 <Reporting>
 Report: the frequency range, number and spacing of frequencies; the number of cycles (rule or

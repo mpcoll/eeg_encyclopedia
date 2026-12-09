@@ -171,6 +171,8 @@ statistics and a check of the raw waveforms. See [phase-amplitude coupling](../p
 
 ## MNE-Python code
 
+<CodeToggle>
+
 ```python
 import numpy as np
 import mne
@@ -197,6 +199,8 @@ times = ep.times
 base = tfr[:, (times >= -0.8) & (times <= -0.2)].mean(axis=1, keepdims=True)
 tfr_db = 10 * np.log10(tfr / base)
 ```
+
+</CodeToggle>
 
 <Reporting>
 Report the pass band of each filter, the filter type, design and order (or length), the transition

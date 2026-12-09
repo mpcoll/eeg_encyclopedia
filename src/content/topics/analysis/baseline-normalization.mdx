@@ -191,6 +191,8 @@ artifactual trials remains the first line of defence.
 
 ## MNE-Python code
 
+<CodeToggle>
+
 ```python
 import numpy as np
 import mne
@@ -220,6 +222,8 @@ tmask = (tfr.times >= -1.5) & (tfr.times <= -0.5)
 pooled = tfr.data[..., tmask].mean(axis=(0, -1), keepdims=True)
 single_trial_db = 10 * np.log10(tfr.data / pooled)     # (n_trials, n_channels, n_freqs, n_times)
 ```
+
+</CodeToggle>
 
 <Reporting>
 Report the baseline window, the normalization (and its formula if it is not standard), whether it

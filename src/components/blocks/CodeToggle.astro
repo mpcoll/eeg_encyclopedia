@@ -1,0 +1,27 @@
+---
+/**
+ * Collapsible code section ("Show MNE-Python code"), closed by default. Native <details>, no JavaScript.
+ *   <CodeToggle>  ...markdown and code blocks...  </CodeToggle>
+ */
+interface Props { label?: string }
+const { label = 'MNE-Python code' } = Astro.props;
+---
+<details class="code-section">
+  <summary class="code-toggle">
+    <span class="code-toggle-icon" aria-hidden="true"></span>
+    <span class="when-closed">Show {label}</span><span class="when-open">Hide {label}</span>
+  </summary>
+  <div class="code-section-body"><slot /></div>
+</details>
+
+<style>
+  .code-section { margin: 0.8rem 0 1.2rem; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .code-toggle-icon::before { content: '▸'; }
+  details[open] .code-toggle-icon::before { content: '▾'; }
+  .when-open { display: none; }
+  details[open] .when-open { display: inline; }
+  details[open] .when-closed { display: none; }
+  .code-section-body { margin-top: 0.6rem; }
+</style>

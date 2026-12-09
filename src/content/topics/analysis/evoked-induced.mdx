@@ -156,6 +156,8 @@ proposed an *adjusted power* that is unaffected by trial-to-trial variations in 
 
 ## MNE-Python code
 
+<CodeToggle>
+
 ```python
 import numpy as np
 import mne
@@ -183,6 +185,8 @@ total_db, evoked_db, induced_db = (10 * np.log10(tfr.data / ref) for tfr in (tot
 # With several conditions, subtract each condition's own ERP:
 # induced_by_cond = {c: epochs[c].copy().subtract_evoked() for c in epochs.event_id}
 ```
+
+</CodeToggle>
 
 <Reporting>
 State which kind of power you analysed (total, evoked, induced), how induced power was obtained
