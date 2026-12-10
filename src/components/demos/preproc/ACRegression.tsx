@@ -155,7 +155,7 @@ export default function ACRegression() {
               </table>
               <p className="demo-readout">
                 Blink-locked peak at FP1 ({data.blinks.length} blinks): <b>{fmt(res.peakBefore, 3)} µV</b> before, <b>{fmt(res.peakAfter, 2)} µV</b> after ·
-                correlation of FP1 with the bipolar VEOG: <b>{fmt(res.rBefore, 2)}</b> before, <b>{fmt(res.rAfter, 2)}</b> after
+                correlation of FP1 with the bipolar VEOG: <b>{res.rBefore.toFixed(2)}</b> before, <b>{Math.abs(res.rAfter) < 0.005 ? '0.00' : res.rAfter.toFixed(2)}</b> after
               </p>
             </div>
             <LinePlot

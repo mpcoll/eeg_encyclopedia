@@ -88,7 +88,7 @@ export default function RSEventJitter() {
     // P1 and N1 peaks of the average
     let iMax = 0;
     let iMin = 0;
-    t.forEach((tk, k) => {
+    t.forEach((_, k) => {
       if (avg[k] > avg[iMax]) iMax = k;
       if (avg[k] < avg[iMin]) iMin = k;
     });
