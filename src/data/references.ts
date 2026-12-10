@@ -2592,6 +2592,52 @@ const core: Record<string, Reference> = {
     doi: '10.1007/s11065-021-09513-4',
   },
   /* end preprocessing/epoching-baseline + pipeline-order */
+  /* preprocessing/artifact-correction + compare-artifact-strategies */
+  gratton1983: {
+    authors: 'Gratton, G., Coles, M. G. H., & Donchin, E.',
+    short: 'Gratton et al.',
+    year: 1983,
+    title: 'A new method for off-line removal of ocular artifact',
+    source: 'Electroencephalography and Clinical Neurophysiology',
+    volume: '55',
+    issue: '4',
+    pages: '468–484',
+    doi: '10.1016/0013-4694(83)90135-9',
+  },
+  mullen2015: {
+    authors: 'Mullen, T. R., Kothe, C. A. E., Chi, Y. M., Ojeda, A., Kerth, T., Makeig, S., Jung, T.-P., & Cauwenberghs, G.',
+    short: 'Mullen et al.',
+    year: 2015,
+    title: 'Real-time neuroimaging and cognitive monitoring using wearable dry EEG',
+    source: 'IEEE Transactions on Biomedical Engineering',
+    volume: '62',
+    issue: '11',
+    pages: '2553–2567',
+    doi: '10.1109/TBME.2015.2481482',
+  },
+  chang2020: {
+    authors: 'Chang, C.-Y., Hsu, S.-H., Pion-Tonachini, L., & Jung, T.-P.',
+    short: 'Chang et al.',
+    year: 2020,
+    title: 'Evaluation of artifact subspace reconstruction for automatic artifact components removal in multi-channel EEG recordings',
+    source: 'IEEE Transactions on Biomedical Engineering',
+    volume: '67',
+    issue: '4',
+    pages: '1114–1121',
+    doi: '10.1109/TBME.2019.2930186',
+  },
+  wallstrom2004: {
+    authors: 'Wallstrom, G. L., Kass, R. E., Miller, A., Cohn, J. F., & Fox, N. A.',
+    short: 'Wallstrom et al.',
+    year: 2004,
+    title: 'Automatic correction of ocular artifacts in the EEG: a comparison of regression-based and component-based methods',
+    source: 'International Journal of Psychophysiology',
+    volume: '53',
+    issue: '2',
+    pages: '105–119',
+    doi: '10.1016/j.ijpsycho.2004.03.007',
+  },
+  /* end preprocessing/artifact-correction + compare-artifact-strategies */
 };
 
 export const references: Record<string, Reference> = core;

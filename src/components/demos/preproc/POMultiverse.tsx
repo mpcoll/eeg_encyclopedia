@@ -4,7 +4,7 @@
  * authors' already-processed averages; specification curve of the resulting effect sizes.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { LinePlot, Segmented, fmt, linearScale, niceTicks } from '../ui';
+import { LinePlot, Segmented, linearScale, niceTicks } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { loadErpcoreAverages, type ErpcoreAverages, type ErpcoreParadigm } from '../../../lib/data/erpcore';
 import { rng } from '../../../lib/dsp/random';

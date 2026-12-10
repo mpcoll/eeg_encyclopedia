@@ -5,13 +5,14 @@
  *  - low-pass each epoch then average, or average then low-pass (linear steps commute).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { LinePlot, Segmented, fmt } from '../ui';
+import { LinePlot, Segmented } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { loadErpcoreArtifacts, loadErpcoreRaw, rereference, type ErpcoreRaw, type ErpcoreArtifactSnippet } from '../../../lib/data/erpcoreRaw';
 import { mneFilter } from '../../../lib/dsp/pipelineFilter';
 import { averageOf, baselineCorrect, cutEpochs, windowMean } from '../../../lib/dsp/epochBaseline';
 import { orderPairsCode } from './code/pipelineOrder';
 
+const num = (v: number, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
 type Swap = 'filter' | 'reference' | 'linear';
 type BadSource = 'line' | 'failure';
 const SHIFT = 7; // samples: the authors' 26 ms monitor delay at 256 Hz
@@ -223,10 +224,10 @@ export default function POOrderPairs() {
         </div>
         <div className="demo-readout">
           <span>
-            rare − frequent at Pz, 300–600 ms: <b>{fmt(filterRes.p3b, 3)} µV</b> filtering first, <b>{fmt(filterRes.p3a, 3)} µV</b> epoching first
+            rare − frequent at Pz, 300–600 ms: <b>{num(filterRes.p3b)} µV</b> filtering first, <b>{num(filterRes.p3a)} µV</b> epoching first
           </span>
           <span>
-            largest difference between the two waves: <b>{fmt(filterRes.maxD, 3)} µV</b>
+            largest difference between the two waves: <b>{num(filterRes.maxD)} µV</b>
           </span>
         </div>
         <p className="demo-note">
@@ -266,7 +267,7 @@ export default function POOrderPairs() {
             largest difference between the two orders: <b>{linearRes.maxD.toExponential(1)} µV</b> (rounding error)
           </span>
           <span>
-            rare − frequent at Pz, 300–600 ms: <b>{fmt(linearRes.p3, 3)} µV</b> either way
+            rare − frequent at Pz, 300–600 ms: <b>{num(linearRes.p3)} µV</b> either way
           </span>
         </div>
         <p className="demo-note">
@@ -315,11 +316,11 @@ export default function POOrderPairs() {
       </div>
       <div className="demo-readout">
         <span>
-          {unit} at {R.show}: <b>{fmt(st.withBad.at, 3)} µV</b> bad channel{src === 'line' ? 's' : ''} in the average, <b>{fmt(st.withoutBad.at, 3)} µV</b> removed first
-          ({fmt(st.p9p10.at, 3)} µV with P9/P10)
+          {unit} at {R.show}: <b>{num(st.withBad.at)} µV</b> bad channel{src === 'line' ? 's' : ''} in the average, <b>{num(st.withoutBad.at)} µV</b> removed first
+          ({num(st.p9p10.at)} µV with P9/P10)
         </span>
         <span>
-          median over the {R.n} good channels: <b>{fmt(st.withBad.med, 3)} µV</b> vs <b>{fmt(st.withoutBad.med, 3)} µV</b> ({fmt(st.p9p10.med, 3)} µV with P9/P10)
+          median over the {R.n} good channels: <b>{num(st.withBad.med)} µV</b> vs <b>{num(st.withoutBad.med)} µV</b> ({num(st.p9p10.med)} µV with P9/P10)
         </span>
       </div>
       <p className="demo-note">

@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { averageOf } from '../../../lib/dsp/epochBaseline';
-import { LinePlot, Segmented, Slider, fmt } from '../ui';
+import { LinePlot, Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { EB_N_TRIALS, EB_WINDOW, baselineEstimates, simulateEpochs, type PreKind } from './ebSim';
 import { baselineSimCode } from './code/epochingBaseline';

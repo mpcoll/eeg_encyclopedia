@@ -39,6 +39,13 @@ const SHORT: Record<string, string> = {
 };
 const mneName = (n: string) => n.replace('FP', 'Fp');
 
+/** µV with sign, switching to mV for large values (a failing electrode swings by hundreds of mV). */
+function fmtUv(v: number): string {
+  const sign = v >= 0 ? '+' : '−';
+  const a = Math.abs(v);
+  return a >= 1000 ? `${sign}${(a / 1000).toFixed(0)} mV` : `${sign}${a.toFixed(0)} µV`;
+}
+
 function rms(x: ArrayLike<number>): number {
   let s = 0;
   for (let i = 0; i < x.length; i++) s += x[i] * x[i];
@@ -227,8 +234,8 @@ export default function AGGallery() {
       <p className="demo-readout"><span>
         {map === 'cursor' ? (
           <>
-            At the cursor, {mneName(ch)} reads <b>{chIdx >= 0 ? (byName.get(ch)![iCur] >= 0 ? '+' : '') + byName.get(ch)![iCur].toFixed(0) : ''} µV</b>; the largest scalp
-            value is at <b>{mneName(art.meta.channels[peakEl])}</b> ({vals[peakEl] >= 0 ? '+' : ''}{vals[peakEl].toFixed(0)} µV).
+            At the cursor, {mneName(ch)} reads <b>{fmtUv(byName.get(ch)![iCur])}</b>; the largest scalp value is at{' '}
+            <b>{mneName(art.meta.channels[peakEl])}</b> ({fmtUv(vals[peakEl])}).
           </>
         ) : (
           <>

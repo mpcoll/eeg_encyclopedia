@@ -4,13 +4,14 @@
  * the mean of P9 and P10. Event markers -> epochs (tmin, tmax) -> baseline -> averages.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Checkbox, LinePlot, Segmented, Slider, fmt } from '../ui';
+import { Checkbox, LinePlot, Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { loadErpcoreRaw, rereference, type ErpcoreRaw } from '../../../lib/data/erpcoreRaw';
 import { mneFilter } from '../../../lib/dsp/pipelineFilter';
 import { averageOf, baselineCorrect, cutEpochs, windowMean } from '../../../lib/dsp/epochBaseline';
 import { epocherCode } from './code/epochingBaseline';
 
+const num = (v: number, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
 const CHANNELS = ['Pz', 'Cz', 'Fz', 'FP1'] as const;
 type Ch = (typeof CHANNELS)[number];
 const VIEW_S = 12;
@@ -168,7 +169,7 @@ export default function EBEpocher() {
           epochs that contain another stimulus: <b>{ep.overlap}</b>
         </span>
         <span>
-          rare − frequent, 300–600 ms: <b>{fmt(ep.p3, 3)} µV</b>; largest difference at <b>{Math.round(ep.peak * 1000)} ms</b>
+          rare − frequent, 300–600 ms: <b>{num(ep.p3)} µV</b>; largest difference at <b>{Math.round(ep.peak * 1000)} ms</b>
         </span>
       </div>
       <p className="demo-note">
