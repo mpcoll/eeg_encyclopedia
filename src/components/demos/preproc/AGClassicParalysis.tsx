@@ -95,9 +95,9 @@ export default function AGClassicParalysis() {
           <p className="demo-note">10 dB = 10 times, 20 dB = 100 times, 23 dB = 200 times.</p>
         </div>
       </div>
-      <p className="demo-readout">
+      <p className="demo-readout"><span>
         Ratio at 10 Hz <b>{fmt(at(10), 2)}×</b> · 20 Hz <b>{fmt(at(20), 2)}×</b> · 40 Hz <b>{fmt(at(40), 2)}×</b> · 80 Hz <b>{fmt(at(80), 2)}×</b>
-      </p>
+      </span></p>
       {code}
     </div>
   );

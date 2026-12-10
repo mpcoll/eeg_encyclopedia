@@ -10,6 +10,7 @@ Crossref record and prints MATCH / CHECK / FAIL. Exits non-zero on FAIL.
 import difflib
 import json
 import re
+import unicodedata
 import sys
 import time
 import urllib.parse
@@ -29,6 +30,8 @@ def field(block, name):
 
 def norm(s):
     s = re.sub(r"<[^>]+>", "", s or "")
+    # Ignore accents, so that Hyvärinen and Hyvarinen compare equal.
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 

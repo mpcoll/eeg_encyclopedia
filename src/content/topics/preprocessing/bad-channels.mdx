@@ -75,7 +75,7 @@ with more than 90% sensitivity and specificity. MNE offers simpler tools:
 percentage of the recording, and `find_bad_channels_lof` flags outliers by their local outlier factor
 <Cite id="gramfort2013" />.
 
-<Demo title="Bad-channel detector" dataset="erpcore" caption="CAPTION_DETECTOR">
+<Demo title="Bad-channel detector" dataset="erpcore" caption="Real data, participant 31 of the ERP CORE P3 task, 150 s. At default (P9/P10 reference, PREP thresholds), the detector flags F3 for high-frequency noise and C4 for deviation and high-frequency noise: the two channels the ERP CORE authors interpolated (ringed on the head). Switch to the Average reference: C3, P3, C4, C6 and P4 also fail the correlation criterion. As recorded, F3 is no longer flagged and eight central and posterior channels fail it. On 30 channels this criterion is strict (two bad one-second windows in 150 s are enough), so check every flag against the traces. Tick ‘Predictability from the other channels’ with the P9/P10 reference: P3, P9, P4 and P10 are added, because channels close to the reference are poorly predicted by the others. Participant 13 has no flagged channel at P9/P10, and F7 (HF noise) and C5 (correlation) with the average reference.">
   <BCDetector client:visible />
 </Demo>
 
@@ -122,7 +122,7 @@ thin-plate splines where electrodes are sparse <Cite id="perrin1989" />, and PRE
 difference among the spherical variants it tested <Cite id="bigdelyshamlo2015" />. In MNE,
 `raw.interpolate_bads()` does this for every channel listed in `raw.info["bads"]` <Cite id="gramfort2013" />.
 
-<Demo title="How good is an interpolated channel?" dataset="erpcore" caption="CAPTION_INTERP">
+<Demo title="How good is an interpolated channel?" dataset="erpcore" caption="Real data, a typical participant, 1–40 Hz. At default, C3 is removed and rebuilt from the other 29 channels with spherical splines: the interpolated trace follows the slower waves (r = 0.76) but misses local detail, and the error is 74% of the channel’s own signal. Across all channels the median error is 52% and the worst is F7 (99%). Click Cz: r = 0.93, error 36%. Fp1 does better still (r = 0.96, 33%), because its blinks are shared with Fp2. With Cz as the target, set ‘Nearest neighbours also bad’ to 3: r falls to 0.75 and the error rises to 79% (median over channels 69%, worst C5 135%); at 5, r = 0.71 and 86%.">
   <BCInterpolation client:visible />
 </Demo>
 
@@ -170,7 +170,7 @@ of the distribution. MNE's `compute_bridged_electrodes` implements this: it band
 0.5–30 Hz, cuts 2 s epochs, finds the local minimum of the density of distances below 16 µV², and calls a
 pair bridged if its distance is below that minimum in more than half of the epochs <Cite id="gramfort2013" />.
 
-<Demo title="Detecting a bridge" dataset="erpcore" caption="CAPTION_BRIDGE">
+<Demo title="Detecting a bridge" dataset="erpcore" caption="Real data with a simulated bridge, a typical participant. At default, FC3 and C3 are mixed at 90% bridge strength: their median electrical distance is 0.15 µV², against 7.8 µV² for the closest unbridged pair (PO7–O1). The density of distances has a local minimum at 2.30 µV², the pair is below it in 99% of the 2 s epochs, and it is detected. Lower the strength: at 70% the pair is still detected (median 1.38 µV², minimum at 3.06 µV²); at 50% (median 3.83 µV²) there is no local minimum below 16 µV² and nothing is detected, although the two channels are half-mixed. Try the other pairs: Cz–CPz and F4–F8 at 90% are detected too.">
   <BCBridging client:visible />
 </Demo>
 
@@ -205,7 +205,7 @@ artifact, a fraction of that artifact appears, with the opposite sign, in every 
 detection methods that compare channels with each other then see many slightly bad channels instead of one
 very bad one. The order **detect, interpolate, then average** avoids this.
 
-<Demo title="Average vs robust reference, real data" dataset="erpcore" caption="CAPTION_PREP">
+<Demo title="Average vs robust reference, real data" dataset="erpcore" caption="Real data, participant 31, 150 s. At default, PREP-style detection on the robust reference interpolates eight channels in two passes (F3, C3, P3, Pz, Fp2, C4, C6, P4), more than the authors’ two, because the correlation criterion is strict on 30 channels. The two reference signals correlate at r = 0.979, yet the average reference carries 20.5 times more 60 Hz power at Cz, because the line noise of F3 and C4 is spread into every channel (median 60 Hz RMS over the other channels 1.01 µV with the average reference, 0.51 µV with the robust one). Choose the authors’ set (F3, C4): r = 0.987 and 20.2×. Make Pz bad with 100 µV bursts: with detection, r falls to 0.960; at 300 µV, to 0.844. Click a channel to see its spectrum.">
   <BCClassicPREP client:visible />
 </Demo>
 

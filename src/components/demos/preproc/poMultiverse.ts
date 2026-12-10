@@ -46,7 +46,7 @@ const ELECTRODES: Record<ErpcoreParadigm, string[]> = {
 };
 
 /** Milliseconds with a typographic minus. */
-const m = (v: number) => (v < 0 ? '−' : '') + Math.abs(v);
+const minus = (v: number) => (v < 0 ? '−' : '') + Math.abs(v);
 
 export const isLateralized = (p: ErpcoreParadigm) => p === 'n2pc' || p === 'lrp';
 
@@ -60,8 +60,8 @@ export function paradigmForks(p: ErpcoreParadigm, avg: ErpcoreAverages): Forks {
   const m = avg.meta.measurement;
   const [b0, b1] = m.baseline_ms;
   const base: ForkOption<[number, number]>[] = [
-    { value: [b0, b1], label: `${m(b0)} to ${m(b1)} ms (authors)` },
-    { value: [b1 - 100, b1], label: `${m(b1 - 100)} to ${m(b1)} ms` },
+    { value: [b0, b1], label: `${minus(b0)} to ${minus(b1)} ms (authors)` },
+    { value: [b1 - 100, b1], label: `${minus(b1 - 100)} to ${minus(b1)} ms` },
   ];
   if (avg.meta.lock === 'response') base.push({ value: [-200, 0], label: '−200 to 0 ms' });
   const [w0, w1] = m.window_ms;
@@ -84,9 +84,9 @@ export function paradigmForks(p: ErpcoreParadigm, avg: ErpcoreAverages): Forks {
       { value: 'ROI', label: `mean of ${els.map((e) => (lat ? pairLabel(avg, e) : e)).join(', ')}` },
     ],
     win: [
-      { value: [w0, w1], label: `${m(w0)} to ${m(w1)} ms (authors)` },
-      { value: [w0 - 50, w1 - 50], label: `${m(w0 - 50)} to ${m(w1 - 50)} ms` },
-      { value: [w0 + 50, w1 + 50], label: `${m(w0 + 50)} to ${m(w1 + 50)} ms` },
+      { value: [w0, w1], label: `${minus(w0)} to ${minus(w1)} ms (authors)` },
+      { value: [w0 - 50, w1 - 50], label: `${minus(w0 - 50)} to ${minus(w1 - 50)} ms` },
+      { value: [w0 + 50, w1 + 50], label: `${minus(w0 + 50)} to ${minus(w1 + 50)} ms` },
     ],
     measure: [
       { value: 'mean', label: 'mean amplitude (authors)' },

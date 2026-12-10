@@ -226,4 +226,16 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'preprocessing/pipeline-order',
   },
   /* end preprocessing/epoching-baseline + pipeline-order */
+  /* preprocessing/artifact-correction */
+  'propagation-factor': {
+    term: 'Propagation factor',
+    definition: 'The fraction of the voltage in an EOG channel that appears at a given EEG channel, estimated by regressing the EEG channel on the EOG channel(s). EOG regression subtracts the factor times the EOG from the EEG.',
+    see: 'preprocessing/artifact-correction',
+  },
+  asr: {
+    term: 'Artifact subspace reconstruction (ASR)',
+    definition: 'An automatic cleaning method that learns the covariance of clean calibration data, then, in short sliding windows, removes principal components whose variance exceeds a cutoff of k standard deviations of the clean data and reconstructs the channels from the rest.',
+    see: 'preprocessing/artifact-correction',
+  },
+  /* end preprocessing/artifact-correction */
 };

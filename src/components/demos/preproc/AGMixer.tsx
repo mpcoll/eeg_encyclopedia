@@ -94,7 +94,7 @@ export default function AGMixer() {
     );
 
   const { freqs, clean, dirty } = spectra;
-  const keep = Array.from(freqs).map((f, i) => i).filter((i) => freqs[i] >= 0.5 && freqs[i] <= FMAX);
+  const keep = Array.from(freqs, (_, i) => i).filter((i) => freqs[i] >= 0.5 && freqs[i] <= FMAX);
   const fx = keep.map((i) => freqs[i]);
   const db = (p: ArrayLike<number>) => keep.map((i) => 10 * Math.log10(p[i]));
   const changes = BANDS.map((b) => ({ name: b.name, d: 10 * Math.log10(bandPower(freqs, dirty, b) / bandPower(freqs, clean, b)) }));
@@ -127,7 +127,7 @@ export default function AGMixer() {
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>background EEG only (dashed)</span>
         <span style={{ ['--sw' as string]: 'var(--accent)' }}>with the selected artifacts</span>
       </div>
-      <p className="demo-readout">
+      <p className="demo-readout"><span>
         Change in band power at {AG_CHANNELS[ch]}:{' '}
         {changes.map((c, i) => (
           <span key={c.name}>
@@ -135,7 +135,7 @@ export default function AGMixer() {
             {i < changes.length - 1 ? ' · ' : ''}
           </span>
         ))}
-      </p>
+      </span></p>
       {code}
     </div>
   );
