@@ -20,3 +20,6 @@ and defaults change between versions, so check that they have not changed in you
 
 - Code: [MIT](LICENSE)
 - Written content: [CC BY 4.0](LICENSE-CONTENT)
+- Demo data in `public/data/` keep the licence of their source datasets:
+  - `eegbci_*`: derived from the PhysioNet EEG Motor Movement/Imagery dataset (Open Data Commons Attribution License v1.0).
+  - `erpcore_*`: derived from ERP CORE by Emily S. Kappenman and Steven J. Luck (doi:10.18115/D5JW4R), licensed under CC BY-SA 4.0.

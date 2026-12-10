@@ -12,3 +12,7 @@ Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
 
 Source code (everything else in this repository) is licensed under the
 MIT License; see LICENSE.
+
+Demo data files in public/data/ are derived from third-party datasets and keep
+their original licences (see README.md); the ERP CORE files (public/data/erpcore_*)
+are licensed under CC BY-SA 4.0.
