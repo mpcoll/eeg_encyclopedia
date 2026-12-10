@@ -245,7 +245,7 @@ export default function AGGallery() {
       </span></p>
       <p className="demo-readout"><span>
         <b>What to look for:</b> {m.why}
-        {interp.length > 0 && <> The ERP CORE authors interpolated {interp.join(' and ')} for this participant.</>}
+        {interp.length > 0 && !/interpolated/.test(m.why) && <> The ERP CORE authors interpolated {interp.join(' and ')} for this participant.</>}
       </span></p>
       <p className="demo-note">
         Real recordings, labelled by eye. The EOG traces are bipolar: HEOG = left − right outer canthus, VEOG = below the right eye − Fp2. Not in
