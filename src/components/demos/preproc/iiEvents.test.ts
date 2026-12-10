@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkEvents, prepareEvents } from './iiEvents';
+import data from '../../../../public/data/ii_events_erpcore.json';
 
 // Reference values printed by eventCheckCode (MNE-Python 1.13) on the raw ERP CORE recordings.
-const data = JSON.parse(readFileSync('public/data/ii_events_erpcore.json', 'utf8'));
 const run = (subject: number, problem: 'none' | 'drop' | 'dup', shift: boolean) => {
-  const s = data.subjects.find((x: { subject: number }) => x.subject === subject);
+  const s = data.subjects.find((x) => x.subject === subject)!;
   const ev = prepareEvents(s.sample, s.code, data.sfreq, problem, shift);
   return checkEvents(ev.sample, ev.code, data.sfreq);
 };

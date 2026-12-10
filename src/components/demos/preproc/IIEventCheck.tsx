@@ -117,25 +117,25 @@ function CountGrid({ r }: { r: IIEventCheck }) {
   const cw = 56;
   const ch = 28;
   const x0 = 76;
-  const y0 = 34;
+  const y0 = 42;
   const W = x0 + 5 * cw + 62;
-  const H = 210;
+  const H = 218;
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: `${W * 1.25}px`, display: 'block', margin: '0 auto' }} role="img" aria-label="Number of stimulus codes per block and letter shown">
-      <text x={x0 + (5 * cw) / 2} y={14} textAnchor="middle" className="label">
+      <text x={x0 + (5 * cw) / 2} y={14} textAnchor="middle" className="label" style={{ fontSize: 13 }}>
         Letter shown
       </text>
       {LETTERS.map((l, j) => (
-        <text key={l} x={x0 + j * cw + cw / 2} y={y0 - 6} textAnchor="middle" className="tick">
+        <text key={l} x={x0 + j * cw + cw / 2} y={y0 - 6} textAnchor="middle" className="tick" style={{ fontSize: 13 }}>
           {l}
         </text>
       ))}
-      <text x={x0 + 5 * cw + 30} y={y0 - 6} textAnchor="middle" className="tick">
+      <text x={x0 + 5 * cw + 30} y={y0 - 6} textAnchor="middle" className="tick" style={{ fontSize: 13 }}>
         Total
       </text>
       {r.grid.map((row, i) => (
         <g key={i}>
-          <text x={x0 - 8} y={y0 + i * ch + ch / 2 + 4} textAnchor="end" className="tick">
+          <text x={x0 - 8} y={y0 + i * ch + ch / 2 + 4} textAnchor="end" className="tick" style={{ fontSize: 13 }}>
             Target {LETTERS[i]}
           </text>
           {row.map((c, j) => {
@@ -143,21 +143,21 @@ function CountGrid({ r }: { r: IIEventCheck }) {
             return (
               <g key={j}>
                 <rect x={x0 + j * cw + 1} y={y0 + i * ch + 1} width={cw - 2} height={ch - 2} fill={diag ? 'var(--accent)' : 'var(--border)'} opacity={diag ? 0.25 : 0.35} stroke={diag && c !== 8 ? BAD : 'none'} />
-                <text x={x0 + j * cw + cw / 2} y={y0 + i * ch + ch / 2 + 4} textAnchor="middle" className="tick" style={{ fill: 'var(--text)' }}>
+                <text x={x0 + j * cw + cw / 2} y={y0 + i * ch + ch / 2 + 4} textAnchor="middle" className="tick" style={{ fontSize: 13, fill: 'var(--text)' }}>
                   {c}
                 </text>
               </g>
             );
           })}
-          <text x={x0 + 5 * cw + 30} y={y0 + i * ch + ch / 2 + 4} textAnchor="middle" className="tick" style={{ fill: r.blockTotals[i] === 40 ? 'var(--text)' : BAD, fontWeight: r.blockTotals[i] === 40 ? 400 : 700 }}>
+          <text x={x0 + 5 * cw + 30} y={y0 + i * ch + ch / 2 + 4} textAnchor="middle" className="tick" style={{ fontSize: 13, fill: r.blockTotals[i] === 40 ? 'var(--text)' : BAD, fontWeight: r.blockTotals[i] === 40 ? 400 : 700 }}>
             {r.blockTotals[i]}
           </text>
         </g>
       ))}
-      <text x={x0 - 8} y={y0 + 5 * ch + 22} textAnchor="end" className="tick">
+      <text x={x0 - 8} y={y0 + 5 * ch + 22} textAnchor="end" className="tick" style={{ fontSize: 13 }}>
         Responses
       </text>
-      <text x={x0} y={y0 + 5 * ch + 22} className="tick" style={{ fill: 'var(--text)' }}>
+      <text x={x0} y={y0 + 5 * ch + 22} className="tick" style={{ fontSize: 13, fill: 'var(--text)' }}>
         201 (correct): {r.n201} · 202 (incorrect): {r.n202}
       </text>
     </svg>
