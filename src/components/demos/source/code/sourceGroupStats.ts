@@ -86,7 +86,7 @@ for s in range(${nSubjects}):
     stc = mne.minimum_norm.apply_inverse(evoked_of(x[:, None]), K, lambda2=1 / 9, method="dSPM", prepared=True)
     X.append(stc.data[ico3, 0])
 
-t, sig = report(np.array(X), p_form=0.01, n_permutations=500)
+t, sig = report(np.array(X), p_form=0.01, n_permutations=500)  # p-values: Monte Carlo error vs the browser
 inside = np.concatenate([idx for idx, _ in sig]) if sig else np.array([], int)
 d = np.linalg.norm(pos[ico3[inside]] - pos[true], axis=1)
 print(f"{len(inside)} sources in significant clusters, farthest {d.max() * 100 if len(d) else 0:.1f} cm from the true source;",

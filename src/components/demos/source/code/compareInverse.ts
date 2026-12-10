@@ -91,8 +91,8 @@ maps["LCMV"] = np.sqrt(mne.beamformer.apply_lcmv_cov(data_cov, filters).data[:, 
 stc_mx = mne.inverse_sparse.mixed_norm(mne.EvokedArray(X_mxne, info, tmin=0.0, nave=1), fwd, noise_cov,
                                        alpha=${ARENA_MXNE_ALPHA}, loose=0.0, depth=0.8, rank=rank)
 m = np.zeros(len(pos))
-idx = np.searchsorted(np.concatenate([s["vertno"] for s in fwd["src"]]),
-                      np.concatenate(stc_mx.vertices)) + np.r_[np.zeros(len(stc_mx.vertices[0]), int), np.full(len(stc_mx.vertices[1]), 2562)]
+vertno = [s["vertno"] for s in fwd["src"]]  # stc vertices are surface vertex numbers: map them to source indices
+idx = np.r_[np.searchsorted(vertno[0], stc_mx.vertices[0]), len(vertno[0]) + np.searchsorted(vertno[1], stc_mx.vertices[1])]
 m[idx] = np.sqrt((stc_mx.data**2).mean(axis=1))
 maps["MxNE"] = m
 ${SCORE_PY}
@@ -154,6 +154,7 @@ def region(i):
 for name, e in est.items():
     print(f"{name:8s} peak in {region(e.argmax())}",
           "r =", " ".join(f"{np.corrcoef(e, est[o])[0, 1]:.2f}" for o in est))
-print("MxNE active sources:", stc_mx.vertices)
+mx_idx = np.r_[np.searchsorted(vert[0], stc_mx.vertices[0]), len(vert[0]) + np.searchsorted(vert[1], stc_mx.vertices[1])]
+print("MxNE active sources:", ", ".join(f"{i} ({region(i)})" for i in mx_idx))
 `;
 }

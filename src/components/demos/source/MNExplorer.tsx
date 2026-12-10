@@ -49,8 +49,8 @@ export default function MNExplorer() {
   const markers = useMemo<BrainMarker[]>(() => {
     if (vertex === null || !res) return [];
     return [
-      { vertex, color: 'var(--fig-accent)', label: 'true source' },
-      ...(res.peak !== vertex ? [{ vertex: res.peak, color: 'var(--fig-pos)', label: 'peak' }] : []),
+      { vertex, color: 'var(--fig-accent)' },
+      ...(res.peak !== vertex ? [{ vertex: res.peak, color: 'var(--fig-pos)' }] : []),
     ];
   }, [vertex, res]);
   const hemi = mesh && vertex !== null ? mesh.hemi[vertex] : 0;
@@ -114,10 +114,14 @@ export default function MNExplorer() {
           views={views}
           markers={markers}
           onPick={onPick}
-          colorbar={{ label: `|estimate|, ${METHOD_UNIT[method]}`, format: (v) => fmtSig(v, 2) }}
+          colorbar={{ label: `|${method}|`, unit: METHOD_UNIT[method], format: (v) => fmtSig(v, 2) }}
           ariaLabel="Estimated source activity on the template cortex, with the true source and the estimated peak marked"
         />
       )}
+      <p className="demo-note" style={{ marginTop: '0.3rem' }}>
+        <span style={{ color: 'var(--fig-accent)' }}>●</span> true source{'  '}
+        <span style={{ color: 'var(--fig-pos)' }}>●</span> peak of the estimate (faded where the cortex hides it). Shown above 20% of the peak.
+      </p>
       {res && mesh && vertex !== null && data && (
         <div className="demo-readout">
           <span>

@@ -19,10 +19,10 @@ import { meanOver, whitenedGfp } from './ncSim';
 
 export type NaveScale = 'correct' | 'S' | 'single' | 'tenth';
 export const NAVE_LABEL: Record<NaveScale, string> = {
-  correct: 'Grand average (correct)',
-  S: 'Forgot ÷ participants',
-  single: 'Single-trial covariance',
-  tenth: 'Noise underestimated 10×',
+  correct: 'Correct',
+  S: 'Not ÷ participants',
+  single: 'Single-trial',
+  tenth: '10× too small',
 };
 /** dSPM display: fixed colour scale and threshold, so that the mistakes show. */
 const LIM = 40;

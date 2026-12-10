@@ -302,7 +302,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   coregistration: {
     term: 'Coregistration',
     definition: 'Aligning the electrode positions with the anatomy of the head model (MRI or template), usually by matching fiducials (nasion, preauricular points) and digitized head-shape points. Errors move every source estimate.',
-    see: 'source/head-models',
+    see: 'source/coregistration',
   },
   'skull-conductivity': {
     term: 'Brain-to-skull conductivity ratio',

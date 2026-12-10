@@ -62,8 +62,11 @@ export interface BrainViewProps {
   threshold?: number;
   surface?: 'pial' | 'white' | 'inflated';
   views?: ViewName[];
-  /** Viewports per row (default: all in one row). */
+  /** Viewports per row (default: all in one row). On narrow screens (≤ 560 px) a single column of
+   * several views are laid out two per row, unless narrowColumns says otherwise. */
   columns?: number;
+  /** Viewports per row on narrow screens (≤ 560 px); default 2 (or 1 for a single view). */
+  narrowColumns?: number;
   /** Width / height of each viewport (default 1.3). */
   viewAspect?: number;
   /** Show a small name under each viewport (default true when several views). */
@@ -144,7 +147,9 @@ export default function BrainView(props: BrainViewProps) {
     showScalp = false,
     scalpAlpha = 0.22,
   } = props;
-  const columns = Math.min(props.columns ?? views.length, views.length);
+  const narrow = useNarrow();
+  const wide = Math.min(props.columns ?? views.length, views.length);
+  const columns = narrow ? Math.min(views.length, props.narrowColumns ?? 2) : wide;
   const rows = Math.ceil(views.length / columns);
   const dark = useTheme();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -455,18 +460,18 @@ export default function BrainView(props: BrainViewProps) {
     ctx.font = `${fs}px var(--font-sans, sans-serif)`;
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const labels: { p: number[]; text: string }[] = [];
+    const labels: { p: number[]; text: string; marker: boolean }[] = [];
     for (const m of props.markers ?? []) {
       if (!m.label) continue;
       const p = m.vertex !== undefined ? [brainGeom.pos[3 * m.vertex], brainGeom.pos[3 * m.vertex + 1], brainGeom.pos[3 * m.vertex + 2]] : m.pos;
-      if (p) labels.push({ p, text: m.label });
+      if (p) labels.push({ p, text: m.label, marker: true });
     }
     if (props.electrodes && elecIdx && props.electrodes.labels) {
       const want = props.electrodes.labels === true ? null : new Set(props.electrodes.labels.map((s) => s.toLowerCase()));
       elecIdx.forEach((e, k) => {
         const nm = props.electrodes!.names[k];
         if (want && !want.has(nm.toLowerCase())) return;
-        labels.push({ p: [mesh.electrodes.pos[3 * e], mesh.electrodes.pos[3 * e + 1], mesh.electrodes.pos[3 * e + 2]], text: nm });
+        labels.push({ p: [mesh.electrodes.pos[3 * e], mesh.electrodes.pos[3 * e + 1], mesh.electrodes.pos[3 * e + 2]], text: nm, marker: false });
       });
     }
     vps.forEach((vp, k) => {
@@ -475,10 +480,24 @@ export default function BrainView(props: BrainViewProps) {
       ctx.beginPath();
       ctx.rect(vp.x, top, vp.w, vp.h);
       ctx.clip();
+      // Brain vertices in this view, to hide marker labels that the cortex hides.
+      const brainView: number[][] = [];
+      const occluded = (v: number[]) => {
+        if (!showBrain) return false;
+        if (!brainView.length) {
+          const P = brainGeom.pos;
+          for (let i = 0; i < P.length; i += 3) brainView.push(Array.from(toView(vp.R, vp.center, [P[i], P[i + 1], P[i + 2]])));
+        }
+        const r2 = 0.0025 ** 2;
+        for (const b of brainView) if (b[2] > v[2] + 0.005 && (b[0] - v[0]) ** 2 + (b[1] - v[1]) ** 2 < r2) return true;
+        return false;
+      };
       for (const l of labels) {
         const v = toView(vp.R, vp.center, l.p);
-        // Electrode labels only when facing the viewer.
-        if (props.electrodes && v[2] < -0.01 && !props.markers?.some((m) => m.label === l.text)) continue;
+        const isMarker = l.marker;
+        // Electrode labels only when facing the viewer; marker labels only when not behind the cortex.
+        if (!isMarker && props.electrodes && v[2] < -0.01) continue;
+        if (isMarker && occluded(v)) continue;
         const sx = vp.x + ((v[0] / vp.halfW + 1) / 2) * vp.w;
         const sy = top + ((1 - v[1] / vp.halfH) / 2) * vp.h;
         const tx = sx + 7 * dpr;
@@ -594,6 +613,20 @@ function neighbours(mesh: SourceMesh): number[][] {
 }
 
 /** Horizontal colour bar; values below the threshold are drawn as plain cortex grey. */
+/** True on narrow screens (≤ 560 px), where several views are laid out two per row. */
+function useNarrow(): boolean {
+  const q = '(max-width: 560px)';
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setNarrow(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
 export function Colorbar(props: { colormap: 'diverging' | 'sequential'; limits: [number, number]; threshold?: number; unit?: string; label?: string; format?: (v: number) => string }) {
   const { colormap, limits, threshold } = props;
   const [lo, hi] = limits;

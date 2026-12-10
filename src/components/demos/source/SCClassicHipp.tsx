@@ -17,7 +17,7 @@ import { cachedMinNorm, cachedMontage, identityCov } from './saShared';
 import { CONN_DEFAULT, connSites, projectComplex, simulateConn } from './scConn';
 
 export const HP_STEP = 6; // every 6th sample of the analytic signal (envelopes are slow)
-export const HP_BINS = [0, 2, 4, 6, 8, 10, 12, 14, 16];
+export const HP_BINS = [0, 2, 4, 6, 8, 10, 12, 14];
 
 function nearestIco3(mesh: SourceMesh, v: number): number {
   let best = mesh.ico3[0];

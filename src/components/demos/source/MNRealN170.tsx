@@ -51,7 +51,7 @@ export default function MNRealN170() {
   const est = useMemo(() => (inv && data ? inv.apply(column(data, t)) : null), [inv, data, t]);
   const values = useMemo(() => (est ? Float32Array.from(est, Math.abs) : null), [est]);
   const peak = est ? absArgmax(est) : 0;
-  const markers = useMemo(() => (est ? [{ vertex: peak, color: 'var(--fig-pos)', label: 'peak' }] : []), [est, peak]);
+  const markers = useMemo(() => (est ? [{ vertex: peak, color: 'var(--fig-pos)' }] : []), [est, peak]);
   const regions = useMemo(() => (mesh && est ? topRegions(mesh, est) : []), [mesh, est]);
 
   const tAxis = useMemo(() => (avg ? Array.from(avg.times, (x) => x * 1000) : []), [avg]);
@@ -85,10 +85,13 @@ export default function MNRealN170() {
           views={['posterior', 'ventral', 'lateral-left', 'lateral-right']}
           columns={2}
           markers={markers}
-          colorbar={{ label: `|${method}|, ${METHOD_UNIT[method]}; scale = largest value from 0 to 400 ms`, format: (v) => fmtSig(v, 2) }}
+          colorbar={{ label: `|${method}|`, unit: METHOD_UNIT[method], format: (v) => fmtSig(v, 2) }}
           ariaLabel="Source estimate of the N170 grand average on the template cortex"
         />
       )}
+      <p className="demo-note" style={{ marginTop: '0.3rem' }}>
+        <span style={{ color: 'var(--fig-pos)' }}>●</span> peak at this time (faded where the cortex hides it). Colour scale: the largest value from 0 to 400 ms; shown above 40% of it.
+      </p>
       {avg && data && mesh && est && lf && (
         <>
           <div className="demo-pair" style={{ marginTop: '0.6rem' }}>

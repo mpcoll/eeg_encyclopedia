@@ -118,8 +118,8 @@ export const METHOD_LABEL: Record<MinNormMethod, string> = {
 /** What the numbers of each method are. */
 export const METHOD_UNIT: Record<MinNormMethod, string> = {
   MNE: 'nA·m',
-  dSPM: 'dSPM (noise SDs)',
-  sLORETA: 'sLORETA (dimensionless)',
+  dSPM: 'noise SDs',
+  sLORETA: 'no unit',
   eLORETA: 'nA·m',
 };
 

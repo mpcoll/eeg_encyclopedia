@@ -157,14 +157,14 @@ amp["A"] = amp["B"] = 40.0
 x, zA, zB = simulate(6000, seed=2, envelope_only=True, shared_env=0.5, amp_ab=40.0)
 x = x[:, ::6]  # envelopes are slow: every 6th sample
 K = kernel("MNE")
-est = K[ico3] @ x  # 1284 ico-3 sources
-seed = list(ico3).index(A)
-others = [k for k in range(len(ico3)) if k != seed]
-plain = np.array([envelope_corr(est[seed], est[k], log=True) for k in others])
-orth = np.array([envelope_corr(est[seed], est[k], orthogonalize=True, log=True) for k in others])
-dist = np.linalg.norm(pos[ico3[others]] - pos[A], axis=1) * 100
+seed = K[A] @ x  # the seed, A (an ico-4 source)
+others = ico3[ico3 != A]  # 1284 ico-3 sources
+est = K[others] @ x
+plain = np.array([envelope_corr(seed, e, log=True) for e in est])
+orth = np.array([envelope_corr(seed, e, orthogonalize=True, log=True) for e in est])
+dist = np.linalg.norm(pos[others] - pos[A], axis=1) * 100
 print("true A-B envelope correlation:", round(envelope_corr(zA, zB, log=True), 2))
-for lo in range(0, 16, 2):
+for lo in range(0, 14, 2):
     sel = (dist >= lo) & (dist < lo + 2)
     print(f"{lo:2d}-{lo + 2:2d} cm: plain {plain[sel].mean():.3f}   orthogonalized {orth[sel].mean():.3f}")
 `;
