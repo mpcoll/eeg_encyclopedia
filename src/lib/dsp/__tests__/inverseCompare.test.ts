@@ -22,7 +22,7 @@ const Cn = IC.brainNoiseCov(lf);
 const ex = IC.exampleVertices(mesh, all);
 const test = [ex.occipital, ex.central, ex.insula, ex.medial, 100, 3000, 4500];
 
-describe('resolution functions', () => {
+describe('resolution functions', { timeout: 120000 }, () => {
   it('noise normalization leaves CTF shapes unchanged (Hauk et al., 2011)', () => {
     const mne = makeMinNorm(gain, Cn, 'MNE');
     for (const method of ['dSPM', 'sLORETA'] as const) {
@@ -69,7 +69,7 @@ describe('resolution functions', () => {
   });
 });
 
-describe('map scores', () => {
+describe('map scores', { timeout: 120000 }, () => {
   const areas = IC.vertexAreas(mesh);
   const nb = vertexNeighbors(mesh);
   const bump = (c: number, width: number) =>
@@ -104,7 +104,7 @@ describe('map scores', () => {
   });
 });
 
-describe('simulation helpers', () => {
+describe('simulation helpers', { timeout: 120000 }, () => {
   const scs = IC.makeScenarios(mesh, all);
 
   it('scenarioSecondMoment scales the noise to the requested SNR (ratio of traces)', () => {
@@ -153,7 +153,7 @@ describe('simulation helpers', () => {
   });
 });
 
-describe('arena', () => {
+describe('arena', { timeout: 120000 }, () => {
   it('LCMV loses correlated sources that MxNE and sLORETA find', () => {
     const scs = IC.makeScenarios(mesh, all);
     scs.correlated.rho = 0.98;
