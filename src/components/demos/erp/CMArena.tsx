@@ -108,7 +108,11 @@ export default function CMArena() {
     const m = MEASURES[r.id];
     const d = m.kind === 'latency' || m.unit === 'µV·ms' ? 0 : 1;
     const unitTrue = m.kind === 'amplitude' ? 'µV' : 'ms';
-    const sgn = (v: number) => (Number.isFinite(v) ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}` : '–');
+    const sgn = (v: number) => {
+      if (!Number.isFinite(v)) return '–';
+      const a = Math.abs(v).toFixed(d);
+      return Number(a) === 0 ? a : `${v > 0 ? '+' : '−'}${a}`;
+    };
     return (
       <tr key={r.id}>
         <td>{m.label}</td>
@@ -119,7 +123,7 @@ export default function CMArena() {
         <td>
           <b>{Number.isFinite(r.sens) && Math.abs(r.sens) > 1e-3 ? `${(r.sd / Math.abs(r.sens)).toFixed(1)} ${unitTrue}` : '–'}</b>
         </td>
-        <td>{r.undefinedPct > 0 ? `${r.undefinedPct.toFixed(0)}%` : '0'}</td>
+        <td>{r.undefinedPct === 0 ? '0' : r.undefinedPct < 1 ? '<1%' : `${r.undefinedPct.toFixed(0)}%`}</td>
       </tr>
     );
   };

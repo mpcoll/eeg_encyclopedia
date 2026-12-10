@@ -59,8 +59,12 @@ export default function CMClassicNoise() {
     return { out, nf };
   }, [ready, sim]);
 
-  const plot = (ids: MeasureId[], key: 'bias' | 'sd', title: string, yLabel: string, yDomain: [number, number]) =>
-    res && (
+  const plot = (ids: MeasureId[], key: 'bias' | 'sd', title: string, yLabel: string, base: [number, number]) => {
+    if (!res) return null;
+    // widen the fixed axis if a curve leaves it (wide window), in steps of 10
+    const top = Math.max(base[1], Math.ceil(Math.max(...ids.flatMap((id) => res.out[id][key])) / 10) * 10);
+    const yDomain: [number, number] = [base[0], top];
+    return (
       <LinePlot
         x={NOISE}
         width={400}
@@ -72,13 +76,15 @@ export default function CMClassicNoise() {
         series={ids.map((id) => ({ y: res.out[id][key], color: COLORS[id], label: MEASURES[id].label }))}
       />
     );
+  };
 
   const legend = (ids: MeasureId[]) => (
     <div className="demo-readout" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem 1rem' }}>
       {res &&
         ids.map((id) => (
           <span key={id}>
-            <span style={{ color: COLORS[id] }}>■</span> {MEASURES[id].label}: bias <b>{fmt(res.out[id].bias[6], 2)}</b>, SD <b>{fmt(res.out[id].sd[6], 2)}</b>{' '}
+            <span style={{ color: COLORS[id] }}>■</span> {MEASURES[id].label}: bias <b>{res.out[id].bias[6].toFixed(MEASURES[id].kind === 'latency' ? 0 : 1)}</b>, SD{' '}
+            <b>{res.out[id].sd[6].toFixed(MEASURES[id].kind === 'latency' ? 0 : 1)}</b>{' '}
             {MEASURES[id].unit} at 30 µV
           </span>
         ))}

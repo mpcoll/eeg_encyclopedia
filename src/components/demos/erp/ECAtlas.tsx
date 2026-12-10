@@ -4,7 +4,7 @@
  * recommended measurement window, and a scalp map of the difference at a chosen latency.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { LinePlot, Segmented, Slider, fmt } from '../ui';
+import { LinePlot, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
 import HeadMap, { gridPoints } from '../foundations/HeadMap';
 import { contraIpsi, grandAverage, loadErpcoreAverages, meanInWindow, type ErpcoreAverages, type ErpcoreParadigm } from '../../../lib/data/erpcore';
@@ -137,7 +137,19 @@ export default function ECAtlas() {
   }, [d, mapMs]);
 
   const code = <CodeBlock code={atlasCode(paradigm, mapMs ?? 0)} title="MNE-Python: the same analysis on the ERP CORE files" />;
-  const selector = <Segmented label="Component" options={COMPONENTS.map((c) => ({ value: c.value, label: c.label }))} value={paradigm} onChange={setParadigm} />;
+  // Seven options: the shared Segmented with tighter padding so that it fits a phone screen.
+  const selector = (
+    <div>
+      <div className="demo-sub">Component</div>
+      <div className="demo-seg" role="group" aria-label="Component" style={{ fontSize: '0.8rem' }}>
+        {COMPONENTS.map((c) => (
+          <button key={c.value} type="button" aria-pressed={c.value === paradigm} onClick={() => setParadigm(c.value)} style={{ padding: '0.3rem 0.5rem' }}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   if (!avg || !d || mapMs === null || !mapValues)
     return (
@@ -190,13 +202,14 @@ export default function ECAtlas() {
         </div>
         <div>
           <div className="demo-panel-title">
-            {lateral ? `${pretty(m.conditions[0])} minus ${pretty(m.conditions[1])}` : meas.difference.replace(' - ', ' minus ')} at {Math.round(mapValues.at)} ms
+            {lateral ? `${pretty(m.conditions[0])} minus ${pretty(m.conditions[1])}` : meas.difference.replace(' - ', ' minus ')} at {mapMs} ms
           </div>
           <HeadMap values={mapValues.values} vmax={d.vmax} unit="µV" electrodes={electrodes} />
           <p className="demo-note">
             {lateral
               ? 'For a lateralized component, left minus right shows it as a negativity over one hemisphere and its mirror image over the other.'
-              : 'Spherical-spline interpolation between 28 electrodes (P9 and P10 are not in the files); the highlighted electrode is the one used for measurement.'}
+              : 'Spherical-spline interpolation between 28 electrodes (P9 and P10 are not in the files); the highlighted electrode is the one used for measurement.'}{' '}
+            The map uses the sample nearest to the chosen latency ({fmt(mapValues.at, 1)} ms; data at 256 Hz).
           </p>
         </div>
       </div>

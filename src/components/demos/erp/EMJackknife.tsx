@@ -6,60 +6,22 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { gaussian, rng } from '../../../lib/dsp/random';
-import { LinePlot, Segmented, Slider, fmt, linearScale, niceTicks } from '../ui';
+import { LinePlot, Segmented, Slider, fmt } from '../ui';
+import EMStrip from './emStrip';
 import CodeBlock from '../CodeBlock';
 import { EM_MS } from './emSim';
-import { N_EXP, T0, T1, analyse, experiment, jackknifePower, measureFn, type Measure, type Params } from './emJackknife';
+import { N_EXP, T0, T1, analyse, experiment, jackknifeRun, measureFn, type Measure, type Params } from './emJackknife';
 import { jackknifeCode } from './code/erpMeasurement';
-
-function Strip(props: { groups: { label: string; values: number[]; color: string }[]; truth: number }) {
-  const W = 400;
-  const H = 240;
-  const m = { top: 12, right: 14, bottom: 42, left: 56 };
-  const all = props.groups.flatMap((g) => g.values).concat(props.truth).filter(Number.isFinite);
-  const lo = Math.min(...all);
-  const hi = Math.max(...all);
-  const pad = (hi - lo) * 0.08 || 10;
-  const sy = linearScale([lo - pad, hi + pad], [H - m.bottom, m.top]);
-  const gw = (W - m.left - m.right) / props.groups.length;
-  const yt = niceTicks(lo - pad, hi + pad, 5);
-  return (
-    <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="latency differences per participant">
-      {yt.map((v) => (
-        <g key={v}>
-          <line x1={m.left} x2={W - m.right} y1={sy(v)} y2={sy(v)} className="grid" />
-          <text x={m.left - 6} y={sy(v) + 4} className="tick" textAnchor="end">{v}</text>
-        </g>
-      ))}
-      <line x1={m.left} x2={W - m.right} y1={sy(props.truth)} y2={sy(props.truth)} stroke="var(--text-muted)" strokeDasharray="5 4" />
-      <text x={W - m.right - 2} y={sy(props.truth) - 4} className="tick" textAnchor="end">true shift</text>
-      {props.groups.map((g, gi) => {
-        const cx = m.left + gw * (gi + 0.5);
-        const mean = g.values.reduce((s, v) => s + v, 0) / g.values.length;
-        return (
-          <g key={g.label}>
-            {g.values.map((v, i) => (
-              <circle key={i} cx={cx + ((((i * 37) % 17) / 16) - 0.5) * gw * 0.45} cy={sy(v)} r={3.5} fill={g.color} opacity={0.75} />
-            ))}
-            {Number.isFinite(mean) && <line x1={cx - gw * 0.3} x2={cx + gw * 0.3} y1={sy(mean)} y2={sy(mean)} stroke={g.color} strokeWidth={2.5} />}
-            <text x={cx} y={H - m.bottom + 16} className="tick" textAnchor="middle">{g.label}</text>
-          </g>
-        );
-      })}
-      <text transform={`translate(14 ${(m.top + H - m.bottom) / 2}) rotate(-90)`} className="label" textAnchor="middle">B − A latency (ms)</text>
-    </svg>
-  );
-}
 
 export default function EMJackknife() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [nSubj, setNSubj] = useState(16);
-  const [nTrials, setNTrials] = useState(40);
-  const [noiseSd, setNoiseSd] = useState(15);
-  const [shiftMs, setShiftMs] = useState(20);
+  const [nTrials, setNTrials] = useState(30);
+  const [noiseSd, setNoiseSd] = useState(20);
+  const [shiftMs, setShiftMs] = useState(30);
   const [latSdMs, setLatSdMs] = useState(30);
-  const [measure, setMeasure] = useState<Measure>('fpl');
+  const [measure, setMeasure] = useState<Measure>('fal');
   const [seed, setSeed] = useState(1);
   const p: Params = { nSubj, nTrials, noiseSd, shift: shiftMs / 1000, latSd: latSdMs / 1000, measure };
 
@@ -74,9 +36,24 @@ export default function EMJackknife() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, seed, nSubj, nTrials, noiseSd, shiftMs, latSdMs, measure]);
 
-  const mc = useMemo(() => {
-    if (!ready) return null;
-    return jackknifePower(p, N_EXP, gaussian(rng(7000 + seed)));
+  // Monte Carlo in batches between frames, so the sliders stay responsive.
+  const [mc, setMc] = useState<{ done: number; finished: boolean; sig1: number; sigJ: number; fail1: number } | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const run = jackknifeRun(p, N_EXP, gaussian(rng(7000 + seed)));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      if (cancelled) return;
+      const r = run.step(25);
+      setMc(r);
+      if (!r.finished) timer = setTimeout(tick, 0);
+    };
+    timer = setTimeout(tick, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, seed, nSubj, nTrials, noiseSd, shiftMs, latSdMs, measure]);
 
@@ -88,8 +65,8 @@ export default function EMJackknife() {
           value={measure}
           onChange={setMeasure}
           options={[
-            { value: 'fpl', label: '50% peak latency (onset)' },
             { value: 'fal', label: '50% area latency' },
+            { value: 'fpl', label: '50% peak latency (onset)' },
           ]}
         />
         <div style={{ alignSelf: 'end' }}>
@@ -145,8 +122,9 @@ export default function EMJackknife() {
         </div>
         <div>
           <div className="demo-panel-title">Latency difference per participant</div>
-          <Strip
-            truth={shiftMs}
+          <EMStrip
+            yLabel="B − A latency (ms)"
+            refLine={{ y: shiftMs, label: 'true shift' }}
             groups={[
               { label: 'single-participant scores', values: toMs(r.d).filter(Number.isFinite), color: 'var(--c-decide)' },
               { label: 'retrieved from jackknife', values: toMs(r.retrieved), color: 'var(--c-choose)' },
@@ -178,7 +156,7 @@ export default function EMJackknife() {
       </div>
       <div className="demo-readout">
         <span>
-          over {N_EXP} simulated experiments, p &lt; .05 in: single participants <b>{Math.round(mc.sig1 * 100)}%</b>
+          over {mc.done === N_EXP ? N_EXP : `${mc.done} of ${N_EXP}`} simulated experiments, p &lt; .05 in: single participants <b>{Math.round(mc.sig1 * 100)}%</b>
           {mc.fail1 > 0 ? ` (${mc.fail1} experiments had an undefined latency)` : ''}, jackknife <b>{Math.round(mc.sigJ * 100)}%</b>
           {shiftMs === 0 ? ' (no true shift: these are false positives)' : ''}
         </span>

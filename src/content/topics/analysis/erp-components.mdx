@@ -82,13 +82,13 @@ distributions and their sensitivity to manipulations agree.
 
 ## The components in real data
 
-ERP CORE is an open dataset in which the same 40 participants performed six short tasks designed to elicit seven
+ERP CORE is an open dataset in which the same 40 participants performed six tasks designed to elicit seven
 components, recorded with the same 30-channel system and analysed with one documented pipeline
 <Cite id="kappenman2021" />. For each component the authors chose an electrode where the effect is largest and a
 measurement window from a mass-univariate analysis combined with the windows most used in the literature, and
 recommend both as a priori choices for future studies with these tasks <Cite id="kappenman2021" />.
 
-<Demo title="Seven components in ERP CORE" caption="CAPTION_ATLAS">
+<Demo title="Seven components in ERP CORE" dataset="erpcore" caption="Real data: the authors’ per-participant averages, averaged across participants here. With the default P3 (rare minus frequent letters at Pz), the mean of the difference between 300 and 600 ms is 6.29 µV, the same as the mean of the authors’ per-participant scores, and the scalp map at 450 ms has its maximum around Pz. The grand-average difference peaks at 8.1 µV at 391 ms, lower and earlier than the average of the individual peaks reported by Kappenman et al. (10.15 µV at 409 ms, measured after a 20 Hz low-pass), because latencies differ between participants. Choose N170: at 130 ms the faces-minus-cars difference is negative over both occipitotemporal regions and positive over the front of the head, as expected with an average reference. Choose N2pc or LRP: left minus right gives a negativity over one hemisphere and its mirror image over the other. Move the map latency outside the shaded window to see how the distribution changes.">
   <ECAtlas client:visible />
 </Demo>
 
@@ -327,11 +327,10 @@ time window and how it was chosen, and the measure (mean amplitude, peak, fracti
 ## Key references
 
 <References
-  ids={['luck2014', 'kappenman2012', 'luck2012', 'kappenman2021', 'pernet2020', 'polich2007', 'kutas2011', 'naatanen2007']}
+  ids={['luck2014', 'kappenman2012', 'kappenman2021', 'pernet2020', 'polich2007', 'kutas2011', 'naatanen2007']}
   notes={{
     luck2014: 'The standard textbook; its chapter on components explains why peaks and components differ.',
-    kappenman2012: 'A short, clear account of what a component is and how overlap misleads.',
-    luck2012: 'The handbook: one chapter per component family, written by specialists.',
+    kappenman2012: 'A short, clear account of what a component is and how overlap misleads; the opening chapter of the Oxford handbook of ERP components, which has one chapter per component family.',
     kappenman2021: 'ERP CORE: seven components in the same 40 participants, with open data, scripts and recommended sites and windows.',
     pernet2020: 'COBIDAS MEEG: naming conventions and what to report.',
     polich2007: 'Review of P3a and P3b.',

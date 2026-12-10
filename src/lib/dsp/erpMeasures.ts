@@ -38,8 +38,8 @@ export function peak(x: Arr, times: Arr, t0: number, t1: number, pol: Polarity):
 }
 
 /**
- * Local peak: the largest point in the window that is larger than its two neighbours and than the
- * mean of the k points on each side (neighbours may lie outside the window). Null if none qualifies.
+ * Local peak: the largest point in the window that is at least as large as its two neighbours and
+ * larger than the mean of the k points on each side (neighbours may lie outside the window). Null if none qualifies.
  */
 export function localPeak(x: Arr, times: Arr, t0: number, t1: number, pol: Polarity, k = 3): PeakResult | null {
   const [i0, i1] = windowIdx(times, t0, t1);
@@ -47,7 +47,7 @@ export function localPeak(x: Arr, times: Arr, t0: number, t1: number, pol: Polar
   let best = -1;
   for (let i = Math.max(i0, k); i <= Math.min(i1, x.length - 1 - k); i++) {
     const v = s * x[i];
-    if (!(v > s * x[i - 1] && v > s * x[i + 1])) continue;
+    if (!(v >= s * x[i - 1] && v >= s * x[i + 1])) continue;
     let left = 0;
     let right = 0;
     for (let j = 1; j <= k; j++) {

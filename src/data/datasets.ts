@@ -12,6 +12,11 @@ export const DATASETS = {
     url: 'https://physionet.org/content/eegmmidb/1.0.0/',
     cite: ['schalk2004', 'goldberger2000'],
   },
+  erpcore: {
+    name: 'ERP CORE by Emily S. Kappenman and Steven J. Luck (OSF; data CC BY-SA 4.0)',
+    url: 'https://osf.io/thsqg/',
+    cite: ['kappenman2021'],
+  },
 } satisfies Record<string, Dataset>;
 
 export type DatasetId = keyof typeof DATASETS;

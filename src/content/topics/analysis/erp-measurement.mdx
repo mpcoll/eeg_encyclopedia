@@ -6,6 +6,7 @@ updated: 2026-12-10
 import EMExplorer from '../../../components/demos/erp/EMExplorer.tsx';
 import EMJackknife from '../../../components/demos/erp/EMJackknife.tsx';
 import EMClassicWindows from '../../../components/demos/erp/EMClassicWindows.tsx';
+import EMRealData from '../../../components/demos/erp/EMRealData.tsx';
 
 <TLDR>
 An ERP analysis ends with one number per participant and condition: an **amplitude** or a
@@ -144,6 +145,16 @@ options, roughly in order of preference <Cite id="luck2017" />:
 The same logic applies to electrodes. Averaging over a small cluster of neighbouring electrodes
 where the component is large reduces noise compared with a single site. Picking the electrode where
 the condition difference is largest has the same problem as picking the window.
+
+The next demo measures five components in real data, the ERP CORE participant averages
+<Cite id="kappenman2021" />, using the recommended site and window for each. The same choices can be
+applied to every participant and every condition, which gives one score per participant and condition
+and a paired test of the condition difference. The lower plot slides a window of the same width along
+the epoch and recomputes the test.
+
+<Demo title="Measuring ERP CORE components" dataset="erpcore" caption="REALCAP">
+  <EMRealData client:visible />
+</Demo>
 
 ## The math
 

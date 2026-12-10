@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { contraIpsi, loadErpcoreAverages, meanInWindow, type ErpcoreAverages } from '../../../lib/data/erpcore';
 import { LinePlot, Segmented, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { sub, windowSd } from './dwShared';
+import { sub } from './dwShared';
 import { realDataCode, type DWParadigm } from './code/differenceWaves';
 
 const SPEC: Record<DWParadigm, { key: 'n2pc' | 'lrp' | 'mmn'; labels: [string, string]; diffLabel: string; yDomain: [number, number]; dDomain: [number, number] }> = {
@@ -81,7 +81,6 @@ export default function DWRealData() {
       b = Array.from(per[s][1]);
       d = Array.from(diffs[s]);
     }
-    const base: [number, number] = [m.baseline_ms[0] / 1000, m.baseline_ms[1] / 1000];
     const authors = avg.meta.authors_scores.mean_amp_diff;
     return {
       t: Array.from(t),
@@ -91,7 +90,6 @@ export default function DWRealData() {
       lo,
       hi,
       win: m.window_ms,
-      base,
       score: meanInWindow(d, t, m.window_ms),
       meanScore,
       sdScore,
@@ -99,9 +97,6 @@ export default function DWRealData() {
       nNeg,
       n,
       authorsMean: authors.reduce((x, y) => x + y, 0) / authors.length,
-      sdA: windowSd(t, a, ...base),
-      sdB: windowSd(t, b, ...base),
-      sdD: windowSd(t, d, ...base),
       subject: whoClamped === 0 ? null : avg.meta.subjects[whoClamped - 1],
       lock: avg.meta.lock,
     };
@@ -173,9 +168,6 @@ export default function DWRealData() {
         </span>
         <span>
           across participants: <b>{fmt(res.meanScore, 2)}</b> ± <b>{fmt(res.sdScore, 2)}</b> µV (SD), d<sub>z</sub> = <b>{Math.abs(res.dz).toFixed(2)}</b>, negative in <b>{res.nNeg}</b> of {res.n}
-        </span>
-        <span>
-          baseline noise (SD): parents <b>{res.sdA.toFixed(2)}</b> and <b>{res.sdB.toFixed(2)}</b>, difference <b>{res.sdD.toFixed(2)}</b> µV
         </span>
       </div>
       <p className="demo-note">

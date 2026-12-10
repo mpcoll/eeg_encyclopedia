@@ -52,17 +52,27 @@ export function analyse(a: Float64Array[], b: Float64Array[], m: Measure) {
   return { d, J, single, jk, jkP: jk ? pTwoSided(jk.t, jk.df) : NaN, retrieved: jkOk ? retrieveSubjectScores(J) : [] };
 }
 
-/** Proportion of nExp simulated experiments with p < .05 for each method. */
-export function jackknifePower(p: Params, nExp: number, randn: () => number) {
+/** Incremental Monte Carlo: proportion of experiments with p < .05 for each method; call step() until finished. */
+export function jackknifeRun(p: Params, nExp: number, randn: () => number) {
   let sig1 = 0;
   let sigJ = 0;
   let fail1 = 0;
-  for (let e = 0; e < nExp; e++) {
-    const { a, b } = experiment(p, randn);
-    const r = analyse(a, b, p.measure);
-    if (!r.single) fail1++;
-    else if (r.single.p < 0.05) sig1++;
-    if (r.jk && r.jkP < 0.05) sigJ++;
-  }
-  return { sig1: sig1 / nExp, sigJ: sigJ / nExp, fail1 };
+  let done = 0;
+  return {
+    step(k: number) {
+      for (let j = 0; j < k && done < nExp; j++, done++) {
+        const { a, b } = experiment(p, randn);
+        const r = analyse(a, b, p.measure);
+        if (!r.single) fail1++;
+        else if (r.single.p < 0.05) sig1++;
+        if (r.jk && r.jkP < 0.05) sigJ++;
+      }
+      return { done, finished: done >= nExp, sig1: sig1 / done, sigJ: sigJ / done, fail1 };
+    },
+  };
+}
+
+/** Synchronous version (tests). */
+export function jackknifePower(p: Params, nExp: number, randn: () => number) {
+  return jackknifeRun(p, nExp, randn).step(nExp);
 }

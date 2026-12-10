@@ -4,6 +4,8 @@
  * cmpMeasures.ts (peak amplitude and latency via Evoked.get_peak).
  */
 
+import { erpcoreLoader } from './erpcore';
+
 const num = (v: number, d = 3) => {
   const s = v.toFixed(d).replace(/\.?0+$/, '');
   return s.includes('.') ? s : `${s}.0`;
@@ -223,5 +225,107 @@ for _ in range(n_experiments):
 for (k, m), v in est.items():
     print(f"{k:9s} {m:9s}: mean difference {np.mean(v):5.1f} ms, SD {np.std(v, ddof=1):5.1f} ms, "
           f"p < .05 in {100 * sig[k, m] / n_experiments:.0f}% of experiments")
+`;
+}
+
+export interface RealCodeParams {
+  subjects: number[];
+  /** Rare trials per participant, or null for all accepted trials. */
+  nRare: number | null;
+  lowpass: boolean;
+  nBoot: number;
+  nSplits: number;
+  nShuffles: number;
+}
+
+/** ERP CORE P3 at Pz: scores, bootstrapped SME, split-half reliability and a label-shuffle check per measure. */
+export function realCode(p: RealCodeParams): string {
+  return `${erpcoreLoader('P3', p.subjects)}
+
+from scipy.signal import butter, sosfiltfilt
+
+SUBJECTS = sorted(s for paradigm, s in FILES if paradigm == "P3")  # the 34 included participants
+N_RARE = ${p.nRare ?? 'None'}  # rare trials per participant (None: all accepted); frequent: 4 x as many
+LOWPASS = ${p.lowpass ? 'True' : 'False'}  # 20 Hz, Butterworth order 4 applied forward and backward (48 dB/octave)
+N_BOOT, N_SPLITS, N_SHUFFLES = ${p.nBoot}, ${p.nSplits}, ${p.nShuffles}
+rng = np.random.default_rng(1)
+
+
+def scores(rare, freq, t, sfreq):
+    """Scores of the rare - frequent difference at Pz in 300-600 ms (rare, freq: trials x times, µV)."""
+    a, b = rare.mean(0), freq.mean(0)
+    if LOWPASS:
+        sos = butter(4, 20, fs=sfreq, output="sos")
+        a, b = sosfiltfilt(sos, a), sosfiltfilt(sos, b)
+    a, b = a - a[t <= 0].mean(), b - b[t <= 0].mean()  # baseline -200 to 0 ms
+    w = (t >= 0.3 - 1e-9) & (t <= 0.6 + 1e-9)
+    d, tw = (a - b)[w], t[w]
+    pos = np.clip(d, 0, None)
+    cum = np.concatenate([[0.0], np.cumsum((pos[1:] + pos[:-1]) / 2 * np.diff(tw))])
+    return {
+        "Mean amplitude": d.mean(),
+        "Peak amplitude": d.max(),
+        "Peak(rare) - peak(frequent)": a[w].max() - b[w].max(),
+        "Peak latency": 1000 * tw[d.argmax()],
+        "50% area latency": 1000 * np.interp(0.5 * cum[-1], cum, tw) if cum[-1] > 0 else np.nan,
+    }
+
+
+per_subject = []
+for subject in SUBJECTS:
+    epochs, bins, flagged = load_erpcore("P3", subject)
+    x = epochs.get_data(picks="Pz")[:, 0] * 1e6
+    t, sfreq = epochs.times, epochs.info["sfreq"]
+    ri = np.flatnonzero(np.array([1 in b for b in bins]) & ~flagged)  # accepted rare trials
+    fi = np.flatnonzero(np.array([2 in b for b in bins]) & ~flagged)  # accepted frequent trials
+    if N_RARE is not None:
+        ri = rng.choice(ri, min(N_RARE, len(ri)), replace=False)
+        fi = rng.choice(fi, min(4 * N_RARE, len(fi)), replace=False)
+    R, F = x[ri], x[fi]
+    obs = scores(R, F, t, sfreq)
+    # bootstrapped SME: resample each condition's trials with replacement (Luck et al., 2021)
+    boot = [scores(R[rng.integers(len(R), size=len(R))], F[rng.integers(len(F), size=len(F))], t, sfreq)
+            for _ in range(N_BOOT)]
+    # no true difference: reassign the trials to the two conditions at random, same numbers
+    pooled = np.concatenate([R, F])
+    shuf = []
+    for _ in range(N_SHUFFLES):
+        perm = rng.permutation(len(pooled))
+        shuf.append(scores(pooled[perm[:len(R)]], pooled[perm[len(R):]], t, sfreq))
+    # random split halves of each condition
+    halves = []
+    for _ in range(N_SPLITS):
+        pr, pf = rng.permutation(len(R)), rng.permutation(len(F))
+        hr, hf = len(R) // 2, len(F) // 2
+        halves.append((scores(R[pr[:hr]], F[pf[:hf]], t, sfreq),
+                       scores(R[pr[hr:2 * hr]], F[pf[hf:2 * hf]], t, sfreq)))
+    per_subject.append(dict(
+        obs=obs,
+        sme={k: np.nanstd([s[k] for s in boot], ddof=1) for k in obs},
+        shuf={k: np.nanmean([s[k] for s in shuf]) for k in obs},
+        halves=halves,
+    ))
+
+
+def corr(a, b):
+    a, b = np.asarray(a), np.asarray(b)
+    ok = np.isfinite(a) & np.isfinite(b)
+    return np.corrcoef(a[ok], b[ok])[0, 1]
+
+
+print(f"{'measure':30s} {'mean':>8s} {'SD':>7s} {'shuffled':>9s} {'RMS(SME)':>9s} {'split-half':>10s} {'SME rel.':>8s} {'d_z':>6s}")
+for k in per_subject[0]["obs"]:
+    v = np.array([s["obs"][k] for s in per_subject])
+    e = np.array([s["sme"][k] for s in per_subject])
+    ok = np.isfinite(v) & np.isfinite(e)
+    v, e = v[ok], e[ok]
+    r_half = [corr([s["halves"][j][0][k] for s in per_subject], [s["halves"][j][1][k] for s in per_subject])
+              for j in range(N_SPLITS)]
+    split_half = np.nanmean([2 * r / (1 + r) for r in r_half])  # Spearman-Brown, averaged over splits
+    rel_sme = 1 - np.mean(e**2) / v.var(ddof=1)  # Var_true / Var_observed, with Var_true = Var_obs - MS(SME)
+    shuffled = np.nanmean([s["shuf"][k] for s in per_subject])
+    dz = v.mean() / v.std(ddof=1) if "latency" not in k else np.nan
+    print(f"{k:30s} {v.mean():8.2f} {v.std(ddof=1):7.2f} {shuffled:9.2f} {np.sqrt(np.mean(e**2)):9.2f} "
+          f"{split_half:10.2f} {rel_sme:8.2f} {dz:6.2f}")
 `;
 }

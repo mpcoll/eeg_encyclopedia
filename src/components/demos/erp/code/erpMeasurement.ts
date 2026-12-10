@@ -4,6 +4,9 @@
  * from the browser's, so results with noise are close but not identical; without noise they match.
  */
 
+import { ERPCORE_FILES } from './erpcoreFiles';
+import { erpcoreLoader, type ErpcorePythonParadigm } from './erpcore';
+
 const num = (v: number, d = 3) => {
   const s = v.toFixed(d).replace(/\.?0+$/, '');
   return s.includes('.') ? s : `${s}.0`;
@@ -23,13 +26,13 @@ def mean_amplitude(x, times, tmin, tmax):
 
 
 def local_peak(x, times, tmin, tmax, sign=1, k=3):
-    """Largest point above both neighbours and the mean of the k points on each side."""
+    """Largest point >= both neighbours and > the mean of the k points on each side."""
     best = None
     for i in np.flatnonzero(window(times, tmin, tmax)):
         if i < k or i > len(x) - 1 - k:
             continue
         v = sign * x[i]
-        if (v > sign * x[i - 1] and v > sign * x[i + 1]
+        if (v >= sign * x[i - 1] and v >= sign * x[i + 1]
                 and v > sign * x[i - k:i].mean() and v > sign * x[i + 1:i + k + 1].mean()
                 and (best is None or v > sign * x[best])):
             best = i
@@ -246,5 +249,52 @@ for _ in range(n_exp):
 
 for k, v in hits.items():
     print(f"{k}: {100 * v / n_exp:.1f}% of null experiments significant at p < .05")
+`;
+}
+
+export interface RealDataParams {
+  paradigm: ErpcorePythonParadigm;
+  channel: string;
+  win: [number, number];
+  measure: 'mean' | 'peak' | 'fal';
+  pol: 'positive' | 'negative';
+  conditions: string[];
+}
+
+export function realDataCode(p: RealDataParams): string {
+  const subjects = Object.keys(ERPCORE_FILES[p.paradigm]).map(Number).sort((a, b) => a - b).slice(0, 3);
+  const sign = p.pol === 'positive' ? 1 : -1;
+  const chan = p.channel === 'FP1' ? 'Fp1' : p.channel === 'FP2' ? 'Fp2' : p.channel;
+  const scoreLine =
+    p.measure === 'mean'
+      ? `return x[i0:i1 + 1].mean()  # mean amplitude (µV)`
+      : p.measure === 'peak'
+        ? `return ${sign} * np.max(${sign} * x[i0:i1 + 1])  # peak amplitude (µV), unfiltered`
+        : `return frac_area_latency(x, times, times[i0], times[i1], 0.5, sign=${sign}) * 1e3  # ms`;
+  return `${erpcoreLoader(p.paradigm, subjects)}
+${MEASURES_PY}from scipy import stats
+
+SUBJECTS = [${subjects.join(', ')}]  # the demo uses all included participants
+t0, t1 = ${num(p.win[0] / 1000)}, ${num(p.win[1] / 1000)}  # measurement window (s)
+
+
+def score(x, times):
+    # Window edges snap to the nearest samples, both included (ERPLAB's convention, used by ERP CORE)
+    i0, i1 = np.argmin(np.abs(times - t0)), np.argmin(np.abs(times - t1))
+    ${scoreLine}
+
+
+rows = []
+for s in SUBJECTS:
+    a = erpcore_average("${p.paradigm}", s, 1)  # ${p.conditions[0]}
+    b = erpcore_average("${p.paradigm}", s, 2)  # ${p.conditions[1]}
+    xa, xb = (ev.copy().pick("${chan}").data[0] * 1e6 for ev in (a, b))
+    rows.append([score(xa, a.times), score(xb, a.times), score(xa - xb, a.times)])
+    print(s, "${p.conditions[0]} {:.3f}  ${p.conditions[1]} {:.3f}  difference {:.3f}".format(*rows[-1]))
+
+d = np.array(rows)[:, 2]
+res = stats.ttest_1samp(d, 0)
+print(f"difference: mean {d.mean():.3f}, t({len(d) - 1}) = {res.statistic:.3f}, "
+      f"p = {res.pvalue:.3f}, dz = {d.mean() / d.std(ddof=1):.2f}")
 `;
 }

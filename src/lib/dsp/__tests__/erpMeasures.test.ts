@@ -14,7 +14,7 @@ import {
 import ref from './fixtures/erp_measures.json';
 
 // Reference values from data/scripts/make_erp_measurement_fixtures.py (MNE get_peak / crop, NumPy, SciPy).
-const { times, x, cases, jackknife } = ref as {
+const { times, x, cases, jackknife } = ref as unknown as {
   times: number[];
   x: number[];
   cases: (Record<string, number | null> & { t0: number; t1: number; pol: Polarity })[];

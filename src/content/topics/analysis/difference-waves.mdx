@@ -32,7 +32,7 @@ open set of seven optimized paradigms recorded in 40 young adults, measured ever
 components on difference waves, and notes that some of them (the N2pc and the LRP) are only well
 defined there <Cite id="kappenman2021" />.
 
-<Demo title="What a difference wave recovers" caption="Simulated averages: both conditions contain the same P1, N1, P2 and slow positivity; condition A adds a −2 µV negativity at 200 ms. With 100 trials per condition, A − B recovers it: the most negative point is −2.18 µV at 196 ms, and the mean from 150 to 250 ms is −1.27 µV (truth −1.25 µV). The baseline noise of A − B (0.97 µV) is about √2 times that of each parent (0.65 and 0.78 µV). Now set the specific component to 0 and delay the N1 in A by 20 ms: A − B shows a positive-then-negative wave (−2.67 µV at 212 ms) although nothing new happened in A. Reset the latency and make the N1 30% larger in A instead: a negativity at 168 ms (−1.86 µV) that looks like a component of its own. Fewer trials make every difference noisier.">
+<Demo title="What a difference wave recovers" caption="Simulated averages: both conditions contain the same P1, N1, P2 and slow positivity; condition A adds a −2 µV negativity peaking at 200 ms. With 200 trials per condition, A − B recovers it: its most negative point is −2.04 µV at 192 ms, and its mean from 150 to 250 ms is −1.29 µV (truth −1.49 µV). The baseline noise of A − B (0.39 µV) is about √2 times that of each parent (0.27 and 0.29 µV). Now set the specific component to 0 and delay the N1 in A by 20 ms: A − B swings from +2.22 µV at 156 ms to −1.87 µV at 208 ms although nothing new happened in A. Reset the latency and make the N1 30% larger in A instead: a negativity of −2.02 µV at 172 ms that looks like a component of its own. With 20 trials per condition, the noise of every average roughly triples (A − B: 1.23 µV).">
   <DWSubtraction client:visible />
 </Demo>
 
@@ -96,7 +96,7 @@ right-side trials so that any asymmetry that does not depend on the side cancels
   remembered side and lasts through the retention interval <Cite id="vogel2004,luria2016" />. See the
   classic result below.
 
-<Demo title="Double subtraction: the LRP" caption="Simulated response-locked grand averages at C3 and C4. Each contains a bilateral readiness potential, a motor lateralization of −3 µV contralateral to the hand and a hemispheric asymmetry (C3 1.5 µV more negative than C4 for both hands). With the defaults, C3 − C4 for right-hand trials alone gives −2.61 µV from −100 to 0 ms, too large because it includes the asymmetry, while the LRP averaged over hands gives −1.94 µV, the true value (−1.94 µV). Set the asymmetry to 0 and both estimates agree. Then restore it and tie the stimulus side to the response hand: the lateralized visual response no longer cancels, and the LRP shows a −1.97 µV dip 300 ms before the response that has nothing to do with the motor system.">
+<Demo title="Double subtraction: the LRP" caption="Simulated response-locked grand averages at C3 and C4. Each contains a bilateral readiness potential, a motor lateralization of −3 µV contralateral to the hand, and a hemispheric asymmetry (C3 1.5 µV more negative than C4 for both hands). From −100 to 0 ms, C3 − C4 for right-hand trials alone gives −4.42 µV, too large because it includes the asymmetry, while the LRP averaged over hands gives −2.76 µV, close to the true −2.79 µV. Set the asymmetry to 0 and the single subtraction drops to −2.96 µV. Then tie the stimulus side to the response hand: the lateralized visual response no longer cancels, and the LRP shows a dip of −1.78 µV from −350 to −250 ms (−0.20 µV when counterbalanced) that has nothing to do with the motor system.">
   <DWLateralized client:visible />
 </Demo>
 
@@ -122,7 +122,7 @@ trials removed, referenced to the average of P9 and P10). The demo below uses th
 
 The shaded windows are the measurement windows the authors recommend for future studies.
 
-<Demo title="N2pc, LRP and MMN in ERP CORE" dataset="erpcore" caption="CAPTION_REAL">
+<Demo title="N2pc, LRP and MMN in ERP CORE" dataset="erpcore" caption="Real data: the authors’ per-participant averages. For the N2pc, the waveforms at PO7/PO8 contralateral and ipsilateral to the target nearly overlap; only their difference shows the N2pc, a negativity of −1.14 µV in the 200–275 ms window (SD 1.14 µV across 35 participants, dz = 1.00, negative in 31 of 35). Choose LRP: −2.40 µV (SD 0.94, dz = 2.56, negative in all 37). Choose MMN: −1.86 µV (SD 1.22, dz = 1.52, negative in 37 of 39). These are the values reported by Kappenman et al. (2021). Move the participant slider to see single participants, whose difference waves are much noisier than the grand average (participant 5’s N2pc is −1.57 µV, as in the authors’ scores).">
   <DWRealData client:visible />
 </Demo>
 
@@ -182,7 +182,7 @@ limit depended on each person's capacity: the CDA of low-capacity individuals re
 sooner than that of high-capacity individuals, so the increase in amplitude with set size predicted
 capacity measured from behaviour <Cite id="vogel2004" />.
 
-<Demo title="The pattern, simulated" caption="Simulated participants, not the original data: each holds the number of items shown, up to their own capacity (1.5 to 5 items, mean 3), and each item held adds −0.4 µV to the CDA. With 30 participants, the mean CDA grows from −0.39 µV for one item to −1.12 µV for four, and barely changes beyond (−1.16 µV for six). The increase from 2 to 4 items correlates with behavioural capacity (r = 0.71). Switch to ‘every item shown’: the CDA grows in proportion to set size and the correlation disappears (r = 0.02), because the increase no longer depends on the person. Raise the measurement noise to 1 µV: the correlation drops to 0.35 with 30 participants.">
+<Demo title="The pattern, simulated" caption="Simulated participants, not the original data: each holds the number of items shown, up to their own capacity (1.5 to 5 items, mean 3), and each item held adds −0.4 µV to the CDA. With 30 participants, the mean CDA grows from −0.40 µV for one item to −1.13 µV for three, and barely changes beyond (−1.22 µV for four, −1.32 µV for six). The increase from 2 to 4 items correlates with behavioural capacity (r = 0.66). Switch to ‘every item shown’: the CDA grows in proportion to set size (−2.42 µV for six) and the correlation is gone (r = −0.21, within chance for 30 participants), because the increase no longer depends on the person. Back in the capacity model, raise the measurement noise to 0.6 µV: r falls to 0.08.">
   <DWClassicCDA client:visible />
 </Demo>
 

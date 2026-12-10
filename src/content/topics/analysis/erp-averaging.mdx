@@ -5,6 +5,7 @@ status: review
 import ERAvgSqrtN from '../../../components/demos/erp/ERAvgSqrtN.tsx';
 import ERAvgJitter from '../../../components/demos/erp/ERAvgJitter.tsx';
 import ERAvgClassicDawson from '../../../components/demos/erp/ERAvgClassicDawson.tsx';
+import ERAvgRealData from '../../../components/demos/erp/ERAvgRealData.tsx';
 
 <TLDR>
 Averaging many epochs time-locked to an event keeps the activity that is the same on every trial and
@@ -127,8 +128,8 @@ reliability in a heterogeneous sample and low reliability in a homogeneous one
 
 ## How many trials?
 
-There is no universal number. Published recommendations of a minimum number of trials for a "stable"
-component ignore the other factors that determine statistical power: the size of the effect, the
+There is no universal number. Earlier recommendations of a minimum number of trials for a "stable"
+component largely ignored the other factors that determine statistical power: the size of the effect, the
 number of participants and the noise level. <Cite id="boudewyn2018" narrative /> simulated
 experiments by resampling trials and participants from real data and found that doubling the number of
 trials recommended by earlier studies more than doubled power under many conditions; the number of
@@ -140,14 +141,20 @@ In practice, estimate the single-trial noise and the effect size from pilot data
 dataset, compute the SME you would obtain with a given number of trials, and plan the session
 accordingly, allowing for the trials you will lose to artefacts and errors.
 
+<Demo title="Precision and reliability vs number of trials" dataset="erpcore" caption="Real data: the ERP CORE active visual oddball task, single trials at Pz from 34 participants, with the trials the authors flagged for artefacts left out. With 10 rare trials, participant 1’s P3 mean amplitude (300–600 ms) is 13.03 ± 2.3 µV (SME), against 11.67 µV from all 32 of their trials; across participants, the RMS of the SME is 2.99 µV and the split-half reliability 0.74. With 26 trials, the most that every participant has, the RMS(SME) falls to 1.67 µV and the reliability rises to 0.88; with 2 trials the reliability is 0.34. The reliability predicted from the SME and the spread of the participants’ scores (dashed) follows the measured one. Switch to frequent trials: with 10 trials the RMS(SME) is similar (3.16 µV) but the reliability is only 0.42, because participants differ less in their response to frequent stimuli (SD of true scores 2.61 µV, against 4.65 µV for rare ones); 80 trials bring it to 0.88. Precision and reliability are not the same thing.">
+  <ERAvgRealData client:visible />
+</Demo>
+
 ### Unequal numbers of trials
 
 Conditions often end up with different numbers of trials: rare targets in an oddball task, errors
 versus correct responses, or rejection that hits one condition harder. Mean amplitude is unbiased by
 the number of trials (only its noise changes), but **peak amplitude is not**: the largest value of a
-noisier average is larger, because the peak picks up the positive noise.
+noisier average tends to be larger, because the peak measure picks up noise as well as signal.
 <Cite id="thomas2004" narrative /> showed that peak amplitude decreased as more trials were averaged,
-in real and simulated P3 data, while the mean amplitude of the 300–900 ms window stayed stable.
+in real and simulated P3 data, while the mean amplitude of the 300–900 ms window stayed stable, and
+argued that the effect is not due to residual noise alone but also to averaging itself and to how
+peaks are picked.
 Comparing peaks across conditions with very different trial counts therefore builds in a difference.
 Either use measures that are unbiased by noise, such as mean amplitude, or equalize the number of
 trials by random subsampling, at the cost of discarding data.
@@ -373,7 +380,7 @@ power, which depends on the balance between trials and participants. For averagi
 ## Key references
 
 <References
-  ids={['dawson1947', 'dawson1954', 'fustes2022', 'schimmel1967', 'woody1967', 'wastell1977', 'kutas1977', 'woldorff1993', 'thomas2004', 'leonowicz2005', 'boudewyn2018', 'luck2021', 'clayson2021', 'pernet2020', 'gramfort2013']}
+  ids={['dawson1947', 'dawson1954', 'fustes2022', 'schimmel1967', 'woody1967', 'wastell1977', 'kutas1977', 'woldorff1993', 'thomas2004', 'leonowicz2005', 'boudewyn2018', 'luck2021', 'clayson2021', 'kappenman2021', 'pernet2020', 'gramfort2013']}
   notes={{
     dawson1947: 'Superimposition of many sweeps reveals the somatosensory response on the human scalp.',
     dawson1954: 'The classic result above: summing sweeps to detect small evoked potentials.',
@@ -388,6 +395,7 @@ power, which depends on the balance between trials and participants. For averagi
     boudewyn2018: 'How the number of trials, the number of participants and the effect size together determine power.',
     luck2021: 'The standardized measurement error: a data-quality measure for averaged ERP scores.',
     clayson2021: 'Data quality versus reliability, at the group and the participant level.',
+    kappenman2021: 'The ERP CORE: open data and analysis scripts for seven ERP components, used in the real-data demo.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2 and Issue 3: what to report and power).',
     gramfort2013: 'MNE-Python, used for the code on this page.',
   }}

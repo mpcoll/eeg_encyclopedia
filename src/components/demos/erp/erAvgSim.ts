@@ -112,9 +112,9 @@ export function fwhm(x: ArrayLike<number>, p: number, dt: number): number {
  */
 export function woody(trials: ArrayLike<number>[], template: ArrayLike<number>, from: number, to: number, maxLag: number, iterations = 3): { avg: Float64Array; lags: number[] } {
   const n = trials[0].length;
-  let tpl = Float64Array.from(template);
+  let tpl: Float64Array = Float64Array.from(template);
   let lags = trials.map(() => 0);
-  let avg = mean(trials);
+  let avg: Float64Array = mean(trials);
   for (let it = 0; it < iterations; it++) {
     lags = trials.map((x) => {
       let best = 0;
