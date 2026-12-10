@@ -125,10 +125,11 @@ essential.
 The practical consequence is that "we used wavelets" or "we used multitapers" says little on its
 own. What determines the result, and what readers need, is the temporal and spectral resolution at
 each frequency <Cite id="cohen2019" />, together with how the edges and baseline were handled. The
-COBIDAS MEEG report makes the same point: every time-frequency value integrates over a frequency
-range and a time window, so the method and its parameters must be reported, and the frequency
-resolution (how far apart two components must be to be separated) should not be confused with the
-spacing of the frequencies at which results are reported <Cite id="pernet2018" />.
+COBIDAS MEEG recommendations ask for the transformation algorithm and its parameters, and define the
+required frequency resolution as how far apart two components must be to be separated
+<Cite id="pernet2020" />. The full report adds that every time-frequency value integrates over a
+frequency range and a time window, and that the resolution should not be confused with the spacing of
+the frequencies at which results are reported <Cite id="pernet2018" />.
 
 ## Decision guide
 
@@ -237,13 +238,14 @@ spacing of the frequencies at which results are reported <Cite id="pernet2018" /
 ## Key references
 
 <References
-  ids={['bruns2004', 'lequyen2001', 'vanvugt2007', 'cohen2019', 'pernet2018', 'cohen2014', 'gabor1946', 'slepian1978', 'thomson1982', 'mitra1999', 'prerau2017', 'schalk2004', 'goldberger2000']}
+  ids={['bruns2004', 'lequyen2001', 'vanvugt2007', 'cohen2019', 'pernet2020', 'pernet2018', 'cohen2014', 'gabor1946', 'slepian1978', 'thomson1982', 'mitra1999', 'prerau2017', 'schalk2004', 'goldberger2000']}
   notes={{
     bruns2004: 'The formal equivalence of Fourier, Hilbert and wavelet analysis, the starting point of this page.',
     lequyen2001: 'Hilbert and wavelet phase synchrony compared on simulated, intracranial and scalp data.',
     vanvugt2007: 'Simulation comparison of wavelets and multitapers (and a burst-detection method).',
     cohen2019: 'Why the resolution (FWHM), not the method name or the number of cycles, should be reported.',
-    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     cohen2014: 'Textbook chapters on each of the four methods, with code.',
     gabor1946: 'The time-frequency uncertainty principle and the Gaussian window that minimizes it.',
     prerau2017: 'An accessible tutorial on multitaper spectrograms, with sleep EEG examples.',

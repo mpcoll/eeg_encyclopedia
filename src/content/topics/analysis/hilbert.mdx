@@ -47,8 +47,8 @@ merges neighbouring rhythms and makes phase less well defined.
   enough power in it. Where power is low, the phase is dominated by noise.
 - **For broadband high-frequency activity** (e.g. high gamma, 80–150 Hz), wide bands are fine for
   amplitude. They are meaningless for phase. Such ranges lie above the canonical gamma band, which the
-  COBIDAS MEEG report defines as above 30 up to 80 Hz; for them it recommends reporting the actual
-  frequencies rather than a band name <Cite id="pernet2018" />.
+  COBIDAS MEEG recommendations define as above 30 up to 80 Hz; for gamma activity they suggest
+  reporting the actual frequencies rather than a band name <Cite id="pernet2020" />.
 
 ## Filter design
 
@@ -208,10 +208,11 @@ Report the pass band of each filter, the filter type, design and order (or lengt
 bandwidths, whether it was zero-phase, whether filtering was applied to continuous data or epochs,
 whether you used amplitude or power, and how the Hilbert transform was computed. For phase-based
 measures, also report how low-amplitude periods were handled and which surrogate procedure was used.
-The COBIDAS MEEG report asks for the decomposition method, the exact frequency bands and the filter
-parameters; for cross-frequency coupling, it asks you to name the type of coupling and the analysis
-method with all its parameters, and to use quality checks and dedicated statistics against estimation
-biases <Cite id="pernet2018" />. <Cite id="widmann2015" narrative /> list what to report about
+The COBIDAS MEEG recommendations ask for the transformation algorithm and its parameters, the exact
+frequency band boundaries and the filter parameters; for cross-frequency coupling, they ask you to
+name the type of coupling and to specify the analysis method with all its parameters, such as
+filtering <Cite id="pernet2020" />. The full report adds quality checks and dedicated statistics
+against estimation biases <Cite id="pernet2018" />. <Cite id="widmann2015" narrative /> list what to report about
 filters.
 
 > *"Continuous EEG was band-pass filtered between 8 and 12 Hz (zero-phase FIR filter, Hamming
@@ -224,7 +225,7 @@ filters.
 ## Key references
 
 <References
-  ids={['bruns2004', 'lequyen2001', 'canolty2006', 'tort2010', 'aru2015', 'cole2017', 'widmann2015', 'pernet2018', 'cohen2014']}
+  ids={['bruns2004', 'lequyen2001', 'canolty2006', 'tort2010', 'aru2015', 'cole2017', 'widmann2015', 'pernet2020', 'pernet2018', 'cohen2014']}
   notes={{
     bruns2004: 'Filter-Hilbert, wavelets and Fourier analysis are formally equivalent.',
     lequyen2001: 'Hilbert and wavelet phase estimates compared on simulated and real recordings.',
@@ -233,7 +234,8 @@ filters.
     aru2015: 'How apparent cross-frequency coupling can arise without interaction, with recommendations.',
     cole2017: 'Why non-sinusoidal waveforms matter for filtering, phase and coupling.',
     widmann2015: 'A practical guide to filter design for EEG, including what to report.',
-    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     cohen2014: 'Textbook chapter on the filter-Hilbert method with worked examples.',
   }}
 />

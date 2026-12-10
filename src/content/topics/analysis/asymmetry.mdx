@@ -24,8 +24,8 @@ reference-free option).
 
 ## Intuition
 
-Alpha oscillations (8 to &lt;13 Hz in the band definitions of the COBIDAS MEEG report
-<Cite id="pernet2018" />; see [Frequency bands and individual alpha frequency](../bands-alpha/))
+Alpha oscillations (8 to &lt;13 Hz in the band definitions of the COBIDAS MEEG recommendations
+<Cite id="pernet2020" />; see [Frequency bands and individual alpha frequency](../bands-alpha/))
 are strongest when a region is idling: when the eyes close, posterior alpha grows. Simultaneous
 EEG–fMRI shows that spontaneous fluctuations of alpha power go with *decreases* of the BOLD signal in
 frontal and parietal cortex <Cite id="laufs2003" />. Asymmetry research builds on this inverse
@@ -72,15 +72,16 @@ logarithm and subtract left from right <Cite id="allen2004,smith2017" />. Each s
   anterior temporal pairs also appear. Different pairs give correlated but not identical scores.
 - **Band.** A fixed band, 8 to &lt;13 Hz as the COBIDAS MEEG report defines alpha, or an individual
   band around the individual alpha frequency (IAF). The report asks for the exact band edges to be
-  reported, because band definitions vary between studies <Cite id="pernet2018" />.
+  reported, because band definitions vary between studies <Cite id="pernet2020" />.
 - **Spectral estimate.** Welch's method on 1–2 s segments with a Hann or Hamming window and 50%
   overlap is standard. Total power in the band (area) and mean density give the same score up to a
   constant, which cancels in the difference.
 - **Eyes open, eyes closed.** Alpha is much larger with eyes closed. Many studies average both
   conditions, which mixes two states with different scores: report them separately as well. The
-  COBIDAS MEEG report treats this as a minimum for any resting recording: note whether the eyes were
-  open or closed, whether there was a fixation point, the participant's position and the
-  instructions given <Cite id="pernet2018" />.
+  COBIDAS MEEG recommendations list these among the basic attributes every article should report:
+  for task-free recordings, whether the eyes were open or closed and, if open, whether there was a
+  fixation point, as well as the participant's position (seated or lying down) and the instructions
+  <Cite id="pernet2020" />.
 - **Reference.** Average reference, Cz, linked mastoids or ears, or current source density (CSD).
   This choice matters most, and is discussed below.
 
@@ -108,21 +109,20 @@ density** (the surface Laplacian) is reference-free and emphasizes local sources
 over broad, volume-conducted activity. It needs good electrode positions and enough electrodes
 around each site of interest.
 
-**What the COBIDAS MEEG report asks.** The report treats the reference as something every EEG study
-must state: the channel(s) or method used for re-referencing must be specified, an unusual choice
-should be justified, and the references used should be taken into account when comparing
-experiments, because amplitudes at single channels and clusters change with the reference
-<Cite id="pernet2018" />. It adds that reporting the referencing scheme is crucial because the
-results of time-frequency analysis depend on it. On the average reference it is cautious: for
-low-density recordings and region-of-interest analyses in sensor space, it sees a serious risk of
-violating the assumptions of the average reference and recommends avoiding it with fewer than 128
-channels, while also citing work suggesting that what matters is mainly head coverage and source
-orientation rather than electrode density. It lists REST (the reference electrode standardization
-technique) and reference-free CSD as alternatives, and asks that the software and parameters of a
-CSD transform be reported.
+**What the COBIDAS MEEG recommendations ask.** The published recommendations require the
+locations of the reference and ground electrodes to be reported, along with the re-referencing
+method and, for reference-free methods such as CSD, the software and parameter settings of the
+transform <Cite id="pernet2020" />. They also advise against physically linked earlobe or mastoid
+electrodes during acquisition: such a reference is not neutral, can distort the data, and cannot be
+corrected by re-referencing afterwards. This concerns electrodes wired together at recording, once a
+common practice, not an offline average of the two mastoids computed after
+recording. The full report adds that an unusual reference should be justified, that the references
+used should be taken into account when comparing experiments, and that time-frequency results depend
+on the referencing scheme; it lists REST (the reference electrode standardization technique) and CSD
+as alternatives <Cite id="pernet2018" />. An earlier draft of the full report advised against the
+average reference with fewer than 128 channels; the published recommendations do not repeat this.
 
-The real-data demo above uses an average reference over 64 electrodes, below that threshold. It is
-there because the demo compares references rather than recommending one: the comparison with Cz
+The real-data demo above uses an average reference over 64 electrodes. It is there because the demo compares references rather than recommending one: the comparison with Cz
 shows how much an anterior score depends on the choice. In your own analysis, state the reference,
 justify it, and when the conclusion is about frontal asymmetry, check it with CSD (as in the code at
 the end of this page) or another reference.
@@ -266,7 +266,7 @@ $2r/(1+r)$.
 | Decision | Recommended default | Trade-off |
 |---|---|---|
 | **Electrode pairs** | F4/F3 and F8/F7, chosen before looking at the data | More pairs and bands: more chances of a false positive unless corrected. |
-| **Reference** | CSD, with the average reference reported alongside; state and justify the choice, as the COBIDAS MEEG report requires | Cz and linked mastoids add reference-site alpha to both sides. The average reference needs dense coverage: the COBIDAS MEEG report advises against it below 128 channels. |
+| **Reference** | CSD, with the average reference reported alongside; report the reference and ground locations and any re-referencing, as the COBIDAS MEEG recommendations require, and justify the choice | Cz and linked mastoids add reference-site alpha to both sides. The average reference assumes dense, even coverage of the head. |
 | **Recording** | At least 4–8 minutes, eyes open and eyes closed, scored separately | Shorter recordings are noisier. Averaging conditions mixes two states. |
 | **Band** | 8 to &lt;13 Hz (COBIDAS MEEG), or IAF ± 2 Hz when alpha frequency differs between groups; report the exact edges | A fixed band misplaces alpha for people with slow or fast IAF. |
 | **Spectrum** | Welch, 2 s Hann or Hamming segments, 50% overlap, on artefact-free data | Longer segments: finer resolution, fewer segments to average. |
@@ -354,13 +354,13 @@ For participant 1 of this data set, the three references give F4−F3 scores of 
 asymmetric depending on the reference.
 
 <Reporting>
-The COBIDAS MEEG report <Cite id="pernet2018" /> sets the general standard; for asymmetry it means
-reporting:
+The COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details in the full report
+<Cite id="pernet2018" />, set the general standard; for asymmetry they mean reporting:
 
 - **The recording:** whether the eyes were open or closed, whether there was a fixation point, the
   participant's position (seated or lying), the instructions, and the length of artefact-free data
   per participant and condition.
-- **The reference:** the channel(s) or method used, why it was chosen, and, for CSD, the software
+- **The reference:** the reference and ground electrode locations, the re-referencing channel(s) or method, why it was chosen, and, for CSD, the software
   and parameters of the transform. Say whether scores were also computed with other references.
 - **The spectral analysis:** the method and its parameters (segment length, window, overlap,
   frequency resolution, any zero-padding or smoothing), and the exact band edges (for example 8 to
@@ -386,11 +386,12 @@ reliability of the scores in your sample, and left and right power, not only the
 ## Key references
 
 <References
-  ids={['davidson1992', 'henriques1991', 'pernet2018', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
+  ids={['davidson1992', 'henriques1991', 'pernet2020', 'pernet2018', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
   notes={{
     davidson1992: 'The approach/withdrawal model of anterior asymmetry, with state shifts on top of trait differences.',
     henriques1991: 'The classic result above: relatively more left frontal alpha in depressed participants.',
-    pernet2018: 'Full COBIDAS MEEG report (OHBM): band definitions, reference and resting-state reporting standards used on this page. Summary: Pernet et al. (2020), Nature Neuroscience.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: bands and oscillation; Tables 1–2: what to report, including the reference).',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     harmonjones2018: 'Asymmetry reflects motivational direction rather than valence (anger and approach); updated review.',
     coan2004: 'Review of asymmetry as a moderator and mediator of emotion, including state and trait uses.',
     allen2004: 'Methods guide from raw signals to asymmetry metrics: reference, artefacts, transforms, recording.',

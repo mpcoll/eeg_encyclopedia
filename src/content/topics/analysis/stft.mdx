@@ -219,11 +219,11 @@ gabor = epochs.compute_tfr("morlet", freqs=np.arange(4.0, 41.0), n_cycles=np.ara
 <Reporting>
 Report the window type and length, the hop size (or overlap), the FFT length, the resulting temporal
 and spectral resolution (e.g. FWHM), how edge windows were handled, whether power was averaged over
-single trials, and the baseline window and normalization. These follow the COBIDAS MEEG report,
+single trials, and the baseline window and normalization. These follow the full COBIDAS MEEG report,
 which lists the windowing, the number of data points, zero padding, spectral smoothing and the time
-and frequency resolutions among the parameters to report <Cite id="pernet2018,pernet2020" />, and the
-guidelines of <Cite id="keil2014" narrative />. The report also recommends a baseline of at least
-three cycles of the slowest frequency analysed: the example's 500 ms baseline covers three cycles from
+and frequency resolutions among the parameters to report <Cite id="pernet2018" />, and the
+guidelines of <Cite id="keil2014" narrative />. The published recommendations also ask for a baseline
+of at least three cycles of the lowest frequency analysed <Cite id="pernet2020" />: the example's 500 ms baseline covers three cycles from
 6 Hz up, so an analysis that starts at 4 Hz should use 750 ms or more.
 
 > *"Spectrograms were computed for each trial with a short-time Fourier transform (Hann window of
@@ -244,6 +244,7 @@ three cycles of the slowest frequency analysed: the example's 500 ms baseline co
     bruns2004: 'Why the STFT, wavelets and filter-Hilbert are formally equivalent.',
     cohen2014: 'A textbook chapter on the short-time FFT with worked examples.',
     delorme2004: 'EEGLAB, which implements the ERSP with Fourier or wavelet decompositions.',
-    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
   }}
 />

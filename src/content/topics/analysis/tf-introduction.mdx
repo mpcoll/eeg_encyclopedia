@@ -117,8 +117,8 @@ Most event-related time-frequency analyses follow the same steps:
 5. **Normalize** to a baseline period, frequency by frequency. Raw EEG power falls steeply with
    frequency, so without normalization a map shows little more than the 1/f spectrum
    ([baseline normalization](../baseline-normalization/), [Compare: baselines](../compare-baselines/)).
-   The COBIDAS MEEG report recommends a baseline lasting at least three cycles of the slowest
-   frequency analysed (750 ms at 4 Hz) <Cite id="pernet2018" />.
+   The COBIDAS MEEG recommendations ask for a baseline lasting at least three cycles of the lowest
+   frequency analysed (750 ms at 4 Hz) <Cite id="pernet2020" />.
 6. **Test** the result statistically, usually with methods that handle the many time-frequency
    points, such as [cluster-based permutation](../../statistics/cluster-permutation/).
 
@@ -222,8 +222,9 @@ fwhm_f = 4 * np.log(2) / (np.pi * fwhm_t)                      # Hz
 </CodeToggle>
 
 <Reporting>
-The COBIDAS MEEG report asks for the decomposition method and its parameters in enough detail to
-reproduce them, because they "crucially affect the outcome" <Cite id="pernet2018" />. Report the
+The COBIDAS MEEG recommendations ask for the transformation algorithm and its parameters
+<Cite id="pernet2020" />, in enough detail to reproduce them, because they "crucially affect the
+outcome" <Cite id="pernet2018" />. Report the
 decomposition method and its parameters, the resulting temporal and spectral resolution at a few
 frequencies (e.g. the FWHM at the lowest and highest frequency <Cite id="cohen2019" />), the
 frequencies analysed and their spacing, the epoch length and how edges were handled, whether you
@@ -242,7 +243,7 @@ studied) <Cite id="pernet2018,keil2014" />.
 ## Key references
 
 <References
-  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'pernet2018', 'keil2014', 'cole2017', 'schalk2004', 'goldberger2000']}
+  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'pernet2020', 'pernet2018', 'keil2014', 'cole2017', 'schalk2004', 'goldberger2000']}
   notes={{
     pfurtscheller1977: 'The classic result above: event-related desynchronization measured by single-trial power.',
     pfurtscheller1999: 'Review of event-related desynchronization and synchronization: principles and recommendations.',
@@ -251,7 +252,8 @@ studied) <Cite id="pernet2018,keil2014" />.
     kalcher1995: 'Separating phase-locked from non-phase-locked activity in band power.',
     cohen2019: 'Why to report the resolution (FWHM) rather than only the number of wavelet cycles.',
     cohen2014: 'Textbook introduction to time-frequency analysis of EEG, with code.',
-    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     keil2014: 'Publication guidelines for EEG and MEG, including time-frequency analyses.',
     cole2017: 'Why non-sinusoidal waveforms complicate the interpretation of power and phase.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',

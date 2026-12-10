@@ -30,15 +30,15 @@ in his early reports, called its large regular waves *alpha* and the smaller, fa
 have varied between textbooks, clinical glossaries and research labs ever since.
 
 To make studies comparable, the reporting recommendations of the OHBM Committee on Best Practices
-in Data Analysis and Sharing, the **COBIDAS MEEG report**, ask authors to always state the band
-boundaries explicitly, and recommend a standard set <Cite id="pernet2018" />. It follows the
+in Data Analysis and Sharing, the **COBIDAS MEEG recommendations**, ask authors to state the band
+boundaries explicitly, and recommend a standard set <Cite id="pernet2020" />. It follows the
 glossary of the International Federation of Clinical Neurophysiology (IFCN) <Cite id="kane2017" />,
-which the report describes as close to the bands proposed by Berger, Walter, and Jasper and Andrews
+which the recommendations describe as close to the bands proposed by Berger, Walter, and Jasper and Andrews
 in the 1920s and 1930s, with one adjustment: the IFCN glossary defines alpha as 8–13 Hz inclusive
 and beta as 14–30 Hz, and COBIDAS moves the transition so that alpha ends just below 13 Hz and beta
 starts at 13 Hz. This site uses the COBIDAS bands for all fixed bands.
 
-| Band | COBIDAS MEEG <Cite id="pernet2018" /> | Variants you will meet |
+| Band | COBIDAS MEEG <Cite id="pernet2020" /> | Variants you will meet |
 |---|---|---|
 | Infra-slow | &lt;0.1 Hz | Needs DC or very low high-pass recordings; removed by the usual 0.1–1 Hz high-pass filter |
 | Delta | 0.1 to &lt;4 Hz | 0.5–4 Hz (the IFCN's practical lower limit), 1–4, 1–3.5, 2–4 Hz |
@@ -50,18 +50,19 @@ starts at 13 Hz. This site uses the COBIDAS bands for all fixed bands.
 When this site computes fixed-band power, a frequency bin on a shared edge belongs to the higher
 band (theta is $[4, 8)$ Hz, alpha $[8, 13)$ Hz), and beta includes 30 Hz.
 
-The report adds advice for particular rhythms <Cite id="pernet2018" />:
+The recommendations add advice for particular rhythms:
 
 - **Gamma.** Most studies use the lower part of the range, and statistical analyses may pick out a
   narrower range within it, so reporting the actual frequencies of interest can be more useful than
-  the band name. Gamma must also be separated from saccade-related potentials and muscle activity.
+  the band name <Cite id="pernet2020" />. The full report adds that gamma must be separated from
+  saccade-related potentials and muscle activity <Cite id="pernet2018" />.
 - **Mu.** The sensorimotor mu rhythm has components near 10 and near 20 Hz, with different sources.
-  Rather than calling them "alpha" or "beta", report the actual frequencies and refer to mu rhythm
-  components.
+  Rather than calling them "alpha" or "beta", the full report recommends giving the actual
+  frequencies and referring to mu rhythm components <Cite id="pernet2018" />.
 - **Age.** The posterior alpha rhythm changes over the lifespan: a reactive posterior rhythm appears
   at about 4 Hz at 3–4 months, reaches about 8 Hz at 36 months and adult values of about 10 Hz by
-  6–12 years, and slows again in older age. In infants and children, specify the frequency,
-  distribution and reactivity of the activity instead of using terms such as "baby alpha".
+  6–12 years, and slows again in older age. Specify the frequency, distribution and reactivity of
+  the activity instead of using terms such as "baby alpha" <Cite id="pernet2020" />.
 
 Even a recommended standard is a convention, chosen to keep studies comparable. Three consequences
 follow.
@@ -71,10 +72,10 @@ follow.
   8–13 Hz, the 8 Hz bin must belong to one band only), even when you use the COBIDAS bands.
 - **A band is not a rhythm.** Band power counts everything in the range: an oscillation if there
   is one, the tail of a neighbouring rhythm, and the broadband aperiodic background that is present
-  at every frequency (see [aperiodic activity](../aperiodic/)). This is why the COBIDAS MEEG report
-  reserves the word **oscillation** for a spectral peak within a band, described by its peak
-  frequency, bandwidth and power, and not for any increase of power in a canonical band
-  <Cite id="pernet2018" />.
+  at every frequency (see [aperiodic activity](../aperiodic/)). This is why the COBIDAS MEEG
+  recommendations reserve the word **oscillation** for a spectral peak within a band, described by
+  its peak frequency, bandwidth and power, and not for any increase of power in a canonical band
+  <Cite id="pernet2020" />.
 - **Bands are not specific markers.** A review of 184 resting-state studies across psychiatric
   disorders found that changes in the same bands were reported for many different disorders
   <Cite id="newson2019" />. A band-power difference says where in the spectrum something changed,
@@ -122,7 +123,7 @@ Practical choices that change the estimate:
 - **Spectral resolution and smoothing.** With 4 s Welch windows, the bins are 0.25 Hz apart, enough
   for an IAF. Two-second windows quantize the PAF to 0.5 Hz; longer windows give noisier spectra
   with spurious local maxima unless smoothed. Smoothing (Savitzky–Golay, or averaging over channels)
-  helps the PAF more than the CoG. As the COBIDAS MEEG report points out, the frequency resolution
+  helps the PAF more than the CoG. As the full COBIDAS MEEG report points out, the frequency resolution
   (how far apart two components must be to be told apart) is not the spacing at which values are
   reported, and the spectral smoothing of Welch or multitaper estimates can blend nearby peaks
   <Cite id="pernet2018" />. Welch, multitaper and other estimators are compared in
@@ -299,7 +300,7 @@ than triples it.
 <Decisions>
 | Decision | Recommended default | Trade-off |
 |---|---|---|
-| **Band edges** | The COBIDAS MEEG bands <Cite id="pernet2018" />, stated exactly with how shared edges are handled (e.g. theta [4, 8), alpha [8, 13) Hz) | Different edges change results; a bin on a shared edge must not be counted twice. |
+| **Band edges** | The COBIDAS MEEG bands <Cite id="pernet2020" />, stated exactly with how shared edges are handled (e.g. theta [4, 8), alpha [8, 13) Hz) | Different edges change results; a bin on a shared edge must not be counted twice. |
 | **Recording for the IAF** | Eyes-closed rest, at least 1–2 min | Eyes-open or task data give smaller peaks and a state-dependent IAF. |
 | **Estimator** | PAF when peaks are clear, CoG as a check or fallback; or an automated method <Cite id="corcoran2018" /> | PAF fails without a peak and is quantized; CoG depends on the range and the background. |
 | **Spectral resolution** | Welch, 4 s Hann windows, 50% overlap (0.25 Hz bins) | Shorter windows quantize the PAF; longer ones need smoothing. |
@@ -317,7 +318,7 @@ than triples it.
   there is no alpha peak there. Reporting it as the IAF (typically 7 or 8 Hz in eyes-open data) adds
   artefactual "slow alpha".
 - **Unstated or overlapping band edges.** "Alpha power" without numbers cannot be reproduced, which
-  is why the COBIDAS MEEG report asks for explicit boundaries <Cite id="pernet2018" />. With closed
+  is why the COBIDAS MEEG recommendations ask for explicit boundaries <Cite id="pernet2020" />. With closed
   intervals 4–8 and 8–13 Hz, the 8 Hz bin is counted twice.
 - **Comparing fixed bands across groups that differ in IAF.** Older adults or patients with slower
   alpha show "more theta" and "less alpha" with fixed bands even if their spectra are only shifted
@@ -332,8 +333,8 @@ than triples it.
 - **Estimating the IAF in one state and applying it to another.** Alpha frequency shifts with task
   demands <Cite id="haegens2014" />; say which recording the IAF came from.
 - **Calling every rhythm in 8–13 Hz "alpha".** Sensorimotor mu components and the slower posterior
-  rhythm of infants and children fall in the same range; COBIDAS recommends naming them by frequency,
-  location and reactivity instead <Cite id="pernet2018" />.
+  rhythm of infants and children fall in the same range; COBIDAS recommends describing them by
+  frequency, location and reactivity instead <Cite id="pernet2020,pernet2018" />.
 - **Choosing bands after looking at the group difference.** Picking the edges where the effect is
   largest is circular; fix the bands (or the IAF procedure) in advance.
 </Pitfalls>
@@ -406,13 +407,14 @@ for label, bands in {"fixed": fixed, "IAF-anchored": anchored}.items():
 </CodeToggle>
 
 <Reporting>
-Follow the COBIDAS MEEG report <Cite id="pernet2018" />, which asks, for spectral analyses of
-resting EEG, for:
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" /> and, for details, the full report
+<Cite id="pernet2018" />. For spectral analyses of resting EEG they ask for:
 
 - **The recording:** eyes closed or open, and with eyes open whether there was a fixation point; the
   instructions given; the participant's position (seated or lying); the length of artefact-free
   data used.
-- **The reference** (the channel or method) and, if unusual, why it was chosen.
+- **The reference:** the reference and ground electrode locations, the re-referencing channel or
+  method and, if unusual, why it was chosen.
 - **The spectral decomposition:** the method and its parameters, including the number of data
   points, window type, zero-padding, frequency resolution and any spectral smoothing.
 - **The exact frequency bands**, preferably the COBIDAS bands; with how shared edges were handled.
@@ -438,11 +440,11 @@ and preferably the aperiodic fit.
 ## Key references
 
 <References
-  ids={['pernet2018', 'kane2017', 'pernet2020', 'klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
+  ids={['pernet2020', 'pernet2018', 'kane2017', 'klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
   notes={{
-    pernet2018: 'The full COBIDAS MEEG report: the band definitions and reporting recommendations used on this page.',
+    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary (mu rhythm components, resolution vs bin spacing, smoothing).',
     kane2017: 'The IFCN glossary of EEG terms, on which the COBIDAS bands are based.',
-    pernet2020: 'The published summary of the COBIDAS MEEG recommendations.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: the canonical bands and the definition of an oscillation; Tables 1–2: what to report).',
     klimesch1999: 'The classic result above: alpha and theta in cognition, and bands anchored to the IAF.',
     doppelmayr1998: 'Bands defined as percentages of the IAF for event-related band power.',
     corcoran2018: 'An automated, smoothed estimator of the PAF and CoG, with open code.',
