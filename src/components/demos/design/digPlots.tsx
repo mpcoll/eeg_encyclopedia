@@ -21,9 +21,7 @@ function MarkEl({ x, y, m, ax, ay }: { x: number; y: number; m: Mark; ax?: numbe
   const r = m.r ?? 3;
   return (
     <g>
-      {ax !== undefined && ay !== undefined && Math.hypot(ax - x, ay - y) > 0.5 && (
-        <line x1={x} y1={y} x2={ax} y2={ay} stroke={c} strokeWidth={1.6} markerEnd="url(#dg-arrow)" style={{ color: c }} />
-      )}
+      {ax !== undefined && ay !== undefined && Math.hypot(ax - x, ay - y) > 0.5 && <Arrow x={x} y={y} ax={ax} ay={ay} c={c} />}
       {m.cross ? (
         <path d={`M${x - r} ${y - r}L${x + r} ${y + r}M${x - r} ${y + r}L${x + r} ${y - r}`} stroke={c} strokeWidth={2} />
       ) : (
@@ -38,13 +36,20 @@ function MarkEl({ x, y, m, ax, ay }: { x: number; y: number; m: Mark; ax?: numbe
   );
 }
 
-function ArrowDef() {
+/** A line with a filled head in its own colour (SVG markers do not inherit the line's colour). */
+function Arrow({ x, y, ax, ay, c }: { x: number; y: number; ax: number; ay: number; c: string }) {
+  const L = Math.hypot(ax - x, ay - y);
+  const ux = (ax - x) / L;
+  const uy = (ay - y) / L;
+  const h = Math.min(5, 0.6 * L);
+  const bx = ax - ux * h;
+  const by = ay - uy * h;
+  const w = h * 0.55;
   return (
-    <defs>
-      <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-        <path d="M0 0L10 5L0 10z" fill="currentColor" />
-      </marker>
-    </defs>
+    <g>
+      <line x1={x} y1={y} x2={bx} y2={by} stroke={c} strokeWidth={1.4} />
+      <path d={`M${ax} ${ay}L${bx - uy * w} ${by + ux * w}L${bx + uy * w} ${by - ux * w}Z`} fill={c} />
+    </g>
   );
 }
 
@@ -56,16 +61,15 @@ export function TopView({ head, marks, ariaLabel }: { head: LoadedHead; marks: M
   };
   return (
     <svg viewBox={`${-S - 10} ${-S - 18} ${2 * S + 20} ${2 * S + 28}`} className="demo-plot" role="img" aria-label={ariaLabel} style={{ width: '100%', maxWidth: 360 }}>
-      <ArrowDef />
       <circle cx={0} cy={0} r={0.75 * S} fill="none" stroke="var(--text-muted)" strokeWidth={1.2} />
       <path d={`M${-0.09 * S} ${-0.745 * S}L0 ${-0.86 * S}L${0.09 * S} ${-0.745 * S}`} fill="none" stroke="var(--text-muted)" strokeWidth={1.2} />
-      <text x={0} y={-0.9 * S} textAnchor="middle" fontSize={10} fill="var(--text-muted)">
+      <text x={0.12 * S} y={-0.86 * S} fontSize={10} fill="var(--text-muted)">
         nose
       </text>
-      <text x={-S + 4} y={4} fontSize={10} fill="var(--text-muted)">
+      <text x={-S + 4} y={-0.2 * S} fontSize={10} fill="var(--text-muted)">
         L
       </text>
-      <text x={S - 10} y={4} fontSize={10} fill="var(--text-muted)">
+      <text x={S - 10} y={-0.2 * S} fontSize={10} fill="var(--text-muted)">
         R
       </text>
       {marks.map((m, i) => {
@@ -105,12 +109,11 @@ export function SideView({ head, marks, ariaLabel }: { head: LoadedHead; marks: 
   if (!silCache.has(head)) silCache.set(head, silhouette(head));
   const c = head.centre;
   const xy = (p: V3) => [-(p[1] - c[1]), -(p[2] - c[2])] as const;
-  const R = 140;
+  const R = 150;
   return (
-    <svg viewBox={`${-R} ${-R + 20} ${2 * R} ${2 * R - 40}`} className="demo-plot" role="img" aria-label={ariaLabel} style={{ width: '100%', maxWidth: 360 }}>
-      <ArrowDef />
+    <svg viewBox={`${-R} ${-R} ${2 * R} ${2 * R - 40}`} className="demo-plot" role="img" aria-label={ariaLabel} style={{ width: '100%', maxWidth: 360 }}>
       <polyline points={silCache.get(head)} fill="none" stroke="var(--text-muted)" strokeWidth={1.2} />
-      <text x={-R + 6} y={-R + 36} fontSize={10} fill="var(--text-muted)">
+      <text x={-R + 6} y={-R + 14} fontSize={10} fill="var(--text-muted)">
         front
       </text>
       {marks.map((m, i) => {

@@ -3987,7 +3987,7 @@ const core: Record<string, Reference> = {
     authors: 'Kemp, B., & Olivan, J.',
     short: 'Kemp & Olivan',
     year: 2003,
-    title: "European data format ‘plus’ (EDF+), an EDF alike standard format for the exchange of physiological data",
+    title: 'European data format ‘plus’ (EDF+), an EDF alike standard format for the exchange of physiological data',
     source: 'Clinical Neurophysiology',
     volume: '114',
     issue: '9',

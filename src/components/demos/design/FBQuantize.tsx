@@ -9,8 +9,6 @@ import { exportCode, type RangeMode } from './code/formatsBids';
 
 const CHANNELS = ['FP1', 'Cz', 'Oz', 'HEOG_left'] as const;
 type Ch = (typeof CHANNELS)[number];
-const ZOOM_START = 1.1; // s into the segment
-const ZOOM_LEN = 0.06;
 
 const fmtUv = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : Math.abs(v) >= 0.01 ? v.toFixed(3) : v.toExponential(1));
 
@@ -97,14 +95,9 @@ export default function FBQuantize() {
   const t = Array.from({ length: n }, (_, k) => k / seg.sfreq);
   const orig = Array.from(x, (v) => v - mean);
   const dec = Array.from(qq.decoded, (v) => v - mean);
-  const k0 = Math.round(ZOOM_START * seg.sfreq);
-  const k1 = k0 + Math.round(ZOOM_LEN * seg.sfreq);
-  const tz = t.slice(k0, k1).map((v) => v * 1000);
-  const oz = orig.slice(k0, k1);
-  const dz = dec.slice(k0, k1);
-  const lo = Math.min(...oz, ...dz);
-  const hi = Math.max(...oz, ...dz);
-  const pad = Math.max(0.4, 0.15 * (hi - lo));
+  const err = dec.map((v, k) => v - orig[k]);
+  const em = Math.max(1e-6, ...err.map(Math.abs)) * 1.15;
+  const errDomain: [number, number] = [-em, em];
   const totalClipped = res.q.reduce((a, b) => a + b.nClipped, 0);
   let worst = 0;
   res.stats.forEach((s, j) => {
@@ -127,24 +120,20 @@ export default function FBQuantize() {
         xLabel="Time (s)"
         yLabel="µV"
         height={220}
-        spans={[{ x0: ZOOM_START, x1: ZOOM_START + ZOOM_LEN, label: 'zoom', color: 'var(--c-decide)' }]}
       />
-      <div className="demo-panel-title">Zoom: 60 ms, every sample</div>
+      <div className="demo-panel-title">Error: read back − original (µV)</div>
       <LinePlot
-        x={tz}
-        series={[
-          { y: oz, label: 'original (31.25 nV steps)', color: 'var(--text-muted)' },
-          { y: dz, label: `read back from ${fmt}`, color: 'var(--accent)' },
-        ]}
-        dots={tz.map((tt, k) => ({ x: tt, y: dz[k], color: 'var(--accent)' }))}
-        xLabel="Time (ms)"
+        x={t}
+        series={[{ y: err, label: 'error', color: 'var(--c-pitfall)' }]}
+        xLabel="Time (s)"
         yLabel="µV"
-        height={200}
-        yDomain={[lo - pad, hi + pad]}
+        height={170}
+        yDomain={errDomain}
       />
       <div className="demo-legend">
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>original (BioSemi, 31.25 nV per step)</span>
         <span style={{ ['--sw' as string]: 'var(--accent)' }}>read back from the {fmt} file</span>
+        <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>error (its own scale)</span>
       </div>
       <p className="demo-readout">
         <span>

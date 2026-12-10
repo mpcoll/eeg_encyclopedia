@@ -12,7 +12,7 @@ import { applyT, type V3 } from '../../../lib/dsp/digitization';
 import { fiducialSim, type EarDir, type FitMode } from '../../../lib/dsp/digSim';
 import { fiducialCode } from './code/digitization';
 
-const GAIN = 3; // arrows drawn 3× longer than the error
+const GAIN = 2; // arrows drawn 2× longer than the error
 
 export default function DGFiducial() {
   const [ready, setReady] = useState(false);
@@ -117,7 +117,7 @@ export default function DGFiducial() {
         </div>
       </div>
       <div className="demo-legend">
-        <span style={{ ['--sw' as string]: 'var(--accent)' }}>electrode, arrow = where coregistration puts it (3× longer)</span>
+        <span style={{ ['--sw' as string]: 'var(--accent)' }}>electrode; arrow = where coregistration puts it (drawn 2× longer)</span>
         <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>moved by more than half the maximum</span>
         <span style={{ ['--sw' as string]: 'var(--text)' }}>fiducials as marked on the MRI (circles)</span>
         <span style={{ ['--sw' as string]: 'var(--c-decide)' }}>ear points as digitized (crosses)</span>

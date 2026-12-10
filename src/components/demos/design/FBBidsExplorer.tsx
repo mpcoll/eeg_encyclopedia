@@ -128,7 +128,7 @@ export default function FBBidsExplorer() {
           </ul>
         </div>
         <div>
-          <div className="demo-panel-title">BIDS validator ({v.validation.validator})</div>
+          <div className="demo-panel-title">Validator: {v.validation.validator}</div>
           <p className="demo-readout" style={{ marginTop: 0 }}>
             <span>
               <b>{errors.length === 0 ? 'no errors' : `${errors.reduce((a, b) => a + b.count, 0)} errors`}</b>,{' '}
