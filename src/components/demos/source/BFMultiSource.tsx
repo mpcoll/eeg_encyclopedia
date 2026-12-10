@@ -115,6 +115,7 @@ export default function BFMultiSource() {
         colormap="sequential"
         limits={power ? [0, 6] : [0, 10]}
         threshold={power ? 0.25 * (out?.max ?? 1) : 0.5}
+        surface="inflated"
         views={['lateral-left', 'lateral-right', 'medial-left', 'medial-right']}
         columns={2}
         markers={markers}

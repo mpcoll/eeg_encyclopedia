@@ -114,7 +114,7 @@ export default function HMWrongModel() {
             surface="white"
             values={st?.map ?? null}
             colormap="sequential"
-            limits={[0, 30]}
+            limits={[0, 20]}
             views={['lateral-left', 'medial-left', 'dorsal']}
             columns={2}
             markers={markers}

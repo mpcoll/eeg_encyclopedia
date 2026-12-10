@@ -90,6 +90,7 @@ export default function BFCorrelation() {
         colormap="sequential"
         limits={limits}
         threshold={0.25 * (out?.max ?? 1)}
+        surface="inflated"
         views={['lateral-left', 'lateral-right']}
         columns={2}
         markers={markers}

@@ -61,7 +61,7 @@ print(f"source estimates A-B: r = {corr(C_src, 0, 1):.2f}")
 export function densityCode(snr: number): string {
   const montages: MontageName[] = ['19', '32', '64'];
   return `${fsaverageForwardPy('all')}
-G_free = fwd["sol"]["data"] * 1e-3  # reference-free leadfield, all 86 electrodes
+G_free = fwd["sol"]["data"] * 1e-3  # leadfield, all 86 electrodes (each montage is re-referenced to its own average below)
 montages = {
 ${montages.map((m) => `    ${m}: ${montagePy(m).replace(/\n/g, '\n    ')},`).join('\n')}
     86: ch_names,
