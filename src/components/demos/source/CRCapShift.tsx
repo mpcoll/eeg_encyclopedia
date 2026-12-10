@@ -9,7 +9,7 @@ import { loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
 import { CAP_ERROR_LABELS, coregModel, displaceElectrodes, estimateWithError, gainColumn, meanElectrodeError, peakIndex, type CapError } from '../../../lib/dsp/coregError';
 import type { MinNormMethod } from '../../../lib/dsp/inverse';
 import { labelTitle } from '../../../lib/dsp/lowDensity';
-import { Segmented, Slider, fmt } from '../ui';
+import { Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { capShiftCode } from './code/coregistration';
 import { DEFAULT_MONTAGES } from '../../../lib/data/sourceModel';
@@ -103,7 +103,7 @@ export default function CRCapShift() {
         </div>
         <div>
           <BrainView mesh={mesh} values={res?.abs} colormap="sequential" limits={[0, 1]} threshold={0.5} views={['lateral-left', 'dorsal']} columns={2} viewAspect={1} markers={brainMarkers} onPick={setJ} colorbar={{ label: `|${method}| / max` }} ariaLabel="Source estimate with the misplaced cap; click to move the true source" />
-          <p className="demo-note" style={{ marginTop: '0.3rem' }}>Click the cortex to move the true source (black). Estimate above half its maximum.</p>
+          <p className="demo-note" style={{ marginTop: '0.3rem' }}>Click the cortex to move the true source. Estimate above half its maximum.</p>
         </div>
       </div>
       {res && mesh && (
@@ -112,13 +112,13 @@ export default function CRCapShift() {
             source in the <b>{lab(j)}</b>
           </span>
           <span>
-            mean electrode error <b>{fmt(res.elErr * 1e3, 2)}</b> mm
+            mean electrode error <b>{(res.elErr * 1e3).toFixed(1)}</b> mm
           </span>
           <span>
-            peak error with the right positions <b>{fmt(res.ple0 * 1e3, 2)}</b> mm
+            peak error with the right positions <b>{(res.ple0 * 1e3).toFixed(1)}</b> mm
           </span>
           <span>
-            with the misplaced cap <b>{fmt(res.ple * 1e3, 2)}</b> mm (peak in the {lab(res.p)}; moved {fmt(res.shift * 1e3, 2)} mm)
+            with the misplaced cap <b>{(res.ple * 1e3).toFixed(1)}</b> mm (peak in the {lab(res.p)}; moved {(res.shift * 1e3).toFixed(1)} mm)
           </span>
         </div>
       )}

@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import BrainView, { type BrainMarker } from '../../source/BrainView';
-import { Checkbox, Segmented } from '../ui';
+import { Checkbox } from '../ui';
+import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
 import { loadLeadfieldFixed, pickMontage } from '../../../lib/data/sourceModel';
 import { exampleVertices, functionMetrics, resolutionFunction, EXAMPLE_LABEL, type ExampleId } from '../../../lib/dsp/inverseCompare';
@@ -63,7 +64,7 @@ export default function RAClassicHauk() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Source" options={(['occipital', 'central', 'insula'] as Src[]).map((k) => ({ value: k, label: EXAMPLE_LABEL[k] }))} value={src} onChange={setSrc} />
+        <WrapSeg label="Source" options={(['occipital', 'central', 'insula'] as Src[]).map((k) => ({ value: k, label: EXAMPLE_LABEL[k] }))} value={src} onChange={setSrc} />
         <Checkbox label="Inflated surface" checked={inflated} onChange={setInflated} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}>

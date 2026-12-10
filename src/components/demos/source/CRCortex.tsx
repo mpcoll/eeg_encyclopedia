@@ -8,7 +8,7 @@ import BrainView from '../../source/BrainView';
 import { DEFAULT_MONTAGES, loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
 import { CAP_ERROR_LABELS, coregModel, cortexError, displaceElectrodes, meanElectrodeError, type CapError, type CortexError } from '../../../lib/dsp/coregError';
 import type { MinNormMethod } from '../../../lib/dsp/inverse';
-import { Segmented, Slider, fmt } from '../ui';
+import { Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { cortexCode } from './code/coregistration';
 
@@ -102,19 +102,19 @@ export default function CRCortex() {
         {stale && <span>computing… {Math.round(progress * 100)}%</span>}
         {elErr !== null && (
           <span>
-            mean electrode error <b>{fmt(elErr * 1e3, 2)}</b> mm
+            mean electrode error <b>{(elErr * 1e3).toFixed(1)}</b> mm
           </span>
         )}
         {stats && (
           <>
             <span>
-              peak moved for <b>{fmt(stats.moved, 2)}%</b> of 1284 sources
+              peak moved for <b>{stats.moved.toFixed(1)}%</b> of 1284 sources
             </span>
             <span>
-              mean shift <b>{fmt(stats.mean, 2)}</b> mm, 90th percentile <b>{fmt(stats.p90, 2)}</b> mm
+              mean shift <b>{stats.mean.toFixed(1)}</b> mm, 90th percentile <b>{stats.p90.toFixed(1)}</b> mm
             </span>
             <span>
-              error with the right positions: mean <b>{fmt(stats.ple0, 2)}</b> mm
+              error with the right positions: mean <b>{stats.ple0.toFixed(1)}</b> mm
             </span>
           </>
         )}

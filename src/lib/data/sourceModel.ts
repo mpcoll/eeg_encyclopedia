@@ -627,8 +627,10 @@ export interface HeadModels {
   nSrc: number;
   /** Human-readable description of each model. */
   models: Record<HeadModelName, string>;
-  /** Dipole-fit results per 'true_assumed' pair: displacement (metres, MRI, nSrc × 3) and goodness of fit (%). */
+  /** Dipole-fit results per 'true_assumed' pair, at the sources fitIdx: displacement (metres, MRI, nFit × 3) and goodness of fit (%). */
   fits: Record<string, { disp: Float64Array; gof: Float64Array }>;
+  /** ico-3 indices of the fitted sources. */
+  fitIdx: Int32Array;
   pairs: string[];
   sphereCentre: [number, number, number];
   sphereRadii: number[];
@@ -642,7 +644,8 @@ export function decodeHeadModels(meta: any, buf: ArrayBuffer): HeadModels {
   const fits: HeadModels['fits'] = {};
   for (const p of meta.pairs as string[]) fits[p] = { disp: Float64Array.from(block<Float32Array>(buf, B[`disp_${p}`])), gof: Float64Array.from(block<Float32Array>(buf, B[`gof_${p}`])) };
   const shape = B[`G_${meta.model_order[0]}`].shape;
-  return { channels: meta.channels, G, nChan: shape[0], nSrc: shape[1], models: meta.models, fits, pairs: meta.pairs, sphereCentre: meta.sphere_centre, sphereRadii: meta.sphere_radii };
+  const fitIdx = B.fit_idx ? Int32Array.from(block<Float32Array>(buf, B.fit_idx)) : Int32Array.from({ length: shape[1] }, (_, i) => i);
+  return { channels: meta.channels, G, nChan: shape[0], nSrc: shape[1], models: meta.models, fits, fitIdx, pairs: meta.pairs, sphereCentre: meta.sphere_centre, sphereRadii: meta.sphere_radii };
 }
 
 let headModelsP: Promise<HeadModels> | null = null;

@@ -224,8 +224,14 @@ export function refine(vol: VolumeLeadfield, Y: Float64Array, nT: number, start:
   start.forEach((p, i) => x0.set(p, 3 * i));
   const res = nelderMead(cost, x0, { step: opts.step ?? 0.004, maxIter: opts.maxIter ?? 150 * k, tolX: 2e-5, tolF: 1e-10 });
   const pos: Vec3[] = Array.from({ length: k }, (_, i) => [res.x[3 * i], res.x[3 * i + 1], res.x[3 * i + 2]] as Vec3);
-  const cols = pos.map((p) => interpColumns(vol, p)!);
-  const fit = fitAt(cols, Y, vol.nChan, nT, norm);
+  const cols = pos.map((p) => interpColumns(vol, p));
+  if (cols.some((c) => !c)) {
+    // Every simplex vertex left the grid (cannot happen from a valid start); return the start.
+    const c0 = start.map((p) => interpColumns(vol, p) ?? new Float64Array(vol.nChan * 3));
+    const f0 = fitAt(c0, Y, vol.nChan, nT, norm);
+    return { pos: start.map((p) => [...p] as Vec3), moments: f0.moments, gof: f0.gof, rss: f0.rss };
+  }
+  const fit = fitAt(cols as Float64Array[], Y, vol.nChan, nT, norm);
   return { pos, moments: fit.moments, gof: fit.gof, rss: fit.rss };
 }
 

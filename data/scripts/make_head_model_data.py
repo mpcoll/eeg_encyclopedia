@@ -34,9 +34,9 @@ CACHE = Path.home() / "mne_data" / "eeg-encyclopedia-headmodels"
 RATIOS = [15, 25, 50, 80]
 BRAIN = 0.3
 PAIRS = [  # (true, assumed)
-    ("bem25", "bem80"), ("bem25", "bem50"), ("bem25", "bem15"),
-    ("bem50", "bem80"), ("bem50", "bem25"), ("bem50", "bem15"), ("bem50", "sphere"),
+    ("bem25", "bem80"), ("bem25", "bem50"), ("bem25", "bem15"), ("bem50", "sphere"),
 ]
+FIT_IDX = np.arange(0, 1284, 4)  # dipole fits at every 4th ico-3 source (321), to keep the run short
 
 
 def main():
@@ -85,6 +85,11 @@ def main():
     models["sphere"] = mne.make_sphere_model(r0=c_mri, head_radius=r_scalp, relative_radii=[0.92, 0.97, 1.0],
                                              sigmas=[BRAIN, BRAIN / 50, BRAIN])
     for name, bem in models.items():
+        cached = CACHE / f"G_{name}.npy"
+        if cached.exists():
+            G[name] = np.load(cached)
+            print(f"  leadfield {name}: median column norm {np.median(np.linalg.norm(G[name], axis=0)):.3f} (cached)")
+            continue
         sph = name == "sphere"
         fwd = mne.make_forward_solution(info_mri if sph else info, trans=ident if sph else trans, src=src,
                                         bem=bem, eeg=True, meg=False, mindist=0.0)
@@ -92,26 +97,28 @@ def main():
         fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True, use_cps=True)
         g = fwd["sol"]["data"] * UNIT
         G[name] = g - g.mean(0, keepdims=True)  # average reference
+        np.save(cached, G[name])
         print(f"  leadfield {name}: median column norm {np.median(np.linalg.norm(G[name], axis=0)):.3f}")
 
     cov = mne.make_ad_hoc_cov(info)
     fits = {}
     for true, assumed in PAIRS:
         key = f"{true}_{assumed}"
-        f = CACHE / f"fit_{key}.npz"
+        f = CACHE / f"fit_{key}_sub4.npz"
         if not f.exists():
             # 10 nA·m sources; every "time point" is a different source (noise-free).
-            data = G[true] * 10.0 * 1e-6  # µV -> V
+            data = G[true][:, FIT_IDX] * 10.0 * 1e-6  # µV -> V
             sph = assumed == "sphere"
             evoked = mne.EvokedArray(data, info_mri if sph else info, tmin=0.0, nave=1)
             dip, _ = mne.fit_dipole(evoked, cov, models[assumed], ident if sph else trans, n_jobs=4)
             pos = dip.pos if sph else mne.transforms.apply_trans(head_to_mri, dip.pos)
             np.savez(f, pos=pos, gof=dip.gof)
         z = np.load(f)
-        disp = z["pos"] - rr_mri
+        disp = z["pos"] - rr_mri[FIT_IDX]
         err = np.linalg.norm(disp, axis=1) * 1e3
         # Radial component of the displacement, from the centre of the fitted sphere: + = outward.
-        radial = np.einsum("ij,ij->i", disp, (rr_mri - c_mri) / np.linalg.norm(rr_mri - c_mri, axis=1, keepdims=True)) * 1e3
+        r_fit = rr_mri[FIT_IDX]
+        radial = np.einsum("ij,ij->i", disp, (r_fit - c_mri) / np.linalg.norm(r_fit - c_mri, axis=1, keepdims=True)) * 1e3
         fits[key] = (disp, z["gof"])
         print(f"  fit {key}: error mean {err.mean():.1f} median {np.median(err):.1f} max {err.max():.1f} mm; "
               f"radial mean {radial.mean():+.1f} mm, outward {np.mean(radial > 0) * 100:.0f}%; gof median {np.median(z['gof']):.1f}%")
@@ -131,7 +138,9 @@ def main():
         "fit": "mne.fit_dipole (free position and orientation), noise-free 10 nA·m sources, ad hoc covariance",
         "licence": "Derived from FreeSurfer's fsaverage (Fischl et al., 1999) under the FreeSurfer Software License; see LICENSE-FreeSurfer.txt.",
     }
+    meta["fit_sources"] = "indices (into the 1284 ico-3 sources) of the fitted sources: block fit_idx"
     blocks = {f"G_{k}": G[k] for k in meta["model_order"]}
+    blocks["fit_idx"] = FIT_IDX.astype(np.float32)
     for key, (disp, gof) in fits.items():
         blocks[f"disp_{key}"] = disp
         blocks[f"gof_{key}"] = gof

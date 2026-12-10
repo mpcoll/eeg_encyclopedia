@@ -1,0 +1,84 @@
+---
+/** Schematic: why averaging fixed-orientation estimates over a sulcus cancels, and what the
+ *  sign flip does. One source on the left wall of a sulcus; the inverse spreads it to the right
+ *  wall, whose normals point the other way, so the estimates there are negative. Not to scale. */
+const wallY = [92, 122, 152, 182];
+const est = [0.6, 1, 1, 0.6, -0.4, -0.7, -0.7, -0.4]; // left wall then right wall
+const mean = est.reduce((a, v) => a + v, 0) / est.length;
+const flipped = est.map(Math.abs);
+const meanFlip = flipped.reduce((a, v) => a + v, 0) / est.length;
+// bar charts
+const bx0 = 336, bw = 22, gap = 6, H = 46;
+const bars = (vals: number[], y0: number) => vals.map((v, i) => ({ x: bx0 + i * (bw + gap), y: v >= 0 ? y0 - v * H : y0, h: Math.abs(v) * H, pos: v >= 0, right: i >= 4 }));
+const top = bars(est, 100);
+const bottom = bars(flipped, 230);
+const xEnd = bx0 + 8 * (bw + gap) - gap;
+---
+<svg viewBox="0 0 660 290" role="img"
+  aria-label="Left: a sulcus in cross-section. A source on its left wall points into the sulcus. Sources on the right wall have normals pointing the opposite way, so the inverse gives them negative values. Right, top: the eight estimates, four positive and four negative, average to about 0.13. Right, bottom: after the sign flip, which multiplies the right wall by minus one, all eight are positive and average to about 0.68.">
+  <defs>
+    <marker id="re-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ah" />
+    </marker>
+    <marker id="re-ahs" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ahs" />
+    </marker>
+  </defs>
+  <text x="155" y="22" class="t lab mid">A sulcus, fixed orientations</text>
+  <!-- white matter, grey ribbon (white boundary dashed), CSF in the sulcus -->
+  <path d="M20,60 L110,60 L110,200 A45,45 0 0 0 200,200 L200,60 L290,60 L290,270 L20,270 Z" class="whitem" />
+  <path d="M20,44 L126,44 L126,200 A29,29 0 0 0 184,200 L184,44 L290,44 L290,60 L200,60 L200,200 A45,45 0 0 1 110,200 L110,60 L20,60 Z" class="grey" />
+  <path d="M20,60 L110,60 L110,200 A45,45 0 0 0 200,200 L200,60 L290,60" class="wline" />
+  {wallY.map((y, i) => (
+    <g>
+      <line x1="110" y1={y} x2="134" y2={y} class={i === 1 || i === 2 ? 'arrow src' : 'arrow'} marker-end={i === 1 || i === 2 ? 'url(#re-ahs)' : 'url(#re-ah)'} />
+      <circle cx="110" cy={y} r="3.4" class="pt" />
+      <text x="96" y={y + 5} class={'t sign mid ' + 'pos'}>+</text>
+      <line x1="200" y1={y} x2="176" y2={y} class="arrow" marker-end="url(#re-ah)" />
+      <circle cx="200" cy={y} r="3.4" class="pt" />
+      <text x="214" y={y + 5} class="t sign mid neg">−</text>
+    </g>
+  ))}
+  <text x="155" y="262" class="t small mid">arrows: the source space’s normals</text>
+  <text x="20" y="36" class="t small">active source: left wall (thick)</text>
+
+  <!-- bar charts -->
+  <text x={(bx0 + xEnd) / 2} y="22" class="t lab mid">Estimates in the label</text>
+  <line x1={bx0 - 6} y1="100" x2={xEnd + 6} y2="100" class="axis" />
+  {top.map((b) => <rect x={b.x} y={b.y} width={bw} height={b.h} class={b.pos ? 'bpos' : 'bneg'} />)}
+  <line x1={bx0 - 6} y1={100 - mean * H} x2={xEnd + 6} y2={100 - mean * H} class="meanline" />
+  <text x={xEnd + 10} y={100 - mean * H + 5} class="t small">mean {mean.toFixed(2)}</text>
+  <text x={bx0 + 2 * (bw + gap) - gap / 2} y="152" class="t small mid">left wall</text>
+  <text x={bx0 + 6 * (bw + gap) - gap / 2} y="152" class="t small mid">right wall</text>
+
+  <text x={(bx0 + xEnd) / 2} y="174" class="t small mid">right wall × −1 (sign flip)</text>
+  <line x1={bx0 - 6} y1="230" x2={xEnd + 6} y2="230" class="axis" />
+  {bottom.map((b) => <rect x={b.x} y={b.y} width={bw} height={b.h} class={b.right ? 'bflip' : 'bpos'} />)}
+  <line x1={bx0 - 6} y1={230 - meanFlip * H} x2={xEnd + 6} y2={230 - meanFlip * H} class="meanline" />
+  <text x={xEnd + 10} y={230 - meanFlip * H + 5} class="t small">mean_flip {meanFlip.toFixed(2)}</text>
+  <text x={(bx0 + xEnd) / 2} y="256" class="t small mid">the label’s value is now the source’s</text>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 17px; font-weight: 600; }
+  .small { font-size: 13px; }
+  .sign { font-size: 18px; font-weight: 700; }
+  .pos { fill: var(--fig-pos); }
+  .neg { fill: var(--fig-neg); }
+  .mid { text-anchor: middle; }
+  .grey { fill: var(--fig-brain-gray); stroke: var(--fig-muted); stroke-width: 1; }
+  .whitem { fill: var(--fig-brain-white); }
+  .wline { fill: none; stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
+  .pt { fill: var(--fig-ink); }
+  .arrow { stroke: var(--fig-muted); stroke-width: 1.8; }
+  .arrow.src { stroke: var(--fig-accent); stroke-width: 3.4; }
+  .ah { fill: var(--fig-muted); }
+  .ahs { fill: var(--fig-accent); }
+  .axis { stroke: var(--fig-muted); stroke-width: 1.2; }
+  .bpos { fill: var(--fig-pos); }
+  .bneg { fill: var(--fig-neg); }
+  .bflip { fill: var(--fig-pos); opacity: 0.55; }
+  .meanline { stroke: var(--fig-ink); stroke-width: 1.6; stroke-dasharray: 5 3; }
+</style>

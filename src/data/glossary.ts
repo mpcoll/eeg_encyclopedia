@@ -392,4 +392,113 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'A hierarchical Bayesian inverse method: each source has its own prior variance (γ), estimated from the data by maximizing the evidence; most γ shrink to zero, leaving a sparse set of active sources.',
     see: 'source/sparse-bayesian',
   },
+  parcellation: {
+    term: 'Parcellation (atlas)',
+    definition: 'A division of the cortex into labelled regions (ROIs), anatomical (from gyri and sulci, e.g. Desikan–Killiany, Destrieux) or functional (from connectivity or multimodal data, e.g. Schaefer, HCP-MMP). Source analyses use it to reduce thousands of sources to one time course per region.',
+    see: 'source/roi-extraction',
+  },
+  'sign-flip': {
+    term: 'Sign flip (ROI)',
+    definition: 'With sources oriented normal to the folded cortex, sources on opposite walls of a sulcus point in opposite directions, and their estimates have opposite signs for the same activity. A sign flip multiplies each source by ±1 (the sign of its normal against the label’s dominant orientation) before averaging, so they do not cancel.',
+    see: 'source/roi-extraction',
+  },
+  'imaginary-coherency': {
+    term: 'Imaginary coherency',
+    definition: 'The imaginary part of the complex coherency of two signals. Instantaneous mixing (volume conduction, source leakage) only adds to the real part, so a non-zero imaginary part reveals an interaction with a time lag; zero-lag interactions are missed.',
+    see: 'source/source-connectivity',
+  },
+  wpli: {
+    term: 'Weighted phase-lag index (wPLI)',
+    definition: 'A phase-synchronization measure built from the imaginary part of the cross-spectrum, weighted by its magnitude: |mean Im(S_xy)| / mean |Im(S_xy)|. Like imaginary coherency it ignores zero-lag mixing; the weighting makes it more robust to noise than the unweighted phase-lag index, because cross-spectra whose imaginary part is near zero (and easily flipped in sign by noise) count little.',
+    see: 'source/source-connectivity',
+  },
+  'leakage-correction': {
+    term: 'Leakage correction (orthogonalization)',
+    definition: 'Removing from one source time course the part that is a zero-lag copy of another before computing connectivity: pairwise, by keeping only the component orthogonal to the other signal at each time point (Hipp et al.), or for all regions at once (symmetric multivariate orthogonalization, Colclough et al.).',
+    see: 'source/source-connectivity',
+  },
+  'cluster-permutation': {
+    term: 'Cluster-based permutation test',
+    definition: 'A test that controls the familywise error rate over many sources, channels or time points: neighbours exceeding a cluster-forming threshold are grouped, each cluster is scored (e.g. summed t), and its p-value is the share of random permutations (sign flips for a one-sample test) whose largest cluster score is as large.',
+    see: 'source/source-group-stats',
+  },
+  fwer: {
+    term: 'Familywise error rate (FWER)',
+    definition: 'The probability of at least one false positive among all the tests of an analysis (e.g. all sources). Bonferroni, maximum-statistic permutation tests and cluster tests control it at, typically, 5%.',
+    see: 'source/source-group-stats',
+  },
+  morphing: {
+    term: 'Morphing (source space)',
+    definition: 'Mapping a source estimate from an individual cortex onto a template such as fsaverage, through the alignment of the two cortical surfaces on a sphere by their folding patterns, so that participants can be averaged and compared source by source.',
+    see: 'source/source-group-stats',
+  },
+  /* source/minimum-norm + noise-covariance */
+  'minimum-norm-estimate': {
+    term: 'Minimum-norm estimate (MNE)',
+    definition: 'The distributed source estimate that explains the (whitened) data with the smallest total source power, traded against the fit by a regularization parameter λ². Linear: one operator, computed from the leadfield and the noise covariance, applied to every time point.',
+    see: 'source/minimum-norm',
+  },
+  'depth-weighting': {
+    term: 'Depth weighting',
+    definition: 'Giving each source a prior variance that grows as its leadfield weakens (in MNE, the inverse of the leadfield norm raised to the power 2 × 0.8), so that a minimum-norm estimate does not put every source in the superficial cortex nearest the electrodes. A heuristic: it moves peaks but does not make them exact.',
+    see: 'source/minimum-norm',
+  },
+  dspm: {
+    term: 'dSPM',
+    definition: 'Dynamic statistical parametric mapping: a minimum-norm estimate divided, at each source, by the standard deviation that noise alone would give there, so that values are signal-to-noise ratios (like z-scores). Removes the superficial bias of MNE but overcorrects toward deep sources.',
+    see: 'source/minimum-norm',
+  },
+  sloreta: {
+    term: 'sLORETA',
+    definition: 'Standardized low-resolution electromagnetic tomography: a minimum-norm estimate divided, at each source, by the standard deviation it would have if the data were noise plus random sources everywhere (the diagonal of the resolution matrix). Zero peak localization error for any single source without noise.',
+    see: 'source/minimum-norm',
+  },
+  eloreta: {
+    term: 'eLORETA',
+    definition: 'Exact low-resolution electromagnetic tomography: a weighted minimum-norm estimate whose source weights are found iteratively so that the estimate itself, not a rescaled version, has zero peak localization error for any single noiseless source. Values stay in current units.',
+    see: 'source/minimum-norm',
+  },
+  'noise-covariance': {
+    term: 'Noise covariance',
+    definition: 'The channel-by-channel covariance of everything in the recordings that is not the signal of interest (sensor noise and background brain activity), usually estimated from a pre-stimulus baseline. Minimum-norm methods use it to whiten the data and leadfield and to set the noise level that dSPM divides by.',
+    see: 'source/noise-covariance',
+  },
+  whitening: {
+    term: 'Whitening (prewhitening)',
+    definition: 'Multiplying the data by a matrix W with WᵀW = C⁻¹ (C the noise covariance), so that noise becomes uncorrelated with unit variance on every channel. With a correct C, whitened baseline data have a variance of about 1; after an average reference the null dimension is dropped.',
+    see: 'source/noise-covariance',
+  },
+  'covariance-shrinkage': {
+    term: 'Covariance shrinkage',
+    definition: 'Replacing a covariance estimated from few samples by a weighted mix of it and a simple target (usually a scaled identity): C = (1 − α)·S + α·tr(S)/n·I. The weight α is set analytically (Ledoit–Wolf) or by cross-validation. Fixes the too-small eigenvalues of a noisy estimate.',
+    see: 'source/noise-covariance',
+  },
+  /* end source/minimum-norm + noise-covariance */
+  /* source/dipole-fitting + source/music */
+  'equivalent-current-dipole': {
+    term: 'Equivalent current dipole (ECD)',
+    definition: 'A single current dipole whose scalp field matches that of an extended active region. Its position lies near the region’s centre (deeper if the region is curved) and its moment is the vector sum of the region’s currents, smaller than their total when currents on opposite walls of a sulcus cancel.',
+    see: 'source/dipole-fitting',
+  },
+  'goodness-of-fit': {
+    term: 'Goodness of fit (GOF)',
+    definition: 'In dipole fitting, the share of the data variance explained by the model: 1 − ‖residual‖²/‖data‖², usually on whitened data. It always increases with more dipoles and cannot exceed the share of the data that is not noise, so a high GOF does not show that the model is right.',
+    see: 'source/dipole-fitting',
+  },
+  'model-order': {
+    term: 'Model order',
+    definition: 'The number of sources (dipoles) a parametric model assumes. It has to be chosen before fitting; too few dipoles move the fitted ones to compromise positions, too many fit noise. Residual variance against the noise level, and the eigenvalues of the data, guide the choice.',
+    see: 'source/dipole-fitting',
+  },
+  'signal-subspace': {
+    term: 'Signal subspace',
+    definition: 'The span of the few spatial patterns (eigenvectors of the data covariance with eigenvalues above the noise) that contain the signal. With uncorrelated sources its dimension equals their number; perfectly correlated sources share one dimension.',
+    see: 'source/music',
+  },
+  music: {
+    term: 'MUSIC',
+    definition: 'Multiple signal classification: scans every source position for how well its leadfield fits into the signal subspace of the data (the subspace correlation, 1 = inside it). Peaks mark sources; RAP-MUSIC finds them one at a time, projecting each out before the next scan.',
+    see: 'source/music',
+  },
+  /* end source/dipole-fitting + source/music */
 };

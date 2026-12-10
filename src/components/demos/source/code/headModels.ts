@@ -68,14 +68,16 @@ export function wrongModelCode(o: { truth: string; assumed: string }): string {
 
 
 true_model, fit_model = ${MODEL(o.truth)}, ${MODEL(o.assumed)}
-# Noise-free data: each "time point" is a different 10 nA.m source, simulated with the true model
-evoked = mne.EvokedArray(leadfield(true_model) * 10 * 1e-6, ${sph ? 'info_mri' : 'info'}, tmin=0.0)
+# Noise-free data: each "time point" is a different 10 nA.m source (every 4th ico-3 source, as in
+# the browser), simulated with the true model
+idx = np.arange(0, 1284, 4)
+evoked = mne.EvokedArray(leadfield(true_model)[:, idx] * 10 * 1e-6, ${sph ? 'info_mri' : 'info'}, tmin=0.0)
 cov = mne.make_ad_hoc_cov(info)
 dip, _ = mne.fit_dipole(evoked, cov, fit_model, ${sph ? 'ident' : 'trans'}, n_jobs=4)  # free position and orientation
 pos = ${sph ? 'dip.pos  # already MRI coordinates' : 'mne.transforms.apply_trans(trans, dip.pos)  # head -> MRI'}
-err = np.linalg.norm(pos - rr, axis=1) * 1000
-out = (rr - c) / np.linalg.norm(rr - c, axis=1, keepdims=True)
-radial = np.einsum("ij,ij->i", pos - rr, out) * 1000  # + = towards the scalp
+err = np.linalg.norm(pos - rr[idx], axis=1) * 1000
+out = (rr[idx] - c) / np.linalg.norm(rr[idx] - c, axis=1, keepdims=True)
+radial = np.einsum("ij,ij->i", pos - rr[idx], out) * 1000  # + = towards the scalp
 print(f"error mean {err.mean():.1f} mm, median {np.median(err):.1f}, max {err.max():.1f}")
 print(f"{np.mean(radial > 0):.0%} outward, mean radial shift {radial.mean():+.1f} mm; median GOF {np.median(dip.gof):.1f}%")`;
 }

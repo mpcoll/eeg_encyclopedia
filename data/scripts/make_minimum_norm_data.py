@@ -50,7 +50,7 @@ def subject_epochs(s, tree):
     cond = np.array([1 if 1 in b else 2 for b in bins])[keep]
     ep = epochs[np.where(keep)[0]].pick(mk.SCALP)
     ep.rename_channels(mk.MNE_NAME)
-    ep.set_montage("standard_1005")
+    ep.set_montage("colin27_1005")
     ep.set_eeg_reference("average", projection=True).apply_proj()
     # Baseline as in the published averages (mean of -199.2 to 0 ms inclusive), so that every
     # epoch has exactly zero mean over the interval used for the covariance.
@@ -148,7 +148,7 @@ def main():
     base_r = ints.astype(float) * scale
     base_r -= base_r.mean(1, keepdims=True)  # exact average reference, as the browser restores it
     info = mne.create_info(SCALP_MNE, ep.info["sfreq"], "eeg")
-    info.set_montage("standard_1005")
+    info.set_montage("colin27_1005")
     fix = {"subject": pick, "channels": SCALP_MNE}
     for key, n_ep in (("first4", 4), ("all", len(base_r))):
         e = mne.EpochsArray(base_r[:n_ep] * 1e-6, info, tmin=times[0], baseline=None)

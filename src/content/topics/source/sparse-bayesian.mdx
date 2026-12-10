@@ -1,0 +1,348 @@
+---
+description: "Sparse and Bayesian inverse methods for EEG: the mixed-norm estimate (MxNE), which keeps a few sources with smooth time courses, and Gamma-MAP, which learns one prior variance per source from the data; the regularization parameter α and what it decides, debiasing, depth weighting, extended sources, and how they compare with dSPM on simulated focal sources and an extended patch."
+status: review
+updated: 2026-12-10
+---
+import SBCompare from '../../../components/demos/source/SBCompare.tsx';
+
+<TLDR>
+Minimum-norm estimates spread every source over a wide patch of cortex. Sparse methods do the opposite:
+they explain the data with as few active sources as possible. The
+<Term id="mxne">mixed-norm estimate (MxNE)</Term> penalizes the sum over sources of the norm of each
+source’s whole time course, so a source is either off for the whole window or on with a smooth time
+course. <Term id="gamma-map">Gamma-MAP</Term> reaches a similar result from a Bayesian model: each source
+has its own prior variance, learned from the data, and most of them shrink to zero. Both give focal maps
+with few sources and real time courses, and both are good for a small number of focal sources with a
+decent signal-to-noise ratio. The number of sources is set by the regularization parameter α, not
+discovered, and an extended source is summarized by one or two points.
+</TLDR>
+
+## Few sources instead of smooth blobs
+
+Every inverse method chooses one of the infinitely many source configurations that explain the scalp data
+([The inverse problem](../inverse-problem/)). The [minimum-norm family](../minimum-norm/) chooses the one
+with the smallest total energy, which spreads activity over every source that can contribute to it: the
+map is smooth and blurred even when the true source is a point. A sparse method chooses instead the
+configuration with the fewest active sources that still fits the data within the noise.
+
+Penalizing the number of active sources directly is a combinatorial problem. Replacing the count by the
+sum of absolute amplitudes (an L1 norm) makes it tractable, and gives focal solutions: Uutela, Hämäläinen
+and Somersalo called it the *minimum current estimate* <Cite id="uutela1999" />. Applied to each time
+point separately, though, the L1 norm can pick a different set of sources at each sample, and the time
+courses jump from one location to its neighbour.
+
+The mixed-norm estimate solves this by grouping each source’s time course: the penalty is the sum over
+sources (L1) of the L2 norm of the time course <Cite id="gramfort2012" />. A source pays the same price
+for being active at one sample or across the whole window, so it is either off for the whole window or
+on with a smooth, full time course. A single number, the regularization parameter α, sets how many
+sources survive. In MNE it is given as a percentage of $\alpha_\text{max}$, the smallest value for which
+no source is active at all: 100% leaves nothing, values near 0 leave hundreds of sources.
+
+**Gamma-MAP** comes from a different direction <Cite id="wipf2009" />. Each source has a Gaussian prior
+with its own variance γ, the hyperparameters are estimated by maximizing the evidence of the data, and
+the source time courses are then the posterior mean given those variances. Maximizing the evidence drives
+most γ to zero: those sources are switched off, and the others keep amplitudes close to what the data
+require. Wipf and Nagarajan showed that minimum-norm estimates, beamformer-like estimates and sparse
+methods can all be written as special cases of this hierarchical model, differing in the covariance
+components and in how the hyperparameters are estimated <Cite id="wipf2009" />. SPM’s *multiple sparse
+priors* is another member of the family, with priors on patches of cortex rather than single sources
+<Cite id="friston2008" />.
+
+<Demo title="Focal sources, an extended patch and three inverse methods" dataset="fsaverage" caption="Simulated data: 64 electrodes, fsaverage ico-3 source space (1284 sources, normal to the cortex), 30 samples at 200 Hz, noise from 200 cortical sources plus white sensor noise with known covariance. Two focal sources 10.9 cm apart (left superior temporal gyrus: an 8-Hz burst; right inferior parietal lobule: a bump at 80 ms), signal RMS twice the noise. MxNE at α = 50% keeps 3 of 1284 sources, two of them exactly at the true sources, and explains 52.5% of the variance; at 70% only the two true sources remain, at 30% five sources, at 10% over a hundred, and at 90% only one: the right source is lost. Gamma-MAP with α = 2 also finds both (3 sources, still not converged at the browser’s 600-iteration cap); with α = 4 or 8 it converges on exactly the two. dSPM peaks in the left insula, 1.9 cm from the left source, and shows the right one as a weaker blob (63% of the peak), both spread over several centimetres. Switch to the extended patch (18 sources within 2.5 cm of a point in the left superior temporal gyrus): MxNE at 50% keeps two sources, both inside the patch, the nearer 1.7 cm from its centre; Gamma-MAP keeps four; dSPM shows a blob peaking in the left fusiform gyrus, 1.6 cm from the centre. Lower the SNR to 0.5 and every method needs a larger α to stay sparse.">
+  <SBCompare client:visible />
+</Demo>
+
+The demo shows the strengths and the limits. With two focal sources and a reasonable signal-to-noise
+ratio, the sparse methods put their sources exactly at the true locations and return time courses that
+follow the true ones, where dSPM gives two blobs several centimetres wide, the larger one peaking 1.9 cm from its source. The extended patch is the other case: the truth is 18 sources sharing one time course,
+and MxNE answers with two. Their summed peak amplitude, 110 nA·m, is well below the 292 nA·m summed
+over the true sources, because the opposite walls of a curved patch partly cancel at the scalp and the
+sparse estimate fits the net field. Neither is wrong given its assumptions; they answer different
+questions.
+
+## α, debiasing and depth weighting
+
+**α decides the answer.** The number of active sources is not discovered by the method; it follows from
+α. In the demo, the same data give over a hundred sources at α = 10% and one source at 90%. Useful ways
+to choose it are to require that the residual be about as large as the noise (the
+explained variance should not exceed what the signal-to-noise ratio
+allows), to check that the solution is stable over a range of α, and to report it.
+
+**Amplitude bias and debiasing.** The L1-type penalty shrinks every active source toward zero, not only
+the ones it switches off. On the default data of the demo, MxNE at 50% without debiasing gives peak
+amplitudes of 56 and 53 nA·m for sources whose true peaks are 116 and 105 nA·m: about half. MNE therefore
+rescales the active sources by a least-squares fit after the selection (`debias=True`, the default),
+which gives 90 and 125 nA·m on the same data; Gamma-MAP, which does not penalize the amplitudes in this way, gives 109
+and 116 nA·m. Strohmeier and colleagues showed that this bias, and a poorer choice of sources when the
+leadfields of nearby sources are correlated, can be reduced by an iteratively reweighted, non-convex
+version of the penalty (irMxNE) <Cite id="strohmeier2016" />.
+
+**Depth weighting.** Without it, the penalty favours superficial sources, whose leadfields are
+strongest, just as the minimum norm does. MNE scales each leadfield column by its norm to a power
+(`depth=0.8`) before solving, as for minimum-norm estimates.
+
+**Time windows and non-stationary sources.** MxNE assumes the same active set over the whole window. A
+long window that contains an early sensory response and a later, different one forces both into the same
+set. Choose the window around the component of interest, or use the time–frequency mixed norm
+(TF-MxNE), which lets sources switch on and off within the window <Cite id="gramfort2013b" />.
+
+## The math
+
+<TheMath>
+**Model.** After whitening with the noise covariance, the data $\mathbf{M}$ ($n$ channels × $T$
+samples) are $\mathbf{M} = \mathbf{G}\mathbf{X} + \mathbf{E}$, with $\mathbf{G}$ the whitened,
+depth-weighted leadfield ($n$ × $p$ sources), $\mathbf{X}$ the source time courses ($p$ × $T$, row
+$\mathbf{X}_i$ for source $i$) and $\mathbf{E}$ white noise.
+
+**MxNE.** Minimize
+
+$$
+\tfrac12\lVert\mathbf{M} - \mathbf{G}\mathbf{X}\rVert_F^2 + \lambda \sum_{i=1}^{p} \lVert\mathbf{X}_i\rVert_2 .
+$$
+
+The penalty is an L1 norm over sources of the L2 norm over time (the L21 mixed norm): convex, so there
+is one global minimum <Cite id="gramfort2012" />. $\mathbf{X} = 0$ is the solution as soon as
+$\lambda \geq \lambda_\text{max} = \max_i \lVert\mathbf{g}_i^\top\mathbf{M}\rVert_2$; MNE’s `alpha` is
+$100\,\lambda/\lambda_\text{max}$. A block coordinate descent updates one source at a time with a group
+soft threshold: with the residual $\mathbf{R} = \mathbf{M} - \mathbf{G}\mathbf{X}$ and
+$L_i = \lVert\mathbf{g}_i\rVert^2$,
+
+$$
+\mathbf{Z} = \mathbf{X}_i + \mathbf{g}_i^\top\mathbf{R}/L_i, \qquad
+\mathbf{X}_i \leftarrow \mathbf{Z}\,\max\!\left(0,\ 1 - \frac{\lambda}{L_i\lVert\mathbf{Z}\rVert_2}\right),
+$$
+
+until the duality gap is below a tolerance. **Debiasing** then keeps the active set $A$ and the shape of
+each time course and fits one non-negative scale per source: $\min_{\mathbf{D} \geq 0}
+\lVert\mathbf{M} - \mathbf{G}_A\mathbf{D}\mathbf{X}_A\rVert_F^2$ with $\mathbf{D}$ diagonal. Finally the
+depth weights are undone so that amplitudes are in nA·m.
+
+**Gamma-MAP.** Each source has the prior $\mathbf{x}_i(t) \sim \mathcal{N}(0, \gamma_i)$ and the noise
+$\mathcal{N}(0, \alpha\mathbf{I})$ (α in whitened units: 1 means the noise covariance is trusted as is).
+The data covariance implied by the model is $\boldsymbol{\Sigma} = \alpha\mathbf{I} +
+\mathbf{G}\boldsymbol{\Gamma}\mathbf{G}^\top$, $\boldsymbol{\Gamma} = \operatorname{diag}(\gamma)$.
+Maximizing the evidence with MacKay’s fixed-point update gives
+
+$$
+\gamma_i \leftarrow \gamma_i\,\frac{\tfrac1T\lVert\mathbf{g}_i^\top\boldsymbol{\Sigma}^{-1}\mathbf{M}\rVert_2^2}{\mathbf{g}_i^\top\boldsymbol{\Sigma}^{-1}\mathbf{g}_i},
+$$
+
+iterated until the γ stop changing, with sources whose γ falls to (numerically) zero removed. The
+sources are the posterior mean $\hat{\mathbf{X}} = \boldsymbol{\Gamma}\mathbf{G}^\top
+\boldsymbol{\Sigma}^{-1}\mathbf{M}$ <Cite id="wipf2009" />. Each iteration needs the inverse of an
+$n$ × $n$ matrix, and convergence can take hundreds of iterations: Gamma-MAP is much slower than MxNE.
+
+**The link to minimum norm.** With every $\gamma_i$ fixed to the same value, the posterior mean is the
+minimum-norm estimate with $\lambda^2 = \alpha/\gamma$. Learning the γ from the data is what makes the
+estimate sparse.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="gramfort2012" title="Mixed norms: focal sources with smooth time courses">
+#### The study
+Gramfort, Kowalski and Hämäläinen proposed to solve the M/EEG inverse problem with a penalty that
+combines an L1 norm over space with an L2 norm over time, applied to the whole time window at once
+<Cite id="gramfort2012" />.
+
+#### What they found
+The L1/L2 mixed norm promotes spatially focal sources with smooth time courses. Because the problem is
+convex, the solvers are guaranteed to reach the global minimum, and fast first-order (accelerated
+gradient) methods, together with a stopping criterion based on the duality gap, give solutions in a few
+seconds. They demonstrated the method on simulations and on experimental MEG data
+<Cite id="gramfort2012" />.
+
+#### Why it matters for this method
+This is the estimate implemented as `mne.inverse_sparse.mixed_norm`, and the starting point of its
+successors: the time–frequency mixed norm for sources that change within the window
+<Cite id="gramfort2013b" /> and the iteratively reweighted version that reduces the amplitude bias
+<Cite id="strohmeier2016" />. Earlier L1 estimates applied time point by time point
+<Cite id="uutela1999" /> lacked the temporal grouping.
+
+#### Later critique
+The convex penalty shrinks the amplitudes of the sources it keeps and chooses less well among nearby
+sources with correlated leadfields <Cite id="strohmeier2016" />, which is why MNE debiases by default and
+offers irMxNE. And the method returns focal sources by construction: it cannot tell a focal source from
+an extended one, as the patch in the demo shows.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** a small number of focal sources, active over the whole analysis window (MxNE) or with
+  their own variance (Gamma-MAP); a noise covariance for whitening; a decent signal-to-noise ratio
+  (averaged evoked responses rather than single trials); an accurate forward model.
+- **Use:** to describe an evoked response by a few sources with time courses, as an automated
+  alternative to [dipole fitting](../dipole-fitting/) that needs no starting guesses and no number of
+  dipoles; for early sensory responses and epileptic spikes; when separating two nearby sources matters
+  more than showing their extent.
+- **It fails when:** sources are extended (a patch becomes one or two points), the signal-to-noise
+  ratio is low (sources vanish or noise sources appear depending on α), the window mixes responses with
+  different generators, or amplitudes are compared without debiasing.
+- **Alternatives:** the [minimum-norm family](../minimum-norm/) for extended sources and group maps;
+  [beamformers](../beamformers/) for oscillatory power; [dipole fitting](../dipole-fitting/) when a few
+  dipoles with known count are the hypothesis. Side by side on [Compare: inverse
+  methods](../compare-inverse/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Method | MxNE for speed and a convex, reproducible solution; Gamma-MAP when amplitudes matter and time allows | Gamma-MAP iterates until the γ settle and is much slower <Cite id="wipf2009" /> |
+| α (MxNE) | Start around 30–50% of $\alpha_\text{max}$; check that the residual is about the size of the noise and that the sources are stable across nearby values | Lower α: more sources, some fitting noise; higher α: true sources dropped |
+| α (Gamma-MAP) | 1 if the noise covariance describes the noise of the data analysed (for an average: divided by the number of trials); larger if the data are noisier than that | Too small: many sources; too large: weak sources removed, or none at all |
+| Debiasing | On (`debias=True`, the default) | Without it amplitudes are biased toward zero (by about half in the demo) <Cite id="strohmeier2016" /> |
+| Penalty | MxNE; irMxNE (`n_mxne_iter` above 1) for less bias and better source selection | Non-convex: the result depends on the starting point <Cite id="strohmeier2016" /> |
+| Time window | Around the component of interest (for example the P1–N1, 80–200 ms) | A long window forces one active set on several responses; TF-MxNE relaxes this <Cite id="gramfort2013b" /> |
+| Depth weighting | `depth=0.8`, as for minimum norm | Without it superficial sources are favoured |
+| Orientation | Fixed normal to the cortex with an individual MRI; `loose=0.2` to `1` with a template | Free orientations triple the number of unknowns |
+| Noise covariance | From the pre-stimulus baseline, regularized (`method="shrunk"`) | A poor estimate shifts α’s meaning, especially for Gamma-MAP |
+</Decisions>
+
+<Pitfalls>
+- **Treating the number of sources as a finding.** It is set by α. Report α and show that the sources
+  are stable over a range of values.
+- **Reading points as the extent of activity.** A sparse estimate of an extended source is one or two
+  points somewhere inside it, with an amplitude that reflects the net field; it says nothing about the
+  extent.
+- **Comparing amplitudes without debiasing.** The penalty shrinks the kept sources, so amplitudes are
+  too small, and by different amounts in different conditions.
+- **Spurious neighbours.** A focal source is often accompanied by a weak neighbour that shares its time
+  course (the third source in the demo). Interpret clusters, not single vertices.
+- **A noise covariance for single trials applied to an average.** MNE’s `apply_inverse` divides the
+  noise covariance by the number of averaged trials (`evoked.nave`); `mixed_norm` and `gamma_map`
+  whiten with the covariance as given. For MxNE, whose α is relative, this changes nothing; for
+  Gamma-MAP, whose α is in units of the noise variance, it shifts α by a factor of `nave`: on the real data below (292 trials), α = 1 with the
+  single-trial covariance leaves no source at all. Scale the covariance, as in the code.
+- **Unconverged Gamma-MAP.** With a small α it can need thousands of iterations; check the convergence
+  messages and report the tolerance and the number of iterations.
+- **Group analyses.** Each participant gets a different small set of active sources, so vertex-wise
+  averaging and statistics are not meaningful; compare sources by region or by time course, or use a
+  minimum-norm estimate for group maps ([Group analysis in source space](../source-group-stats/)).
+- **Single trials and low SNR.** With noisy data the active set changes with every trial and every
+  small change of α.
+</Pitfalls>
+
+## MNE-Python code
+
+MxNE, Gamma-MAP and dSPM applied to a real visual evoked response: one participant of ERP CORE (flanker
+task, 30 channels, as shipped with MNE), on the fsaverage template.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mne.set_log_level("error")
+
+# Template anatomy: fsaverage ico-4 source space and 3-layer BEM (no individual MRI here)
+fs_dir = mne.datasets.fetch_fsaverage()
+subjects_dir = fs_dir.parent
+src = mne.setup_source_space("fsaverage", spacing="ico4", subjects_dir=subjects_dir, add_dist=False)
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+
+# One participant of ERP CORE (flanker task), as shipped with MNE: visual responses to the arrays
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
+raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})
+raw.pick("eeg").filter(0.1, 40.0)  # 30 EEG channels; the file already holds their positions
+raw.set_eeg_reference("average", projection=True)
+events, ev = mne.events_from_annotations(raw)
+stim = {k: v for k, v in ev.items() if k.startswith("stimulus")}
+epochs = mne.Epochs(raw, events, stim, tmin=-0.2, tmax=0.5, baseline=(None, 0), reject=dict(eeg=150e-6),
+                    preload=True)
+print(len(raw.ch_names), "channels,", len(epochs), "epochs")
+evoked = epochs.average()
+noise_cov = mne.compute_covariance(epochs, tmax=0.0, method="shrunk")  # noise of single trials
+# apply_inverse divides the noise covariance by evoked.nave itself; mixed_norm and gamma_map do not, so
+# give them the noise covariance of the average (this matters for Gamma-MAP's alpha)
+noise_cov_avg = noise_cov.copy()
+noise_cov_avg["data"] = noise_cov["data"] / evoked.nave
+
+fwd_free = mne.make_forward_solution(evoked.info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+fwd_free = mne.convert_forward_solution(fwd_free, surf_ori=True)
+fwd = mne.convert_forward_solution(fwd_free, surf_ori=True, force_fixed=True)  # normal to the cortex
+win = evoked.copy().crop(0.08, 0.20)  # P1 and N1
+labels = mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)
+
+def where(stc, k):  # name of the aparc label containing row k of a SourceEstimate
+    hemi = 0 if k < len(stc.vertices[0]) else 1
+    v = stc.vertices[hemi][k - hemi * len(stc.vertices[0])]
+    return next((lb.name for lb in labels if lb.hemi == "lh rh".split()[hemi] and v in lb.vertices), "?")
+
+# --- MxNE: alpha in percent of the smallest alpha that leaves no source active ---------------
+for alpha in (30, 50, 70):
+    stc, res = mne.inverse_sparse.mixed_norm(win, fwd, noise_cov_avg, alpha=alpha, loose=0.0, depth=0.8,
+                                             return_residual=True)
+    ev_pct = 100 * (1 - np.sum(res.data**2) / np.sum(win.data**2))
+    peaks = np.abs(stc.data).max(axis=1)
+    print(f"MxNE alpha={alpha}: {len(peaks)} sources, explained {ev_pct:.0f}% ->",
+          ", ".join(f"{where(stc, k)} {1e9 * p:.0f} nA·m" for k, p in enumerate(peaks)))
+
+# --- Gamma-MAP: alpha is the noise variance in whitened units (1 = trust the noise covariance) ---
+for alpha in (1.0, 4.0):
+    stc, res = mne.inverse_sparse.gamma_map(win, fwd, noise_cov_avg, alpha=alpha, loose=0.0, depth=0.8,
+                                            return_residual=True)
+    ev_pct = 100 * (1 - np.sum(res.data**2) / np.sum(win.data**2))
+    peaks = np.abs(stc.data).max(axis=1)
+    keep = np.flatnonzero(peaks > 1e-3 * peaks.max())  # drop sources whose gamma has (nearly) vanished
+    print(f"Gamma-MAP alpha={alpha:g}: {len(keep)} sources, explained {ev_pct:.0f}% ->",
+          ", ".join(f"{where(stc, k)} {1e9 * peaks[k]:.0f} nA·m" for k in keep))
+
+# --- dSPM for comparison ---------------------------------------------------------------------
+inv = mne.minimum_norm.make_inverse_operator(evoked.info, fwd_free, noise_cov, loose=0.0, fixed=True,
+                                             depth=0.8)  # single-trial covariance: apply_inverse scales it
+stc = mne.minimum_norm.apply_inverse(win, inv, lambda2=1 / 9, method="dSPM")
+k = np.abs(stc.data).max(axis=1).argmax()
+print("dSPM peak:", where(stc, k))
+# stc.plot(subjects_dir=subjects_dir, hemi="both")  # needs a 3-D backend
+```
+
+</CodeToggle>
+
+RESULTS_PLACEHOLDER
+
+Tested with MNE-Python 1.13. The demo’s code panel reproduces the simulation with its current settings.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG states that “details on the forward model (head model, numerical method (boundary or
+finite element), and conductivity), source model (distributed or focal) and the source localization
+method with parameters used (for example, the regularization parameter) must be reported along with the
+software used (and which version)”, that “the expected accuracy, errors and robustness (as described in
+the literature) of the chosen method should, at minimum, be described”, and that “reporting the
+rationale for choosing a source model is also important”. It also asks that the source reconstruction of
+datasets with fewer than 128 channels “be fully justified and interpreted with caution”
+<Cite id="pernet2020" />. For a sparse method, that means:
+
+- the method (MxNE, irMxNE with the number of iterations, TF-MxNE, Gamma-MAP) and the software and
+  version;
+- α and how it was chosen (and, for MxNE, that it is a percentage of $\alpha_\text{max}$), whether the
+  result was stable across nearby values, and whether amplitudes were debiased;
+- depth weighting, orientation constraint, the time window and the noise covariance;
+- the convergence tolerance and whether the solver converged;
+- the number of active sources found, with their locations, amplitudes and time courses, and the
+  explained variance or residual;
+- the forward model (head model, source space, electrode positions: individual or template).
+
+Example: “Sources of the P1–N1 complex (80–200 ms) were estimated with the mixed-norm estimate (MNE-Python
+1.13, `mixed_norm`): noise covariance from the 200-ms pre-stimulus baseline (shrinkage), depth weighting
+0.8, fixed orientation on the fsaverage ico-4 surface (5124 sources, 3-layer BEM, template electrode
+positions), α = 50% of $\alpha_\text{max}$, debiased amplitudes, duality-gap tolerance 10⁻⁴. The same
+active sources were found for α between 30% and 70%.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['gramfort2012', 'uutela1999', 'wipf2009', 'friston2008', 'strohmeier2016', 'gramfort2013b', 'pernet2020']}
+  notes={{
+    gramfort2012: 'The classic result: the L1/L2 mixed-norm estimate, solved with fast convex optimization.',
+    uutela1999: 'Minimum current estimates: an L1 inverse applied time point by time point.',
+    wipf2009: 'A unified hierarchical Bayesian view of M/EEG inverse methods, including Gamma-MAP.',
+    friston2008: 'Multiple sparse priors, the Bayesian sparse method of SPM.',
+    strohmeier2016: 'irMxNE: an iteratively reweighted, non-convex mixed norm that reduces the amplitude bias.',
+    gramfort2013b: 'TF-MxNE: a time–frequency mixed norm for sources that change within the window.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source analyses.',
+  }}
+/>

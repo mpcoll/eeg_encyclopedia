@@ -1,0 +1,332 @@
+---
+description: "Source analysis with few electrodes (19, 32 or 64 instead of 128 or more): what changes with the number and coverage of electrodes, simulated on the fsaverage template with sLORETA, dSPM and MNE (peak localization error, spread, how often the peak lands in the right gyrus, lobe or hemisphere), what is defensible to claim from a low-density source map, and a checklist for reporting any EEG source analysis, following COBIDAS MEEG."
+status: review
+updated: 2026-12-10
+---
+import LDResolution from '../../../components/demos/source/LDResolution.tsx';
+import LDClaims from '../../../components/demos/source/LDClaims.tsx';
+
+<TLDR>
+Source analysis can be run on any number of electrodes, but what the result supports shrinks as the
+number falls. With few electrodes each source’s scalp map is sampled coarsely, so the maps of
+neighbouring sources are harder to tell apart, noise moves the estimate further, and parts of the head
+(usually everything below the ears) are not sampled at all. In the simulations below, with a
+signal-to-noise ratio of 3 per electrode, the sLORETA peak lands in the right gyrus for 55% of
+sources with the 19 electrodes of the 10–20 system and for 77% with 86 electrodes; in the right lobe for 74%
+and 87%. COBIDAS MEEG asks that source analyses of fewer than 128 channels be “fully justified and
+interpreted with caution” <Cite id="pernet2020" />. In practice: claim lobes or broad regions rather than
+gyri, say “consistent with” rather than “generated in”, show the extent of the estimate and not only its
+peak, quantify the expected resolution for your montage, and report every choice that went into the
+model.
+</TLDR>
+
+## What changes when there are fewer electrodes
+
+A source analysis compares the recorded scalp map with the maps that each source would produce (the
+columns of the [leadfield](../source-space/)). Fewer electrodes change that comparison in three ways.
+
+- **Coarser sampling.** The skull blurs the potential, so the scalp map is smooth, but not as smooth as a
+  19-electrode cap assumes: modelling studies find more and more detail about the cortical potential as
+  sampling goes beyond 128 channels <Cite id="srinivasan1996" />. With electrodes 6 to 7 cm apart, the
+  maps of sources a few centimetres apart look alike at the electrodes, and the inverse method cannot tell
+  them apart.
+- **Less averaging of noise.** Every electrode adds an independent look at the same field. With fewer of
+  them, the same noise per electrode moves the estimate further.
+- **Gaps in coverage.** The standard 10–20 positions stop at T7/T8 and O1/O2; nothing samples the
+  underside of the head, where the fields of temporal, orbitofrontal and cerebellar sources are
+  strongest. Adding electrodes on the inferior surface improves localization at all depths, whatever the
+  density <Cite id="song2015" /> (see <Term id="electrode-coverage">electrode coverage</Term>).
+
+What does *not* change is the logic of the inverse problem: there are always far more sources than
+electrodes, and the method chooses among the many source patterns that fit the data
+(see [The inverse problem](../inverse-problem/)). A 128-channel recording has less of this ambiguity, not
+none.
+
+## How much resolution is lost
+
+The demo below computes, for 1284 sources spread over the cortex, what each inverse method makes of one
+active source: where the peak of the estimate lands (the
+<Term id="peak-localization-error">peak localization error</Term>) and how widely the estimate spreads
+(the <Term id="spatial-dispersion">spatial dispersion</Term>), the two measures of
+[Resolution analysis](../resolution-analysis/). Five montages are compared, from the 19 electrodes of the
+10–20 system to all 86 positions of the 10-10 system that the template has. The noise is white, added
+separately for each source, scaled so that the root-mean-square of the source’s scalp map is the chosen
+multiple of the noise on each electrode.
+
+<Demo title="Resolution by montage" dataset="fsaverage" caption="Simulated data: one source at a time, normal to the cortex, at 1284 places, template BEM, λ² = 1/9. Without noise, sLORETA puts the peak exactly on every source whatever the montage (an error of 0 mm); what the montage changes is the spread, from a median of 50 mm with 19 electrodes to 41 mm with 86. With a signal-to-noise ratio of 3, the median peak error is 13.6 mm with 19 electrodes, 10.9 mm with the 30 of ERP CORE, 9.0 mm with 32, 4.2 mm with 64 and 0 mm with 86, and the peak lands in the right gyrus for 55, 62, 64, 76 and 77% of the sources. At a ratio of 10, sLORETA finds the right gyrus for 98% of the sources even with 19 electrodes; at 1, for 12 to 20% with any montage. Switch to dSPM or MNE: their peaks are biased (a median of 35 to 41 mm for dSPM, 20 to 35 mm for MNE without noise), and adding electrodes reduces that bias only a little for dSPM, more for MNE (from 35 to 20 mm). The table fills in as the other montages are computed.">
+  <LDResolution client:visible />
+</Demo>
+
+Three things stand out. First, the number of electrodes matters most when the signal is weak: at a high
+signal-to-noise ratio even 19 electrodes find most sources, at a low one even 86 do not. A grand-average
+ERP with hundreds of trials is not the same problem as a single trial or an oscillation in a short
+recording. Second, the spread hardly changes: every montage here blurs a point source over several
+centimetres, which is why a source map always looks larger than the activity that produced it. Third,
+the method’s own bias can be larger than the effect of the montage: dSPM’s peak errors stay near 4 cm
+from 19 to 86 electrodes.
+
+Coverage shows up in the same simulation. With 19 electrodes and a signal-to-noise ratio of 3, sources
+in the lower third of the brain (more than 1 cm below the origin of the template’s coordinates, 239 of
+the 1284) are localized worse than the rest, by 20.4 against 15.8 mm on average. With the 86 positions,
+which add F9 to P10 and the inion row below the 10–20 positions, the difference disappears (9.4 against
+9.3 mm).
+
+These simulations are a best case. The same head model and electrode positions generate the data and
+invert them, there is one source at a time, and the noise is white. Real recordings add errors in the
+[head model](../head-models/) and the [electrode positions](../coregistration/), several simultaneous
+sources and spatially correlated noise, and all of them cost more resolution with fewer electrodes.
+
+## What is defensible to claim
+
+A source map invites more precision than it can support: it has a peak in one gyrus, a colour scale and an
+anatomical label. The next demo shows the same source, at the same signal-to-noise ratio, through two
+montages.
+
+<Demo title="Same source, two montages" dataset="fsaverage" caption="Simulated data: one source in the left superior temporal gyrus (marked ‘true’; the peak marker can hide it when the two are close), signal-to-noise ratio 3 per electrode, sLORETA. With 19 electrodes the peak lands 6.3 mm away, still in the superior temporal gyrus, but the region above half the maximum is spread over the superior temporal gyrus (18% of it), the insula (13%), the inferior temporal (12%) and middle temporal (11%) gyri and the medial wall (8%). With 86 electrodes the peak is on the source and the superior temporal share rises to 28%, yet the insula still takes 19%. ‘Left temporal’ is right with both montages; ‘the superior temporal gyrus’ is right for the peak but not for most of the estimate. Draw new noise, lower the ratio, or click another source: with 19 electrodes the peak, and so the label, changes from one noise draw to the next.">
+  <LDClaims client:visible />
+</Demo>
+
+A ladder of claims, from the most to the least robust:
+
+| Claim | Example | With few electrodes |
+|---|---|---|
+| A difference between conditions or groups exists at the scalp | “The N170 is larger for faces” | Unaffected by the source model |
+| Hemisphere | “Left-lateralized” | Usually defensible for superficial sources |
+| Lobe or broad region | “Consistent with a left temporal generator” | Defensible at good signal-to-noise ratios |
+| Gyrus or atlas label | “Left superior temporal gyrus” | Weak; justify with a resolution analysis |
+| Sub-region, layer, deep structure | “Hippocampus”, “Brodmann area 41” | Not supported |
+
+Language follows the ladder. “The estimate peaked in…” and “consistent with a generator in…” describe
+what the analysis did; “activity originated in…” claims what the analysis cannot show. Report the region
+above a stated threshold, not only the peak, and give the label of the peak as a location, not as an
+explanation. When the claim is that two conditions differ in *where* they are generated, compare the
+estimates statistically (see [Group analysis in source space](../source-group-stats/)); two peaks a
+centimetre apart on two maps are not evidence of two generators.
+
+## The math
+
+<TheMath>
+For a linear inverse with kernel $\mathbf{K}$ (computed for the montage’s leadfield $\mathbf{G}$), the
+estimate of a unit source $j$ with noise $\mathbf{n}$ is
+
+$$
+\hat{\mathbf{s}}_j = \mathbf{K}\,(\mathbf{g}_j + \mathbf{n}) = \mathbf{r}_j + \mathbf{K}\mathbf{n},
+$$
+
+where $\mathbf{r}_j = \mathbf{K}\mathbf{g}_j$ is the point-spread function, the $j$-th column of the
+resolution matrix $\mathbf{R} = \mathbf{K}\mathbf{G}$. The peak localization error is the distance from
+source $j$ to the largest $|\hat{s}_{ij}|$. The spatial dispersion is computed from the noise-free
+point-spread function,
+
+$$
+\mathrm{SD}_j = \sqrt{\frac{\sum_i d_{ij}^2\, r_{ij}^2}{\sum_i r_{ij}^2}},
+$$
+
+with $d_{ij}$ the distance between sources $i$ and $j$. The noise is drawn independently for each
+electrode and each source, average-referenced, and scaled so that
+
+$$
+\mathrm{SNR} = \frac{\mathrm{RMS}(\mathbf{g}_j)}{\mathrm{RMS}(\mathbf{n})}.
+$$
+
+Fewer electrodes reduce the rank of $\mathbf{G}$ (at most $N - 1$ after the average reference), so
+$\mathbf{R}$ is a projection onto fewer dimensions: the columns of $\mathbf{R}$ get wider, and the noise
+term $\mathbf{K}\mathbf{n}$ has fewer independent channels to average over.
+
+**The demos.** Leadfield from the template’s three-layer BEM (0.3, 0.006 and 0.3 S/m), 5124 sources
+normal to the white-matter surface, evaluated at the 1284 sources of the coarser ico-3 grid; white
+noise covariance, average reference, λ² = 1/9, depth weighting 0.8 (limit 10) for MNE, dSPM and sLORETA.
+“Right gyrus” compares the Desikan–Killiany labels of the source and the peak (sources on the medial wall,
+which has no label, are left out); the lobes group those labels into frontal, parietal, temporal,
+occipital, cingulate and insula.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="lantz2003" title="How many electrodes are needed?">
+#### The study
+Lantz and colleagues recorded interictal epileptic spikes with 123 electrodes in 14 patients undergoing
+presurgical evaluation, each with a lesion that marked the likely epileptic focus. They kept every
+spike and computed its source three times: from all 123 electrodes, and from the same data reduced to 63
+and to 31. The measure was the distance from the maximum of the distributed inverse solution (EPIFOCUS)
+to the lesion <Cite id="lantz2003" />.
+
+#### What they found
+The distance to the lesion was significantly smaller with 63 than with 31 electrodes in 9 of the 14
+patients, and going to 123 electrodes raised that to 11 of the 14. Simulations confirmed the link
+between the number of electrodes and localization accuracy, and the authors concluded that multichannel
+recordings are necessary for accurate localization <Cite id="lantz2003" />.
+
+#### Why it matters for this guide
+Here the ground truth was known, in real patients, and the same spikes were analyzed with each montage,
+so the only difference was the number of electrodes. Their 31-electrode montage is close to the 32 and
+30-electrode montages of the demo, where the median sLORETA peak error at a signal-to-noise ratio of 3 is
+about 1 cm.
+
+#### Later critique
+The gain is not linear. In pediatric patients, each added electrode helped less than the previous ones,
+with a plateau for deep and superficial sources, although more electrodes did reduce the error for deep
+sources <Cite id="sohrabpour2015" />. In simulations with realistic head models, errors did not change
+between 128 and 192 electrodes but were larger with 64 or fewer <Cite id="akalinacar2013" />, and
+coverage of the inferior head mattered at every density <Cite id="song2015" />. Clinically, in 152
+operated patients, source imaging with 128 to 256 electrodes and the patient’s own MRI reached a
+sensitivity of 84% and a specificity of 88%, against 57% and 59% with fewer than 32 electrodes and a
+template head <Cite id="brodbeck2011" />, a comparison that mixes electrode number with the head model.
+And the montage is only one of the choices that move a result: across templates, head models, inverse
+methods and software packages, source locations were more consistent than connectivity estimates, but
+the inverse method and the package still caused considerable variability <Cite id="mahjoory2017" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** enough electrodes, spread widely enough over the head, to distinguish the scalp maps of
+  the sources the claim is about, at the signal-to-noise ratio of the data.
+- **Use:** source analysis of low-density data for claims at the level of hemispheres, lobes or broad
+  regions, for strong signals (averaged ERPs, high-amplitude rhythms), with an inverse method whose bias
+  is known (sLORETA or eLORETA for peak location) and a resolution analysis for the montage.
+- **It fails when:** the claim is about a gyrus, a deep structure or a small region; the signal is weak
+  (single trials, small effects); the generator is under a part of the head with no electrodes; or the
+  head model and electrode positions are templates and the claim needs individual anatomy.
+- **Alternatives:** stay at the scalp (topographies, scalp-level statistics, a
+  <Term id="surface-laplacian">surface Laplacian</Term>; see [Re-referencing](../../preprocessing/referencing/)),
+  which make no claim about generators;
+  record with a denser cap that covers the inferior head <Cite id="song2015" />; combine with fMRI or
+  intracranial data for anatomical claims.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Number of electrodes for source analysis | 128 or more where possible; 64 as a working minimum <Cite id="akalinacar2013" /> | COBIDAS MEEG treats fewer than 128 as low density <Cite id="pernet2020" /> |
+| Coverage | Include the inferior rows (F9 to P10, TP9/TP10, PO9/PO10, Iz) | Electrodes below the ears are harder to keep in contact |
+| Inverse method | sLORETA or eLORETA for peak location; report the method’s resolution | MNE peaks are biased toward the surface, dSPM peaks toward deep sources |
+| Level of claim | Lobe or broad region; gyrus only with a resolution analysis | Broad claims are less specific but more often right |
+| What to show | The region above a stated threshold, with the peak | Peaks alone hide the spread |
+| Robustness | A resolution analysis for the montage; ideally a second inverse method <Cite id="mahjoory2017" /> | More computation and more to report |
+</Decisions>
+
+<Pitfalls>
+- **Precise labels from coarse data.** An atlas label at the peak of a 19-electrode map is reported to
+  the gyrus; the data support the lobe.
+- **Reading the peak as the generator.** The estimate spreads over several centimetres with every
+  montage (spread 41–50 mm in the demo); the peak is one point of it, and with few electrodes it moves with
+  the noise.
+- **Deep or ventral claims without coverage.** Without inferior electrodes, sources in the temporal pole,
+  orbitofrontal cortex or cerebellum are sampled only by the edges of their fields.
+- **Assuming the template is exact.** Template anatomy and template positions add errors on top of the
+  sparse sampling (see [Electrode positions and coregistration](../coregistration/)).
+- **Interpolated channels counted as electrodes.** Interpolating bad channels, or a montage “upsampled”
+  to more positions, adds no information: the rank of the data does not increase.
+- **Comparing peaks across conditions by eye.** A shift of the peak between two maps is not a test of a
+  different generator.
+- **Citing the simulations of others for your setup.** Resolution depends on the montage, the head model,
+  the method and the noise: compute it for yours.
+</Pitfalls>
+
+## MNE-Python code
+
+How to quantify the resolution of your own montage and inverse operator before interpreting a map, and
+how to report the region above threshold rather than only the peak. The demos’ code panels reproduce
+their numbers exactly (without noise) for the template.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+# fwd: forward solution for YOUR montage (fixed orientation); inv: your inverse operator
+fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True, use_cps=True)
+method, lambda2 = "sLORETA", 1.0 / 9.0
+
+# 1. Resolution of the operator: point-spread functions and their metrics
+R = mne.minimum_norm.make_inverse_resolution_matrix(fwd, inv, method=method, lambda2=lambda2)
+src = fwd["src"]
+ple = mne.minimum_norm.resolution_metrics(R, src, function="psf", metric="peak_err")
+sd = mne.minimum_norm.resolution_metrics(R, src, function="psf", metric="sd_ext")
+print(f"peak localization error: median {np.median(ple.data) * 10:.1f} mm")  # metrics in cm
+print(f"spatial dispersion: median {np.median(sd.data) * 10:.1f} mm")
+ple.plot(subject="fsaverage", hemi="split", views=["lat", "med"], clim=dict(kind="value", lims=[0, 1, 4]))
+
+# 2. Report the region above half the maximum, with its labels, not only the peak
+stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2, method)
+t_idx = np.abs(stc.data).max(axis=0).argmax()  # time of the largest estimate
+est = np.abs(stc.data[:, t_idx])
+above = est >= 0.5 * est.max()
+labels = mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)
+vertno = np.concatenate(stc.vertices)
+hemi = np.r_[np.zeros(len(stc.vertices[0]), int), np.ones(len(stc.vertices[1]), int)]
+for lab in labels:
+    h = 0 if lab.hemi == "lh" else 1
+    share = (above & (hemi == h) & np.isin(vertno, lab.vertices)).sum() / above.sum()
+    if share >= 0.05:
+        print(f"{lab.name}: {share:.0%} of the sources above half the maximum")
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13.
+
+## How to report a source analysis
+
+<Reporting>
+COBIDAS MEEG asks for the forward model, the source model and the inverse method with its parameters:
+“details on the forward model (head model, numerical method (boundary or finite element), and
+conductivity), source model (distributed or focal) and the source localization method with parameters
+used (for example, the regularization parameter) must be reported along with the software used (and
+which version)” <Cite id="pernet2020" />. It adds that “information on reconstruction quality is also
+crucial”, that “reporting the rationale for choosing a source model is also important”, and, for low
+density: “The source reconstruction of low-density (fewer than 128 channels) datasets should be fully
+justified and interpreted with caution, given that the number of sensors impact localization accuracy
+and estimation of connectivity.” For the expected performance, “the expected accuracy, errors and
+robustness (as described in the literature) of the chosen method should, at minimum, be described.
+Resampling techniques can also be used to provide further information (bias, spatial confidence
+intervals, etc.)” <Cite id="pernet2020" />.
+
+A checklist for any EEG source analysis:
+
+- **Electrodes:** number, layout and coverage (which inferior rows); reference used for the inverse.
+- **Positions:** measured (device) or template (which file); coregistration procedure and residual
+  (see [Electrode positions and coregistration](../coregistration/)).
+- **Anatomy:** individual MRI or template (which one); source space (surface or volume, spacing, number
+  of sources, orientation constraint).
+- **Head model:** numerical method (BEM, FEM, sphere), layers and conductivities
+  (see [Head models](../head-models/)).
+- **Noise covariance:** the data it came from (baseline, empty room, resting), regularization.
+- **Inverse method and parameters:** method, regularization (λ² or SNR), depth weighting, loose or fixed
+  orientation, noise normalization; the rationale for choosing it.
+- **Expected resolution:** peak localization error and spread for this montage and method, from a
+  resolution analysis or from the literature for a comparable setup.
+- **Regions and statistics:** atlas and thresholds for any labels, how ROI time courses were extracted,
+  the statistical test and its correction for multiple comparisons.
+- **Software and version.**
+- **For fewer than 128 channels:** why source analysis was done at all, and claims limited to what the
+  resolution supports.
+
+Example: “Sources were estimated from the 32-channel recordings (10-10 layout including TP9/TP10 and
+PO9/PO10; template positions, colin27_1005) on the fsaverage template (ico-4 source space, 5124 sources
+normal to the cortex, three-layer BEM with conductivities 0.3, 0.006 and 0.3 S/m) with sLORETA
+(λ² = 1/9, depth weighting 0.8, noise covariance from the −200 to 0 ms baseline) in MNE-Python 1.13.
+Because of the low electrode density, we computed the resolution of this operator: the median peak
+localization error was 0 mm without noise and 9 mm with white noise at a signal-to-noise ratio of 3,
+and the median spatial dispersion 45 mm. We therefore report the lobe and the Desikan–Killiany labels covering more than
+10% of the sources above half the maximum, and interpret the peak as consistent with, not proof of, a
+generator in that region.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['lantz2003', 'pernet2020', 'song2015', 'sohrabpour2015', 'akalinacar2013', 'brodbeck2011', 'srinivasan1996', 'mahjoory2017', 'hauk2022', 'michel2004']}
+  notes={{
+    lantz2003: 'The classic result: the same epileptic spikes localized with 123, 63 and 31 electrodes.',
+    pernet2020: 'COBIDAS MEEG: what to report about a source analysis, and the caution for fewer than 128 channels.',
+    song2015: 'Sensor density and inferior coverage, simulated with several inverse methods.',
+    sohrabpour2015: 'More electrodes help, with diminishing returns, in pediatric epilepsy.',
+    akalinacar2013: 'Electrode number, template heads and coregistration errors in one simulation study.',
+    brodbeck2011: 'Clinical yield of source imaging in 152 operated patients, by electrode number and head model.',
+    srinivasan1996: 'Spatial sampling of the scalp potential: detail beyond 128 channels.',
+    mahjoory2017: 'How much source and connectivity results depend on the pipeline.',
+    hauk2022: 'Resolution analysis as an objective way to evaluate linear source estimates.',
+    michel2004: 'A review of EEG source imaging and its practical steps.',
+  }}
+/>

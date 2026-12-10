@@ -77,14 +77,15 @@ ${noiseCode(o.snr)}
 info_avg = mne.io.RawArray(np.zeros((len(chans), 1)), info).set_eeg_reference(projection=True).info
 evoked = mne.EvokedArray(data * 1e-6, info_avg, tmin=0.0)
 cov = mne.make_ad_hoc_cov(evoked.info)
-dipoles, residual = mne.beamformer.rap_music(evoked, fwd3, cov, n_dipoles=3, return_residual=True)  # or trap_music
+dipoles = mne.beamformer.rap_music(evoked, fwd3, cov, n_dipoles=3)  # or trap_music
 rr4 = np.concatenate([s["rr"][s["vertno"]] for s in src4])
 for d in dipoles:
     pos = mne.transforms.apply_trans(trans, d.pos[0])  # MRI coordinates
     err = min(np.linalg.norm(pos - rr4[q]) for q in v)
     print(f"dipole {np.round(pos * 1e3)} mm, {err * 1e3:.0f} mm from the nearest true source")
-y, r = (e.copy().apply_proj().data for e in (evoked, residual))
-print(f"GOF of the three together: {100 * (1 - (r ** 2).sum() / (y ** 2).sum()):.1f}%")
+g = sum(d.gof for d in dipoles) / 100  # MNE splits each time point's GOF among the dipoles
+w = (data ** 2).sum(0)  # pool over time, weighting each sample by its power
+print(f"GOF of the three together: {100 * (g * w).sum() / w.sum():.1f}%")
 `;
 }
 
@@ -114,10 +115,11 @@ cov = mne.make_ad_hoc_cov(evoked.info)
 Y = evoked.copy().apply_proj().data
 s = np.linalg.svd(Y, compute_uv=False) ** 2
 print("share of variance:", np.round(s[:6] / s.sum(), 3))
-dipoles, residual = mne.beamformer.rap_music(evoked, fwd3, cov, n_dipoles=${o.nDipoles}, return_residual=True)
+dipoles = mne.beamformer.rap_music(evoked, fwd3, cov, n_dipoles=${o.nDipoles})
 for d in dipoles:
     print(np.round(mne.transforms.apply_trans(trans, d.pos[0]) * 1e3), "mm (MRI)")
-r = residual.copy().apply_proj().data
-print(f"GOF {100 * (1 - (r ** 2).sum() / (Y ** 2).sum()):.1f}%")
+g = sum(d.gof for d in dipoles) / 100  # MNE splits each time point's GOF among the dipoles
+w = (Y ** 2).sum(0)
+print(f"GOF {100 * (g * w).sum() / w.sum():.1f}%")
 `;
 }

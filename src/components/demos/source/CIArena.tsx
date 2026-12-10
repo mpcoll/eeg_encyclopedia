@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import BrainView, { type BrainHighlight, type BrainMarker, type ViewName } from '../../source/BrainView';
-import { Checkbox, Segmented } from '../ui';
+import { Checkbox } from '../ui';
+import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
 import { loadLeadfieldFixed, pickMontage, vertexNeighbors } from '../../../lib/data/sourceModel';
 import { makeLcmv } from '../../../lib/dsp/inverse';
@@ -114,13 +115,17 @@ export default function CIArena() {
 
   const controls = (
     <div className="demo-controls">
-      <Segmented
-        label="Scenario"
-        options={(Object.keys(SCENARIO_LABEL) as ScenarioId[]).map((s) => ({ value: s, label: SCENARIO_LABEL[s] }))}
-        value={sid}
-        onChange={setSid}
-      />
-      <Segmented
+      <div>
+        <div className="demo-sub">Scenario</div>
+        <select value={sid} onChange={(e) => setSid(e.target.value as ScenarioId)} aria-label="Scenario">
+          {(Object.keys(SCENARIO_LABEL) as ScenarioId[]).map((s) => (
+            <option key={s} value={s}>
+              {SCENARIO_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <WrapSeg
         label="Sensor SNR (RMS signal / RMS noise)"
         options={[
           { value: '10', label: '10' },
@@ -130,7 +135,7 @@ export default function CIArena() {
         value={snr}
         onChange={setSnr}
       />
-      <Segmented
+      <WrapSeg
         label="Data"
         options={[
           { value: 'recording', label: 'One 3 s recording' },
@@ -139,7 +144,7 @@ export default function CIArena() {
         value={data}
         onChange={setData}
       />
-      <Segmented label="Map shown" options={ARENA_METHODS.map((m) => ({ value: m, label: METHOD_LABEL[m] }))} value={method} onChange={setMethod} />
+      <WrapSeg label="Map shown" options={ARENA_METHODS.map((m) => ({ value: m, label: METHOD_LABEL[m] }))} value={method} onChange={setMethod} />
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <Checkbox label="Inflated surface" checked={inflated} onChange={setInflated} />
         {data === 'recording' && (

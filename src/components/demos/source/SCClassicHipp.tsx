@@ -40,14 +40,14 @@ export default function SCClassicHipp() {
     const sub: Complex[] = sim.sensors.map((s) => ({ re: s.re.filter((_, t) => t % HP_STEP === 0), im: s.im.filter((_, t) => t % HP_STEP === 0) }));
     const ico3 = Array.from(mesh.ico3);
     const est = projectComplex(op.K, 64, ico3, sub);
-    return { sites, ico3, est, truth: envelopeCorrelation(sim.zA, sim.zB, { log: true }) };
+    return { sites, ico3, est, K: op.K, sub, truth: envelopeCorrelation(sim.zA, sim.zB, { log: true }) };
   }, [ready, mesh, lf]);
   const seed = seedPick ?? base?.sites.A ?? 0;
 
   const res = useMemo(() => {
     if (!base || !mesh) return null;
-    const ks = base.ico3.indexOf(seed);
-    const z = base.est[ks];
+    const ks = base.ico3.indexOf(seed); // −1 when the seed is not an ico-3 source
+    const [z] = projectComplex(base.K, 64, [seed], base.sub);
     const plain = new Float32Array(base.ico3.length);
     const orth = new Float32Array(base.ico3.length);
     base.est.forEach((y, k) => {
@@ -105,7 +105,7 @@ export default function SCClassicHipp() {
         views={['dorsal', 'lateral-left', 'lateral-right', 'posterior']}
         columns={2}
         markers={markers}
-        onPick={(v) => mesh && setSeed(nearestIco3(mesh, v))}
+        onPick={setSeed}
         colorbar={{ label: show === 'plain' ? 'correlation of log power envelopes with the seed' : 'orthogonalized correlation with the seed' }}
         ariaLabel="Envelope correlation between the seed and every source, plain or orthogonalized"
       />

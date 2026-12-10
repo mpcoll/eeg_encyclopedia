@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { it } from 'vitest';
 import { decodeHeadModels, decodeMesh, nearestIco3, vertexPlace } from '../sourceModel';
 import { columnOf, corr, norm } from '../../../components/demos/source/HMModelMaps';
-import { fitStats } from '../../../components/demos/source/HMWrongModel';
+import { fitStats, nearestFitted } from '../../../components/demos/source/HMWrongModel';
 import { fmt } from '../../../components/demos/ui';
 
 const root = resolve(__dirname, '../../../..');
@@ -29,7 +29,7 @@ it('hm', () => {
   }
   for (const p of hm.pairs) {
     const s = fitStats(hm, mesh.pos, mesh.ico3, p);
-    const sel = nearestIco3(mesh, 1253);
+    const sel = nearestFitted(hm, mesh.pos, mesh.ico3)[nearestIco3(mesh, 1253)];
     out.push(`${p}: mean ${fmt(s.mean, 2)} median ${fmt(s.median, 2)} max ${fmt(s.max, 2)} outward ${Math.round(100 * s.outward)}% radial ${fmt(s.radial, 2)} gof ${fmt(s.gof, 3)} sel ${fmt(s.err[sel], 2)}`);
   }
   console.log(out.join('\n'));

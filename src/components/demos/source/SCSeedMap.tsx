@@ -26,10 +26,11 @@ export default function SCSeedMap() {
   const [method, setMethod] = useState<Method>('MNE');
   const [scenario, setScenario] = useState<Scenario>('coupled');
   const [lag, setLag] = useState(90);
+  const [seedChoice, setSeedChoice] = useState<'A' | 'An' | 'clicked'>('A');
   const [seedPick, setSeed] = useState<number | null>(null);
 
   const sites = useMemo(() => (mesh ? connSites(mesh) : null), [mesh]);
-  const seed = seedPick ?? sites?.A ?? 0;
+  const seed = seedChoice === 'clicked' && seedPick !== null ? seedPick : seedChoice === 'An' ? (sites?.An ?? 0) : (sites?.A ?? 0);
   const lfm = useMemo(() => (ready && lf ? cachedMontage(lf, '64') : null), [ready, lf]);
   const op = useMemo(() => (lfm ? cachedMinNorm(`64-white-${method}`, lfm, identityCov(64), method) : null), [lfm, method]);
   const csd = useMemo(() => {
@@ -97,6 +98,16 @@ export default function SCSeedMap() {
         />
       </div>
       <div className="demo-controls">
+        <Segmented
+          label="Seed"
+          options={[
+            { value: 'A', label: 'A' },
+            { value: 'An', label: '2 cm from A' },
+            ...(seedPick !== null ? [{ value: 'clicked' as const, label: 'clicked point' }] : []),
+          ]}
+          value={seedChoice}
+          onChange={setSeedChoice}
+        />
         <Slider label="Phase lag of B behind A" value={lag} min={0} max={180} step={15} unit="°" onChange={setLag} />
       </div>
       <BrainView
@@ -108,7 +119,7 @@ export default function SCSeedMap() {
         views={['dorsal', 'lateral-left', 'lateral-right', 'posterior']}
         columns={2}
         markers={markers}
-        onPick={setSeed}
+        onPick={(v) => (setSeed(v), setSeedChoice('clicked'))}
         colorbar={{ label: measure === 'abs' ? '|coherency| with the seed' : 'imaginary coherency with the seed' }}
         ariaLabel="Coherency between the seed source and every cortical source"
       />
@@ -116,7 +127,7 @@ export default function SCSeedMap() {
         <>
           <div className="demo-readout">
             <span>
-              seed: <b>{seed === sites.A ? 'A' : name(seed)}</b>
+              seed: <b>{seed === sites.A ? 'A' : seed === sites.An ? '2 cm from A' : name(seed)}</b>
             </span>
             {(
               [

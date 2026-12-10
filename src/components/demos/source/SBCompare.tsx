@@ -97,10 +97,10 @@ export default function SBCompare() {
 
   const markers = useMemo(() => {
     if (!model || !sim) return [];
-    const m = sim.truth.centres.map((c, i) => ({ vertex: model.mesh.ico3[c], color: 'var(--fig-accent)', label: scenario === 'patch' ? 'patch centre' : `source ${i + 1}`, ghost: true }));
+    const m = sim.truth.centres.map((c, i) => ({ vertex: model.mesh.ico3[c], color: 'var(--fig-accent)', ghost: true }));
     if (est && method !== 'dspm') {
       const top = [...est.active].sort((a, b) => est.rms[b] - est.rms[a]).slice(0, 8);
-      for (const a of top) m.push({ vertex: model.mesh.ico3[a], color: 'var(--fig-neg)', label: '', ghost: true });
+      for (const a of top) m.push({ vertex: model.mesh.ico3[a], color: 'var(--fig-neg)', ghost: true });
     }
     return m;
   }, [model, sim, est, method, scenario]);
@@ -159,6 +159,9 @@ export default function SBCompare() {
       {model && sim && est && !busy ? (
         <>
           <div className="demo-readout">
+            <span>
+              green dots: {scenario === 'patch' ? 'patch centre (outline: the patch)' : 'true sources'}{method !== 'dspm' ? '; blue dots: estimated sources' : ''}
+            </span>
             {method === 'dspm' ? (
               <span>
                 peak in the <b>{vertexPlace(model.mesh, model.mesh.ico3[est.peak])}</b>

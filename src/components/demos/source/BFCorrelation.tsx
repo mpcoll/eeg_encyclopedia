@@ -57,8 +57,8 @@ export default function BFCorrelation() {
     () =>
       base
         ? [
-            { vertex: base.a, color: 'var(--fig-accent)', label: 'source 1', ghost: true },
-            { vertex: base.b, color: 'var(--fig-accent)', label: 'source 2', ghost: true },
+            { vertex: base.a, color: 'var(--fig-accent)', ghost: true },
+            { vertex: base.b, color: 'var(--fig-accent)', ghost: true },
           ]
         : [],
     [base],

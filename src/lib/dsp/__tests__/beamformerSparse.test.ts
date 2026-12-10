@@ -101,7 +101,7 @@ describe('MxNE and Gamma-MAP', () => {
     expect(mine).toEqual(theirs);
     const pick = (ids: number[], X: ArrayLike<number>[]) => theirs.flatMap((j) => Array.from(X[ids.indexOf(j)]));
     expect(relErr(pick(res.active, res.X), pick(ref.active, ref.X))).toBeLessThan(2e-3);
-  });
+  }, 60000); // a few seconds alone, longer when the whole suite runs in parallel
 });
 
 describe('MxNE without debiasing', () => {

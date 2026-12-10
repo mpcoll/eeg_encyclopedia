@@ -1,0 +1,291 @@
+---
+description: "Connectivity between EEG source estimates: why signal leakage survives the inverse and creates spurious zero-lag coupling, measures that ignore it (imaginary coherency, wPLI), orthogonalized amplitude-envelope correlation (Hipp et al., 2012) and multivariate leakage correction (Colclough et al., 2015), the ghost interactions that remain near true connections (Palva et al., 2018), and how to compute them in MNE-Python."
+status: review
+updated: 2026-12-10
+---
+import SCSeedMap from '../../../components/demos/source/SCSeedMap.tsx';
+import SCMeasures from '../../../components/demos/source/SCMeasures.tsx';
+import SCClassicHipp from '../../../components/demos/source/SCClassicHipp.tsx';
+
+<TLDR>
+Source reconstruction is often motivated as a cure for volume conduction, but it is only a partial
+one. Every source estimate is a weighted sum of all true sources (its cross-talk function), so
+neighbouring estimates share signal, and any measure that responds to zero-lag similarity (coherence,
+phase-locking value, plain amplitude-envelope correlation) finds strong ‘connectivity’ around every
+active source. Two remedies exist. Measures built on the **imaginary part** of the cross-spectrum
+(<Term id="imaginary-coherency">imaginary coherency</Term>, <Term id="wpli">wPLI</Term>) ignore zero-lag
+mixing, and <Term id="leakage-correction">orthogonalization</Term> removes the zero-lag part of one signal
+from the other before correlating amplitude envelopes, pairwise or for all regions at once. Both throw
+away genuine zero-lag coupling, and neither removes **ghost interactions**: when two regions really
+interact with a lag, their neighbours inherit the interaction through leakage. Use leakage-insensitive
+measures, few regions, and report connectivity as between regions at the resolution of the estimate.
+</TLDR>
+
+## Leakage survives the inverse
+
+At the sensors, each electrode records a mix of all sources, which is why sensor-level coherence mostly
+measures volume conduction (see [connectivity and volume conduction](../../analysis/connectivity-intro/)).
+An inverse method unmixes, but only partly: the estimate at source $i$ is $\hat{j}_i = \sum_u R_{iu} j_u$, a
+weighted sum of every source with the weights of its
+<Term id="cross-talk-function">cross-talk function</Term> (CTF), and neighbouring estimates have
+overlapping CTFs <Cite id="schoffelen2009,hauk2011" />. Two estimates that share a strong source are
+correlated at zero lag even if nothing connects the cortex underneath. The size of the effect depends on
+the source’s strength relative to everything else: a strong rhythm appears coherent with a wide
+neighbourhood, and a weak region next to a strong one is ‘connected’ to it.
+
+<Demo title="Coherence of one seed with the whole cortex" dataset="fsaverage" caption="Simulated: narrow-band sources in the left (A) and right (B) postcentral gyri, coherence 0.6 at a 90° lag; an uncoupled stronger rhythm in the right lateral occipital cortex (C); 300 weak background rhythms; 64 electrodes, the exact cross-spectrum, MNE. From seed A, |coherency| exceeds 0.5 at 567 of 5124 sources, all around the seed, and is 0.32 at a source 2 cm away, more than at the truly coupled B (0.24, against a true 0.6). Switch to imaginary coherency: the neighbourhood of the seed vanishes and B stands out (0.21). Set the lag to 0°: the imaginary part is exactly zero everywhere, the real coupling included. Choose the seed 2 cm from A: its imaginary coherency with B is GHOSTB, although that seed is coupled to nothing (a ghost interaction). Click the cortex to use any other seed.">
+  <SCSeedMap client:visible />
+</Demo>
+
+The pattern is universal: a seed-based map of coherence (or of the phase-locking value, or of plain
+envelope correlation) is first of all a map of the seed’s CTF. Source localization has made the
+interpretation easier, since the leakage falls off with distance in the cortex rather than across the
+scalp, but it has not made it go away <Cite id="schoffelen2009,palva2018" />.
+
+## Measures that ignore zero-lag mixing
+
+Linear mixing is instantaneous: it scales and adds signals without delaying them. The cross-spectrum
+of two mixtures of independent sources is then real (for each source, its contribution to both is in
+phase). <Cite id="nolte2004" narrative /> used this to separate true interactions from mixing: the
+**imaginary part of coherency** can only come from an interaction with a time lag. The
+**phase-lag index** keeps only the sign of that imaginary part, and the **weighted phase-lag index**
+weights it by its size, which makes it less sensitive to noise <Cite id="vinck2011" />.
+
+For amplitude coupling, <Cite id="hipp2012" narrative /> **orthogonalized** the two signals: at every
+time point, the part of $y$ that has the same phase as $x$ (the part that a zero-lag mixture would put
+there) is removed, and the amplitude envelope of $x$ is correlated with the envelope of what remains; the
+same is done the other way round and the two are averaged. <Cite id="brookes2012" narrative /> removed the
+zero-lag linear projection of one region’s time course from the other’s before computing envelopes, and
+<Cite id="colclough2015" narrative /> extended the idea to all regions at once: **symmetric multivariate
+orthogonalization** finds the set of mutually uncorrelated time courses closest to the original ones,
+so that no region inherits zero-lag correlation from any other, and the result does not depend on the
+order of the regions.
+
+<Demo title="Which measures survive leakage" dataset="fsaverage" caption="Simulated: the model of the previous demo in the time domain, 6000 samples, MNE estimates at five sources. With a 90° lag, the estimated A–B coherency is 0.22, the imaginary part 0.19 and wPLI 0.37, all above the noise level of about 0.05; A and a source 2 cm away have a coherency of 0.40 and an envelope correlation of 0.15, both pure leakage, which the imaginary part (0.05) and orthogonalized envelope correlation (0.00) remove; wPLI keeps 0.12, because both estimates contain a little of the lagged A–B interaction and wPLI scales even a small consistent imaginary part up. Set the lag to 0°: the true coupling disappears from every leakage-robust measure. Switch to amplitude-envelope coupling (shared slow envelopes, independent phases): only the envelope measures see it, and orthogonalization keeps the A–B coupling while removing the neighbour’s.">
+  <SCMeasures client:visible />
+</Demo>
+
+All these measures pay the same price: genuine zero-lag coupling is invisible to them, and coupling at
+small lags is attenuated. Zero-lag synchrony between distant regions is physiologically possible (and
+has been reported), so a null result with a leakage-robust measure does not mean no coupling. The
+choice is between missing some true connections and reporting many false ones, and in source space the
+second is the bigger risk <Cite id="schoffelen2009,haufe2013" />.
+
+## Ghost interactions
+
+Lag-based measures and orthogonalization remove the direct effect of leakage on a pair of signals.
+They do not remove its indirect effect. If A and B truly interact with a lag, the estimate at a
+neighbour of A contains some of A, and the estimate at a neighbour of B contains some of B; the
+neighbours therefore share a lagged interaction too. <Cite id="palva2018" narrative /> called these
+**ghost interactions**: they appear around every true connection, for imaginary coherence and
+orthogonalized amplitude correlation alike, and in their simulations they produced large numbers of
+false-positive connections. In the first demo, choose the seed 2 cm from A: its imaginary coherency
+with B is GHOSTB, although that seed is not coupled to anything.
+
+Ghosts cannot be removed pairwise. They are reduced by working with fewer, larger regions (so that a true
+connection and its ghosts fall in the same pair of regions), by multivariate approaches, and by
+interpreting connections as between neighbourhoods at the resolution of the estimate, not between
+specific sources <Cite id="palva2018,farahibozorg2018" />. A geometric correction of seed-based maps for
+leakage has also been proposed <Cite id="wens2015" />.
+
+## The math
+
+<TheMath>
+**Coherency.** For analytic (complex) signals $x(t)$ and $y(t)$ in a frequency band, or Fourier
+coefficients across trials,
+
+$$
+C_{xy} = \frac{\langle x\,\bar{y} \rangle}{\sqrt{\langle |x|^2 \rangle \langle |y|^2 \rangle}},
+$$
+
+with $|C_{xy}|$ the coherence and $\operatorname{Im} C_{xy}$ the imaginary coherency
+<Cite id="nolte2004" />.
+
+**Why mixing is real.** Let $x = a s + n_x$ and $y = b s + n_y$ for real weights $a, b$ (an instantaneous
+mixture of a source $s$) and independent noise. Then $\langle x\bar{y} \rangle = ab\,\langle |s|^2 \rangle$
+is real, so it adds only to $\operatorname{Re} C_{xy}$. With linear estimates $\hat{j}_i = \mathbf{k}_i^\top
+\mathbf{x}$ and the sensor cross-spectrum $S$, the source cross-spectrum is $\mathbf{k}_i^\top S\,\mathbf{k}_v$:
+the real parts of independent sources leak in, the imaginary part only comes from lagged interactions
+(and their ghosts, through $\mathbf{k}_i$ and $\mathbf{k}_v$).
+
+**wPLI.**
+
+$$
+\text{wPLI}_{xy} = \frac{|\langle \operatorname{Im}(x\bar{y}) \rangle|}{\langle |\operatorname{Im}(x\bar{y})| \rangle}
+$$
+
+<Cite id="vinck2011" />.
+
+**Orthogonalized envelope correlation.** The part of $y$ orthogonal to $x$ at each time point is
+
+$$
+y_{\perp x}(t) = \operatorname{Im}\!\left( y(t)\,\frac{\bar{x}(t)}{|x(t)|} \right),
+$$
+
+and the measure is the correlation of $\log |x|^2$ with $\log y_{\perp x}^2$, averaged with the
+correlation in the other direction <Cite id="hipp2012" />. A zero-lag copy of $x$ in $y$ contributes
+nothing to $y_{\perp x}$.
+
+**Symmetric orthogonalization.** For $R$ regions with time courses in the rows of $Z$ ($R \times T$),
+find the orthonormal-rowed $O$ closest to $Z$ in the least-squares sense, with a diagonal scaling $D$:
+$\min \|Z - DO\|_F^2$ subject to $OO^\top = I$. For $D = I$ the solution is $O = (ZZ^\top)^{-1/2}Z$, which
+treats all regions alike <Cite id="colclough2015" />.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="hipp2012" title="Orthogonalized envelopes reveal frequency-specific networks">
+#### The study
+Hipp, Hawellek, Corbetta, Siegel and Engel recorded about 500 s of resting MEG (275 channels) in 43
+participants, reconstructed oscillatory activity at 2,925 cortical locations with a beamformer and
+wavelets, and correlated the amplitude envelopes of all pairs of locations across a wide range of
+frequencies. They introduced the orthogonalization above to discount correlations that field spread alone
+would produce, using log power envelopes and averaging the two directions <Cite id="hipp2012" />.
+
+#### What they found
+Without orthogonalization, the correlation map of a seed in the left somatosensory cortex at 16 Hz was
+dominated by a smooth decay with distance from the seed: field spread. After orthogonalization,
+the residual correlation peaked near the seed and, strikingly, in the homologous region of the other
+hemisphere. Across the cortex, correlation structure was strongest between about 8 and 32 Hz and
+frequency specific: medial temporal regions were hubs in the theta range (4–6 Hz), lateral parietal ones
+in the alpha and beta range (8–23 Hz), and sensorimotor ones at 32–45 Hz. They also noted that
+orthogonalization underestimates a true correlation (by a factor of about 0.58 in their analysis) and
+removes genuine zero-lag coupling <Cite id="hipp2012" />.
+
+#### Why it matters
+It made amplitude-envelope correlation a standard measure of large-scale electrophysiological networks,
+and its orthogonalization the default leakage correction for it (mne-connectivity’s
+`envelope_correlation` implements it).
+
+#### Later critique
+Pairwise orthogonalization depends on the direction (hence the averaging) and does not remove leakage
+inherited from third regions; symmetric multivariate orthogonalization addresses both
+<Cite id="colclough2015" />. Neither removes ghost interactions near true connections
+<Cite id="palva2018" />, which the demo below shows next to the homologous peak.
+</ClassicResult>
+
+<Demo title="Hipp et al. (2012), simulated" dataset="fsaverage" caption="Simulated: the postcentral sources A and B share a slow amplitude envelope (true envelope correlation 0.55) but not their phases; C and the background as before; 64 electrodes, MNE, log power envelopes, 1284 ico-3 sources. The plain envelope correlation with the seed decays with distance (0.46 within 2 cm, 0.26 at 2–4 cm, 0.13 at 4–6 cm) and is 0.19 at B. Orthogonalized, it is about 0 everywhere near the seed, and what remains peaks in the right postcentral gyrus, 0.7 cm from B (0.13): the homologous peak of Hipp et al. Click elsewhere to move the seed.">
+  <SCClassicHipp client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** a linear source estimate, oscillatory activity in a frequency band (analytic signals or
+  Fourier coefficients), and, for lag-based measures and orthogonalization, interactions with a non-zero
+  lag.
+- **Use:** imaginary coherency or wPLI for phase coupling, orthogonalized (pairwise or symmetric)
+  envelope correlation for amplitude coupling, between a few regions chosen at the resolution of the
+  estimate.
+- **It fails when:** coupling is at zero lag (invisible), regions are close or small (ghosts and residual
+  leakage), the number of samples is small (positive bias of |imaginary coherency|, wPLI and correlations),
+  or source power differs between conditions (leakage and signal-to-noise change with it).
+- **Alternatives:** sensor-level analysis with the same robust measures (see
+  [coherence](../../analysis/coherence/) and [phase synchrony](../../analysis/phase-synchrony/)) when location
+  is not the question; model-based approaches such as dynamic causal modelling; directed measures with
+  their own caveats (see [directed connectivity](../../analysis/directed-connectivity/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Phase coupling | Imaginary coherency or wPLI | Blind to zero-lag coupling; small lags attenuated <Cite id="nolte2004,vinck2011" /> |
+| Amplitude coupling | Envelope correlation with orthogonalization | Underestimates true correlations; pairwise version is direction dependent <Cite id="hipp2012" /> |
+| Many regions | Symmetric multivariate orthogonalization | Needs fewer regions than the rank of the data; still leaves ghosts <Cite id="colclough2015" /> |
+| Regions | Few, large, chosen a priori (see [ROIs](../roi-extraction/)) | Fine parcels multiply leakage and ghosts <Cite id="farahibozorg2018" /> |
+| Inverse | Any linear method; the same for all conditions | Coherency does not change with per-source scaling (MNE, dSPM, sLORETA give the same values) |
+| Comparison | Between conditions with equal power and trial numbers, against a baseline | Power differences change leakage and bias |
+| Interpretation | Connections between neighbourhoods, not sources | Ghost interactions near every true connection <Cite id="palva2018" /> |
+</Decisions>
+
+<Pitfalls>
+- **Coherence or PLV between source estimates.** Dominated by leakage around every strong source; the
+  map of a seed is mostly its cross-talk function.
+- **Treating source localization as solving volume conduction.** Leakage between estimates remains,
+  over centimetres <Cite id="schoffelen2009" />.
+- **Reading every leakage-robust connection as genuine.** Ghosts appear near true interactions, for
+  every measure <Cite id="palva2018" />.
+- **Concluding there is no coupling from imaginary measures.** Zero-lag coupling is invisible to them.
+- **Comparing conditions with different power.** More power in one condition means a higher
+  signal-to-noise ratio and different leakage, which changes connectivity without any change in coupling.
+- **Unequal sample sizes.** |Imaginary coherency|, wPLI and correlations are biased upwards with few
+  samples or trials; equalize them across conditions.
+- **Too many regions.** Neighbouring regions are copies of each other, and their connections are not
+  separate findings.
+</Pitfalls>
+
+## MNE-Python code
+
+Connectivity between atlas ROIs from epochs, with `epochs`, `inv` and `subjects_dir` from your own
+pipeline; it uses the mne-connectivity package. The demos’ code panels reproduce their simulations on
+fsaverage in plain NumPy.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+from mne_connectivity import envelope_correlation, spectral_connectivity_epochs
+
+labels = mne.read_labels_from_annot("fsaverage", parc="aparc", subjects_dir=subjects_dir)
+labels = [lab for lab in labels if not lab.name.startswith("unknown")]
+src = inv["src"]
+
+# Phase coupling: ROI time courses per epoch, then lag-based measures in a band
+stcs = mne.minimum_norm.apply_inverse_epochs(epochs, inv, lambda2=1 / 9, method="dSPM",
+                                             pick_ori="normal", return_generator=True)
+tcs = mne.extract_label_time_course(stcs, labels, src, mode="mean_flip", return_generator=True)
+con = spectral_connectivity_epochs(tcs, method=["imcoh", "wpli"], sfreq=epochs.info["sfreq"],
+                                   fmin=8, fmax=13, faverage=True, mode="multitaper")
+imcoh = con[0].get_data(output="dense")[:, :, 0]  # lower triangle filled
+
+# Amplitude coupling: band-pass, analytic signal, orthogonalized envelope correlation
+alpha = epochs.copy().filter(8, 13).apply_hilbert()  # complex data
+stcs = mne.minimum_norm.apply_inverse_epochs(alpha, inv, lambda2=1 / 9, method="dSPM",
+                                             pick_ori="normal", return_generator=True)
+tcs = np.array(mne.extract_label_time_course(stcs, labels, src, mode="mean_flip"))
+aec = envelope_correlation(tcs, orthogonalize="pairwise", log=True, absolute=False)
+aec = aec.combine()  # mean over epochs
+```
+
+</CodeToggle>
+
+Written for MNE-Python 1.13 and mne-connectivity 0.7 (this snippet needs your epochs and was not run here). For symmetric multivariate orthogonalization
+<Cite id="colclough2015" />, compute $(ZZ^\top)^{-1/2}Z$ of the ROI time courses before
+`envelope_correlation(..., orthogonalize=False)`.
+
+## How to report it
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations for source modelling and connectivity <Cite id="pernet2020" />. In
+practice:
+
+- the inverse method and its parameters, the regions (atlas, extraction) and their number;
+- the measure and why it was chosen, including whether it is insensitive to zero-lag mixing, the
+  frequency band, the time-frequency method and the number of samples or trials per condition;
+- the leakage correction (lag-based measure, pairwise or symmetric orthogonalization) and its known
+  blind spots (zero-lag coupling, ghost interactions);
+- how conditions were equated in power and trial numbers, and the statistics on connections, with
+  correction over all region pairs.
+
+Example: “Alpha-band (8–13 Hz) amplitude coupling between the 68 Desikan–Killiany regions was estimated
+from dSPM source time courses (mean_flip) as the correlation of log power envelopes after symmetric
+multivariate orthogonalization (Colclough et al., 2015). Because leakage-corrected measures still show
+spurious couplings near true ones, we interpret connections at the level of lobes.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['nolte2004', 'vinck2011', 'hipp2012', 'brookes2012', 'colclough2015', 'palva2018', 'schoffelen2009', 'haufe2013', 'wens2015', 'pernet2020']}
+  notes={{
+    nolte2004: 'The imaginary part of coherency as a measure insensitive to volume conduction.',
+    vinck2011: 'The weighted phase-lag index.',
+    hipp2012: 'The classic result: orthogonalized envelope correlation and frequency-specific resting networks.',
+    brookes2012: 'Removing the zero-lag linear projection between region time courses before envelope correlation.',
+    colclough2015: 'Symmetric multivariate orthogonalization for whole-brain connectomes.',
+    palva2018: 'Ghost interactions: spurious couplings near true ones that leakage-robust measures do not remove.',
+    schoffelen2009: 'A review of source connectivity with MEG and EEG and the problem of field spread.',
+    haufe2013: 'A simulation study of connectivity measures in EEG source space.',
+    wens2015: 'A geometric correction for leakage in seed-based connectivity maps.',
+    pernet2020: 'The COBIDAS MEEG recommendations.',
+  }}
+/>

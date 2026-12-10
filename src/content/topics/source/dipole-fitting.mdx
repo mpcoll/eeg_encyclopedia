@@ -1,0 +1,310 @@
+---
+description: "Equivalent current dipole fitting for EEG: what a dipole stands for, goodness of fit and why it cannot validate the model, grid and simplex searches and their local minima, choosing the number of dipoles, fixed, rotating and moving dipoles, confidence regions, and a real ERP CORE mismatch negativity fitted on a template head, with simulations against a known truth."
+status: review
+updated: 2026-12-10
+---
+import DFSingle from '../../../components/demos/source/DFSingle.tsx';
+import DFTwoSources from '../../../components/demos/source/DFTwoSources.tsx';
+import DFRealMMN from '../../../components/demos/source/DFRealMMN.tsx';
+
+<TLDR>
+A dipole fit explains a scalp map with a few <Term id="equivalent-current-dipole">equivalent current
+dipoles</Term>, each with a position and a moment. For given positions the moments follow by least
+squares; the positions are searched (a grid, then a simplex), and the search can stop in a local
+minimum. The fit is only as good as its assumptions: the number of dipoles is chosen beforehand, a dipole
+stands for the net current of a whole patch of cortex, and the <Term id="goodness-of-fit">goodness of
+fit</Term> rises with every dipole added and cannot exceed the share of the data that is not noise.
+Use it when the data are dominated by one or a few focal sources (early sensory responses, interictal
+spikes), compare the fit with the noise level, try several starting points, and report the uncertainty of
+each position, which is largest in depth.
+</TLDR>
+
+## What a dipole stands for
+
+A patch of synchronously active cortex, seen from electrodes several centimetres away, produces nearly the
+field of a single current dipole ([Neural origins](../../foundations/neural-origins/) shows why). An
+**equivalent current dipole** has a position (three numbers) and a moment (three numbers: strength and
+direction, in nA·m). The scalp map of $k$ dipoles is a sum of their [leadfield](../source-space/) columns
+weighted by their moments. The moments enter linearly, so for any set of positions the best moments are a
+least-squares fit; the positions enter nonlinearly, and finding them is a search
+<Cite id="kavanagh1978,mosher1992" />.
+
+The fit is judged by its **goodness of fit** (GOF), the share of the data variance it explains:
+$1 - \lVert \text{residual} \rVert^2 / \lVert \text{data} \rVert^2$. MNE computes it on whitened data
+(divided by the noise covariance); with the same noise on every channel, as in the demos below, that only
+rescales both terms. The GOF says how much of the map the model reproduces. It does not say whether the
+model is the right one, which is the main lesson of this page.
+
+<Demo title="Fit one dipole" dataset={['fsaverage']} caption="Simulated data: 20 nA·m on the fsaverage cortex, either at one source or spread over a patch, with current along the cortical normal; 64 electrodes, average reference, no noise. One rotating dipole is fitted with a grid scan over 1821 positions filling the inner skull and a simplex refinement. A single source on the crown of the left superior frontal gyrus is recovered with GOF 99.98%, 1.0 mm away and with a moment of 20.1 nA·m. Widen it to a 30 mm patch (182 sources): the GOF is still 99.3%, but the dipole moves 7 mm from the patch centre, sits 41 mm below the scalp instead of 37 mm, and has a moment of 6.9 nA·m, the vector sum of the patch's currents (6.8 nA·m), not their total (20). The occipital patch keeps only 4.4 of its 20 nA·m. Choose the cingulate: a deep source is found as well as a superficial one when there is no noise; add noise to see its position scatter more.">
+  <DFSingle client:visible />
+</Demo>
+
+Three things in this demo hold in general. First, a single dipole explains an extended patch almost
+perfectly: a GOF of 99% is no evidence that the source is small <Cite id="mosher1999music" />. Second, the
+dipole sits near the centre of the patch, deeper when the patch is curved, because the currents on its
+flanks partly cancel. Third, its moment is the **net** current of the patch. Currents on the two walls of a
+sulcus point in opposite directions and cancel, so a moment of 5 nA·m can stand for a large, strongly active
+region. A dipole's strength is not a measure of how much cortex is active.
+
+## Searching for the positions
+
+With the moments solved for, the cost (the residual variance) depends only on the positions: three numbers
+per dipole. MNE's `fit_dipole` evaluates a single dipole on a grid inside the inner skull, starts a simplex
+search <Cite id="nelder1965" /> from the best grid point, and recomputes the BEM field at every step. The
+browser does the same on a 10 mm grid and interpolates the leadfield between grid points; the two agree to
+within a millimetre for the real map below, and with no noise to within about a millimetre for single
+simulated sources.
+
+For several dipoles the cost has **local minima**: the search can settle on a pair that explains the data
+less well than another pair elsewhere. The standard remedies are to start from many points and keep the
+best, to scan for one dipole at a time with the others fixed and repeat until nothing changes (the browser's
+default for two and three dipoles), or to use scanning methods such as [MUSIC](../music/) that avoid the
+joint search <Cite id="mosher1999music" />. The demo in the classic result below shows local minima: from 12
+random starts, two end at worse solutions.
+
+**Fixed, rotating and moving dipoles.** A fit can be done at one time point (each dipole free to change
+position and orientation from sample to sample: a *moving* dipole), or over a time window with the
+positions fixed. Within a window, a *rotating* dipole keeps its position and lets its orientation change, a
+*fixed* dipole keeps both and only its strength varies. Fixing position and orientation over a window
+(Scherg's spatio-temporal model) uses the time course to separate sources that overlap in space and
+reduces the number of free parameters per sample <Cite id="scherg1985" />.
+
+## How many dipoles?
+
+The number of dipoles, the <Term id="model-order">model order</Term>, is chosen before fitting, and the
+fit does not choose it for you: adding a dipole can only increase the GOF, because the new dipole can fit
+some of the noise. Two signs guide the choice <Cite id="supek1993" />:
+
+- **The noise ceiling.** If a fraction $f$ of the data variance is noise, no correct model can explain more
+  than $1 - f$. A model that reaches that ceiling has explained everything there is; one that exceeds it is
+  fitting noise. The noise can be estimated from a baseline or, for averages, from a ± average (every other
+  trial or participant with its sign flipped, which cancels the signal and keeps the noise).
+- **The eigenvalues of the data.** Over a time window, the number of eigenvalues of the data covariance
+  above the noise level is the number of separable topographies, an upper bound on the number of sources
+  with distinct time courses (see [Scanning methods](../music/)).
+
+Too few dipoles are worse than a lower GOF suggests: a single dipole fitted to two sources lands at a
+compromise position, often deep between them, where no source exists. The classic example is the auditory
+N1, generated in both temporal lobes and maximal at the vertex.
+
+## Confidence and errors
+
+With noise, the fitted position varies from one realization to the next. The scatter is an ellipsoid,
+longest in depth and along directions to which the electrodes are least sensitive, and it grows for deep
+and radial sources; confidence regions can be computed from the noise covariance and the leadfield, or by
+resampling the data <Cite id="fuchs2004,darvas2004" />. Beyond noise, errors in the head model and
+electrode positions shift dipoles systematically: a skull phantom study found mean EEG localization errors of
+7–8 mm with realistic geometry, against 3 mm for MEG <Cite id="leahy1998" />, and in simulations EEG errors
+grow with depth and with noise <Cite id="whittingstall2003" />. On a template head with standard positions,
+as below, centimetre errors should be expected.
+
+<Demo title="Real data: the mismatch negativity on a template head" dataset={['erpcore', 'fsaverage']} caption="Real data: the ERP CORE MMN, deviants minus standards, grand average of 39 participants, mean of 125–225 ms, 28 electrodes (average reference), fitted on the fsaverage template with standard 10-10 positions. One dipole explains 98.5% of the map, at −7, −16, 10 mm (deep, near the midline at the level of the thalamus) with 14.5 nA·m; the ± average puts the noise ceiling at 98.4%, so one dipole already explains all the variance these data hold. Bootstrapping the participants scatters it by 4–6 mm (standard deviation along each axis). The best mirror-symmetric pair (98.9%) sits only 20 mm from the midline, and pairs anywhere from 10 to 40 mm fit within 0.4 percentage points of it; a pair in Heschl's gyrus (about 44 mm) fits 97.6%. Two free dipoles reach 99.1% with one deep left and one in the right precentral region. The data do not distinguish bilateral auditory sources from one deep dipole.">
+  <DFRealMMN client:visible />
+</Demo>
+
+What to make of this: the mismatch negativity is generated mainly in the supratemporal auditory cortices,
+with a frontal contribution, as dipole and current-density analyses of dense EEG and MEG have shown
+<Cite id="giard1990,rinne2000,naatanen2007" />. Bilateral generators with currents pointing down make a
+fronto-central negativity and a positivity below the Sylvian fissure, at the mastoids. The ERP CORE cap has
+no electrodes there (P9 and P10 were the reference), so the data hold one fronto-central topography, and
+one deep dipole explains it as well as two lateral ones. Before fitting, check that the montage covers the
+places where the candidate sources would produce opposite polarities.
+
+## The math
+
+<TheMath>
+Let $\mathbf{y}$ be the data (channels × time, average-referenced) and $\mathbf{G}(\mathbf{r})$ the
+$n \times 3$ leadfield of a dipole at position $\mathbf{r}$ (one column per axis). For $k$ dipoles stack
+$\mathbf{A} = [\mathbf{G}(\mathbf{r}_1) \cdots \mathbf{G}(\mathbf{r}_k)]$ ($n \times 3k$). The moments
+$\mathbf{Q}$ ($3k$ × time) minimize $\lVert \mathbf{y} - \mathbf{A}\mathbf{Q} \rVert^2$:
+
+$$
+\hat{\mathbf{Q}} = \mathbf{A}^{+}\mathbf{y}, \qquad
+\text{GOF}(\mathbf{r}_1, \dots, \mathbf{r}_k) = 1 - \frac{\lVert (\mathbf{I} - \mathbf{A}\mathbf{A}^{+})\,\mathbf{y} \rVert^2}{\lVert \mathbf{y} \rVert^2},
+$$
+
+where $\mathbf{A}^{+}$ is the pseudo-inverse and $\mathbf{I} - \mathbf{A}\mathbf{A}^{+}$ projects onto
+what the dipoles cannot explain. The positions maximize the GOF, a nonlinear function of $3k$ numbers;
+substituting the optimal moments this way is the variable-projection approach used in multiple-dipole
+fitting <Cite id="mosher1992" />. With a noise covariance $\mathbf{C}$, replace $\mathbf{y}$ and
+$\mathbf{A}$ by $\mathbf{W}\mathbf{y}$ and $\mathbf{W}\mathbf{A}$ with $\mathbf{W}^\top\mathbf{W} = \mathbf{C}^{-1}$.
+
+A **fixed** dipole over a window has one orientation $\mathbf{u}$ and a time course $s(t)$. For a given
+position the best $\mathbf{u}$ maximizes
+
+$$
+\frac{\mathbf{u}^\top \mathbf{G}^\top \mathbf{y}\mathbf{y}^\top \mathbf{G}\,\mathbf{u}}{\mathbf{u}^\top \mathbf{G}^\top\mathbf{G}\,\mathbf{u}},
+$$
+
+a $3 \times 3$ generalized eigenvalue problem. The **equivalent dipole** of a patch with currents
+$q_i \mathbf{n}_i$ (normals $\mathbf{n}_i$) has, to first order, the moment $\sum_i q_i \mathbf{n}_i$: the
+vector sum, whose length is smaller than $\sum_i |q_i|$ whenever the normals differ.
+
+The browser interpolates the leadfield trilinearly on a 10 mm grid, so its cost is smooth only within grid
+cells; MNE computes the BEM field at each position. The difference is under a millimetre for the real MMN
+map (MNE: −7.1, −15.3, 9.3 mm, GOF 98.53%).
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="scherg1985" title="The vertex response comes from two temporal lobes">
+#### The study
+The late auditory evoked potential (N1 and P2, 60–250 ms) is largest at the vertex, which had invited
+interpretations in terms of a vertex or widespread generator. Scherg and von Cramon introduced a
+spatio-temporal dipole model, in which each generator is an equivalent dipole with a stationary position
+and orientation and a time-varying strength, and applied it to published AEPs recorded along a coronal
+chain of electrodes <Cite id="scherg1985" />.
+
+#### What they found
+Simulations of dipoles in the temporal lobes, oriented vertically and horizontally, reproduced the vertex
+response and the waveform changes over temporal sites. The waveforms from 60 to 250 ms were matched at all
+electrodes by two bilateral sources within the temporal lobes, about 30 ms apart in latency, which the
+authors interpreted as the sequential activation of primary and secondary auditory cortices
+<Cite id="scherg1985" />.
+
+#### Why it matters for this method
+A maximum at one electrode does not mean a generator beneath it. Bilateral sources with downward currents
+add up at the vertex, and a single dipole fitted to them falls between them, deep in the head, where no
+generator is. The demo reproduces this with two sources in Heschl's gyri: one dipole lands near the
+midline with a GOF that looks respectable, two dipoles recover the sources, and a third adds nothing.
+
+#### Later critique
+The model order and the constraints (symmetry, fixed orientations) were the analyst's choices, and other
+configurations can fit as well, as the real MMN above shows on a sparse montage. MEG, which is blind to
+radial currents and little affected by the skull, located N1 generators in the supratemporal auditory
+cortex <Cite id="hamalainen1993" />, and scanning and distributed methods were developed partly to avoid
+fixing the number of sources in advance <Cite id="mosher1999music" />.
+</ClassicResult>
+
+<Demo title="One dipole for two sources" dataset={['fsaverage']} caption="Simulated data: 20 nA·m in the left and right Heschl's gyri (current along the cortical normal), the 30 ERP CORE electrodes, SNR 10 (the noise caps the GOF at 99.0%). One dipole: GOF 96.2%, at −8, 9, −11 mm, 71 mm below the scalp and 5–6 cm from each true source. Two dipoles: 99.5%, 18 and 12 mm from the sources; three: 99.6%, no real gain. With 64 or 86 electrodes the two dipoles land 6–9 mm from the sources, and without noise 0.2 mm. From 12 random starts, 10 reach the best two-dipole fit (99.5%) and two stop in local minima (97.0% and 98.5%). With two sources in one hemisphere, one dipole fits 98.9% between them: a high GOF for the wrong model.">
+  <DFTwoSources client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** the data come from a small, known number of focal sources, each well described by one
+  dipole; an accurate head model and electrode positions; noise of known covariance.
+- **Use:** early sensory responses, interictal epileptic spikes and other activity dominated by one or a
+  few focal generators; testing a specific hypothesis about where a component comes from; MEG and dense EEG
+  with individual anatomy.
+- **It fails when:** the number of sources is wrong (dipoles move to compromise positions), sources are
+  extended and curved (the dipole is deeper and weaker than the patch), sources overlap in time and space,
+  the montage does not sample where sources produce opposite polarities, or the search stops in a local
+  minimum.
+- **Alternatives:** [scanning methods](../music/), which find sources one at a time without a joint
+  search; distributed estimates such as the [minimum-norm family](../minimum-norm/), which do not fix the
+  number of sources; [beamformers](../beamformers/); all compared on [Compare: inverse
+  methods](../compare-inverse/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Number of dipoles | As few as reach the noise ceiling; check the eigenvalues of the data over the window | Too few: compromise positions; too many: dipoles fit noise <Cite id="supek1993" /> |
+| Time | A window around one peak, positions fixed (spatio-temporal) | A single sample uses less data; a long window mixes sources <Cite id="scherg1985" /> |
+| Orientation | Rotating within the window, or fixed if the source should not change | Fixed orientation has fewer parameters but fails if two sources overlap |
+| Search | Grid scan, then simplex; several random starts for two or more dipoles | One start can end in a local minimum |
+| Constraints | Symmetric pairs or fixed positions only with a reason stated in advance | Constraints decide the answer when the data cannot |
+| Noise covariance | From the baseline (whitening); ad hoc only for simulations | GOF and confidence regions depend on it |
+| Uncertainty | Bootstrap over trials or participants, or confidence ellipsoids | Without it, millimetre coordinates look more precise than they are <Cite id="fuchs2004" /> |
+</Decisions>
+
+<Pitfalls>
+- **Reading the GOF as validation.** One dipole fits a 3 cm patch at 99%, and two sources at 96%. Compare
+  the GOF with the noise ceiling and with the GOF of other models, not with 100%.
+- **A dipole between two sources.** Bilateral or nearby sources fitted with one dipole give a phantom
+  source in between, often deep.
+- **Treating the moment as the amount of activity.** It is the net current: cancellation in folded cortex
+  can make a large active region look weak.
+- **Local minima.** A single start for two or more dipoles can report a solution that is not the best one.
+- **Coverage.** Sources whose fields reverse polarity below the cap (temporal, basal) are poorly
+  constrained by montages that stop above the ears.
+- **Template heads and positions.** Expect centimetre errors; report positions as approximate regions, not
+  as millimetre coordinates.
+- **Deep sources.** Their positions scatter most with noise; a deep fit can also be the compromise position
+  of two superficial sources.
+- **Choosing constraints after seeing the data.** Symmetry, fixed positions and the window all change the
+  answer; decide them in advance.
+</Pitfalls>
+
+## MNE-Python code
+
+Each demo's code panel reproduces that demo with its current settings. The essentials:
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mne.set_log_level("error")
+fs_dir = mne.datasets.fetch_fsaverage()  # template anatomy; use the participant's MRI if you have it
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+trans = mne.read_trans(fs_dir / "bem" / "fsaverage-trans.fif")
+
+# evoked: an mne.Evoked with a montage and an average reference; epochs: the epochs it came from
+noise_cov = mne.compute_covariance(epochs, tmax=0.0, method="shrunk")  # baseline noise
+evoked_win = evoked.copy().crop(0.125, 0.225)
+
+# One moving dipole: a fit at every sample of the window
+dip, residual = mne.fit_dipole(evoked_win, noise_cov, bem, trans=trans)
+best = int(np.argmax(dip.gof))
+print(f"best GOF {dip.gof[best]:.1f}% at {dip.times[best] * 1e3:.0f} ms, "
+      f"{dip.amplitude[best] * 1e9:.1f} nA·m")
+
+# The same dipole held at its best position over the window (fixed position, rotating)
+dip_fixed, _ = mne.fit_dipole(evoked_win, noise_cov, bem, trans=trans,
+                              pos=dip.pos[best], ori=None)
+
+# Plot on the template MRI
+dip.plot_locations(trans, "fsaverage", fs_dir.parent, mode="orthoview", idx=best)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. MNE fits one dipole at a time; several dipoles fitted jointly need either a
+loop over candidate positions (as in the code panels) or a scanning method such as
+`mne.beamformer.rap_music`.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask for “the source localization method with parameters used”, the
+software and version, the rationale for choosing the source model, and a description of “the expected
+accuracy, errors and robustness (as described in the literature) of the chosen method”; datasets with
+fewer than 128 channels “should be fully justified and interpreted with caution” <Cite id="pernet2020" />.
+For a dipole model, the parameters are the following:
+
+- the head model (individual or template, BEM layers and conductivities) and how electrode positions were
+  obtained;
+- the noise covariance (data and estimator);
+- the data fitted (which average, time point or window) and the number of dipoles with the reason;
+- the dipole type (moving, rotating, fixed) and any constraint (symmetry, fixed positions);
+- the search (grid spacing, simplex, number of starts);
+- GOF, compared with the noise level, and the uncertainty of each position (bootstrap or confidence
+  ellipsoid), with positions given as regions on the anatomy used.
+
+Example: “The MMN difference wave (125–225 ms) was modelled with one rotating dipole (MNE 1.13
+`fit_dipole`; fsaverage three-layer BEM, standard 10-10 positions; noise covariance from the −200–0 ms
+baseline, shrinkage). The dipole explained 98.5% of the variance, against a noise ceiling of 98.4% (±
+average); a bootstrap over participants (60 resamples) gave a standard deviation of 4–6 mm along each axis.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['scherg1985', 'kavanagh1978', 'mosher1992', 'supek1993', 'fuchs2004', 'leahy1998', 'whittingstall2003', 'mosher1999music', 'darvas2004', 'giard1990', 'nelder1965', 'pernet2020']}
+  notes={{
+    scherg1985: 'The classic result: two bilateral temporal sources, not a vertex generator, explain the late AEP; the spatio-temporal dipole model.',
+    kavanagh1978: 'An early evaluation of three-dimensional dipole localization from scalp EEG.',
+    mosher1992: 'Multiple dipole modelling of spatio-temporal data, with the separation of linear moments and nonlinear positions.',
+    supek1993: 'Model order and the limits of resolving several dipoles.',
+    fuchs2004: 'Confidence limits of dipole positions from noise and model errors.',
+    leahy1998: 'A skull phantom with known dipoles: 7–8 mm EEG localization error, 3 mm for MEG.',
+    whittingstall2003: 'How depth, orientation and noise affect EEG dipole localization.',
+    mosher1999music: 'Why least-squares dipole fits suffer from local minima and model order, and how MUSIC avoids them.',
+    darvas2004: 'A review of MEG and EEG source estimation, including dipole fitting and its validation.',
+    giard1990: 'Topography and dipole modelling of the mismatch negativity: temporal and frontal generators.',
+    nelder1965: 'The simplex search used to refine dipole positions.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source models.',
+  }}
+/>

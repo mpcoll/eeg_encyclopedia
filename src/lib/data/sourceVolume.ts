@@ -117,6 +117,14 @@ export function interpColumns(vol: VolumeLeadfield, p: ArrayLike<number>, out?: 
   const f = [(p[0] - origin[0]) / spacing, (p[1] - origin[1]) / spacing, (p[2] - origin[2]) / spacing];
   const i0 = f.map(Math.floor);
   const d = f.map((v, k) => v - i0[k]);
+  // Snap positions within 1e-6 of a grid plane onto it, so that a grid point needs no neighbours.
+  for (let k = 0; k < 3; k++) {
+    if (d[k] < 1e-6) d[k] = 0;
+    else if (d[k] > 1 - 1e-6) {
+      i0[k] += 1;
+      d[k] = 0;
+    }
+  }
   const res = out ?? new Float64Array(vol.nChan * 3);
   res.fill(0);
   const nCol = vol.nPts * 3;

@@ -8,7 +8,7 @@ import BrainView, { HeadView } from '../../source/BrainView';
 import { DEFAULT_MONTAGES, type Leadfield, type MontageName, type SourceMesh } from '../../../lib/data/sourceModel';
 import type { MinNormMethod } from '../../../lib/dsp/inverse';
 import { summarize, type MontageResolution } from '../../../lib/dsp/lowDensity';
-import { Segmented, fmt } from '../ui';
+import { Segmented } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { cachedResolution, computeResolution, LD_COUNT, LD_LABELS, LD_MONTAGES, loadLd, resolutionKey, type NoiseLevel } from './ldShared';
 import { resolutionCode } from './code/lowDensity';
@@ -86,19 +86,19 @@ export default function LDResolution() {
         </div>
       </div>
       <div className="demo-readout">{!cur && <span>computing… {Math.round(progress * 100)}%</span>}</div>
+      <p className="demo-note">
+        {method}, {noise === 'none' ? 'no noise' : `SNR ${noise}`}, 1284 test sources: median peak error and spread; % of sources whose peak is in their own gyrus, lobe or hemisphere (gyrus and lobe leave out the medial wall).
+      </p>
       <div style={{ overflowX: 'auto' }}>
         <table className="demo-table">
-          <caption>
-            {method}, {noise === 'none' ? 'no noise' : `SNR ${noise}`}: 1284 test sources (medians; the label and lobe columns leave out the medial wall)
-          </caption>
           <thead>
             <tr>
               <th>Electrodes</th>
-              <th>Peak error</th>
-              <th>Spread</th>
-              <th>Peak in the right gyrus</th>
-              <th>Right lobe</th>
-              <th>Right hemisphere</th>
+              <th>Peak error (mm)</th>
+              <th>Spread (mm)</th>
+              <th>Gyrus</th>
+              <th>Lobe</th>
+              <th>Hemi&shy;sphere</th>
             </tr>
           </thead>
           <tbody>
@@ -107,8 +107,8 @@ export default function LDResolution() {
                 <td>{LD_LABELS[m]}</td>
                 {s ? (
                   <>
-                    <td>{fmt(s.medianPle * 1e3, 2)} mm</td>
-                    <td>{fmt(s.medianSd * 1e3, 2)} mm</td>
+                    <td>{(s.medianPle * 1e3).toFixed(1)}</td>
+                    <td>{(s.medianSd * 1e3).toFixed(1)}</td>
                     <td>{s.pctLabel.toFixed(0)}%</td>
                     <td>{s.pctLobe.toFixed(0)}%</td>
                     <td>{s.pctHemi.toFixed(0)}%</td>

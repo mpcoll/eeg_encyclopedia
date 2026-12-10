@@ -1,7 +1,7 @@
 /**
  * MNE-Python code for the demo panels of source/minimum-norm and source/noise-covariance.
- * Every snippet was run with MNE 1.13 (see data/scripts/check_minimum_norm_snippets.py), and gives
- * the numbers the demos show.
+ * Representative settings of every snippet were run with MNE 1.13 and give the numbers the demos
+ * show (to the rounding of the shipped int16 data).
  */
 import type { MinNormMethod } from '../../../../lib/dsp/inverse';
 
@@ -12,7 +12,7 @@ function pyList(xs: string[], indent = '    ', perLine = 12): string {
 }
 
 /** Forward model on fsaverage with the browser's settings (ico-4, 3-layer BEM, fixed orientation). */
-export function templateForward(channels: string[], name = 'CHANNELS'): string {
+export function templateForward(channels: string[], name = 'CHANNELS', sfreq = 1000): string {
   return `import mne
 import numpy as np
 
@@ -21,8 +21,8 @@ fs_dir = mne.datasets.fetch_fsaverage()  # template anatomy (FreeSurfer's fsaver
 subjects_dir = fs_dir.parent
 
 ${name} = ${pyList(channels)}
-info = mne.create_info(${name}, 1000.0, "eeg")
-info.set_montage("standard_1005")  # template electrode positions, already on fsaverage
+info = mne.create_info(${name}, ${sfreq.toFixed(1)}, "eeg")
+info.set_montage("colin27_1005")  # template positions on fsaverage ("standard_1005" before MNE 1.13)
 info = mne.io.RawArray(np.zeros((len(${name}), 1)), info).set_eeg_reference(projection=True).info
 
 # 5124 cortical sources (ico-4), oriented normal to the cortex; 3-layer BEM of the template
@@ -101,6 +101,7 @@ print(f"median peak localization error {np.median(ple):.1f} mm, "
 export function n170Preamble(subjects: number[], loader: string): string {
   return `${loader}
 
+mne.set_log_level("error")
 SUBJECTS = [${subjects.join(', ')}]  # the 37 participants the authors included
 
 # Per participant: faces and cars averages, and the single-trial noise covariance of the
@@ -133,7 +134,7 @@ def grand_average_noise_cov(contrast, scale=1.0):
 
 export function n170Code(o: { subjects: number[]; loader: string; channels: string[]; contrast: 'faces' | 'cars' | 'diff'; method: MinNormMethod; tMs: number }): string {
   return `${n170Preamble(o.subjects, o.loader)}
-${templateForward(o.channels).replace(/^import mne\nimport numpy as np\n\n/, '')}
+${templateForward(o.channels, 'CHANNELS', 256).replace(/^import mne\nimport numpy as np\n\n/, '')}
 evoked = mne.EvokedArray(ga["${o.contrast}"].data, info, tmin=ga["${o.contrast}"].times[0], nave=1)
 inv = mne.minimum_norm.make_inverse_operator(info, fwd, grand_average_noise_cov("${o.contrast}"),
                                              loose=0.0, fixed=True,
@@ -154,5 +155,61 @@ t = stc.time_as_index(${(o.tMs / 1000).toFixed(5)})[0]
 est = stc.data[:, t]
 peak = np.abs(est).argmax()
 print(f"{stc.times[t] * 1000:.1f} ms: peak at vertex {peak} ({place(peak)}), value {est[peak]:.3g}")
+`;
+}
+
+/* ---------------- source/noise-covariance ---------------- */
+
+export function samplesCode(o: { loader: string; subject: number; k: number; method: 'empirical' | 'ledoit_wolf' | 'shrunk' }): string {
+  return `${o.loader}
+
+mne.set_log_level("error")
+# One participant's accepted faces and cars epochs, average reference over the 28 scalp channels,
+# cropped to the pre-stimulus interval (-199 to 0 ms, the authors' baseline)
+epochs, bins, flagged = load_erpcore("N170", ${o.subject})
+epochs.pick("eeg").set_eeg_reference("average", projection=True).apply_proj()
+epochs.apply_baseline((-0.2, 0.0))
+keep = np.flatnonzero(np.array([bool(b & {1, 2}) for b in bins]) & ~flagged)
+base = epochs[keep].crop(None, 0.0)
+
+train = base[np.arange(0, len(base), 2)[:${o.k}]]  # the first ${o.k} of the even-numbered epochs
+test = base[np.arange(1, len(base), 2)]  # all odd-numbered epochs, held out
+cov = mne.compute_covariance(train, method="${o.method}")
+
+# How well does it whiten data it has not seen? (ideal: variance 1 along every direction)
+W, _ = mne.cov.compute_whitener(cov, base.info, pca=True)
+Y = W @ np.hstack(test.get_data())
+var = (Y**2).mean(axis=1)
+eig = np.linalg.eigvalsh(cov.data * 1e12)[1:]  # µV², the zero eigenvalue of the average reference dropped
+loglik = -0.5 * (var.sum() + np.log(eig).sum() + len(eig) * np.log(2 * np.pi))
+print(f"{len(train.times) * len(train)} samples; held-out whitened variance: mean {var.mean():.2f}, "
+      f"largest {var.max():.1f}, smallest {var.min():.2f}; log-likelihood {loglik:.2f} per sample")
+`;
+}
+
+export function naveCode(o: { subjects: number[]; loader: string; channels: string[]; contrast: 'faces' | 'diff'; scale: 'correct' | 'S' | 'single' | 'tenth' }): string {
+  const scaleExpr = { correct: '1.0', S: 'len(SUBJECTS)  # forgot to divide by the number of participants', single: 'None  # the single-trial covariance, as if nothing had been averaged', tenth: '0.1  # noise underestimated ten times' }[o.scale];
+  return `${n170Preamble(o.subjects, o.loader)}
+${templateForward(o.channels, 'CHANNELS', 256).replace(/^import mne\nimport numpy as np\n\n/, '')}
+evoked = mne.EvokedArray(ga["${o.contrast}"].data, info, tmin=ga["${o.contrast}"].times[0], nave=1)
+SCALE = ${scaleExpr}
+if SCALE is None:  # mean single-trial covariance over participants
+    cov = mne.Covariance(np.mean([c.data for c in covs], axis=0), covs[0].ch_names, [],
+                         covs[0]["projs"], nfree=1)
+else:
+    cov = grand_average_noise_cov("${o.contrast}", scale=SCALE)
+
+# Whitened global field power: about 1 wherever the data are only noise, if cov is right
+W, _ = mne.cov.compute_whitener(cov, info, pca=True)
+gfp = np.sqrt(((W @ evoked.data) ** 2).mean(axis=0))
+t = evoked.time_as_index(0.12891)[0]
+print(f"whitened GFP: baseline {gfp[evoked.times <= 0].mean():.3f}, at 128.9 ms {gfp[t]:.2f}")
+evoked.plot_white(cov)  # MNE's own version of this check (nave = 1: cov is already that of the average)
+
+inv = mne.minimum_norm.make_inverse_operator(info, fwd, cov, loose=0.0, fixed=True,
+                                             depth=dict(exp=0.8, limit=10.0, allow_fixed_depth=True))
+stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2=1.0 / 9, method="dSPM")
+peak = np.abs(stc.data[:, t]).argmax()
+print(f"dSPM at 128.9 ms: peak at vertex {peak}, value {stc.data[peak, t]:.2f}")
 `;
 }

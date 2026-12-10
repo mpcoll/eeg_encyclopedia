@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import BrainView, { type BrainMarker } from '../../source/BrainView';
-import { Segmented } from '../ui';
+import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
 import { loadLeadfieldFixed, pickMontage } from '../../../lib/data/sourceModel';
 import { absCorrelation, exampleVertices, functionMetrics, resolutionFunction, EXAMPLE_LABEL, type ExampleId } from '../../../lib/dsp/inverseCompare';
@@ -67,8 +67,8 @@ export default function RAPsfCtf() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Method" options={METHODS.map((m) => ({ value: m, label: LIN_SHORT[m] }))} value={method} onChange={setMethod} />
-        <Segmented
+        <WrapSeg label="Method" options={METHODS.map((m) => ({ value: m, label: LIN_SHORT[m] }))} value={method} onChange={setMethod} />
+        <WrapSeg
           label="Source (or click the cortex)"
           options={[...(Object.keys(EXAMPLE_LABEL) as ExampleId[]).map((k) => ({ value: k, label: EXAMPLE_LABEL[k] })), ...(preset === 'custom' ? [{ value: 'custom' as const, label: 'Clicked' }] : [])]}
           value={preset}

@@ -1,0 +1,380 @@
+---
+description: "The minimum-norm family of EEG source estimates: the L2 minimum-norm estimate (MNE) and its regularization parameter λ², depth weighting, noise normalization with dSPM and sLORETA, eLORETA, what their values mean, zero localization error and why it is not the whole story, with a simulated-source explorer, a localization sweep over the cortex and a real-data map of the ERP CORE N170."
+status: review
+updated: 2026-12-10
+---
+import MNExplorer from '../../../components/demos/source/MNExplorer.tsx';
+import MNLocalization from '../../../components/demos/source/MNLocalization.tsx';
+import MNRealN170 from '../../../components/demos/source/MNRealN170.tsx';
+
+<TLDR>
+A <Term id="minimum-norm-estimate">minimum-norm estimate</Term> (MNE) picks, among all the source
+distributions that explain the data, the one with the least total power, traded against the fit by a
+<Term id="regularization">regularization</Term> parameter $\lambda^2$. It is linear: one operator, built
+from the <Term id="leadfield">leadfield</Term> and the <Term id="noise-covariance">noise covariance</Term>
+before looking at the data, multiplies every time point. Plain MNE prefers superficial sources;
+<Term id="depth-weighting">depth weighting</Term> moves peaks deeper. Three variants rescale or reweight
+the same estimate: <Term id="dspm">dSPM</Term> divides by the noise at each source (an SNR map, which
+overshoots toward deep sources), <Term id="sloreta">sLORETA</Term> divides by the resolution at each source,
+and <Term id="eloreta">eLORETA</Term> chooses source weights so that the estimate itself peaks in the
+right place. sLORETA and eLORETA have zero localization error for any single source without noise. That
+is a property of one source at a time: their blobs are as wide as MNE’s, and noise or several sources
+move their peaks.
+</TLDR>
+
+## One operator for every time point
+
+With $n$ electrodes and thousands of sources, infinitely many source distributions explain the data
+exactly ([The inverse problem](../inverse-problem/)). The minimum-norm estimate chooses the one with the
+smallest sum of squared source amplitudes, the weakest set of currents that does the job
+<Cite id="hamalainen1994" />. Real data contain noise, so an exact fit would fit the noise as well;
+instead the estimate minimizes the misfit (in units of the noise, after
+<Term id="whitening">whitening</Term> by the noise covariance) plus $\lambda^2$ times the source power.
+
+The answer is a matrix $\mathbf{K}$ (sources × channels), the *inverse operator*. It depends on the
+leadfield, the noise covariance and $\lambda^2$, never on the data, so the same $\mathbf{K}$ multiplies
+every sample of every trial and condition. Averaging, filtering and taking differences commute with it,
+and its spatial properties can be computed in advance ([Resolution analysis](../resolution-analysis/)).
+
+**What $\lambda^2$ does.** In MNE-Python the source covariance is scaled so that $\lambda^2 =
+1/\text{SNR}^2$, where SNR is the assumed amplitude signal-to-noise ratio of the whitened data. The
+default, SNR = 3 ($\lambda^2 = 1/9$), is meant for averaged evoked responses; single trials and raw data
+call for SNR = 1 ($\lambda^2 = 1$). A larger $\lambda^2$ trusts the data less: smoother maps, smaller
+amplitudes, less noise. A smaller one fits more of the data, noise included.
+
+**Why plain MNE is superficial.** A source just under the electrodes produces a large scalp signal for
+little current; a deep source needs much more current for the same signal. The estimate with the least
+current therefore explains the data with superficial sources, and deep activity reappears, weaker, on the
+cortex nearest the electrodes. In the explorer below, a 20 nA·m source comes back with a peak below
+0.2 nA·m wherever it is: the current is spread over hundreds of sources.
+
+**Depth weighting.** Giving each source a prior variance that grows as its leadfield weakens
+compensates for this <Cite id="lin2006" />. MNE-Python uses the leadfield norm raised to the power
+$-2\times0.8$ (`depth=0.8`), capped at a limit of 10. It moves peaks deeper on average, but it is a
+heuristic, not a correction that makes peaks exact: in the explorer it moves the estimate of a gyral
+crown source *away* from it.
+
+## Noise normalization: dSPM and sLORETA
+
+The MNE value at a source is a current, but how large it can be from noise alone differs between
+sources. Two methods divide each source’s estimate by a measure of that.
+
+**dSPM** (dynamic statistical parametric mapping) divides by the standard deviation the estimate would
+have if the data were only noise <Cite id="dale2000" />. The result is a signal-to-noise ratio, without
+units, comparable across sources and readable like a z-score (it is not one: noise in source space is
+not independent between sources). Deep sources have small noise in MNE (their currents are shrunk), so
+dividing by it boosts them: dSPM peaks often land deeper than the source.
+
+**sLORETA** (standardized low-resolution electromagnetic tomography) divides instead by the standard
+deviation the estimate would have if the data were noise plus random activity at every source; for a
+noiseless source this is the square root of the diagonal of the
+<Term id="resolution-matrix">resolution matrix</Term> <Cite id="pascualmarqui2002" />. With that
+normalization, the map of a single point source peaks exactly at the source, at any depth.
+
+**eLORETA** (exact LORETA) reaches the same zero localization error differently: it keeps the estimate a
+current, but replaces depth weighting by source weights computed iteratively from the leadfield so that
+the weighted minimum-norm estimate itself peaks at any single source <Cite id="pascualmarqui2011" />.
+MNE-Python ignores the `depth` setting for eLORETA, which has its own weights.
+
+All four methods share the same blur. Rescaling each source by a number changes where the peak of a map
+is, not how many sources a single generator spreads over: in every demo below the spatial dispersion
+(the root-mean-square spread around the true source) stays at about 4 cm whatever the method.
+
+<Demo title="One source, five estimates" dataset="fsaverage" caption="Simulated data: one 20 nA·m source on the template cortex (pick a preset or click the cortex), 64 electrodes (average reference), an ad hoc noise covariance (0.2 µV per channel), λ² = 1/SNR². Start with the default sulcal source in the left precentral sulcus, without noise. MNE with depth weighting returns a peak of 0.066 nA·m, 24.6 mm away, still in the precentral gyrus, with a spatial dispersion of 39.9 mm; without depth weighting the peak is 22.2 mm away in the postcentral gyrus. dSPM puts it 40.1 mm away, on the medial wall (the deep cut through the corpus callosum that the template surface includes but no atlas labels). sLORETA and eLORETA find the exact source, with the same 39–40 mm dispersion. The gyral crown source shows the cost of depth weighting: 4.8 mm without, 19.2 mm with. Add 0.2 µV of noise and the sulcal MNE peak moves to the supramarginal gyrus (26.2 mm); at 0.6 µV even sLORETA and eLORETA land in the inferior parietal lobule, 42.6 mm away.">
+  <MNExplorer client:visible />
+</Demo>
+
+## What the values mean
+
+| Method | Value at a source | Unit | Sign |
+|---|---|---|---|
+| MNE (with or without depth weighting) | Estimated current, spread thin | A·m (here nA·m) | Direction relative to the cortical normal |
+| dSPM | Estimate / noise standard deviation at that source | none (an SNR) | Kept |
+| sLORETA | Estimate / its standard deviation under noise plus random sources | none | Kept |
+| eLORETA | Estimated current with eLORETA’s weights | A·m | Kept |
+
+With fixed orientations normal to the cortex the sign says whether current flows outward or inward;
+opposite walls of a sulcus have opposite normals, so one generator can appear as a positive and a
+negative patch side by side. With free orientations MNE-Python returns the vector norm, always positive.
+Amplitudes of MNE and eLORETA are far below the true current for the reasons above; dSPM values grow
+with the number of trials (the noise of an average shrinks as $1/\sqrt{N}$), so they compare locations,
+not studies with different trial counts ([Noise covariance](../noise-covariance/)).
+
+## The math
+
+<TheMath>
+**Whitening.** With noise covariance $\mathbf{C}$ and a whitener $\mathbf{W}$ ($\mathbf{W}^\top\mathbf{W} =
+\mathbf{C}^{-1}$ on its non-null subspace, rank $n-1$ after an average reference), let
+$\tilde{\mathbf{G}} = \mathbf{W}\mathbf{G}$ and $\tilde{\mathbf{x}} = \mathbf{W}\mathbf{x}$. Noise in
+$\tilde{\mathbf{x}}$ has identity covariance.
+
+**Minimum-norm estimate.** With a diagonal source covariance $\mathbf{R}$ (identity, or depth weights
+$R_{jj} \propto \lVert\mathbf{g}_j\rVert^{-2p}$, $p = 0.8$), minimize
+$\lVert\tilde{\mathbf{x}} - \tilde{\mathbf{G}}\mathbf{j}\rVert^2 + \lambda^2\,\mathbf{j}^\top\mathbf{R}^{-1}\mathbf{j}$:
+
+$$
+\hat{\mathbf{j}} = \mathbf{K}\tilde{\mathbf{x}}, \qquad
+\mathbf{K} = \mathbf{R}\tilde{\mathbf{G}}^\top\left(\tilde{\mathbf{G}}\mathbf{R}\tilde{\mathbf{G}}^\top + \lambda^2\mathbf{I}\right)^{-1}.
+$$
+
+MNE-Python scales $\mathbf{R}$ so that $\operatorname{tr}(\tilde{\mathbf{G}}\mathbf{R}\tilde{\mathbf{G}}^\top)$
+equals the rank of the whitened data; $\lambda^2 = 1/\text{SNR}^2$ is then the assumed ratio of noise to
+signal power per whitened channel.
+
+**dSPM.** Whitened noise has identity covariance, so the noise variance of $\hat{j}_i$ is
+$(\mathbf{K}\mathbf{K}^\top)_{ii}$ and
+
+$$
+d_i = \frac{\hat{j}_i}{\sqrt{(\mathbf{K}\mathbf{K}^\top)_{ii}}} .
+$$
+
+**sLORETA.** If the data were noise plus random sources with covariance $\mathbf{R}$, their covariance
+would be $\tilde{\mathbf{G}}\mathbf{R}\tilde{\mathbf{G}}^\top + \lambda^2\mathbf{I}$, and that of the estimate
+$\mathbf{K}(\tilde{\mathbf{G}}\mathbf{R}\tilde{\mathbf{G}}^\top + \lambda^2\mathbf{I})\mathbf{K}^\top =
+\mathbf{K}\tilde{\mathbf{G}}\mathbf{R}$. Then
+
+$$
+s_i = \frac{\hat{j}_i}{\sqrt{(\mathbf{K}\tilde{\mathbf{G}}\mathbf{R})_{ii}}} .
+$$
+
+For a noiseless source at $k$, $\hat{\mathbf{j}} \propto \mathbf{K}\tilde{\mathbf{g}}_k$, and $s_i^2$ is the
+squared correlation-like ratio $(\mathbf{u}_i^\top\mathbf{M}\mathbf{u}_k)^2 / (\mathbf{u}_i^\top\mathbf{M}\mathbf{u}_i)$
+with $\mathbf{M}$ positive definite, which by the Cauchy–Schwarz inequality is largest at $i = k$
+<Cite id="pascualmarqui2002" />. Writing $\mathbf{j} = \mathbf{R}^{1/2}\mathbf{u}$ shows that a diagonal
+$\mathbf{R}$ cancels from $s_i$, which is why depth weighting does not change sLORETA’s zero localization
+error.
+
+**eLORETA.** Find diagonal weights $\mathbf{D}$ such that, with
+$\mathbf{K} = \mathbf{D}^{-1}\tilde{\mathbf{G}}^\top(\tilde{\mathbf{G}}\mathbf{D}^{-1}\tilde{\mathbf{G}}^\top + \lambda^2\mathbf{I})^{-1}$,
+
+$$
+D_{ii} = \sqrt{\tilde{\mathbf{g}}_i^\top\left(\tilde{\mathbf{G}}\mathbf{D}^{-1}\tilde{\mathbf{G}}^\top + \lambda^2\mathbf{I}\right)^{-1}\tilde{\mathbf{g}}_i},
+$$
+
+iterating from $\mathbf{D} = \mathbf{I}$ until the weights stop changing <Cite id="pascualmarqui2011" />. At
+convergence $(\mathbf{K}\tilde{\mathbf{G}})_{ii}$ is the same at every source, so the unnormalized estimate
+already behaves like sLORETA’s for a single source.
+
+**Localization metrics.** For the point-spread function $\mathbf{r}_k = \mathbf{K}\tilde{\mathbf{g}}_k$
+of a unit source at $k$, the peak localization error is the distance from $k$ to $\arg\max_i |r_{ik}|$ and
+the spatial dispersion is $\sqrt{\sum_i d_{ik}^2 r_{ik}^2 / \sum_i r_{ik}^2}$, with $d_{ik}$ the distance
+between sources $i$ and $k$ <Cite id="molins2008,hauk2022" />.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="pascualmarqui2002" title="Zero localization error with sLORETA">
+#### The study
+Pascual-Marqui looked for an instantaneous, distributed, linear solution capable of exact localization of
+point sources: because such a solution is linear, superposition would make it trustworthy for brain
+activity made of a finite number of hot spots. He standardized the minimum-norm estimate by its variance,
+computed for data that contain activity at every source as well as measurement noise, and gave the
+technical details so that others could test and reproduce the method <Cite id="pascualmarqui2002" />.
+
+#### What they found
+Earlier linear solutions had, at best, systematic nonzero localization errors; the standardized current
+density had zero localization error for point sources <Cite id="pascualmarqui2002" />. In the demo below
+the same holds on the template brain for every one of 1284 sources and all three montages, with depth
+weighting (it cancels, see the math above), while MNE and dSPM miss most sources by centimetres.
+
+#### Why it matters for this method
+Zero error for a single source is the main reason sLORETA and eLORETA <Cite id="pascualmarqui2011" />
+are popular for EEG, where electrodes are few and depth biases large. It is also the property most
+often over-read.
+
+#### Later critique
+With noise and several simultaneous sources the guarantee is gone. Wagner, Fuchs and Kastner showed
+that sLORETA separates simultaneous sources only if their fields are distinct enough and of similar
+strength, that weak or deep sources stay invisible beside a strong or superficial one, and that nearby
+sources of similar orientation are merged into one located roughly in between <Cite id="wagner2004" />.
+Hauk and colleagues confirmed zero localization error for sLORETA’s point-spread functions, but found
+spatial dispersion generally lower for unnormalized MNE, and showed that noise normalization leaves the
+shape of cross-talk functions unchanged, which is what matters when an estimate is read as a spatial
+filter, as in an ROI time course <Cite id="hauk2011" />. Across methods, low or zero peak localization
+error coexists with large spread, especially for deep cortex <Cite id="hauk2022" />.
+</ClassicResult>
+
+<Demo title="Localization error over the whole cortex" dataset="fsaverage" caption="Simulated data: a unit source at each of the 1284 sources of the ico-3 grid in turn, no noise, λ² = 1/9, ad hoc (white) noise covariance, depth weighting 0.8 where it applies. Colours show the peak localization error (or the spatial dispersion) of that source’s estimate. With 64 electrodes, MNE without depth weighting has a median error of 22.1 mm and is exact for 15.9% of sources; depth weighting lowers the median to 20.9 mm (17.4% exact), better for deep sources (13.5 mm against 33.3 mm for MNE without weighting at the sources with the weakest leadfields) at a small cost elsewhere. dSPM has the largest median error, 36.5 mm, exact for 2.7%: in the same sweep its peak falls on the deep medial wall for 57.5% of sources (MNE with depth weighting: 0.9%). sLORETA and eLORETA are exact for 100% of sources. The median spatial dispersion is 41–45 mm for all five. With the 30 ERP CORE electrodes MNE’s median error is 26.3 mm and with 19 electrodes 33.4 mm; sLORETA and eLORETA stay at zero, with dispersions near 47 and 50 mm.">
+  <MNLocalization client:visible />
+</Demo>
+
+How much dSPM pulls toward deep sources depends on the noise covariance, because its normalization is
+the noise that reaches each source. The demo uses a white covariance (the same noise on every channel).
+With the measured noise covariance of the N170 data below (the mean single-trial pre-stimulus covariance
+of its 28 electrodes), dSPM’s median localization error over the same grid drops from 39.4 mm to 20.4 mm,
+below MNE’s 27.2 mm, and its peak falls on the medial wall for 29% of sources instead of 68% (8.5% of the
+grid is medial wall). Real noise is spatially correlated, and whitening by it changes which sources look
+noisy.
+
+## Real data: the N170
+
+The N170 is larger for faces than for other objects at occipito-temporal electrodes, and source studies
+with individual anatomy place its face-sensitive part mainly in the middle and posterior fusiform gyri
+<Cite id="gao2019" />. The demo maps the grand-average faces-minus-cars difference of the ERP CORE N170
+<Cite id="kappenman2021" /> with each method. The noise covariance is that of the grand average, built
+from each participant’s pre-stimulus single trials ([Noise covariance](../noise-covariance/)).
+
+<Demo title="Real data: the N170 face effect in source space" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, grand average of 37 participants, faces minus cars, 28 electrodes (average reference), template anatomy and electrode positions, noise covariance of the grand average from the pre-stimulus interval, λ² = 1/9, depth weighting 0.8 (not for eLORETA). At the peak of the difference (128.9 ms, −4.71 µV at PO8), MNE peaks in the right lateral occipital cortex (0.20 nA·m), with the top 3% of sources in the right lateral occipital and lingual gyri and the left lingual gyrus. dSPM, the default here, peaks on the left medial wall (−32.2) with most of its top sources on the medial wall and in the right parahippocampal gyrus: its pull toward deep sources. sLORETA and eLORETA peak in the right lingual gyrus. At 168 ms MNE, sLORETA and eLORETA agree on the right lateral occipital cortex, with the right inferior temporal gyrus among the top regions. No method puts its peak in the fusiform gyrus, where studies with individual MRIs place the N170: with 28 electrodes, a template head and a ventral generator, these maps locate the effect in right posterior cortex and no more precisely.">
+  <MNRealN170 client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** activity spread over many sources rather than a few points; Gaussian noise described by
+  the noise covariance; an accurate forward model; the SNR set through $\lambda^2$.
+- **Use:** evoked responses and their differences, ROI time courses
+  ([ROI extraction](../roi-extraction/)), correlated sources (unlike beamformers), single trials and
+  continuous data (one fixed operator). MNE or eLORETA when amplitudes or time courses matter; dSPM
+  when the question is where activity rises above noise; sLORETA or eLORETA to find one dominant source.
+- **It fails when:** the noise covariance is wrong (scale or structure), sources are deep or
+  ventral and electrodes few, several sources are active at once (their blobs merge, see the critique
+  above), or a peak is read as the place of the generator.
+- **Alternatives:** [beamformers](../beamformers/) for oscillatory power;
+  [dipole fitting](../dipole-fitting/) or [sparse methods](../sparse-bayesian/) for a few focal sources;
+  side by side on [Compare: inverse methods](../compare-inverse/), and a guide on
+  [Choosing an inverse method](../choosing-inverse/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Method | dSPM or sLORETA for maps of evoked responses; MNE or eLORETA for current time courses | dSPM drifts deep; sLORETA’s exact peaks hold only for one noiseless source <Cite id="wagner2004" /> |
+| $\lambda^2$ | $1/9$ (SNR 3) for averages; $1$ for single trials and raw data | Larger: smoother, weaker, less noise; smaller: noisier |
+| Depth weighting | `depth=0.8` for MNE, dSPM and sLORETA; none for eLORETA | A heuristic that helps deep sources and can hurt superficial ones <Cite id="lin2006" /> |
+| Orientation | Fixed normal to the cortex with an individual MRI; loose (0.2) or free with a template | Fixed orientations need accurate normals; free ones lose the sign |
+| Noise covariance | Pre-stimulus baseline of the single trials, regularized, scaled to the number of averaged trials | A wrong scale changes dSPM values directly ([Noise covariance](../noise-covariance/)) |
+| Reference | Average reference projection on data, covariance and forward model alike | Mixing references breaks the model |
+| Check | Point-spread and cross-talk functions for your montage and region of interest | Zero localization error says nothing about spread <Cite id="hauk2011" /> |
+</Decisions>
+
+<Pitfalls>
+- **Reading the peak as the generator.** With 28 to 64 electrodes a single source spreads over 4 cm or
+  more; the peak vertex is one point of a blob, and with dSPM it may sit deeper than the source.
+- **Over-reading zero localization error.** It holds for one source without noise. With noise or two
+  sources, sLORETA and eLORETA move and merge peaks like the others <Cite id="wagner2004" />.
+- **Comparing dSPM values across conditions with different trial counts.** The noise of an average
+  shrinks with the number of trials, so dSPM values grow with it. Equalize trial counts or compare
+  current estimates.
+- **Treating dSPM as a test.** It is an SNR at each source, not a p-value corrected for thousands of
+  correlated sources; statistics come from across participants ([Source-level group
+  statistics](../source-group-stats/)).
+- **Interpreting the medial wall.** The template’s cortical surface includes a cut through the corpus
+  callosum and deep structures. Peaks there (common with dSPM) mean deep, not callosal, activity.
+- **Opposite signs on opposite banks.** With fixed orientations a single sulcal generator appears as a
+  positive and a negative patch; averaging signed values over an ROI that spans both cancels them.
+- **Inconsistent reference or rank.** The forward model, noise covariance and data must share the
+  average reference, and the rank must account for interpolated channels and removed ICA components.
+</Pitfalls>
+
+## MNE-Python code
+
+A complete minimum-norm analysis of one participant’s epochs with a template head, giving the four
+methods side by side. Each demo’s code panel reproduces that demo exactly, with the data.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mne.set_log_level("error")
+
+# Your epochs: EEG channels with positions (here template positions), any number of trials
+epochs = mne.read_epochs("sub-01_task-faces-epo.fif")
+epochs.set_montage("colin27_1005")  # template positions ("standard_1005" before MNE 1.13)
+epochs.set_eeg_reference("average", projection=True)  # the projection travels with the data
+
+# Noise covariance from the pre-stimulus interval of the single trials, cross-validated shrinkage
+noise_cov = mne.compute_covariance(epochs, tmax=0.0, method=["shrunk", "empirical"])
+evoked = epochs.average()  # nave = number of trials: the inverse scales the covariance by it
+evoked.plot_white(noise_cov)  # whitened baseline should hover around 1 (see Noise covariance)
+
+# Forward model on fsaverage (use the participant's own MRI and coregistration if you have them)
+fs_dir = mne.datasets.fetch_fsaverage()
+subjects_dir = fs_dir.parent
+src = mne.setup_source_space("fsaverage", "ico4", subjects_dir=subjects_dir, add_dist=False)
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+fwd = mne.make_forward_solution(evoked.info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+
+# One inverse operator; loose orientation with a template, depth weighting 0.8
+inv = mne.minimum_norm.make_inverse_operator(evoked.info, fwd, noise_cov, loose=0.2, depth=0.8)
+
+snr = 3.0  # averaged data; use 1.0 for single trials
+for method in ["MNE", "dSPM", "sLORETA", "eLORETA"]:
+    stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2=1.0 / snr**2, method=method,
+                                         pick_ori=None)  # vector norm: positive values
+    vertex, t_peak = stc.get_peak(tmin=0.1, tmax=0.2, vert_as_index=True)
+    print(f"{method:8s} peak at source {vertex}, {t_peak * 1000:.0f} ms, value {stc.data[vertex].max():.3g}")
+
+# How much does each method blur? Resolution matrix (fixed orientations, as in the demos)
+fwd_fixed = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True, use_cps=True)
+inv_fixed = mne.minimum_norm.make_inverse_operator(
+    evoked.info, fwd_fixed, noise_cov, fixed=True, depth=dict(exp=0.8, allow_fixed_depth=True))
+for method in ["MNE", "dSPM", "sLORETA"]:
+    R = mne.minimum_norm.make_inverse_resolution_matrix(fwd_fixed, inv_fixed, method=method,
+                                                        lambda2=1.0 / snr**2)
+    ple = mne.minimum_norm.resolution_metrics(R, src, function="psf", metric="peak_err")
+    sd = mne.minimum_norm.resolution_metrics(R, src, function="psf", metric="sd_ext")
+    print(f"{method:8s} median peak error {np.median(ple.data):.1f} cm, "
+          f"median spatial dispersion {np.median(sd.data):.1f} cm")
+
+# Single trials: the same operator, lambda2 = 1
+stcs = mne.minimum_norm.apply_inverse_epochs(epochs, inv, lambda2=1.0, method="dSPM",
+                                             pick_ori="normal", return_generator=True)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. Each demo’s code panel reproduces that demo with its current settings (the
+panels project the forward model onto the average reference so that MNE-Python’s depth weights match the
+browser’s exactly).
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG states that “details on the forward model (head model, numerical method (boundary or
+finite element), and conductivity), source model (distributed or focal) and the source localization
+method with parameters used (for example, the regularization parameter) must be reported along with the
+software used (and which version)”, that “the expected accuracy, errors and robustness (as described in
+the literature) of the chosen method should, at minimum, be described”, and that “reporting the
+rationale for choosing a source model is also important”. Source reconstruction of datasets with fewer
+than 128 channels “should be fully justified and interpreted with caution” <Cite id="pernet2020" />.
+For a minimum-norm estimate, that means:
+
+- the method (MNE, dSPM, sLORETA, eLORETA), the software and its version;
+- $\lambda^2$ (or the assumed SNR), the depth weighting (exponent and limit, or none), the orientation
+  constraint (fixed, loose with its value, free) and whether values are signed or vector norms;
+- the noise covariance: data segment, estimator and regularization, rank, and how it was scaled to the
+  number of trials;
+- the forward model: head model, conductivities, source space and spacing, electrode positions
+  (digitized or template), coregistration;
+- the expected accuracy for the montage (point-spread or cross-talk metrics, or the literature) and
+  why this method was chosen.
+
+Example: “Cortical sources were estimated with dSPM (MNE-Python 1.13) on the fsaverage template (ico-4,
+5124 sources, fixed orientation normal to the cortex, 3-layer BEM with default conductivities, template
+electrode positions), λ² = 1/9, depth weighting 0.8 (limit 10). The noise covariance was estimated from
+the −200 to 0 ms interval of the accepted single trials (empirical estimate, rank 27 after the average
+reference) and scaled to the grand average. With 28 electrodes, peak localization errors of 2–4 cm
+are expected for this setup, so results are reported at the level of lobes and large gyri.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['hamalainen1994', 'dale2000', 'lin2006', 'pascualmarqui2002', 'pascualmarqui2011', 'wagner2004', 'hauk2011', 'hauk2022', 'molins2008', 'gao2019', 'kappenman2021', 'gramfort2013', 'pernet2020']}
+  notes={{
+    hamalainen1994: 'The minimum-norm estimate for EEG and MEG.',
+    dale2000: 'dSPM: noise-normalized minimum-norm estimates as statistical maps.',
+    lin2006: 'Depth-weighted minimum-norm estimates and their spatial accuracy.',
+    pascualmarqui2002: 'The classic result: sLORETA and its zero localization error for single noiseless sources.',
+    pascualmarqui2011: 'eLORETA: weights that make the estimate itself exact for single sources.',
+    wagner2004: 'sLORETA with noise and multiple sources: merging and invisible sources.',
+    hauk2011: 'Noise normalization changes point-spread functions but not cross-talk functions.',
+    hauk2022: 'A tutorial on resolution analysis comparing MNE variants and beamformers.',
+    molins2008: 'The spatial dispersion metric used in the demos.',
+    gao2019: 'N170 sources with individual anatomy and fMRI: the fusiform gyrus.',
+    kappenman2021: 'ERP CORE: the N170 data of the real-data demo (CC BY-SA 4.0).',
+    gramfort2013: 'MNE-Python, whose implementation the demos reproduce.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source analyses.',
+  }}
+/>

@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import BrainView from '../../source/BrainView';
-import { Segmented } from '../ui';
+import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
 import { MONTAGE_LABELS, type MontageName } from '../../../lib/data/sourceModel';
 import { quantile, resolutionMaps, type ResolutionMaps } from '../../../lib/dsp/inverseCompare';
@@ -71,8 +71,8 @@ export default function RAMetricMaps() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Method" options={METHODS.map((m) => ({ value: m, label: LIN_SHORT[m] }))} value={method} onChange={setMethod} />
-        <Segmented
+        <WrapSeg label="Method" options={METHODS.map((m) => ({ value: m, label: LIN_SHORT[m] }))} value={method} onChange={setMethod} />
+        <WrapSeg
           label="Function"
           options={[
             { value: 'psf', label: 'Point-spread (PSF)' },
@@ -81,8 +81,8 @@ export default function RAMetricMaps() {
           value={kind}
           onChange={setKind}
         />
-        <Segmented label="Metric" options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({ value: m, label: METRIC_LABEL[m] }))} value={metric} onChange={setMetric} />
-        <Segmented label="Electrodes" options={MONTAGES.map((m) => ({ value: m, label: MONTAGE_LABELS[m] }))} value={montage} onChange={setMontage} />
+        <WrapSeg label="Metric" options={(Object.keys(METRIC_LABEL) as Metric[]).map((m) => ({ value: m, label: METRIC_LABEL[m] }))} value={metric} onChange={setMetric} />
+        <WrapSeg label="Electrodes" options={MONTAGES.map((m) => ({ value: m, label: MONTAGE_LABELS[m] }))} value={montage} onChange={setMontage} />
       </div>
       <div style={{ opacity: busy ? 0.5 : 1 }} aria-busy={busy}>
         <BrainView

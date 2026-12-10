@@ -1,0 +1,293 @@
+---
+description: "Scanning methods for EEG source localization: the signal and noise subspaces of the data, the MUSIC subspace-correlation scan, why correlated sources break it, how RAP-MUSIC and TRAP-MUSIC find sources one at a time by projecting out those already found, and how to read the eigenvalues, with simulations on the fsaverage template and ERP CORE grand averages."
+status: review
+updated: 2026-12-10
+---
+import MUScan from '../../../components/demos/source/MUScan.tsx';
+import MURap from '../../../components/demos/source/MURap.tsx';
+import MUReal from '../../../components/demos/source/MUReal.tsx';
+
+<TLDR>
+<Term id="music">MUSIC</Term> (multiple signal classification) looks for dipoles without fitting them
+jointly. It takes the few topographies that carry the data over a time window (the
+<Term id="signal-subspace">signal subspace</Term>), then scans every position in the brain and asks how
+well a dipole there could produce a map within that subspace. Sources show up as peaks near a correlation
+of 1. It needs no starting point and no joint search, so it has no local minima, and the eigenvalues of
+the data suggest how many sources to look for. It fails when sources have strongly correlated time courses,
+because their maps then merge into one topography. RAP-MUSIC finds the sources one at a time and projects
+each one out before scanning again, which separates nearby sources; TRAP-MUSIC is a refinement of it. Use
+these methods for a few focal sources with distinct time courses over a window; they say nothing about
+extended or many sources.
+</TLDR>
+
+## Signal and noise subspaces
+
+Over a time window, the data form a matrix of channels × samples. If $k$ dipoles with fixed positions
+produce them, every sample's map is a combination of the same $k$ topographies, the leadfields of the
+dipoles weighted by their orientations. The maps then lie in a $k$-dimensional subspace of the
+$n$-dimensional space of scalp maps, and the noise spreads across all dimensions. An eigendecomposition
+of the data (a principal component analysis without removing the mean) finds this subspace: $k$ large
+eigenvalues, then a floor set by the noise <Cite id="schmidt1986,mosher1992" />.
+
+MUSIC then scans. At each candidate position, a dipole can produce any map in the span of its three
+leadfield columns (one per axis). The **subspace correlation** is the cosine of the smallest angle between
+that span and the signal subspace: 1 if some orientation of the dipole gives a map inside the subspace,
+less otherwise. True sources are positions where it reaches 1, up to noise and head-model error
+<Cite id="mosher1992,mosher1999music" />. The orientation that achieves the maximum comes out of the same
+computation, so the scan is over positions only.
+
+<Demo title="The MUSIC scan and correlated sources" dataset={['fsaverage']} caption="Simulated data: two 20 nA·m sources on the fsaverage cortex (left superior temporal gyrus and right inferior parietal lobule, current along the cortical normal) with 7 Hz time courses whose correlation is set by the slider; 64 electrodes, average reference, 200 samples, SNR 5. Uncorrelated, the first two eigenvalues hold 58.5% and 37.8% of the variance and the third 0.1% (noise); the scan peaks at 0.999 and 0.998, 5.8 and 5.5 mm from the sources. At a correlation of 0.9 the second eigenvalue drops to 5.5% and the scan is still right; at 0.99 it is 0.6%, still right. At 0.999 it is 0.2%, barely above the noise floor (0.1%): the peaks fall to 0.895 and 0.867, and one lands 10 cm from its source. Set the subspace dimension to 1 with uncorrelated sources: one source is found and the other missed.">
+  <MUScan client:visible />
+</Demo>
+
+## Correlated sources
+
+MUSIC needs one dimension of the signal subspace per source. If two sources have the same time course up
+to a scale factor, their maps add into one fixed topography, the subspace has one dimension, and the scan
+looks for a single dipole that produces their sum: there is none, so it peaks below 1 at a compromise
+position. With a correlation short of 1, the second dimension survives but holds a small share of the
+variance and is easily buried by noise <Cite id="mosherleahy1998,mosher1999music" />. Evoked responses
+often have sources that rise and fall together (the left and right auditory cortices, for instance), so
+check the eigenvalues before trusting the scan: if the second source's eigenvalue is not clearly above the
+noise floor, MUSIC cannot separate it. Beamformers have the same weakness, for a related reason (see
+[Beamformers](../beamformers/)).
+
+## Finding sources one at a time: RAP-MUSIC
+
+The scan has as many peaks as sources only when the sources are far apart. Nearby sources make one broad
+peak, and a weaker source can sit on the flank of a stronger one without a peak of its own. Picking the
+highest peaks then needs a minimum separation, which sources closer than that cannot satisfy. Recursive
+MUSIC <Cite id="mosherleahy1998" /> and RAP-MUSIC (recursively applied and projected) find one source,
+remove it, and scan again <Cite id="mosherleahy1999" />:
+
+1. Scan and take the best position; its topography is the leadfield at that position times the best
+   orientation.
+2. Project that topography out of both the signal subspace and every leadfield, so the found source
+   cannot be found again and its contribution to other positions' fields is removed.
+3. Repeat until the next peak falls too low, or the chosen number of sources is reached.
+
+TRAP-MUSIC (truncated RAP) also shrinks the signal subspace by one dimension at each step. Without this,
+the projected subspace keeps a dimension that no remaining source explains, which can produce false
+positives at late steps and makes the stopping rule unreliable <Cite id="makela2018" />. MNE-Python
+implements both (`mne.beamformer.rap_music` and `trap_music`); the browser matches their picks and
+orientations.
+
+<Demo title="RAP-MUSIC: project out and scan again" dataset={['fsaverage']} caption="Simulated data: three 20 nA·m sources with different time courses, two in the left precentral and postcentral gyri (18.5 mm apart) and one in the right lateral occipital cortex; 64 electrodes, SNR 5. Plain MUSIC with a three-dimensional signal subspace shows one broad peak for the two central sources; the three highest peaks at least 2.5 cm apart (1.000, 0.997, 0.988) land 13.4, 0.0 and 9.4 mm from the precentral, postcentral and occipital sources. RAP-MUSIC finds the postcentral source first; once it is projected out, step 2 finds the occipital source and step 3 the precentral one, now 6.6 mm away (peaks 1.000, 0.997, 0.995). The three dipoles explain 96.0% of the variance. Step through the scans: each found source vanishes from the next map.">
+  <MURap client:visible />
+</Demo>
+
+## How many sources?
+
+The number of sources is the dimension of the signal subspace, and the eigenvalues are the guide: count
+the eigenvalues clearly above the floor set by the noise, estimated from a baseline after whitening (with a
+correct noise covariance, the noise eigenvalues are all about the same). RAP-MUSIC adds a second check: stop
+when the next peak's subspace correlation drops well below the earlier ones <Cite id="mosher1999music" />.
+A subspace that is too small misses sources, as in the first demo. One that is too large adds noise
+directions; the correlation can then only increase everywhere, so peaks grow broader and spurious ones
+appear, which is the problem TRAP-MUSIC addresses <Cite id="makela2018" />.
+
+The count is the number of sources with **distinct time courses** in the window. Synchronous sources count
+as one, so a single dimension does not mean a single generator.
+
+<Demo title="Real data: how many topographies do ERPs hold?" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE grand-average difference waves (34–39 participants, 28 electrodes, average reference) over each component’s measurement window, scanned on the fsaverage cortex with standard positions and no noise covariance. One topography dominates every window: the first eigenvalue carries 99.0% of the variance for the N170, 98.0% for the MMN, 97.2% for the N400 and 87.4% for the P3, whose second component (10.8%) is the only clear second dimension. With two dipoles, RAP-MUSIC places the N170’s first pick on the right medial wall near the isthmus of the cingulate (correlation 0.996) and explains 98.9% of the variance (96.9% with one dipole); the MMN and N400 picks also land on the medial wall. The scan uses only cortical positions, so a deep compromise position appears as the nearest cortex, the medial wall. A component’s map can be explained by one deep source on this 28-channel cap; that is not evidence that the generator is there.">
+  <MUReal client:visible />
+</Demo>
+
+These grand averages show what limits scanning methods in typical ERP data more than any algorithm: in a
+measurement window, one topography carries nearly all the variance, so the data support one source
+configuration whose time course is shared by all its generators. Bilateral generators active together
+(the N170 arises from both occipito-temporal cortices) are then one dimension, and MUSIC, like a single
+dipole, places them at a compromise position between them, deep and near the midline (see the classic
+result in [Dipole fitting](../dipole-fitting/)). A longer window that spans several components, single-trial
+data with different source dynamics, or electrodes covering the lower head would give the method more to
+work with.
+
+## The math
+
+<TheMath>
+Let $\mathbf{Y}$ be the whitened data, $n$ channels × $T$ samples, and
+$\mathbf{Y}\mathbf{Y}^\top = \mathbf{U}\boldsymbol{\Lambda}\mathbf{U}^\top$ its eigendecomposition with
+eigenvalues in decreasing order. The signal subspace is spanned by the first $r$ eigenvectors,
+$\boldsymbol{\Phi} = \mathbf{U}_{:,1:r}$. For a position with whitened leadfield $\mathbf{G}$
+($n \times 3$), let $\mathbf{G} = \mathbf{U}_G\mathbf{S}_G\mathbf{V}_G^\top$ be its thin SVD. The subspace
+correlation is the largest singular value of $\mathbf{U}_G^\top\boldsymbol{\Phi}$:
+
+$$
+c = \sigma_{\max}\!\left(\mathbf{U}_G^\top \boldsymbol{\Phi}\right)
+  = \max_{\mathbf{u}} \frac{\lVert \boldsymbol{\Phi}^\top \mathbf{G}\mathbf{u} \rVert}{\lVert \mathbf{G}\mathbf{u} \rVert},
+$$
+
+the cosine of the smallest angle between the span of $\mathbf{G}$ and the signal subspace. If
+$\mathbf{a}$ is the corresponding left singular vector of $\mathbf{U}_G^\top\boldsymbol{\Phi}$, the best
+orientation is $\mathbf{u} \propto \mathbf{V}_G\mathbf{S}_G^{-1}\mathbf{a}$. Classic MUSIC uses the noise
+subspace instead, $1 - c^2 = \lVert (\mathbf{I} - \boldsymbol{\Phi}\boldsymbol{\Phi}^\top)\mathbf{G}\mathbf{u} \rVert^2 / \lVert \mathbf{G}\mathbf{u} \rVert^2$
+<Cite id="schmidt1986" />; the peaks are the same.
+
+**RAP-MUSIC.** After $j$ sources with topographies $\mathbf{A}_j = [\mathbf{G}_1\mathbf{u}_1 \cdots \mathbf{G}_j\mathbf{u}_j]$,
+let $\mathbf{P}_j = \mathbf{I} - \mathbf{A}_j\mathbf{A}_j^{+}$. The next source maximizes the subspace
+correlation between $\mathbf{P}_j\mathbf{G}$ and $\mathbf{P}_j\boldsymbol{\Phi}$
+<Cite id="mosherleahy1999" />. **TRAP-MUSIC** keeps only the first $r - j$ left singular vectors of
+$\mathbf{P}_j\boldsymbol{\Phi}$ at step $j + 1$ <Cite id="makela2018" />.
+
+Once the positions are chosen, the amplitudes follow by least squares, as in a dipole fit:
+$\hat{\mathbf{Q}} = \mathbf{A}^{+}\mathbf{Y}$, with goodness of fit
+$1 - \lVert \mathbf{Y} - \mathbf{A}\hat{\mathbf{Q}} \rVert^2 / \lVert \mathbf{Y} \rVert^2$. MNE reports the
+GOF of each dipole at each time as its share of this fit; the shares add up to the joint GOF. The browser
+pools it over the window, weighting each sample by its power, which matches the code panels.
+
+Without a noise covariance the browser whitens by an orthonormal basis of the space orthogonal to the
+constant map, which removes the reference dimension, as MNE does with an ad hoc covariance and an average
+reference.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="leahy1998" title="32 known dipoles in a skull phantom">
+#### The study
+To test how accurately EEG and MEG localize a known source, Leahy and colleagues built a phantom from a
+human skull with brain, skull and scalp layers of realistic relative conductivities and placed 32 current
+dipoles in the brain region. EEG and MEG were recorded for each dipole separately, the true positions and
+the anatomy were taken from X-ray CT, and every dipole was localized with R-MUSIC using spherical and
+realistic (BEM) forward models <Cite id="leahy1998" />.
+
+#### What they found
+The average localization error over the 32 dipoles was 7–8 mm for EEG and 3 mm for MEG. A locally fitted
+sphere did only slightly worse than the BEM. The authors attributed the larger EEG errors to its greater
+sensitivity to errors in the forward model, from simplified conductivities of skull, scalp and brain
+<Cite id="leahy1998" />.
+
+#### Why it matters for this method
+The search was not the limiting factor. With one source at a time, a MUSIC scan finds the position that
+best matches the forward model, and the remaining error comes from the mismatch between the model and the
+head. The same holds for every source localization method: on a template head with standard electrode
+positions, as in the demos here, errors well beyond the phantom’s 7–8 mm should be expected.
+
+#### Later critique
+A phantom with one dipole at a time is the easiest case: no correlated or extended sources, no background
+activity, a precisely known geometry. Real brains add all of these, and correlated sources are where MUSIC
+is weakest <Cite id="mosher1999music" />. Later work on the reliability of RAP-MUSIC at late steps led to
+TRAP-MUSIC <Cite id="makela2018" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** a few focal sources, each a dipole with a fixed position over the window, whose time
+  courses are not strongly correlated; more samples than sources; an accurate head model and noise
+  covariance.
+- **Use:** locating a few focal sources over a time window without choosing starting points (interictal
+  spikes, early sensory responses, MEG with individual anatomy); getting starting positions for a dipole
+  fit; estimating how many sources the data support.
+- **It fails when:** sources are correlated (their topographies merge), extended (the scan peaks below 1 at
+  the patch's equivalent dipole), more numerous than the signal subspace dimension, or when one topography
+  dominates the window, as in most ERP measurement windows.
+- **Alternatives:** [dipole fitting](../dipole-fitting/), which handles correlated sources if the model
+  order is right; [beamformers](../beamformers/), another scanning approach with the same weakness for
+  correlated sources; distributed estimates such as the [minimum-norm family](../minimum-norm/) and
+  [sparse methods](../sparse-bayesian/); all compared on [Compare: inverse methods](../compare-inverse/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Time window | Long enough to contain the sources' different dynamics, but within one stationary configuration | Short windows give one dimension; long ones mix configurations |
+| Signal subspace dimension | The number of eigenvalues clearly above the noise floor after whitening | Too small misses sources; too large broadens peaks and adds false ones |
+| Algorithm | RAP-MUSIC or TRAP-MUSIC rather than picking peaks of one scan | Plain MUSIC merges nearby sources <Cite id="mosherleahy1999,makela2018" /> |
+| Stopping | A drop in the next peak's correlation, checked against the eigenvalues | Correlations near 1 can still be spurious at late steps of RAP-MUSIC |
+| Noise covariance | From a baseline, so that the noise eigenvalues are flat | Without whitening, the noise floor is uneven and the count is harder |
+| Source space | Cortex, or a volume grid when deep sources are possible | A cortical grid moves deep compromise positions onto the medial wall |
+</Decisions>
+
+<Pitfalls>
+- **Correlated sources.** Bilateral sources with the same time course make one topography; MUSIC finds a
+  compromise position or misses one. Check that each source has an eigenvalue clearly above the noise.
+- **One dimension in an ERP window.** In most measurement windows one topography carries over 95% of the
+  variance: the method then finds one position, often deep, regardless of how many generators there are.
+- **Reading a correlation near 1 as proof.** The correlation says the forward model at that position can
+  produce a map in the signal subspace; an extended source or a model mismatch can also give high values.
+- **Peak picking.** The highest peaks of one scan are not separate sources when sources are close; use
+  RAP- or TRAP-MUSIC.
+- **Subspace dimension chosen after looking at the map.** Decide it from the eigenvalues and the noise
+  floor, not from where the peaks land.
+- **Template heads and standard positions.** As with any method, the head model sets the accuracy floor;
+  expect centimetre errors.
+</Pitfalls>
+
+## MNE-Python code
+
+Each demo's code panel reproduces it with its current settings. The essentials:
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mne.set_log_level("error")
+# evoked: an mne.Evoked with a montage and an average reference
+# fwd: a forward solution (mne.make_forward_solution); noise_cov from the baseline
+evoked_win = evoked.copy().crop(0.11, 0.15)  # e.g. the N170 window
+
+# How many dimensions? Eigenvalues of the whitened data in the window
+whitener, _ = mne.cov.compute_whitener(noise_cov, evoked_win.info)
+Yw = whitener @ evoked_win.data
+eig = np.linalg.eigvalsh(Yw @ Yw.T)[::-1]
+print(np.round(100 * eig[:6] / eig.sum(), 1))
+
+# RAP-MUSIC and TRAP-MUSIC: free orientations, one dipole per step
+dipoles, residual = mne.beamformer.rap_music(evoked_win, fwd, noise_cov, n_dipoles=2,
+                                             return_residual=True)
+dipoles_trap = mne.beamformer.trap_music(evoked_win, fwd, noise_cov, n_dipoles=2)
+for d in dipoles:
+    print(d.pos[0] * 1e3, f"mean GOF share {d.gof.mean():.1f}%")
+
+# Pooled GOF over the window: the shares add up to the joint fit at each time
+w = (Yw ** 2).sum(0)
+gof = sum(d.gof for d in dipoles) / 100
+print(f"GOF {100 * (gof * w).sum() / w.sum():.1f}%")
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. MNE has no function for the plain MUSIC scan; the code panel of the first demo
+computes it with NumPy from the forward solution.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask for “the source localization method with parameters used”, the
+software and version, the rationale for choosing the source model, and a description of “the expected
+accuracy, errors and robustness (as described in the literature) of the chosen method”; datasets with
+fewer than 128 channels “should be fully justified and interpreted with caution” <Cite id="pernet2020" />.
+For a scanning method, the parameters are the following:
+
+- the algorithm (MUSIC, RAP-MUSIC, TRAP-MUSIC) and the software and version;
+- the data (which average or trials) and the time window;
+- the noise covariance used for whitening;
+- the source space (cortical or volume, spacing) and orientation constraint;
+- the signal subspace dimension and how it was chosen (eigenvalues against the noise floor), with the
+  eigenvalues reported;
+- the subspace correlation of each source found, its position as a region on the anatomy used, and the
+  GOF of the final model.
+
+Example, for the real-data demo above: “Sources of the grand-average N170 difference wave (faces − cars,
+110–150 ms, 28 electrodes, average reference) were estimated with RAP-MUSIC (MNE 1.13) on the fsaverage
+cortex (ico-3, free orientation; three-layer BEM; standard 10-10 positions) without a noise covariance.
+The first two eigenvalues held 99.0% and 0.8% of the variance. Two sources were sought; they had subspace
+correlations of 0.996 and 0.946 and together explained 98.9% of the variance. With one dominant
+topography and a template head, the positions are not interpreted as generators.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['schmidt1986', 'mosher1992', 'mosherleahy1998', 'mosherleahy1999', 'mosher1999music', 'makela2018', 'leahy1998', 'pernet2020']}
+  notes={{
+    schmidt1986: 'MUSIC in its original setting: locating radio emitters with an antenna array from the signal subspace.',
+    mosher1992: 'MUSIC applied to spatio-temporal MEG data, with the separation of positions and moments.',
+    mosherleahy1998: 'Recursive MUSIC: a framework for EEG and MEG source localization.',
+    mosherleahy1999: 'RAP-MUSIC: project out each found source and scan again.',
+    mosher1999music: 'A review of MUSIC for EEG: no local minima, a recursive estimate of the number of sources, and its limits.',
+    makela2018: 'TRAP-MUSIC: truncate the signal subspace at each step to avoid false positives.',
+    leahy1998: 'The classic result: R-MUSIC on 32 dipoles in a skull phantom, 7–8 mm error for EEG, 3 mm for MEG.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source models.',
+  }}
+/>

@@ -1,0 +1,333 @@
+---
+description: "The noise covariance for EEG source analysis: what it does (whitening, the noise level of dSPM, the meaning of λ²), where to estimate it, how many samples it needs, shrinkage and cross-validated estimators, its rank after the average reference and ICA, scaling it to the number of averaged trials and to a grand average, and the whitened-data check, with real ERP CORE baseline data."
+status: review
+updated: 2026-12-10
+---
+import NCSamples from '../../../components/demos/source/NCSamples.tsx';
+import NCNave from '../../../components/demos/source/NCNave.tsx';
+import NCWhitening from '../../../components/figures/source/NCWhitening.astro';
+
+<TLDR>
+The <Term id="noise-covariance">noise covariance</Term> describes everything in the recordings that is
+not the signal of interest: how strong it is on each channel and how much neighbouring channels share.
+Minimum-norm methods use it to <Term id="whitening">whiten</Term> the data and the leadfield, so that
+noise becomes the same on every channel and in every direction; it sets the noise level that dSPM divides
+by and gives $\lambda^2$ its meaning. Estimate it from data with no signal, usually the pre-stimulus
+interval of the single trials, with many samples or with
+<Term id="covariance-shrinkage">shrinkage</Term>, keep track of its rank (the average reference removes one
+dimension, ICA one per removed component) and scale it to the data it is applied to: the noise of an
+average of $N$ trials is $N$ times smaller. Then check it: whitened baseline data should have a variance
+of about 1.
+</TLDR>
+
+## What it is for
+
+EEG noise is not the same on every channel, and it is strongly shared between neighbouring electrodes:
+background brain activity, slow drifts and muscle produce fields that cover large parts of the scalp. A
+minimum-norm estimate weighs the misfit on each channel by how noisy it is, and the natural weighting is
+the inverse noise covariance. In practice the data and the leadfield are multiplied by a whitening
+matrix $\mathbf{W}$ with $\mathbf{W}^\top\mathbf{W} = \mathbf{C}^{-1}$, after which noise is uncorrelated and
+of unit variance everywhere. A small signal along a direction where noise is small then counts for more
+than a large signal along a direction where noise is large.
+
+<Figure title="Whitening by the noise covariance" maxWidth="660px">
+  <NCWhitening />
+  <Fragment slot="caption">Schematic, two channels. Left: neighbouring electrodes share most of their noise (correlation 0.85), so noise samples form an elongated cloud along the diagonal. A signal of 0.85 µV points across it, where the noise is small. Right: after multiplying by W = C<sup>−½</sup> the noise has variance 1 in every direction, and the same signal is 2.2 noise standard deviations long.</Fragment>
+</Figure>
+
+The covariance enters a minimum-norm analysis three times
+([Minimum-norm family](../minimum-norm/)):
+
+- **Weighting the fit.** Channels and directions with less noise are fitted more closely.
+- **The scale of $\lambda^2$.** $\lambda^2 = 1/\text{SNR}^2$ assumes that whitened noise has unit
+  variance. A covariance that is too large makes the data look noisier than they are, and the estimate is
+  regularized more than intended.
+- **The noise level of dSPM.** dSPM divides each source by the noise that reaches it, computed from
+  $\mathbf{C}$. A covariance ten times too small makes every dSPM value $\sqrt{10}$ times too large.
+
+It also changes localization. In the sweep of the minimum-norm page, dSPM’s peaks fall on the deep medial
+wall for 68% of sources with a white covariance (28 ERP CORE electrodes), but for 29% with the measured
+covariance of those electrodes, and its median localization error drops from 39.4 to 20.4 mm.
+
+## Where to estimate it
+
+The covariance should describe the noise *in the data being localized*, without the signal.
+
+- **Evoked responses:** the pre-stimulus interval of the single trials, after the same filtering,
+  reference and artifact rejection as the data. It contains background EEG and sensor noise, not the
+  response. Anticipation or overlap from the previous trial in the baseline violates this.
+- **Continuous data or oscillations:** a segment of rest or of the same recording without the
+  activity of interest, with the same filter. For induced power, the covariance of the data themselves
+  is often used instead with beamformers ([Beamformers](../beamformers/)).
+- **Empty-room recordings** are the MEG answer and do not exist for EEG: electrodes need a head. For EEG
+  the noise always includes brain activity.
+- **No data at all:** an ad hoc diagonal covariance (MNE-Python: 0.2 µV per EEG channel). It ignores
+  correlations between channels and gives dSPM values in arbitrary units.
+
+Baseline-correct each epoch over the same interval first. MNE-Python’s `compute_covariance` then works
+on the samples as they are; with `keep_sample_mean=False` it also subtracts the average response in the
+window, which helps when the previous trial’s response extends into the baseline.
+
+## How many samples
+
+With $n$ channels the covariance has $n(n+1)/2$ numbers. The sample covariance from few samples is
+singular below $n$ samples, and even with a few times more its smallest eigenvalues are far too small:
+the whitener then amplifies those directions, and any real signal or noise along them explodes. Samples
+within an epoch are also not independent (EEG is dominated by slow activity), so a 200-ms baseline at
+256 Hz gives 52 samples but far fewer independent ones.
+
+**Shrinkage** fixes the small eigenvalues by mixing the sample covariance with a scaled identity,
+$\mathbf{C} = (1-\alpha)\mathbf{S} + \alpha\,\tfrac{\operatorname{tr}\mathbf{S}}{n}\mathbf{I}$. Ledoit and
+Wolf derived an $\alpha$ that minimizes the expected squared error, and showed that the result is
+well-conditioned and more accurate than the sample covariance when samples are few relative to
+dimensions <Cite id="ledoit2004" />. Alternatively, $\alpha$ can be chosen by cross-validation: the value
+that gives held-out data the highest Gaussian likelihood (MNE-Python’s `method="shrunk"`).
+
+<Demo title="How many baseline samples?" dataset="erpcore" caption="Real data: the pre-stimulus interval (−199 to 0 ms, 52 samples at 256 Hz) of 145 accepted faces and cars epochs from one ERP CORE N170 participant (28 electrodes, average reference, rank 27). The covariance is estimated from the first k even-numbered epochs and judged on the 72 odd-numbered ones: after whitening, their variance along each direction should be 1. With 2 epochs (104 samples) the empirical covariance’s smallest eigenvalue is 0.11 µV² against 0.39 µV² in the held-out data, and held-out variances reach 8.2 (mean 4.32, log-likelihood −100.1 per sample). Ledoit–Wolf shrinkage (α = 0.061) brings the mean to 2.14 and the log-likelihood to −79.1; the cross-validated estimate (α = 0.057) is close behind (2.18, −79.3). The gap closes with data: at 10 epochs the empirical mean is 1.82 and the shrunk one 1.42, and with all 72 (3744 samples) all three are at 1.05–1.09 with α below 0.004.">
+  <NCSamples client:visible />
+</Demo>
+
+Even at 72 epochs the held-out variances range from 0.92 to 1.26, not exactly 1: the noise differs a
+little between the early and late epochs of a session. Engemann and Gramfort found that which
+regularized estimator wins depends on the number of samples, the sensor types and the noise
+<Cite id="engemann2015" />; MNE-Python’s `method="auto"` tries several and keeps the one with the best
+cross-validated likelihood.
+
+## Rank: the average reference and ICA
+
+An average reference makes the channels sum to zero, so the covariance of $n$ channels has rank $n-1$ and
+cannot be inverted as it is. The whitener must drop that dimension (MNE-Python does this when the
+average reference is a projection, or when `rank` is given). Each ICA component removed, each channel
+interpolated from the others and each SSP projector removes one more dimension. An estimate that treats
+those near-zero eigenvalues as real noise divides by numbers close to zero and inflates whatever lies
+there. Give the rank explicitly (`rank=dict(eeg=n_channels - 1 - n_removed)`) or let MNE-Python estimate
+it, and check that the number makes sense.
+
+## Scaling to the data: trials and participants
+
+The noise of an average of $N$ independent trials has covariance $\mathbf{C}/N$, where $\mathbf{C}$ is
+the single-trial covariance. MNE-Python stores the number of averaged trials in `evoked.nave` and
+divides the covariance by it inside `apply_inverse`. For a difference of two averages the noise adds:
+$\mathbf{C}(1/N_1 + 1/N_2)$. For a grand average of $S$ participants with equal weights it is
+$\tfrac{1}{S^2}\sum_s \mathbf{C}_s/N_s$. Getting this wrong does not change the shape of a dSPM map; it
+multiplies every value by the same factor, which changes what passes a threshold.
+
+The check is the **whitened data**: multiply the evoked response by the whitener and compute the
+global field power, $\sqrt{\tfrac{1}{r}\sum_k (\mathbf{W}\mathbf{x})_k^2}$ for rank $r$. Where the data are
+only noise (the baseline), it should be close to 1; well above 1 means the noise is underestimated
+(dSPM values inflated), well below 1 means it is overestimated. MNE-Python draws this with
+`evoked.plot_white(noise_cov)`.
+
+<Demo title="Real data: is the noise covariance right?" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, grand average of 37 participants (28 electrodes, template anatomy), whitened with the noise covariance of the grand average, built from each participant’s pre-stimulus single trials and trial counts, or with common mistakes. For faces minus cars with the right covariance, the whitened global field power is 0.97 in the baseline and 7.51 at the N170 peak (128.9 ms); dSPM peaks at −32.2 and 1064 sources exceed 10. Forgetting to divide by the number of participants makes the noise 37 times too large: baseline 0.16, peak −5.3, no source above 10. Using the single-trial covariance, as if nothing had been averaged, gives a baseline of 0.03 and a peak of −0.9. Underestimating the noise ten times gives a baseline of 3.07, a peak of −101.8 and 2885 sources above 10. The map’s shape is the same in all four. For faces alone the right covariance gives a baseline of 1.46: the grand-average baseline holds more than random noise, likely activity that is consistent across trials and participants (anticipation, the end of the previous trial), which averaging does not reduce. The difference with cars cancels it.">
+  <NCNave client:visible />
+</Demo>
+
+## The math
+
+<TheMath>
+**Sample covariance.** For baseline-corrected epochs stacked into $T$ samples $\mathbf{x}_t$ ($n$
+channels, mean zero by construction),
+
+$$
+\mathbf{S} = \frac{1}{T}\sum_{t=1}^{T}\mathbf{x}_t\mathbf{x}_t^\top .
+$$
+
+MNE-Python computes it in the $r$-dimensional subspace left by the projections (an orthonormal basis
+$\mathbf{P}$, $r \times n$, with $\mathbf{P}\mathbf{1} = \mathbf{0}$ for the average reference), applies the
+estimator there and maps it back, $\mathbf{C} = \mathbf{P}^\top\mathbf{C}_r\mathbf{P}$.
+
+**Ledoit–Wolf shrinkage.** With $\mu = \operatorname{tr}\mathbf{S}/r$,
+$\mathbf{C} = (1-\alpha)\mathbf{S} + \alpha\mu\mathbf{I}$ and
+
+$$
+\alpha = \min\!\left(1,\ \frac{\tfrac{1}{T^2}\sum_t \lVert\mathbf{x}_t\mathbf{x}_t^\top - \mathbf{S}\rVert_F^2}{\lVert\mathbf{S} - \mu\mathbf{I}\rVert_F^2}\right),
+$$
+
+an estimate of the optimal weight under squared Frobenius loss <Cite id="ledoit2004" />.
+
+**Cross-validated shrinkage.** For each $\alpha$ on a grid, fit on part of the samples and score the
+held-out ones by the Gaussian log-likelihood per sample,
+
+$$
+\ell(\mathbf{C}) = -\tfrac12\left(\operatorname{tr}(\mathbf{C}^{-1}\mathbf{S}_\text{test}) + \log\det\mathbf{C} + r\log 2\pi\right),
+$$
+
+and keep the best <Cite id="engemann2015" />. The demo’s held-out score is this $\ell$ with
+$\mathbf{S}_\text{test}$ the covariance of the odd-numbered epochs.
+
+**Whitening.** With the eigendecomposition $\mathbf{C} = \mathbf{U}\boldsymbol{\Lambda}\mathbf{U}^\top$ on its $r$
+non-zero eigenvalues, $\mathbf{W} = \boldsymbol{\Lambda}^{-1/2}\mathbf{U}^\top$ ($r \times n$). Then
+$\operatorname{cov}(\mathbf{W}\mathbf{x}) = \mathbf{W}\mathbf{C}_\text{true}\mathbf{W}^\top$, which is the identity
+only if $\mathbf{C} = \mathbf{C}_\text{true}$. Its diagonal, computed from held-out data, is the
+“held-out variance” of the demo; its trace over $r$ is the expected squared whitened GFP.
+
+**Scaling.** If trial noise $\boldsymbol{\varepsilon}_i$ is independent with covariance $\mathbf{C}$, the
+average of $N$ trials has covariance $\mathbf{C}/N$, a difference of two averages
+$\mathbf{C}(1/N_1 + 1/N_2)$, and an equally weighted grand average of $S$ participants
+$\tfrac{1}{S^2}\sum_s \mathbf{C}_s/N_s$. Scaling $\mathbf{C}$ by $k$ scales the whitened data by
+$1/\sqrt{k}$, and with $\lambda^2$ fixed it scales the minimum-norm kernel’s noise normalization by
+$\sqrt{k}$: dSPM values change by exactly $1/\sqrt{k}$ and the map’s shape does not change.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="engemann2015" title="Choosing the covariance estimator by cross-validation">
+#### The study
+Engemann and Gramfort noted that the empirical covariance, the maximum-likelihood estimate under a
+Gaussian model, is a poor estimate when samples are few, and that the common fix of hand-picked
+diagonal regularization is arbitrary. They compared regularized estimators (diagonal loading,
+shrinkage, probabilistic PCA and factor analysis) on simulations, an EEG dataset and MEG data from the
+most common systems, scoring each by the Gaussian likelihood of held-out data <Cite id="engemann2015" />.
+
+#### What they found
+Different estimators were best depending on the number of samples, the mix of sensor types and the noise
+properties, and estimators tuned by cross-validation were better than those with hand-selected
+regularization. They proposed choosing the estimator and its parameters automatically by cross-validated
+likelihood, and showed that this matters for spatial whitening and source localization of MEG signals
+<Cite id="engemann2015" />.
+
+#### Why it matters for this method
+Their procedure is MNE-Python’s `compute_covariance(method="auto")`. The demo above repeats its logic on
+one EEG participant: the empirical estimate from a few epochs whitens held-out data badly, shrinkage
+recovers most of the gap, and with enough samples the choice stops mattering.
+
+#### Later critique
+Two caveats follow from the method itself. Cross-validated likelihood assumes that held-out samples come
+from the same distribution as the training ones, but noise drifts over a session (the residual spread in
+the demo at 72 epochs), and samples within an epoch are correlated, so folds should keep epochs together
+(MNE-Python’s folds are contiguous blocks of the stacked epochs). And shrinkage toward a scaled identity
+assumes similar noise on all channels, which holds better for EEG alone than for MEG and EEG combined,
+where the paper found other models could win <Cite id="engemann2015" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** noise that is Gaussian, stationary over the session and independent between trials; a
+  baseline (or rest segment) that contains no signal; the same preprocessing as the data.
+- **Use:** for every minimum-norm estimate, dSPM, sLORETA and eLORETA, for the noise whitening of
+  beamformers ([Beamformers](../beamformers/)) and sparse methods, and for any multivariate
+  normalization of sensor data.
+- **It fails when:** the baseline contains signal (anticipation, overlapping responses, too short an
+  inter-trial interval), the number of samples is small and no regularization is used, the rank is wrong,
+  or the covariance is not scaled to the number of averaged trials and participants.
+- **Alternatives:** an ad hoc diagonal covariance when no noise data exist (dSPM values then have no
+  absolute meaning); a covariance from rest segments for continuous data.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Data segment | Pre-stimulus interval of the accepted single trials (e.g. −200 to 0 ms) | Must be signal-free; longer baselines give more samples but risk anticipation |
+| Estimator | `method="auto"` or `"shrunk"`; `"empirical"` only with many thousands of samples | Cross-validated choices beat hand-picked regularization <Cite id="engemann2015" /> |
+| Shrinkage target | Scaled identity (Ledoit–Wolf, `"shrunk"`) | Assumes similar noise on all channels <Cite id="ledoit2004" /> |
+| Rank | Channels − 1 (average reference) − removed ICA components − interpolated channels | Too high a rank inflates directions with no noise |
+| Scaling | Let `nave` do it for one average; compute it by hand for grand averages and differences | A wrong scale multiplies dSPM values, not the map’s shape |
+| Check | `evoked.plot_white(noise_cov)`: baseline near 1 | Above 1: noise underestimated; below 1: overestimated |
+</Decisions>
+
+<Pitfalls>
+- **Signal in the baseline.** Anticipatory activity, the tail of the previous response or a short
+  inter-trial interval puts signal into the covariance; it is then suppressed in the source estimate.
+- **The empirical covariance from a short baseline.** With 28 channels, 104 samples whiten held-out
+  data with variances up to 8; use shrinkage.
+- **Wrong rank.** After an average reference, ICA or interpolation, a full-rank whitener divides by
+  near-zero eigenvalues.
+- **Double scaling.** `apply_inverse` divides the covariance by `evoked.nave`. If the covariance is
+  already that of the average (as in a grand average built by hand), set `nave=1`.
+- **Grand averages.** `mne.combine_evoked` computes an effective `nave` that assumes the same noise in
+  every participant; with different noise levels, build $\tfrac{1}{S^2}\sum_s\mathbf{C}_s/N_s$ yourself.
+- **Different trial counts between conditions.** dSPM values scale with the square root of the number
+  of trials; a condition with more trials looks stronger.
+- **Different preprocessing for covariance and data.** Filter, reference, reject and remove ICA
+  components identically, or the covariance describes other data.
+- **MNE-Python 1.13 shrinkage after an average reference.** For EEG-only data with an average-reference
+  projection, `method="ledoit_wolf"` and `"shrunk"` in MNE-Python 1.13 fit the shrinkage on a subspace in
+  which one dimension is duplicated. The covariances differ slightly from the intended estimators
+  (the empirical one is unaffected); the demos implement the intended ones and say so in their code panels.
+</Pitfalls>
+
+## MNE-Python code
+
+Estimating, comparing and checking a noise covariance for one participant’s epochs, then scaling it for a
+grand average. The demos’ code panels reproduce their numbers with the ERP CORE data.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mne.set_log_level("error")
+
+epochs = mne.read_epochs("sub-01_task-faces-epo.fif")  # baseline-corrected, artifacts rejected
+epochs.set_eeg_reference("average", projection=True)
+
+# Rank: one less than the channels for the average reference (minus ICA components removed)
+rank = mne.compute_rank(epochs, tol=1e-6, tol_kind="relative")
+print("rank:", rank)
+
+# Estimators scored by cross-validated log-likelihood on the pre-stimulus interval
+covs = mne.compute_covariance(epochs, tmax=0.0, method=["empirical", "shrunk", "ledoit_wolf"],
+                              rank=rank, return_estimators=True)
+for c in covs:
+    print(f"{c['method']:12s} log-likelihood {c['loglik']:.2f}")
+noise_cov = covs[0]  # the best one comes first
+
+# The check: whitened evoked response, baseline should hover around 1
+evoked = epochs.average()
+evoked.plot_white(noise_cov)  # uses evoked.nave to scale the covariance
+W, _ = mne.cov.compute_whitener(noise_cov, evoked.info, pca=True, rank=rank)
+gfp = np.sqrt(((W @ evoked.data) ** 2).mean(axis=0) * evoked.nave)
+print(f"whitened GFP in the baseline: {gfp[evoked.times <= 0].mean():.2f}")
+
+# Grand average of several participants: build the covariance of the average yourself
+# (evokeds and covs are lists with one per participant; nave is the trial count of each)
+def grand_average_cov(covs, naves):
+    S = len(covs)
+    C = sum(c.data / n for c, n in zip(covs, naves)) / S**2
+    return mne.Covariance(C, covs[0].ch_names, [], covs[0]["projs"], nfree=1)
+# ga = mne.combine_evoked(evokeds, weights="equal"); ga.nave = 1  # cov is already that of the average
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG lists normalization among the steps to report: “Describe whether this step was performed
+or not”; “If performed, indicate the type: univariate normalization or for all channels together, i.e.,
+multivariate normalization (or whitening)”; and “If multivariate normalization, specify the covariance
+estimation procedure”, because it “affects source modelling and decoding performance”. For source
+modelling it asks for “the source localization method with parameters used” <Cite id="pernet2020" />.
+For a noise covariance, that means:
+
+- the data it was estimated from (baseline interval, rest segment, number of trials and samples) and
+  its preprocessing;
+- the estimator (empirical, shrinkage with the coefficient or how it was chosen, `auto`) and the software
+  and version;
+- the rank and why (average reference, ICA components removed, interpolated channels);
+- how it was scaled to the data (number of averaged trials, grand average, differences);
+- the whitening check (whitened baseline near 1), or the reason for using an ad hoc covariance.
+
+Example: “The noise covariance was estimated for each participant from the −200 to 0 ms interval of the
+accepted single trials (141 on average, 52 samples each), after average referencing (rank 27 of
+28 channels), with cross-validated shrinkage (MNE-Python 1.13, `method="shrunk"`). For the grand average
+it was scaled as (1/S²) Σ C<sub>s</sub>/N<sub>s</sub>; whitened baseline data had a global field power of
+0.97.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['engemann2015', 'ledoit2004', 'hamalainen1994', 'dale2000', 'kappenman2021', 'gramfort2013', 'pernet2020']}
+  notes={{
+    engemann2015: 'The classic result: choosing the covariance estimator by cross-validated likelihood.',
+    ledoit2004: 'Ledoit–Wolf shrinkage: a well-conditioned covariance estimate from few samples.',
+    hamalainen1994: 'The minimum-norm estimate, which whitens with the noise covariance.',
+    dale2000: 'dSPM: noise normalization, whose values depend on the covariance’s scale.',
+    kappenman2021: 'ERP CORE: the N170 data of the demos (CC BY-SA 4.0).',
+    gramfort2013: 'MNE-Python, whose covariance estimators the demos reproduce.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting normalization and source analyses.',
+  }}
+/>

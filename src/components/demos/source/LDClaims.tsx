@@ -8,7 +8,7 @@ import BrainView, { type BrainMarker, type ViewName } from '../../source/BrainVi
 import type { Leadfield, MontageName, SourceMesh } from '../../../lib/data/sourceModel';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { labelsCovered, labelTitle, lobeOfVertex } from '../../../lib/dsp/lowDensity';
-import { Segmented, Slider, fmt } from '../ui';
+import { Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { LD_LABELS, LD_MONTAGES, loadLd, montageOperator } from './ldShared';
 import { claimsCode } from './code/lowDensity';
@@ -63,7 +63,7 @@ function Panel(props: { mesh: SourceMesh | null; montage: MontageName; setMontag
       {mesh && est && (
         <div className="demo-readout" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
           <span>
-            peak <b>{fmt(est.err * 1e3, 2)}</b> mm from the source, in the {where(mesh, est.p)}
+            peak <b>{(est.err * 1e3).toFixed(1)}</b> mm from the source, in the {where(mesh, est.p)}
           </span>
           <span>
             above half maximum:{' '}
@@ -103,7 +103,7 @@ export default function LDClaims() {
       </div>
       {mesh && (
         <p className="demo-note">
-          True source (black): <b>{where(mesh, j)}</b>. Click either brain to move it; drag to rotate.
+          True source (marked ‘true’): <b>{where(mesh, j)}</b>. Click either brain to move it; drag to rotate.
         </p>
       )}
       <div className="demo-pair" style={{ alignItems: 'start' }}>

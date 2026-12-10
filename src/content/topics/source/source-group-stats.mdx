@@ -1,0 +1,293 @@
+---
+description: "Group statistics on EEG source estimates: morphing individual estimates to a template (fsaverage), smoothing, signed versus magnitude estimates, spatial and spatio-temporal cluster permutation tests over the cortical mesh, maximum-statistic and Bonferroni corrections, ROI-level tests as an alternative, and why a significant source cluster inherits the spread of the inverse, with ERP CORE N170 data and MNE-Python code."
+status: review
+updated: 2026-12-10
+---
+import GSRealN170 from '../../../components/demos/source/GSRealN170.tsx';
+import GSSpread from '../../../components/demos/source/GSSpread.tsx';
+import GSClassicFwer from '../../../components/demos/source/GSClassicFwer.tsx';
+
+<TLDR>
+To test a source-space effect across participants, every participant’s estimate is first brought onto a
+common cortex by <Term id="morphing">morphing</Term> to a template such as fsaverage, then each source
+is tested, with a correction over the thousands of sources. Because neighbouring sources are strongly
+correlated, Bonferroni is very conservative; permutation tests of the maximum statistic, or
+<Term id="cluster-permutation">cluster-based permutation tests</Term> over the cortical mesh, control the
+<Term id="fwer">familywise error rate</Term> without that cost. What they control is the chance of
+declaring an effect where there is none, not where the effect is: a significant cluster is a
+significant blur. One focal source, tested on enough participants, gives clusters that span tens of
+regions and both signs, because the inverse spreads it that far. Report the peak and extent with that
+caveat, prefer a priori ROIs for questions about specific regions, and be careful with signed
+estimates when anatomy differs between participants.
+</TLDR>
+
+## A common cortex: morphing
+
+Individual source estimates live on individual cortical surfaces, with different numbers of sources at
+different places. To average or test across participants, MNE morphs each estimate onto a template
+surface, fsaverage by default: FreeSurfer aligns each participant’s inflated sphere with the template’s
+by the pattern of sulci and gyri, and the estimate is interpolated across that alignment
+<Cite id="fischl1999,gramfort2013" />. The morph also spreads the values a little (MNE smooths by
+nearest-neighbour steps on the surface), and further spatial smoothing is sometimes added on purpose to
+absorb residual misalignment.
+
+On this site every estimate is already on fsaverage: the demos use the template head for all
+participants, so morphing is the identity and anatomical differences between participants are ignored.
+With individual MRIs three things change. The forward model and the estimate are better for each
+participant. The morph maps each person’s gyri onto the template’s, so a source on the same gyrus ends up
+in roughly the same place, but not the same position within a sulcus. And with fixed orientations, the
+sign of an estimate depends on the local normal, which can point in opposite directions in two
+participants at ‘the same’ place, so signed estimates partly cancel in the group mean. This is why group
+analyses often test magnitudes (free or loose orientations), or signed values in regions where the
+orientation is consistent.
+
+## Testing thousands of sources
+
+At each source, the question is the same as at an electrode: is the mean effect (a condition difference
+in a time window, or a contrast of estimates) different from zero across participants? A one-sample
+t-test does it; the problem is the number of tests. With 5124 sources (or 1284 after decimation to ico-3,
+about 1 cm apart, as here), uncorrected p-values guarantee false positives (see
+[the multiple comparisons problem](../../statistics/multiple-comparisons/)).
+
+- **Bonferroni** divides α by the number of sources. It is valid but ignores that neighbouring sources
+  are nearly copies of one another, so it is far stricter than needed.
+- **Maximum-statistic permutation** flips the sign of each participant’s map at random (for a one-sample
+  test), recomputes the t-map and keeps its largest |t|; the 95th percentile of these maxima is the
+  threshold. It adapts to the correlation between sources automatically
+  <Cite id="nichols2002,pantazis2005" />.
+- **Cluster-based permutation** thresholds the t-map at a cluster-forming level, groups supra-threshold
+  sources that are neighbours on the mesh, scores each cluster by its summed t, and compares the
+  scores with the largest cluster of each permutation <Cite id="maris2007" />. It is more sensitive to
+  extended effects, at the price of saying nothing about any single source (see
+  [cluster-based permutation](../../statistics/cluster-permutation/)). Spatio-temporal clusters add time
+  as a further dimension of neighbourhood.
+- **TFCE** avoids choosing a cluster-forming threshold by integrating cluster extent over all thresholds
+  <Cite id="smith2009" /> (see [TFCE](../../statistics/tfce/)).
+
+<Demo title="Real data: where is the N170 face effect significant?" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, 37 participants, 28 electrodes on the template head, dSPM, mean of faces − cars over 110–150 ms at 1284 sources, two-sided cluster permutation test with 1000 sign flips. With a cluster-forming threshold of p < .01 (|t| > 2.72), 17 clusters of both signs are significant, spread over superior temporal, posterior cingulate, parahippocampal and insular cortex as well as the ventral temporal lobe. At p < .001, a negative cluster of 25 sources in the left fusiform gyrus remains. Switch to |faces| − |cars|: almost nothing survives (one cluster of 13 sources at p = .016). Same data, same test: what counts as the effect depends on choices the test does not see.">
+  <GSRealN170 client:visible />
+</Demo>
+
+Two things in this demo are not specific to the N170. First, signed fixed-orientation estimates of one
+underlying effect produce clusters of both signs: the inverse of a single focal source has positive and
+negative lobes, on opposite walls of sulci and on the far side of the head. Second, the cluster-forming
+threshold changes the answer, from many large clusters to a few small ones; it must be chosen before
+the analysis <Cite id="maris2007" />.
+
+## What a significant source cluster means
+
+A cluster permutation test controls the probability of finding any significant cluster when there is no
+effect at all. When there is an effect, every source that the inverse spreads it to carries part of it,
+and with enough participants all of them become significant. The extent of a cluster is a mix of the
+effect’s true extent, the point-spread of the inverse and the statistical power; it is not an estimate of
+where the activity is <Cite id="maris2007,hauk2011" />.
+
+<Demo title="One true source, many significant clusters" dataset="fsaverage" caption="Simulated: one source current in the right superior parietal cortex (15 nA·m ± 30%) in every participant, noise from the real ERP CORE noise covariance, dSPM on 28 electrodes, the same cluster test (p < .01, 500 sign flips). With 24 participants, 9 clusters are significant (4 positive, 5 negative), covering 270 of 1284 sources in 31 labels, up to 9.2 cm from the true source. With 48 participants: 15 clusters, 351 sources, 10.5 cm. Set the amplitude to 0: nothing is significant, as it should be. Choose the fusiform or superior temporal source and a 10 mm anatomical jitter: the source’s orientation changes between participants, the signed estimates cancel, and the true source is no longer in any significant cluster.">
+  <GSSpread client:visible />
+</Demo>
+
+The lesson is not that the test is wrong: it says, correctly, that there is an effect. It is that the
+map of significant sources should be read like the source estimate itself, with its resolution in mind
+(see [resolution analysis](../resolution-analysis/)): the peak is the best guess of the location, the
+extent mostly reflects the inverse and the sample size, and secondary clusters of the opposite sign are
+often the same source.
+
+## ROI-level tests as an alternative
+
+When the hypothesis is about named regions, testing a few ROI time courses (see
+[ROIs and parcellations](../roi-extraction/)) is simpler and more powerful than testing every source: a
+handful of tests, a small correction (or none, with one pre-registered ROI), and values that are easy to
+report. The cost is that the ROI value still contains leakage from neighbouring regions, and that an
+effect outside the chosen ROIs goes unseen. Whole-cortex tests are for exploration; ROI tests for
+confirmation.
+
+## The math
+
+<TheMath>
+**One-sample t-map.** With $x_{sv}$ the value of participant $s = 1..n$ at source $v$,
+
+$$
+t_v = \frac{\bar{x}_v}{\hat{\sigma}_v / \sqrt{n}}, \qquad
+\hat{\sigma}_v^2 = \frac{1}{n-1}\sum_s (x_{sv} - \bar{x}_v)^2 .
+$$
+
+**Sign-flip permutation.** Under the null hypothesis of a distribution symmetric around zero, each
+participant’s map can be multiplied by $\epsilon_s \in \{-1, +1\}$ without changing the distribution. For
+each of $P$ random draws of $\boldsymbol{\epsilon}$ (the first one all $+1$), compute the t-map
+$t^{(p)}_v$.
+
+- Maximum statistic: $M^{(p)} = \max_v |t^{(p)}_v|$; source $v$ is significant if $|t_v|$ exceeds the 95th
+  percentile of $M$.
+- Cluster: threshold $|t^{(p)}_v| > t_c$ separately for positive and negative values, form connected
+  components $\mathcal{C}$ on the mesh adjacency, score each by $S = \sum_{v \in \mathcal{C}} t^{(p)}_v$,
+  keep $M^{(p)} = \max |S|$. The p-value of an observed cluster is the share of $M^{(p)}$ with
+  $M^{(p)} \ge |S|$ <Cite id="maris2007" />.
+
+The adjacency of the ico-3 source space used here is the edge graph of the icosahedron subdivision: each
+source has 5 or 6 neighbours. In MNE it is `spatial_src_adjacency(src)`; for space and time,
+`combine_adjacency(n_times, src_adjacency)`.
+
+**Why Bonferroni is conservative.** Bonferroni assumes that the largest of $V$ test statistics is as
+extreme as the largest of $V$ independent ones. Source estimates have far fewer effective degrees of
+freedom (at most the number of electrodes minus one, smeared over the mesh), so the maximum of their
+t-map is smaller, and the permutation threshold is lower than $t_{1-\alpha/(2V)}$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="pantazis2005" title="Permutation tests keep their promise on cortical maps">
+#### The study
+Pantazis, Nichols, Baillet and Leahy compared ways of controlling the familywise error rate on cortically
+constrained MEG current-density maps: random field theory, which assumes Gaussian, smooth maps and
+uses analytical approximations, and permutation tests of the maximum statistic, which resample the data.
+Both use the distribution of the maximum statistic under the null hypothesis, across space or across
+space and time. They tested them on simulated data and on a somatosensory evoked response study, and
+addressed the uneven specificity across the cortex that a non-Gaussian maximum can produce
+<Cite id="pantazis2005" />.
+
+#### What they found
+Random field methods were conservative with or without smoothing, and close to exact only with a
+smoothness of about 5 vertices (full width at half maximum). The permutation methods had exact
+specificity in the simulations. On the real data, the permutation method was less sensitive than random
+field theory, which the authors noted could reflect violations of the random-field assumptions
+<Cite id="pantazis2005" />.
+
+#### Why it matters
+Permutation tests make no assumption about the smoothness of the maps, which depends on the inverse, the
+montage and the location, so they are the default for source-space group statistics, in MNE and
+elsewhere. Cluster-based tests use the same machinery with a different statistic <Cite id="maris2007" />.
+
+#### Later critique
+Controlling false positives says nothing about localization: a correctly controlled test can still
+declare large, spread-out clusters around a focal effect, as the demos show. Cluster statistics
+depend on a cluster-forming threshold, which TFCE avoids <Cite id="smith2009" />.
+</ClassicResult>
+
+<Demo title="False positives under the null, in the spirit of Pantazis et al. (2005)" dataset="fsaverage" caption="Simulated: 100 experiments of 16 participants with no source at all, noise from the real ERP CORE noise covariance, dSPM on 28 electrodes, 1284 sources, 200 sign flips per permutation test. Uncorrected tests find something in every experiment. Bonferroni (|t| > 5.74) is wrong in about 2%, the maximum-|t| permutation test (mean threshold about 5.3, lower than Bonferroni’s because sources are correlated) and the cluster test in about 3 to 5%. With 200 experiments: 3%, 4.5% and 5%. The experiments run in small batches; changing the number restarts them.">
+  <GSClassicFwer client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** one source estimate per participant and condition on a common cortex (template, or
+  morphed), the same inverse method and parameters for everyone, and exchangeability under the null
+  (signs for a one-sample test, condition labels for paired designs).
+- **Use:** whole-cortex cluster permutation (spatial or spatio-temporal) to explore where an effect is;
+  maximum-statistic permutation when single sources must be claimed; ROI tests for hypotheses about
+  named regions.
+- **It fails when:** the inverse or its parameters differ between groups or conditions (noise
+  covariance, number of trials), signed estimates are averaged across participants with inconsistent
+  orientations, or clusters are interpreted as localized activity.
+- **Alternatives:** test at the sensors (with cluster correction) and use source estimates only to
+  describe the effect; ROI-level statistics; mixed-effects models on ROI values (see
+  [mixed-effects models](../../statistics/mixed-models/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Common space | Morph individual estimates to fsaverage | Within-sulcus positions and orientations still differ |
+| Estimate tested | Magnitudes (free or loose orientation), or signed values where orientation is consistent | Magnitudes are biased by noise; signed values cancel across participants |
+| Source space for statistics | Decimated (e.g. ico-3 or oct-5) | Fewer, less correlated tests; faster permutations |
+| Correction | Cluster permutation (spatial or spatio-temporal) | Says nothing about single sources <Cite id="maris2007" /> |
+| Cluster-forming threshold | p < .01 or .001, fixed before the analysis | Lower thresholds favour large weak clusters, higher ones small strong ones |
+| Permutations | 1000 or more | Too few make p-values near .05 unstable |
+| Interpretation | Peak location and the existence of an effect | Extent reflects the inverse’s spread and power <Cite id="hauk2011" /> |
+</Decisions>
+
+<Pitfalls>
+- **Reading cluster extent as the extent of activity.** It mixes the true extent with the inverse’s
+  point-spread and the sample size; with enough participants, one focal source is significant across
+  the hemisphere.
+- **Signed estimates with individual anatomy.** Orientations differ between participants; the group
+  mean of signed values can cancel at the true location.
+- **Opposite-sign clusters as separate effects.** They are often the negative lobes of the same source.
+- **Different inverse operators between conditions.** Different noise covariances or trial numbers
+  change the estimate’s scale and spread; compare like with like (dSPM with equalized trial counts, or
+  the same operator).
+- **Choosing the cluster-forming threshold after seeing the results.** It changes which clusters exist.
+- **Template anatomy treated as individual.** On a template head, everyone’s sources are at the same
+  place with the same orientation; the variability that individual anatomy brings is ignored, not solved.
+- **Medial-wall sources in clusters.** The medial cut of template source spaces is not cortex; report
+  clusters by anatomical label and treat medial-wall peaks as spread.
+</Pitfalls>
+
+## MNE-Python code
+
+A spatio-temporal cluster test on morphed estimates, with `stcs` (a dict from each participant’s
+FreeSurfer subject name to their source estimate of a contrast), `src` and `subjects_dir` from your own pipeline. The
+demos’ code panels reproduce them on fsaverage from the ERP CORE files.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+import scipy.stats
+
+# Morph every participant's contrast to fsaverage (ico-5 by default)
+fs_src = mne.read_source_spaces(subjects_dir / "fsaverage" / "bem" / "fsaverage-ico-5-src.fif")
+morphed = []
+for subject, stc in stcs.items():
+    morph = mne.compute_source_morph(stc, subject_from=subject, subject_to="fsaverage",
+                                     src_to=fs_src, subjects_dir=subjects_dir, smooth=5)
+    morphed.append(morph.apply(stc))
+
+# participants x times x sources, as permutation_cluster_1samp_test expects
+X = np.array([s.crop(0.110, 0.150).data.T for s in morphed])
+adjacency = mne.spatial_src_adjacency(fs_src)
+threshold = scipy.stats.t.ppf(1 - 0.01 / 2, len(X) - 1)  # two-sided p < .01
+t_obs, clusters, p, H0 = mne.stats.spatio_temporal_cluster_1samp_test(
+    X, adjacency=adjacency, threshold=threshold, n_permutations=1000, tail=0, seed=0)
+good = np.flatnonzero(p < 0.05)
+print(f"{len(good)} significant clusters")
+
+# Summarize them as a source estimate (each cluster's duration at each source) for plotting
+summary = mne.stats.summarize_clusters_stc((t_obs, clusters, p, H0), p_thresh=0.05,
+                                           vertices=[s["vertno"] for s in fs_src], subject="fsaverage")
+summary.plot(hemi="split", subjects_dir=subjects_dir, views="lateral")
+```
+
+</CodeToggle>
+
+Written for MNE-Python 1.13 (this snippet needs your own estimates and was not run here; the demos’ code
+panels run on public data). For a purely spatial test of a window mean, average over time first and use
+`permutation_cluster_1samp_test(X, adjacency=adjacency, ...)` with X of shape participants × sources.
+
+## How to report it
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations for source modelling and statistics <Cite id="pernet2020" />. In
+practice:
+
+- the template and morphing (software, smoothing), the source space used for statistics and the
+  quantity tested (signed or magnitude, time window, contrast);
+- the test (one-sample, paired), the correction (cluster permutation with its cluster-forming threshold,
+  number of permutations, adjacency, spatial or spatio-temporal; maximum statistic; TFCE);
+- for each significant cluster: its sign, p-value, number of sources (or area), time span, peak location
+  with its anatomical label, and the labels it covers;
+- the caveat that cluster extent reflects the spread of the inverse, ideally with the point-spread of the
+  peak location.
+
+Example: “Participants’ dSPM estimates (fixed orientation) of faces − cars were averaged over 110–150 ms,
+morphed to fsaverage and decimated to ico-3 (1284 sources). A two-sided one-sample cluster permutation
+test (cluster-forming threshold p < .01, 1000 sign flips, MNE-Python 1.13) found one negative cluster
+(p = .004; 112 sources; peak in the right fusiform gyrus). Given the spatial resolution of the estimate
+(point-spread of the peak: dispersion 3 cm), we interpret only the presence of the effect in right
+ventral temporal cortex, not its extent.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['maris2007', 'pantazis2005', 'nichols2002', 'smith2009', 'fischl1999', 'gramfort2013', 'hauk2011', 'pernet2020']}
+  notes={{
+    maris2007: 'Cluster-based permutation tests for EEG and MEG, and what a significant cluster does and does not mean.',
+    pantazis2005: 'The classic result: permutation tests have exact specificity on cortical current-density maps.',
+    nichols2002: 'A primer on permutation tests and the maximum statistic in neuroimaging.',
+    smith2009: 'Threshold-free cluster enhancement.',
+    fischl1999: 'Spherical surface registration, the basis of morphing to fsaverage.',
+    gramfort2013: 'MNE-Python, with morphing and the cluster tests used here.',
+    hauk2011: 'Point-spread and cross-talk functions, which set what a source cluster can say.',
+    pernet2020: 'The COBIDAS MEEG recommendations.',
+  }}
+/>

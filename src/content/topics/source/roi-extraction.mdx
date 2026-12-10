@@ -1,0 +1,308 @@
+---
+description: "Regions of interest in EEG source space: anatomical and functional atlases (Desikan–Killiany, Destrieux, Schaefer, HCP-MMP), functional ROIs, extracting one time course per region (mean, mean_flip, pca_flip, max), why a plain mean cancels on folded cortex with fixed orientations, leakage between neighbouring ROIs, how many regions EEG can separate, and how to do it in MNE-Python."
+status: review
+updated: 2026-12-10
+---
+import REModes from '../../../components/demos/source/REModes.tsx';
+import RELeakage from '../../../components/demos/source/RELeakage.tsx';
+import RERealN170 from '../../../components/demos/source/RERealN170.tsx';
+import RESignFlip from '../../../components/figures/source/RESignFlip.astro';
+
+<TLDR>
+A source estimate has thousands of values per time point, but EEG carries far fewer independent ones,
+so most analyses summarize it in **regions of interest** taken from a
+<Term id="parcellation">parcellation</Term> (an atlas such as Desikan–Killiany) or defined from the data.
+Turning a region into one time course is not neutral. With orientations fixed normal to the folded
+cortex, sources on opposite walls of a sulcus get opposite signs for the same activity, and a plain
+**mean** can cancel to nothing. MNE’s **mean_flip** and **pca_flip** apply a
+<Term id="sign-flip">sign flip</Term> first; they recover a compact source but can themselves cancel when a
+whole folded region is active, and the sign of their output is arbitrary. Whatever the extraction,
+an ROI time course also contains activity from other regions (its cross-talk function): with 64
+electrodes, the region whose own ROI comes out strongest is the true one for only a minority of the 68
+Desikan–Killiany labels. Use few, large regions, choose them before looking at the data, and check
+their leakage for your montage.
+</TLDR>
+
+## Why regions
+
+A template source space like the one used here has 5124 sources; individual ones often have 8000 or
+more. With 64 electrodes, the estimate at all of them is a linear function of 63 independent numbers
+(64 channels minus the reference), so neighbouring sources are almost copies of one another. Analysing
+every source multiplies tests without adding information, and connectivity between all pairs of sources
+is both enormous and dominated by leakage. Reducing the cortex to a few dozen regions makes the analysis
+match what the data can resolve, gives results names that can be compared across studies, and makes
+connectivity matrices manageable <Cite id="farahibozorg2018" />.
+
+Regions come from one of three places:
+
+- **Anatomical atlases**, which follow gyri and sulci and are drawn automatically on each participant’s
+  FreeSurfer reconstruction (and on fsaverage).
+- **Functional atlases**, built from fMRI connectivity or several imaging modalities, whose borders follow
+  function rather than folding.
+- **Functional ROIs** defined for the study: a localizer contrast, a peak from earlier work, or a
+  sphere around published coordinates. Defined on the same data as the test, they are circular; define
+  them from independent data or from a contrast orthogonal to the one tested (the
+  <Term id="collapsed-localizer">collapsed localizer</Term> is the ERP version of this).
+
+| Atlas | Regions | Based on | In MNE |
+|---|---|---|---|
+| Desikan–Killiany <Cite id="desikan2006" /> | 34 per hemisphere | gyri, manually labelled on 40 brains | `read_labels_from_annot(subject, "aparc")` |
+| Destrieux <Cite id="destrieux2010" /> | 74 per hemisphere | gyri and sulci separately | `"aparc.a2009s"` |
+| HCP-MMP <Cite id="glasser2016" /> | 180 per hemisphere | architecture, function, connectivity and topography (multimodal MRI) | `fetch_hcp_mmp_parcellation`, then `"HCPMMP1"` |
+| Schaefer <Cite id="schaefer2018" /> | 100 to 1000 in total | resting-state fMRI connectivity | annotation files from the authors, mapped to fsaverage |
+
+Desikan–Killiany is the default in most EEG work because its 68 regions are about as many as EEG can
+separate (see below) and every FreeSurfer subject has it. Finer atlases do not give finer EEG: the
+estimate is just as blurred, and neighbouring regions become copies of each other.
+
+## From many sources to one time course
+
+With fixed orientations, each source’s estimate is a signed amplitude along the normal to the cortex.
+On the two walls of a sulcus, the normals point towards each other. A single active patch on one wall
+produces a field that the inverse spreads to both walls, and the sources on the far wall, whose normals
+point the other way, come out **negative**. Averaging the region adds positive and negative values
+and can cancel almost completely.
+
+<Figure title="Averaging across a sulcus" maxWidth="660px">
+  <RESignFlip />
+  <Fragment slot="caption">Schematic, not to scale. A source on the left wall of a sulcus (thick arrow) is spread by the inverse onto both walls. The source space’s normals on the right wall point the other way, so the estimates there are negative, and the label’s mean is small. The sign flip multiplies each source by the sign of its normal relative to the label’s dominant direction, here −1 on the right wall, and the mean then reflects the source.</Fragment>
+</Figure>
+
+MNE offers four ways to collapse a label <Cite id="gramfort2013" />:
+
+- **mean:** the plain average. Correct when the activity really has the same sign everywhere in the
+  label (a flat region, or a region active along its normals as a whole); cancels across sulci.
+- **mean_flip:** the average after multiplying each source by ±1, the sign of the dot product between
+  its normal and the label’s dominant normal direction (the first singular vector of the normals). It
+  assumes that the label’s activity is one current with one direction in space, as for a compact source
+  smeared by the inverse.
+- **pca_flip:** the first principal component of the label’s time courses, scaled to the size of the
+  mean and signed to agree with the flipped average. It follows the dominant time course whatever the
+  signs, at the cost of mixing in whatever dominates the label, including leakage.
+- **max:** the largest absolute value at each time point. Always positive, so it loses the polarity
+  and turns noise into a positive bias.
+
+<Demo title="Four ways to read out a label" dataset="fsaverage" caption="Simulated: the source is active along its normals (50 nA·m in total, peak at 150 ms), 64 electrodes, white noise at an amplitude SNR of 3, dSPM. With the whole precentral gyrus active, the plain mean recovers the time course and mean_flip cancels (r = −0.03): 86 of its 171 sources are flipped, and a region active as a whole along its normals is exactly what the flip does not expect. Switch to a 1 cm patch in the superior temporal gyrus: now the plain mean is small (r = −0.36) and mean_flip and pca_flip recover the time course with a reversed sign (r = −1.00). The sign of mean_flip and pca_flip is a convention, not a polarity; max is always positive (r 0.95 to 0.98) and its baseline sits above zero. Click inside the label to move the patch.">
+  <REModes client:visible />
+</Demo>
+
+No mode is right in general. If you expect one focal generator per region (most ERP components),
+**mean_flip** or **pca_flip** are the usual choices and the sign must be interpreted only relative to
+another condition or time point, never as a polarity. If whole regions may be active together, a plain
+**mean** of a fixed-orientation estimate cancels across sulci and **mean_flip** across the whole folded
+region; both are reasons to work with free or loose orientations and their magnitudes, or to treat the
+region as several smaller ones.
+
+## Leakage between regions
+
+Extraction cannot remove what the inverse put into the region. The ROI time course is a weighted sum of
+the sources in it, and each of them is a weighted sum of all sources (its
+<Term id="cross-talk-function">cross-talk function</Term>), so the ROI contains activity from other
+regions in proportion to their CTF overlap <Cite id="hauk2011" />. Neighbouring regions share most of
+their CTFs; regions far apart can still share some when the forward fields of their sources are
+similar.
+
+<Demo title="What one active region does to all 68" dataset="fsaverage" caption="Simulated, noise-free: the whole label is active along its normals; the colour is the absolute mean_flip value of every Desikan–Killiany label, relative to the active label’s. With 64 electrodes and dSPM, the active left superior parietal label is outshone by the left isthmus of the cingulate (172% of its own value), and 10 other labels reach half of its value. Over all 68 labels in turn, the active label has the largest value for only 19, and on average 17 other labels reach half of the true label’s value. Choose sLORETA or eLORETA: 29 of 68. With 19 electrodes: 19 to 25 of 68, and about 20 labels above half. Pick another label from the list or click the cortex.">
+  <RELeakage client:visible />
+</Demo>
+
+Two consequences follow. First, the claim ‘region X is active’ cannot be read off ROI time courses
+alone: the activity may be in a neighbour, or deeper, and the ROI with the largest value is often not the
+generator. Second, how many regions to use is a question of resolution, not anatomy. Adaptive
+parcellations that merge regions whose CTFs overlap and split those with distinguishable sub-regions end
+up with about 70 parcels for an EEG/MEG minimum-norm setup <Cite id="farahibozorg2018" />; with EEG alone
+and fewer electrodes the number is smaller.
+
+## Real data: the N170 in the fusiform gyrus
+
+<Demo title="The N170 face effect in ventral temporal regions" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, grand average of 37 participants, 28 electrodes on the template head, dSPM with the noise covariance of the averages’ baselines. In the right fusiform gyrus, the face effect (faces − cars, largest value in 110–150 ms) is −1.00 with the plain mean, −2.35 with mean_flip and −2.76 with pca_flip, all at 129 ms: the flip more than doubles it. In the left fusiform gyrus: −1.03, −1.90 and −2.32. The map shows why no ROI value says where the effect is: the largest dSPM values lie on the medial wall and in the parahippocampal cortex, not in the fusiform gyrus where fMRI and intracranial recordings place face-selective cortex.">
+  <RERealN170 client:visible />
+</Demo>
+
+The negative sign of mean_flip and pca_flip here carries no meaning: it depends on the dominant normal
+direction of the label. What can be interpreted is the difference between conditions in the same ROI
+with the same extraction, its time course, and its comparison with a control region, keeping in mind
+that the control region shares part of the leakage.
+
+## The math
+
+<TheMath>
+**Sign flip.** Let $\mathbf{n}_v$ be the unit normals of the $m$ sources of a label, stacked in an
+$m \times 3$ matrix $N$. Its first right singular vector $\mathbf{u}$ is the dominant orientation,
+signed so that $\sum_v \mathbf{n}_v \cdot \mathbf{u} > 0$. The flip of source $v$ is
+
+$$
+f_v = \operatorname{sign}(\mathbf{n}_v \cdot \mathbf{u}) \in \{-1, +1\}.
+$$
+
+**Modes.** With $\hat{j}_v(t)$ the estimate at source $v$ of the label $L$:
+
+$$
+\text{mean}(t) = \frac{1}{m}\sum_{v \in L} \hat{j}_v(t), \qquad
+\text{mean\_flip}(t) = \frac{1}{m}\sum_{v \in L} f_v\,\hat{j}_v(t), \qquad
+\text{max}(t) = \max_{v \in L} |\hat{j}_v(t)|.
+$$
+
+For **pca_flip**, take the SVD of the $m \times T$ matrix of time courses, $\hat{J}_L = USV^\top$. The
+output is $\pm\,(s_1/\sqrt{m})\,\mathbf{v}_1$, scaled so that it has the size of an average, with the sign
+of $\mathbf{u}_1 \cdot \mathbf{f}$ so that it agrees with the flipped mean.
+
+**Leakage.** For a linear inverse $K$ and forward model $G$, the estimate is $\hat{\mathbf{j}} = R\mathbf{j}$
+with $R = KG$ (noise aside). Any linear extraction with weights $\mathbf{w}$ over the label (mean,
+mean_flip) gives
+
+$$
+\hat{y}_L(t) = \mathbf{w}^\top R\,\mathbf{j}(t) = \sum_{\text{all } u} \Big(\sum_{v \in L} w_v R_{vu}\Big)\, j_u(t),
+$$
+
+a weighted sum of all sources: the ROI’s cross-talk function. Two ROIs $L_1, L_2$ share signal in
+proportion to the overlap of their CTFs $\mathbf{w}_1^\top R$ and $\mathbf{w}_2^\top R$. pca_flip and max are
+not linear in the data, but they mix the same sources.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="farahibozorg2018" title="About 70 regions is what EEG/MEG can tell apart">
+#### The study
+Farahibozorg, Henson and Hauk asked how many cortical parcels a minimum-norm EEG/MEG reconstruction can
+distinguish. They used the cross-talk functions of real sensor configurations to measure the leakage
+between candidate parcels and built **adaptive parcellations** in two ways: splitting and merging the
+regions of a standard anatomical atlas, and growing regions from all cortical vertices with no prior
+atlas <Cite id="farahibozorg2018" />.
+
+#### What they found
+Both algorithms ended with approximately 70 parcels, despite their different starting points, which the
+authors read as the resolution limit of that sensor configuration and reconstruction method. Standard
+anatomical parcellations “tend to over- or under-sample the real spatial resolution of EEG/MEG”.
+Compared with them, the adaptive parcellations had resolution matrices with higher sensitivity and
+distinguishability of parcels, and simulations of realistic networks reconstructed connectivity more
+accurately, with fewer false, leakage-induced connections <Cite id="farahibozorg2018" />.
+
+#### Why it matters
+The number of regions should follow the resolution of the data, not the atlas. The 68 Desikan–Killiany
+regions are close to the number EEG/MEG can separate, but some of its regions cannot be told apart from
+their neighbours, and atlases of hundreds of regions describe the anatomy far more finely than any
+EEG estimate.
+
+#### Later critique
+The limit depends on the sensors, the method and the head model: EEG alone, with fewer electrodes or a
+template head, separates fewer regions, and the adaptive parcels are specific to one setup. Whatever the
+parcellation, leakage is reduced, not removed, and connectivity still needs the corrections of
+[source-space connectivity](../source-connectivity/).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** a source estimate on a cortical surface for which the atlas is defined (each participant’s
+  FreeSurfer reconstruction, or a template), and, for mean_flip and pca_flip, one dominant current per
+  region.
+- **Use:** to summarize source estimates for statistics and connectivity, to test hypotheses about
+  named regions, and to reduce thousands of correlated sources to a number the data can support.
+- **It fails when:** regions are smaller than the resolution of the estimate (neighbours become copies),
+  the ROI is chosen from the effect being tested, or the extraction cancels (plain mean across sulci,
+  mean_flip over a region active as a whole).
+- **Alternatives:** whole-cortex statistics with cluster-based correction (see
+  [group analysis in source space](../source-group-stats/)); sensor-level analysis when the question is
+  about timing rather than location; free or loose orientations and magnitudes, which avoid signs
+  altogether.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Atlas | Desikan–Killiany (68 regions) | Finer atlases exceed EEG resolution; coarser ones merge distinct sources <Cite id="farahibozorg2018" /> |
+| ROI definition | From the atlas or independent data, fixed before analysis | Data-driven ROIs on the tested contrast are circular |
+| Extraction (fixed orientation) | mean_flip or pca_flip for focal generators | Their sign is arbitrary; they cancel when a whole folded region is active |
+| Extraction (free or loose orientation) | Mean of magnitudes, or pca_flip of the normal component | Magnitudes are positive and biased by noise; differences between conditions remain interpretable |
+| Number of ROIs | As few as answer the question | More ROIs, more tests and more leakage between them |
+| Leakage check | Cross-talk of each ROI for your montage and method | Templates describe a typical head, not yours |
+</Decisions>
+
+<Pitfalls>
+- **Reading the sign of mean_flip or pca_flip as a polarity.** It depends on the label’s dominant
+  normal, not on the current; only differences between conditions or time points are meaningful.
+- **A plain mean over a folded region with fixed orientations.** Opposite walls cancel; an absent
+  effect may be an extraction artefact.
+- **mean_flip over a region active as a whole.** Half the sources are flipped and the result cancels
+  (the precentral example in the demo).
+- **max as an amplitude.** Always positive, it is biased upwards by noise and grows with the number of
+  sources in the label: large regions look stronger.
+- **Naming the generator from the ROI with the largest value.** Leakage makes neighbours, and
+  sometimes distant regions, come out as strong or stronger than the true region.
+- **Medial-wall sources inside ROIs.** Template source spaces include the medial cut, which is not
+  cortex; atlases leave it unlabelled, so do not add it to ROIs.
+- **ROIs drawn on the effect.** Choosing the region where the effect peaks and then testing the effect
+  in it inflates it; use independent data or a collapsed localizer.
+</Pitfalls>
+
+## MNE-Python code
+
+Extracting atlas ROI time courses from a source estimate; `stc` (a SourceEstimate, or a list of them),
+`inv` (or `fwd["src"]`) and `subjects_dir` come from your own pipeline. Each demo’s code panel
+reproduces that demo on fsaverage from scratch.
+
+<CodeToggle>
+
+```python
+import mne
+
+labels = mne.read_labels_from_annot("fsaverage", parc="aparc", subjects_dir=subjects_dir)
+labels = [lab for lab in labels if not lab.name.startswith("unknown")]
+src = inv["src"]  # or fwd["src"]
+
+# One time course per label: (n_labels, n_times); a list of stcs gives a list of arrays
+tc = mne.extract_label_time_course(stc, labels, src, mode="mean_flip")
+
+# Which sources a flip inverts, for one label
+fusiform = next(lab for lab in labels if lab.name == "fusiform-rh")
+flip = mne.label_sign_flip(fusiform, src)
+print(f"{(flip < 0).sum()} of {len(flip)} sources flipped")
+
+# Finer atlases: Destrieux ships with FreeSurfer; HCP-MMP needs a download for fsaverage
+mne.datasets.fetch_hcp_mmp_parcellation(subjects_dir=subjects_dir, accept=True)
+hcp = mne.read_labels_from_annot("fsaverage", parc="HCPMMP1", subjects_dir=subjects_dir)
+
+# Individual anatomy: morph atlas labels to the participant, or use their own aparc
+labels_subj = mne.read_labels_from_annot("sub-01", parc="aparc", subjects_dir=subjects_dir)
+```
+
+</CodeToggle>
+
+Written for MNE-Python 1.13 (not run here; the demos’ code panels run on public data). For free or loose orientations, `apply_inverse(..., pick_ori=None)` returns
+magnitudes and the flip is not needed; `pick_ori="normal"` returns signed values like the fixed
+orientation used here.
+
+## How to report it
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations for source modelling <Cite id="pernet2020" />, and make every step
+from the source estimate to the ROI value reproducible:
+
+- the atlas (name, version, number of regions) and the surface it was applied on (individual or
+  template), or how functional ROIs were defined and from which data;
+- the extraction (mean, mean_flip, pca_flip, max), the orientation constraint, and the software function;
+- which ROIs were analysed and whether they were chosen before seeing the data;
+- an assessment of leakage between the ROIs analysed (cross-talk functions or simulations), and the
+  caveat that ROI values mix in activity from other regions.
+
+Example: “Source time courses (dSPM, fixed orientation, 64 electrodes, fsaverage BEM) were averaged within
+the left and right fusiform labels of the Desikan–Killiany atlas after sign flipping (MNE-Python 1.13,
+`extract_label_time_course`, mode ‘mean_flip’). The ROIs were chosen a priori. Their cross-talk
+functions overlapped with the lateral occipital and inferior temporal labels (Supplementary Fig. S2), so
+effects in these ROIs may include activity from neighbouring ventral cortex.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['desikan2006', 'destrieux2010', 'glasser2016', 'schaefer2018', 'farahibozorg2018', 'hauk2011', 'gramfort2013', 'pernet2020']}
+  notes={{
+    desikan2006: 'The Desikan–Killiany atlas: 34 gyral regions per hemisphere, labelled automatically on FreeSurfer surfaces.',
+    destrieux2010: 'The Destrieux atlas, with gyri and sulci as separate regions.',
+    glasser2016: 'The multimodal HCP parcellation, 180 regions per hemisphere.',
+    schaefer2018: 'Functional parcellations from resting-state fMRI, at 100 to 1000 regions.',
+    farahibozorg2018: 'The classic result: adaptive parcellations from cross-talk functions settle at about 70 regions.',
+    hauk2011: 'Cross-talk functions, which describe the leakage into an ROI.',
+    gramfort2013: 'MNE-Python, with the label extraction modes used here.',
+    pernet2020: 'The COBIDAS MEEG recommendations.',
+  }}
+/>

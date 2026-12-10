@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import BrainView from '../../source/BrainView';
-import { Checkbox, Segmented } from '../ui';
+import { Checkbox } from '../ui';
+import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
 import { loadErpcoreAverages, type ErpcoreAverages } from '../../../lib/data/erpcore';
 import { makeLcmv, makeMinNorm, type GainMatrix } from '../../../lib/dsp/inverse';
@@ -73,7 +74,7 @@ export default function CIRealN170() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Map shown" options={METHODS.map((m) => ({ value: m, label: m }))} value={method} onChange={setMethod} />
+        <WrapSeg label="Map shown" options={METHODS.map((m) => ({ value: m, label: m }))} value={method} onChange={setMethod} />
         <Checkbox label="Inflated surface" checked={inflated} onChange={setInflated} />
       </div>
       <BrainView

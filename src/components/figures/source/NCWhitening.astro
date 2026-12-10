@@ -1,0 +1,86 @@
+---
+/** Schematic: whitening by the noise covariance, for two neighbouring channels. Left: noise samples
+ *  are strongly correlated (an elongated cloud) and a weak signal points along the direction where
+ *  noise is small. Right: after multiplying by W = C^(-1/2) the noise is a unit circle and the same
+ *  signal stands out. Values are illustrative (C = [[1, 0.85], [0.85, 1]], signal (0.6, -0.6)). */
+const rho = 0.85;
+const lam1 = 1 + rho; // along (1, 1)/√2
+const lam2 = 1 - rho; // along (1, -1)/√2
+let seed = 7;
+const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed + 0.5) / 2147483648; };
+const gauss = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+const pts = Array.from({ length: 70 }, () => [gauss(), gauss()]);
+const r2 = Math.SQRT1_2;
+// raw: x = sqrt(lam1) z1 u1 + sqrt(lam2) z2 u2
+const raw = pts.map(([a, b]) => [r2 * (Math.sqrt(lam1) * a + Math.sqrt(lam2) * b), r2 * (Math.sqrt(lam1) * a - Math.sqrt(lam2) * b)]);
+const white = pts; // whitened noise: unit variance in every direction
+const sig = [0.6, -0.6];
+const sigW = [sig[0] / Math.sqrt(lam2) * 1, sig[1] / Math.sqrt(lam2) * 1]; // along u2 only
+const S = 26; // px per unit
+const L = { cx: 150, cy: 160 };
+const R = { cx: 510, cy: 160 };
+const px = (c: { cx: number; cy: number }, p: number[]) => [c.cx + S * p[0], c.cy - S * p[1]];
+const ellipseRx = 2 * Math.sqrt(lam1) * S;
+const ellipseRy = 2 * Math.sqrt(lam2) * S;
+const [sLx, sLy] = px(L, sig);
+const [sRx, sRy] = px(R, sigW);
+const sigLen = Math.hypot(...sig);
+const sigWLen = Math.hypot(...sigW);
+---
+<svg viewBox="0 0 660 330" role="img"
+  aria-label="Left: noise on two neighbouring channels forms an elongated cloud along the diagonal, because the channels share most of their noise; a weak signal arrow points across the cloud, along the direction where the noise is small. Right: after whitening by the noise covariance the cloud is a circle of radius one in every direction, and the same signal arrow is now about 2.2 noise standard deviations long.">
+  <defs>
+    <marker id="nc-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ahs" />
+    </marker>
+    <marker id="nc-ahm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ahm" />
+    </marker>
+  </defs>
+  <text x={L.cx} y="24" class="t lab mid">Before: µV on two channels</text>
+  <text x={R.cx} y="24" class="t lab mid">After whitening</text>
+
+  {[L, R].map((c) => (
+    <g>
+      <line x1={c.cx - 105} y1={c.cy} x2={c.cx + 105} y2={c.cy} class="axis" />
+      <line x1={c.cx} y1={c.cy - 105} x2={c.cx} y2={c.cy + 105} class="axis" />
+    </g>
+  ))}
+  <text x={L.cx + 108} y={L.cy + 18} class="t small end">channel 1</text>
+  <text x={L.cx + 6} y={L.cy - 96} class="t small">channel 2</text>
+  <text x={R.cx + 108} y={R.cy + 18} class="t small end">whitened 1</text>
+  <text x={R.cx + 6} y={R.cy - 96} class="t small">whitened 2</text>
+
+  <ellipse cx={L.cx} cy={L.cy} rx={ellipseRx} ry={ellipseRy} transform={`rotate(-45 ${L.cx} ${L.cy})`} class="contour" />
+  {raw.map((p) => { const [x, y] = px(L, p); return <circle cx={x} cy={y} r="2.4" class="pt" />; })}
+  <line x1={L.cx} y1={L.cy} x2={sLx} y2={sLy} class="sig" marker-end="url(#nc-ah)" />
+
+  <circle cx={R.cx} cy={R.cy} r={2 * S} class="contour" />
+  {white.map((p) => { const [x, y] = px(R, p); return <circle cx={x} cy={y} r="2.4" class="pt" />; })}
+  <line x1={R.cx} y1={R.cy} x2={sRx} y2={sRy} class="sig" marker-end="url(#nc-ah)" />
+
+  <line x1="290" y1="150" x2="368" y2="150" class="map" marker-end="url(#nc-ahm)" />
+  <text x="329" y="138" class="t lab mid">W = C<tspan baseline-shift="super" class="sup">−½</tspan></text>
+
+  <text x={L.cx} y="292" class="t small mid">noise: grey dots (dashed: 2 standard deviations)</text>
+  <text x={L.cx} y="312" class="t small mid">signal: {sigLen.toFixed(2)} µV, across the cloud</text>
+  <text x={R.cx} y="292" class="t small mid">noise: variance 1 in every direction</text>
+  <text x={R.cx} y="312" class="t small mid">the same signal: {sigWLen.toFixed(1)} noise SDs</text>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 17px; font-weight: 600; }
+  .small { font-size: 13px; }
+  .sup { font-size: 12px; }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .pt { fill: var(--fig-muted); opacity: 0.8; }
+  .contour { fill: none; stroke: var(--fig-ink); stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .sig { stroke: var(--fig-accent); stroke-width: 3.2; }
+  .ahs { fill: var(--fig-accent); }
+  .map { stroke: var(--fig-ink); stroke-width: 2; }
+  .ahm { fill: var(--fig-ink); }
+</style>
