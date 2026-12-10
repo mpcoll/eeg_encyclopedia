@@ -56,7 +56,7 @@ milliseconds apart produce overlapping responses; in one study, linear deconvolu
 responses to brief events when they were at least 4 s apart, but the response to fully overlapping
 events could not be predicted from the response to a single one <Cite id="glover1999" />.
 
-<Demo title="Milliseconds vs seconds" caption="CAPTION_TIMING">
+<Demo title="Milliseconds vs seconds" caption="Simulated. Two brief events, 50 ms apart. Left: the EEG shows two negative peaks, 50 ms apart; at 20 ms they merge into one. Right: the BOLD response to the same two events, computed with SPM’s canonical haemodynamic response function, peaks 5 s after the first event and differs from the response to a single event of twice the size by less than 1% of its peak. Increase the interval: the difference grows to 19% at 1 s and 35% at 2 s, but the two responses still form a single peak; at 4 s the second appears only as a shoulder, and at 8 s they finally separate. Dots: samples every 2 s, a common repetition time.">
   <WSTiming client:visible />
 </Demo>
 
@@ -78,7 +78,7 @@ is also barely affected by the skull's conductivity <Cite id="hamalainen1993" />
 are therefore complementary: across the cortex, MEG has the higher signal-to-noise ratio for most
 superficial sources and EEG for deep ones <Cite id="goldenholz2009" />.
 
-<Demo title="Depth, orientation, EEG and MEG" caption="CAPTION_DEPTH">
+<Demo title="Depth, orientation, EEG and MEG" caption="Simulated with MNE’s four-shell spherical head model: one 10 nA·m dipole under the vertex. EEG with an average reference over 66 electrodes; MEG as the radial magnetic field 2 cm above the scalp. Each map has its own colour scale. At the default, 2 cm deep and tangential, the EEG map has a positive and a negative pole on either side of the source, along its direction (up to 1.58 µV), and the MEG map has its poles rotated by 90° (up to 189 fT); half of the peak value is reached over 152 cm² of scalp for EEG and 81 cm² for MEG. Turn the dipole to radial (0°): the magnetic field disappears, while the EEG becomes a single peak over the source, twice as strong (3.37 µV) and more focal (29 cm²). Move a tangential dipole from 2 to 6 cm deep: the EEG falls by half (to 0.82 µV), the MEG by a factor of almost 7 (to 28 fT), and both maps spread over much of the head.">
   <WSDepthOrientation client:visible />
 </Demo>
 
@@ -96,7 +96,7 @@ surface. This is the <Term id="inverse-problem">inverse problem</Term>, and the 
 recommendations describe it in the same terms: it has no unique solution, so source estimates
 depend on the head model and on the assumptions of the source model <Cite id="pernet2020" />.
 
-<Demo title="One scalp map, many sources" caption="CAPTION_SAMEMAP">
+<Demo title="One scalp map, many sources" caption="Simulated (four-shell spherical head, average reference). Left map: one radial 10 nA·m dipole 4 cm below the scalp. Right map: a layer of radial dipoles 1.4 cm below the scalp whose density (plot) was computed to produce the same scalp potential; its map was then computed independently, as the sum of several thousand dipoles. The two maps are the same (correlation 1.0000, difference 0.076% of the map, from the discretization). The layer peaks at 2.76 pA·m/mm² above the dipole and is slightly negative far from it. Tick ‘Add a uniform layer’: a constant density over the whole cortex makes the layer positive everywhere and leaves the scalp map unchanged. Every depth from 2.5 to 6 cm has such an equivalent layer, more spread out for deeper dipoles. Then choose ‘Best uniform patch’: even a uniform patch of cortex (76 cm² at 1.34 pA·m/mm²) reproduces the map with a correlation of 0.996, a difference of 9.3%.">
   <WSSameMap client:visible />
 </Demo>
 
@@ -166,7 +166,7 @@ After excluding MEG recordings with weak signals, the average localization error
 worse than expected, and 10 mm for EEG, better than expected. The authors concluded that MEG offered
 no significant advantage over EEG for localizing a focal source.
 
-<Demo title="Localizing one dipole from EEG and from MEG" caption="CAPTION_CLASSIC">
+<Demo title="Localizing one dipole from EEG and from MEG" caption="Simulated, not the original data: one 10 nA·m dipole 3 cm below the scalp, recorded with 66 electrodes and 66 radial magnetometers, with the noise set so that a tangential source 2.5 cm deep has the same signal-to-noise ratio (5) in both. The data come from a head whose skull conducts better (brain:skull 1:30) than in the model used for the fits (1:80). The EEG fits are biased, 10.1 mm too shallow on average, while the MEG fits scatter around the true position (2.0 mm). Set the real ratio to 1:80: the EEG error drops to 2.3 mm, close to MEG. At 1:15 the EEG fits are pushed to the 5 mm limit inside the skull (15 mm). Raise the SNR to 20: the MEG error falls to 0.35 mm, but the EEG error stays at 10.2 mm, because a wrong head model is a bias, not noise. Turn the dipole radial (0°): MEG cannot see it (error 42 mm), while the EEG fits stay within 8 mm.">
   <WSClassicLocalization client:visible />
 </Demo>
 

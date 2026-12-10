@@ -9,10 +9,10 @@ import { LinePlot, Slider, fmt } from '../ui';
 const GAPS = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 4, 8];
 const TR = 2;
 
-/** A simulated evoked response: a negative peak at 100 ms and a positive one at 200 ms (µV). */
+/** A simulated evoked response: a brief negative deflection peaking 100 ms after the event (µV). */
 function erp(t: number): number {
   if (t < 0) return 0;
-  return -4 * Math.exp(-(((t - 0.1) / 0.02) ** 2) / 2) + 3 * Math.exp(-(((t - 0.2) / 0.04) ** 2) / 2);
+  return -4 * Math.exp(-(((t - 0.1) / 0.015) ** 2) / 2);
 }
 
 function gammaPdf(t: number, k: number): number {
@@ -96,7 +96,7 @@ export default function WSTiming() {
             ]}
             xLabel="Time (s)"
             yLabel="µV"
-            yDomain={[-6, 7]}
+            yDomain={[-6, 2]}
             height={230}
             width={400}
           />
@@ -143,7 +143,7 @@ export default function WSTiming() {
         </div>
       </div>
       <p className="demo-note">
-        Left: the same simulated evoked response (negative at 100 ms, positive at 200 ms) to each event. Right: the two events convolved with SPM’s canonical haemodynamic
+        Left: the same simulated evoked response to each event, a negative deflection peaking at 100 ms. Right: the two events convolved with SPM’s canonical haemodynamic
         response function; dots are samples every {TR} s, a common repetition time. Dashed: a single event of twice the size at time 0.
       </p>
     </div>
