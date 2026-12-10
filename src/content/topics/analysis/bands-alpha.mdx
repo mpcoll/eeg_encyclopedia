@@ -54,11 +54,11 @@ The recommendations add advice for particular rhythms:
 
 - **Gamma.** Most studies use the lower part of the range, and statistical analyses may pick out a
   narrower range within it, so reporting the actual frequencies of interest can be more useful than
-  the band name <Cite id="pernet2020" />. The full report adds that gamma must be separated from
-  saccade-related potentials and muscle activity <Cite id="pernet2018" />.
+  the band name <Cite id="pernet2020" />. In EEG, gamma must also be separated from potentials
+  caused by small saccades <Cite id="yuvalgreenberg2008" /> and from muscle activity.
 - **Mu.** The sensorimotor mu rhythm has components near 10 and near 20 Hz, with different sources.
-  Rather than calling them "alpha" or "beta", the full report recommends giving the actual
-  frequencies and referring to mu rhythm components <Cite id="pernet2018" />.
+  Rather than calling them "alpha" or "beta", give the actual frequencies and refer to mu rhythm
+  components.
 - **Age.** The posterior alpha rhythm changes over the lifespan: a reactive posterior rhythm appears
   at about 4 Hz at 3–4 months, reaches about 8 Hz at 36 months and adult values of about 10 Hz by
   6–12 years, and slows again in older age. Specify the frequency, distribution and reactivity of
@@ -123,10 +123,9 @@ Practical choices that change the estimate:
 - **Spectral resolution and smoothing.** With 4 s Welch windows, the bins are 0.25 Hz apart, enough
   for an IAF. Two-second windows quantize the PAF to 0.5 Hz; longer windows give noisier spectra
   with spurious local maxima unless smoothed. Smoothing (Savitzky–Golay, or averaging over channels)
-  helps the PAF more than the CoG. As the full COBIDAS MEEG report points out, the frequency resolution
-  (how far apart two components must be to be told apart) is not the spacing at which values are
-  reported, and the spectral smoothing of Welch or multitaper estimates can blend nearby peaks
-  <Cite id="pernet2018" />. Welch, multitaper and other estimators are compared in
+  helps the PAF more than the CoG. The frequency resolution (how far apart two components must be to be
+  told apart <Cite id="pernet2020" />) is not the spacing at which values are reported, and the
+  spectral smoothing of Welch or multitaper estimates can blend nearby peaks. Welch, multitaper and other estimators are compared in
   [Compare: spectral estimators](../compare-spectral/).
 - **Channels.** Alpha is strongest over parieto-occipital sites. Averaging the spectra of a few
   posterior channels (O1, O2, Pz, POz) is more robust than one channel.
@@ -329,12 +328,12 @@ than triples it.
   alpha peak frequency and with the aperiodic slope <Cite id="donoghue2020b" />.
 - **Confusing bin spacing with precision.** Zero-padding a 2 s window to 0.1 Hz bins does not make
   the PAF more precise than about 0.5 Hz: the frequency resolution is not the spacing at which values
-  are reported <Cite id="pernet2018" />.
+  are reported.
 - **Estimating the IAF in one state and applying it to another.** Alpha frequency shifts with task
   demands <Cite id="haegens2014" />; say which recording the IAF came from.
 - **Calling every rhythm in 8–13 Hz "alpha".** Sensorimotor mu components and the slower posterior
   rhythm of infants and children fall in the same range; COBIDAS recommends describing them by
-  frequency, location and reactivity instead <Cite id="pernet2020,pernet2018" />.
+  frequency, location and reactivity instead <Cite id="pernet2020" />.
 - **Choosing bands after looking at the group difference.** Picking the edges where the effect is
   largest is circular; fix the bands (or the IAF procedure) in advance.
 </Pitfalls>
@@ -407,8 +406,8 @@ for label, bands in {"fixed": fixed, "IAF-anchored": anchored}.items():
 </CodeToggle>
 
 <Reporting>
-Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" /> and, for details, the full report
-<Cite id="pernet2018" />. For spectral analyses of resting EEG they ask for:
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />. For spectral analyses of resting
+EEG, report:
 
 - **The recording:** eyes closed or open, and with eyes open whether there was a fixation point; the
   instructions given; the participant's position (seated or lying); the length of artefact-free
@@ -440,11 +439,11 @@ and preferably the aperiodic fit.
 ## Key references
 
 <References
-  ids={['pernet2020', 'pernet2018', 'kane2017', 'klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
+  ids={['pernet2020', 'kane2017', 'klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019', 'yuvalgreenberg2008']}
   notes={{
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary (mu rhythm components, resolution vs bin spacing, smoothing).',
     kane2017: 'The IFCN glossary of EEG terms, on which the COBIDAS bands are based.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: the canonical bands and the definition of an oscillation; Tables 1–2: what to report).',
+    yuvalgreenberg2008: 'Miniature saccades produce induced gamma-band responses in EEG.',
     klimesch1999: 'The classic result above: alpha and theta in cognition, and bands anchored to the IAF.',
     doppelmayr1998: 'Bands defined as percentages of the IAF for event-related band power.',
     corcoran2018: 'An automated, smoothed estimator of the PAF and CoG, with open code.',

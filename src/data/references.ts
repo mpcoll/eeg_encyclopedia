@@ -317,14 +317,6 @@ const core: Record<string, Reference> = {
     pages: '1473–1483',
     doi: '10.1038/s41593-020-00709-0',
   },
-  pernet2018: {
-    authors: 'Pernet, C. R., Garrido, M., Gramfort, A., Maurits, N., Michel, C., Pang, E., Salmelin, R., Schoffelen, J. M., Valdes-Sosa, P. A., & Puce, A.',
-    short: 'Pernet et al.',
-    year: 2018,
-    title: 'Best practices in data analysis and sharing in neuroimaging using MEEG (full COBIDAS MEEG report; preprint updated in 2019)',
-    source: 'OSF Preprints',
-    doi: '10.31219/osf.io/a8dhx',
-  },
   pfurtscheller1977: {
     authors: 'Pfurtscheller, G., & Aranibar, A.',
     short: 'Pfurtscheller & Aranibar',

@@ -49,9 +49,9 @@ spaced by f<sub>s</sub>/N = 1/T. Zero-padding (appending zeros before the transf
 closely spaced **bins**, but it does not add information: it interpolates the same smooth curve, and
 two peaks that the data cannot separate stay merged. Resolution is set by T, not by the number of bins.
 The COBIDAS MEEG recommendations define the frequency resolution the same way, as the minimum
-interval at which two oscillatory components can be dissociated <Cite id="pernet2020" />, and the full
-report adds that it should not be confused with the increments at which values are reported, for
-example after zero-padding or oversampling <Cite id="pernet2018" />.
+interval at which two oscillatory components can be dissociated <Cite id="pernet2020" />. Do not
+confuse it with the spacing at which values are reported, for example after zero-padding or
+oversampling.
 
 The window determines the shape of that curve. A rectangular window (no tapering) has the narrowest
 main peak but high side lobes that fall off slowly, so a strong rhythm can bury a weak one several
@@ -86,8 +86,7 @@ multitapers give a good balance of bias and variance for a given resolution
 <Cite id="percival1993,babadi2014" />. For a long resting recording, Welch and multitaper give very
 similar results once their resolutions are matched; the comparison of estimators is on
 [Compare: spectral estimators](../compare-spectral/). Both kinds of averaging smooth the spectrum, and
-the full COBIDAS MEEG report warns that this smoothing can blend closely spaced narrow peaks, which should
-be considered and reported <Cite id="pernet2018" />.
+this smoothing can blend closely spaced narrow peaks, so consider it and report it.
 
 <Demo title="Power spectra of resting EEG" dataset="eegbci" caption="Eyes-open and eyes-closed resting EEG, 60 s each, 20 participants. Default (Welch, 2 s Hann segments, 50% overlap, O1): bins every 0.5 Hz, 59 segments per recording, mean alpha power (8 to <13 Hz, the COBIDAS MEEG band) 13.1 µV²/Hz with eyes open and 136 µV²/Hz with eyes closed, a ratio of 10.4; relative alpha is 11% and 65% of 1–40 Hz power. The periodogram of the same recordings has bins every 0.017 Hz and stays ragged even averaged over 20 participants, although its band means (12.9 and 135) are close to Welch's. The median average gives lower alpha (9.7 and 114), as power across segments is more skewed than its bias correction assumes: alpha waxes and wanes. Multitaper with MNE's default bandwidth uses 7 tapers and smooths over only 0.13 Hz, so it remains noisy. Extend the axis to 80 Hz to see the 60 Hz line noise.">
   <PSExplorer client:visible />
@@ -105,9 +104,9 @@ be considered and reported <Cite id="pernet2018" />.
 - **Decibels or linear power.** On a linear axis the spectrum is dominated by the largest values (the
   low frequencies and the alpha peak); on a dB axis, multiplicative differences such as "twice as much
   power" look the same at every frequency. Statistics on band power are usually done on log power,
-  whose distribution across people is closer to normal. The full COBIDAS MEEG report asks that spectra
-  be shown with labelled axes and units, and suggests a logarithmic scale for data with a large range
-  of power <Cite id="pernet2018" />.
+  whose distribution across people is closer to normal. Whatever the scale, label the axes with
+  units: the COBIDAS MEEG recommendations ask for clearly annotated scales in figures
+  <Cite id="pernet2020" />.
 - **Linear or logarithmic frequency.** A logarithmic frequency axis spreads out the low frequencies
   and, on a log-log plot, turns the 1/f-like background into a roughly straight line. Separating that
   background from oscillatory peaks is the subject of [Periodic vs aperiodic activity](../aperiodic/).
@@ -280,8 +279,8 @@ alpha_rel = psd[:, alpha].sum(axis=1) * df / (psd.sum(axis=1) * df)
 </CodeToggle>
 
 <Reporting>
-Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details from the full report
-<Cite id="pernet2018" /> (see also <Cite id="keil2014" narrative />). For spectra they ask for:
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" /> (see also
+<Cite id="keil2014" narrative />). For spectra, report:
 
 - **The recording conditions.** For resting state, the instructions, whether the eyes were open or
   closed (and, if open, whether there was a fixation point), and the participant's position (seated
@@ -311,7 +310,7 @@ Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details f
 ## Key references
 
 <References
-  ids={['welch1967', 'harris1978', 'thomson1982', 'slepian1978', 'percival1993', 'babadi2014', 'berger1929', 'adrian1934', 'donoghue2020', 'cole2017', 'keil2014', 'pernet2018', 'pernet2020', 'kane2017', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  ids={['welch1967', 'harris1978', 'thomson1982', 'slepian1978', 'percival1993', 'babadi2014', 'berger1929', 'adrian1934', 'donoghue2020', 'cole2017', 'keil2014', 'pernet2020', 'kane2017', 'gramfort2013', 'schalk2004', 'goldberger2000']}
   notes={{
     welch1967: 'Averaging windowed, overlapping segment periodograms: the method behind most EEG spectra.',
     harris1978: 'The classic reference on windows, leakage and resolution.',
@@ -324,7 +323,6 @@ Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details f
     donoghue2020: 'Why spectral peaks must be separated from the aperiodic background.',
     cole2017: 'Non-sinusoidal waveforms add power at harmonics that are not separate oscillations.',
     keil2014: 'Guidelines for reporting EEG and MEG studies, including spectral analyses.',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary (resolution vs bin spacing, smoothing, figure axes).',
     pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: the canonical bands and the definition of an oscillation; Tables 1–2: what to report).',
     kane2017: 'The IFCN glossary of EEG terms, on which the COBIDAS MEEG bands are based.',
     gramfort2013: 'MNE-Python, used for the code on this page.',

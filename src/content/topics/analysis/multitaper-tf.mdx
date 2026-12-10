@@ -202,11 +202,10 @@ Report the window length (or `n_cycles`), the smoothing half-bandwidth W in Hz, 
 and the time-bandwidth product (and which convention, full 2TW or half TW, it follows), the frequency
 range and step, the step between windows, how lower frequencies were analysed if a different method
 was used, and the baseline normalization. For gamma, the COBIDAS MEEG recommendations suggest giving
-the frequencies analysed rather than only the band name <Cite id="pernet2020" />. The full report
-notes that multitaper smoothing can blend closely spaced narrow-band components, and asks for this to
-be considered and reported; it also asks you to describe how saccadic potentials were separated from
-gamma activity, and warns that muscle activity can contaminate gamma, beta and even alpha
-<Cite id="pernet2018" />.
+the frequencies analysed rather than only the band name <Cite id="pernet2020" />. Multitaper smoothing
+can blend closely spaced narrow-band components, so say so if it could matter. Describe how saccadic
+potentials were separated from gamma activity <Cite id="yuvalgreenberg2008" />; muscle activity can
+also contaminate gamma, beta and even alpha.
 
 > *"Power between 30 and 100 Hz (2 Hz steps) was estimated with multitapers (MNE-Python 1.13): a
 > sliding 400 ms window and seven Slepian tapers, giving ±10 Hz spectral smoothing (time-bandwidth
@@ -217,7 +216,7 @@ gamma activity, and warns that muscle activity can contaminate gamma, beta and e
 ## Key references
 
 <References
-  ids={['thomson1982', 'slepian1978', 'mitra1999', 'hoogenboom2006', 'prerau2017', 'vanvugt2007', 'yuvalgreenberg2008', 'pernet2020', 'pernet2018', 'cohen2014']}
+  ids={['thomson1982', 'slepian1978', 'mitra1999', 'hoogenboom2006', 'prerau2017', 'vanvugt2007', 'yuvalgreenberg2008', 'pernet2020', 'cohen2014']}
   notes={{
     thomson1982: 'The original multitaper method.',
     slepian1978: 'The discrete prolate spheroidal sequences (Slepian tapers).',
@@ -227,6 +226,5 @@ gamma activity, and warns that muscle activity can contaminate gamma, beta and e
     vanvugt2007: 'Simulation comparison of wavelets and multitapers.',
     yuvalgreenberg2008: 'Essential reading before interpreting gamma in scalp EEG.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
   }}
 />

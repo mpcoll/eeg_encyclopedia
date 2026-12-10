@@ -223,15 +223,14 @@ fwhm_f = 4 * np.log(2) / (np.pi * fwhm_t)                      # Hz
 
 <Reporting>
 The COBIDAS MEEG recommendations ask for the transformation algorithm and its parameters
-<Cite id="pernet2020" />, in enough detail to reproduce them, because they "crucially affect the
-outcome" <Cite id="pernet2018" />. Report the
+<Cite id="pernet2020" />, in enough detail to reproduce them. Report the
 decomposition method and its parameters, the resulting temporal and spectral resolution at a few
 frequencies (e.g. the FWHM at the lowest and highest frequency <Cite id="cohen2019" />), the
 frequencies analysed and their spacing, the epoch length and how edges were handled, whether you
 studied evoked or induced activity (total, evoked or induced power), the EEG reference (time-frequency
-results depend on it), and the baseline period and normalization. In figures, label every axis,
-show a colour bar with units, and mark the stimulus onset (and the motor response, if one is
-studied) <Cite id="pernet2018,keil2014" />.
+results depend on it), and the baseline period and normalization <Cite id="keil2014" />. In figures, label every axis and
+show a colour bar with units, so that every scale is annotated <Cite id="pernet2020" />, and mark the
+stimulus onset (and the motor response, if one is studied).
 
 > *"Time-frequency power was computed on single trials with Morlet wavelets (MNE-Python 1.13) at 28
 > logarithmically spaced frequencies from 4 to 35 Hz, with the number of cycles increasing
@@ -243,7 +242,7 @@ studied) <Cite id="pernet2018,keil2014" />.
 ## Key references
 
 <References
-  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'pernet2020', 'pernet2018', 'keil2014', 'cole2017', 'schalk2004', 'goldberger2000']}
+  ids={['pfurtscheller1977', 'pfurtscheller1999', 'gabor1946', 'makeig1993', 'kalcher1995', 'cohen2019', 'cohen2014', 'pernet2020', 'keil2014', 'cole2017', 'schalk2004', 'goldberger2000']}
   notes={{
     pfurtscheller1977: 'The classic result above: event-related desynchronization measured by single-trial power.',
     pfurtscheller1999: 'Review of event-related desynchronization and synchronization: principles and recommendations.',
@@ -253,7 +252,6 @@ studied) <Cite id="pernet2018,keil2014" />.
     cohen2019: 'Why to report the resolution (FWHM) rather than only the number of wavelet cycles.',
     cohen2014: 'Textbook introduction to time-frequency analysis of EEG, with code.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     keil2014: 'Publication guidelines for EEG and MEG, including time-frequency analyses.',
     cole2017: 'Why non-sinusoidal waveforms complicate the interpretation of power and phase.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',

@@ -44,8 +44,7 @@ power in a band**. The COBIDAS MEEG recommendations, written by a committee of t
 Human Brain Mapping, make the same point as a reporting rule: the term *oscillation* "is specific to a
 spectral peak within a frequency band of interest and not a general increase in MEEG power within a
 canonical frequency band", and an oscillation is defined by its peak frequency, bandwidth and power
-<Cite id="pernet2020" />. The full report adds that a single isolated peak is not by itself proof of a
-self-sustained oscillation (it may be a damped resonance) <Cite id="pernet2018" />. Power in the alpha
+<Cite id="pernet2020" />. Power in the alpha
 band (8 to &lt;13 Hz in the COBIDAS band definitions;
 see [frequency bands](../bands-alpha/)) is the sum of whatever alpha peak there is and of the aperiodic
 background at those frequencies. If the background changes (between groups, conditions or ages),
@@ -363,8 +362,7 @@ for measure in ("exponent", "offset", "alpha_pw"):
 </CodeToggle>
 
 <Reporting>
-Start from the COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details from the full report
-<Cite id="pernet2018" />:
+Report the following; the general items follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />:
 
 - the spectral estimation method and its parameters (segment length, window, overlap, zero-padding,
   smoothing, frequency resolution) and the software and version;
@@ -391,13 +389,12 @@ ones.
 ## Key references
 
 <References
-  ids={['donoghue2020', 'donoghue2020b', 'donoghue2022', 'pernet2020', 'pernet2018', 'gerster2022', 'wen2016', 'gao2017', 'voytek2015', 'he2014', 'miller2009', 'schalk2004', 'goldberger2000']}
+  ids={['donoghue2020', 'donoghue2020b', 'donoghue2022', 'pernet2020', 'gerster2022', 'wen2016', 'gao2017', 'voytek2015', 'he2014', 'miller2009', 'schalk2004', 'goldberger2000']}
   notes={{
     donoghue2020: 'The specparam (FOOOF) algorithm, its validation and applications.',
     donoghue2020b: 'Why band ratios such as theta/beta mix periodic and aperiodic activity.',
     donoghue2022: 'Practical recommendations for studying oscillations, including checking that a peak exists.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: bands and the definition of an oscillation as a spectral peak; Tables 1–2: what to report).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     gerster2022: 'FOOOF and IRASA compared on real and simulated spectra, with recommendations.',
     wen2016: 'IRASA, the main model-free alternative.',
     gao2017: 'The excitation/inhibition interpretation of the exponent.',

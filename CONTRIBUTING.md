@@ -45,10 +45,9 @@ Pull requests are built but not deployed.
    [Page template](https://mpcoll.github.io/eeg_encyclopedia/about/page-template/) page
    (source: `src/content/topics/about/page-template.mdx`).
 4. Standards: when a page states a convention or what to report (band edges, reference, baseline
-   length, decomposition parameters, figures, resting-state details), use the COBIDAS MEEG report
-   as the primary source: cite the published recommendations, `pernet2020` (Box 2 for bands and
-   "oscillation", Tables 1–2 for what to report), and the full report, `pernet2018`, only for
-   details the published paper leaves out.
+   length, decomposition parameters, figures, resting-state details), use the published COBIDAS
+   MEEG recommendations as the primary source: cite `pernet2020` (Box 2 for bands and
+   "oscillation", Tables 1–2 for what to report).
    Canonical frequency bands follow COBIDAS: delta 0.1 to <4 Hz, theta 4 to <8 Hz, alpha 8 to
    <13 Hz, beta 13 to 30 Hz, gamma >30 to 80 Hz. In code, a band includes its lower edge and
    excludes its upper edge (beta includes 30 Hz).

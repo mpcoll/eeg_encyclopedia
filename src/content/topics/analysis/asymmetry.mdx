@@ -116,11 +116,7 @@ transform <Cite id="pernet2020" />. They also advise against physically linked e
 electrodes during acquisition: such a reference is not neutral, can distort the data, and cannot be
 corrected by re-referencing afterwards. This concerns electrodes wired together at recording, once a
 common practice, not an offline average of the two mastoids computed after
-recording. The full report adds that an unusual reference should be justified, that the references
-used should be taken into account when comparing experiments, and that time-frequency results depend
-on the referencing scheme; it lists REST (the reference electrode standardization technique) and CSD
-as alternatives <Cite id="pernet2018" />. An earlier draft of the full report advised against the
-average reference with fewer than 128 channels; the published recommendations do not repeat this.
+recording.
 
 The real-data demo above uses an average reference over 64 electrodes. It is there because the demo compares references rather than recommending one: the comparison with Cz
 shows how much an anterior score depends on the choice. In your own analysis, state the reference,
@@ -354,8 +350,7 @@ For participant 1 of this data set, the three references give F4−F3 scores of 
 asymmetric depending on the reference.
 
 <Reporting>
-The COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details in the full report
-<Cite id="pernet2018" />, set the general standard; for asymmetry they mean reporting:
+Starting from the COBIDAS MEEG recommendations <Cite id="pernet2020" />, report:
 
 - **The recording:** whether the eyes were open or closed, whether there was a fixation point, the
   participant's position (seated or lying), the instructions, and the length of artefact-free data
@@ -364,9 +359,9 @@ The COBIDAS MEEG recommendations <Cite id="pernet2020" />, with details in the f
   and parameters of the transform. Say whether scores were also computed with other references.
 - **The spectral analysis:** the method and its parameters (segment length, window, overlap,
   frequency resolution, any zero-padding or smoothing), and the exact band edges (for example 8 to
-  &lt;13 Hz, the report's alpha band), or how individual bands were defined.
+  &lt;13 Hz, the COBIDAS alpha band), or how individual bands were defined.
 
-Beyond the report, asymmetry needs: the electrode pairs and the sign convention, whether eyes-open
+Beyond these, asymmetry needs: the electrode pairs and the sign convention, whether eyes-open
 and eyes-closed data were analysed separately, the artefact procedure, the transform, the
 reliability of the scores in your sample, and left and right power, not only the score.
 
@@ -386,12 +381,11 @@ reliability of the scores in your sample, and left and right power, not only the
 ## Key references
 
 <References
-  ids={['davidson1992', 'henriques1991', 'pernet2020', 'pernet2018', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
+  ids={['davidson1992', 'henriques1991', 'pernet2020', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
   notes={{
     davidson1992: 'The approach/withdrawal model of anterior asymmetry, with state shifts on top of trait differences.',
     henriques1991: 'The classic result above: relatively more left frontal alpha in depressed participants.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: bands and oscillation; Tables 1–2: what to report, including the reference).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     harmonjones2018: 'Asymmetry reflects motivational direction rather than valence (anger and approach); updated review.',
     coan2004: 'Review of asymmetry as a moderator and mediator of emotion, including state and trait uses.',
     allen2004: 'Methods guide from raw signals to asymmetry metrics: reference, artefacts, transforms, recording.',

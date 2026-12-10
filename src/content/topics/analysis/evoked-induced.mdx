@@ -188,11 +188,10 @@ total_db, evoked_db, induced_db = (10 * np.log10(tfr.data / ref) for tfr in (tot
 </CodeToggle>
 
 <Reporting>
-The full COBIDAS MEEG report asks every task-related time-frequency study to state whether it examines
-evoked (phase-locked) or induced activity <Cite id="pernet2018" />. State which kind of power you
+State whether you examine evoked (phase-locked) or induced activity, which kind of power you
 analysed (total, evoked, induced), how induced power was obtained (which average was subtracted, per
 condition and participant), how all three were normalized, and the trial counts per condition. The
-published COBIDAS MEEG recommendations ask for a baseline of at least three cycles of the lowest
+COBIDAS MEEG recommendations ask for a baseline of at least three cycles of the lowest
 frequency analysed <Cite id="pernet2020" />: the
 300 ms baseline in the example below suits frequencies from 10 Hz up, while analyses down to 3 Hz,
 as in the code above, need about 1 s.
@@ -207,7 +206,7 @@ as in the code above, need about 1 s.
 ## Key references
 
 <References
-  ids={['kalcher1995', 'tallonbaudry1999', 'tallonbaudry1996', 'truccolo2002', 'david2006', 'pfurtscheller1999', 'cohen2014', 'pernet2020', 'pernet2018']}
+  ids={['kalcher1995', 'tallonbaudry1999', 'tallonbaudry1996', 'truccolo2002', 'david2006', 'pfurtscheller1999', 'cohen2014', 'pernet2020']}
   notes={{
     kalcher1995: 'The classic result above: band power vs inter-trial variance.',
     tallonbaudry1999: 'Review of evoked and induced gamma activity and their interpretation.',
@@ -217,6 +216,5 @@ as in the code above, need about 1 s.
     pfurtscheller1999: 'ERD/ERS methods, including the inter-trial variance approach.',
     cohen2014: 'Textbook chapter on total, phase-locked and non-phase-locked power.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
   }}
 />

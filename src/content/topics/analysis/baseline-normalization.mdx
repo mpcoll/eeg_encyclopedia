@@ -228,8 +228,8 @@ single_trial_db = 10 * np.log10(tfr.data / pooled)     # (n_trials, n_channels, 
 <Reporting>
 The COBIDAS MEEG recommendations ask for the baseline correction method (absolute, relative, decibel
 or regression) to be reported and for baselines to be equal between conditions and groups
-<Cite id="pernet2020" />; the full report adds that every time-frequency figure needs a colour bar
-with units <Cite id="pernet2018" />. Report
+<Cite id="pernet2020" />, and figures with clearly annotated scales, which for a time-frequency map
+means a colour bar with units. Report
 the baseline window (at least three cycles of the slowest frequency), the normalization (and its
 formula if it is not standard), whether it was applied to trial-averaged or single-trial power,
 whether conditions had separate or shared baselines, and how noisy trials were handled. State the
@@ -245,7 +245,7 @@ units on every colour bar.
 ## Key references
 
 <References
-  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014', 'pernet2020', 'pernet2018', 'schalk2004', 'goldberger2000']}
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014', 'pernet2020', 'schalk2004', 'goldberger2000']}
   notes={{
     grandchamp2011: 'The classic result above: single-trial normalization reduces the influence of noisy trials.',
     hu2014: 'Single-trial percent change is biased; subtract single-trial baselines instead (nociceptive EEG data).',
@@ -255,7 +255,6 @@ units on every colour bar.
     makeig1993: 'The event-related spectral perturbation, in dB relative to a pre-stimulus baseline.',
     cohen2014: 'Textbook chapter on baseline normalization, with code.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}

@@ -227,10 +227,9 @@ itc.plot(picks="C3", vlim=(0, 0.4), cmap="viridis")
 <Reporting>
 Report the decomposition and its resolution, the number of trials per condition (and whether counts
 were equalized), whether ITC was computed per participant, which measure was used (ITC, PPC, Rayleigh's
-Z) and how it was tested. The COBIDAS MEEG report's requirements for time-frequency analyses apply to
-phase as well as to power: the transformation algorithm and its parameters and the EEG reference
-<Cite id="pernet2020" />, and, in the full report, whether evoked or induced activity is studied
-<Cite id="pernet2018" />.
+Z) and how it was tested. The COBIDAS MEEG recommendations for time-frequency analyses apply to
+phase as well as to power: report the transformation algorithm and its parameters and the EEG
+reference <Cite id="pernet2020" />.
 
 > *"Inter-trial phase coherence was computed for each participant and condition from Morlet wavelet
 > coefficients (3 to 8 cycles, 3–35 Hz; MNE-Python 1.13) after randomly equalizing trial counts across
@@ -241,7 +240,7 @@ phase as well as to power: the transformation algorithm and its parameters and t
 ## Key references
 
 <References
-  ids={['makeig2002', 'yeung2004', 'sauseng2007', 'vinck2010', 'tallonbaudry1996', 'makeig1993', 'delorme2004', 'cohen2014', 'pernet2020', 'pernet2018', 'schalk2004', 'goldberger2000']}
+  ids={['makeig2002', 'yeung2004', 'sauseng2007', 'vinck2010', 'tallonbaudry1996', 'makeig1993', 'delorme2004', 'cohen2014', 'pernet2020', 'schalk2004', 'goldberger2000']}
   notes={{
     makeig2002: 'The classic result above: ERPs attributed to partial phase resetting of ongoing rhythms.',
     yeung2004: 'Simulations showing that phase-resetting criteria, including ITC, are met by added evoked responses.',
@@ -252,7 +251,6 @@ phase as well as to power: the transformation algorithm and its parameters and t
     delorme2004: 'EEGLAB, which made ERSP and ITC standard outputs of single-trial EEG analysis.',
     cohen2014: 'Textbook chapter on inter-trial phase clustering, its bias and statistics.',
     pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about baselines, re-referencing and the spectral transformation, including a baseline of at least three cycles of the lowest frequency).',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}

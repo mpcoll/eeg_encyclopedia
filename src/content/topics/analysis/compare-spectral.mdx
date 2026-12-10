@@ -45,8 +45,8 @@ Three numbers describe each estimator at a given frequency:
 - **Resolution.** How close two peaks can be and still be separated, or how much a peak is smoothed.
   The COBIDAS MEEG recommendations define the required frequency resolution in exactly these terms,
   as the minimum frequency interval two distinct oscillatory components need in order to be
-  dissociated <Cite id="pernet2020" />, and the full report warns not to confuse it with the spacing
-  at which values are reported, for example after zero-padding or oversampling <Cite id="pernet2018" />. A convenient single number is the
+  dissociated <Cite id="pernet2020" />. It is not the spacing at which values are reported, for
+  example after zero-padding or oversampling. A convenient single number is the
   **equivalent noise bandwidth** (ENBW) of the estimator's spectral window: the width of a
   rectangular band that would collect the same noise power. For a rectangular window of T seconds it
   is 1/T; tapering the data widens it (Hann: 1.5/T).
@@ -207,9 +207,8 @@ not as a substitute for cleaning, and do not compare median-based and mean-based
   depends on the sampling rate (1.6 s segments at 160 Hz, 0.25 s at 1000 Hz). Set `n_fft`,
   `n_per_seg`, `n_overlap` and `window` explicitly.
 - **Zero-padding is not resolution.** Padding (`n_fft > n_per_seg`) interpolates the spectrum on a
-  finer grid; it neither separates close peaks nor reduces variance. The full COBIDAS MEEG report makes
-  the same distinction between resolution and the increments at which values are reported, and asks
-  for zero-padding to be reported <Cite id="pernet2018" />.
+  finer grid; it neither separates close peaks nor reduces variance. Report it, and report the
+  resolution, not the bin spacing.
 </Pitfalls>
 
 ## What the literature says
@@ -233,10 +232,9 @@ biomedical signals. Formal comparisons on EEG are rare, and most practical guida
 Hann segments and 50% overlap for resting data) is convention rather than the result of a benchmark.
 The COBIDAS MEEG recommendations, written by a committee of the Organization for Human Brain Mapping,
 do not recommend one estimator either. They ask instead for the details of the transformation
-algorithm and its parameters <Cite id="pernet2020" />. The full report gives the reason, "since these
-crucially affect the outcome", and notes that the smoothing of overlapping Welch windows or multitapers
-can blend closely spaced narrow peaks, which "should be carefully considered and reported"
-<Cite id="pernet2018" />.
+algorithm and its parameters <Cite id="pernet2020" />. Those parameters matter: the smoothing of
+overlapping Welch windows or multitapers can blend closely spaced narrow peaks, so it should be
+considered and reported.
 The arena's lesson matches the theory: once resolution is matched and a well-behaved taper is used,
 the estimators differ little; leakage and averaging (mean or median) matter more. When the spectrum
 will be decomposed into aperiodic and periodic parts, broadband bias and resolution directly change
@@ -367,10 +365,10 @@ print("tapers:", (ratios > 0.9).sum())
 
 <Reporting>
 Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />, which ask for the details of the
-transformation algorithm and its parameters, and the full report <Cite id="pernet2018" />, which lists
-them "in sufficient detail": the frequency resolution, the exact frequency bands, the number of data
-points, zero-padding, the window and the spectral smoothing, and whether the decomposition was applied
-before or after segmentation. For the estimators
+transformation algorithm and its parameters, the length of segments and the required frequency
+resolution. In practice, give the frequency resolution, the exact frequency bands, the number of data
+points, zero-padding, the window and any spectral smoothing, and say whether the decomposition was
+applied before or after segmentation. For the estimators
 on this page, that means:
 
 - **Periodogram:** the window and the data length.
@@ -384,9 +382,9 @@ on this page, that means:
 
 The recommendations also ask, for resting-state data, whether the eyes were open or closed (and
 whether there was a fixation point), and, for EEG, the locations of the reference and ground
-electrodes and any re-referencing <Cite id="pernet2020" />. The full report adds how long the
-artefact-free data were and, for figures, axes labelled with units and a logarithmic power axis for
-spectra with a large range <Cite id="pernet2018" />.
+electrodes and any re-referencing, and clearly annotated scales in figures <Cite id="pernet2020" />.
+Also give how long the artefact-free data were, and use a logarithmic power axis for spectra with a
+large range.
 
 > *"Power spectra of 60 s of artefact-free eyes-closed resting EEG (average reference) were estimated
 > with Welch's method (MNE-Python 1.13): 2 s Hann-windowed segments with 50% overlap, no zero-padding
@@ -401,7 +399,7 @@ spectra with a large range <Cite id="pernet2018" />.
 ## Key references
 
 <References
-  ids={['welch1967', 'bartlett1948', 'harris1978', 'thomson1982', 'slepian1978', 'bronez1992', 'percival1993', 'kay1981', 'allen2012', 'babadi2014', 'mitra1999', 'prerau2017', 'donoghue2020', 'pernet2018', 'pernet2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  ids={['welch1967', 'bartlett1948', 'harris1978', 'thomson1982', 'slepian1978', 'bronez1992', 'percival1993', 'kay1981', 'allen2012', 'babadi2014', 'mitra1999', 'prerau2017', 'donoghue2020', 'pernet2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
   notes={{
     welch1967: 'Averaging windowed, overlapping segment periodograms: the default EEG spectrum.',
     bartlett1948: 'The original idea of averaging the periodograms of segments to reduce variance.',
@@ -416,7 +414,6 @@ spectra with a large range <Cite id="pernet2018" />.
     mitra1999: 'Multitapers introduced to neuroscience data analysis.',
     prerau2017: 'Multitaper spectral analysis of sleep EEG, with practical parameter choices.',
     donoghue2020: 'Why the aperiodic background matters when interpreting spectra.',
-    pernet2018: 'The full COBIDAS MEEG report, for details not in the published summary (Section 4.5: the itemized spectral parameters, smoothing, resolution vs bin spacing).',
     pernet2020: 'The published COBIDAS MEEG recommendations (Box 2: the canonical bands; Tables 1–2: what to report, including the spectral transformation).',
     gramfort2013: 'MNE-Python, used for the code on this page.',
     schalk2004: 'Source of the resting-state data in the real-data demo (cite with Goldberger et al., 2000).',
