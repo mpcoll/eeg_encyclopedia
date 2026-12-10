@@ -1,0 +1,320 @@
+---
+description: "Temporal response functions (TRFs): modelling the EEG response to continuous stimuli such as speech or music with regularized regression over time lags, forward (encoding) and backward (decoding) models, choosing the ridge parameter by nested cross-validation, and interpreting decoder weights through patterns."
+updated: 2026-12-10
+status: review
+---
+import TRFForward from '../../../components/demos/glm/TRFForward.tsx';
+import TRFBackward from '../../../components/demos/glm/TRFBackward.tsx';
+import TRFClassicAttention from '../../../components/demos/glm/TRFClassicAttention.tsx';
+import TRFModelsFig from '../../../components/figures/glm/TRFModelsFig.astro';
+
+<TLDR>
+A <Term id="trf">temporal response function</Term> (TRF) is the filter that turns a continuous
+stimulus feature (the envelope of speech, a spectrogram, word onsets) into the EEG: the ERP you would
+get if every moment of the stimulus were an event. It is estimated by **regressing the EEG on time-lagged
+copies of the stimulus**, with **ridge regularization** because neighbouring lags are highly
+correlated. A **forward (encoding) model** predicts each channel from the stimulus, and its weights are
+interpretable as responses. A **backward (decoding) model** reconstructs the stimulus from all channels
+at once; it usually predicts better, but its weights also cancel noise and are **not brain maps** until
+transformed into patterns. Choose λ by cross-validation, and report accuracy from data that played no
+part in choosing it (nested cross-validation).
+</TLDR>
+
+## An ERP without events
+
+Speech, music and film do not come in trials. The brain nonetheless responds to them moment by moment:
+low-frequency EEG tracks the amplitude envelope of speech, rising and falling with its syllables. A TRF
+describes that response as a **linear, time-invariant filter**: the EEG at time $t$ is a weighted sum of
+the stimulus at $t$, $t - 10$ ms, $t - 20$ ms and so on, and the weights plotted against lag are the TRF.
+For a stimulus made of brief, isolated clicks the TRF *is* the ERP; for overlapping, continuous input it
+is what the ERP would be if responses simply added up. The same model with discrete events is
+[overlap correction](../overlap-correction/); with one predictor value per trial it is the
+[mass-univariate GLM](../mass-univariate-glm/).
+
+The approach was introduced for EEG with continuous visual stimuli (the VESPA) <Cite id="lalor2006" /> and
+for natural speech <Cite id="lalor2010" />. It is packaged in the mTRF toolbox <Cite id="crosse2016" /> and its Python port
+mTRFpy, which the code on this page uses (the browser code follows the same conventions and is tested
+against it). <Cite id="crosse2021" narrative /> discuss the practical choices for applied research.
+
+<Figure title="Forward and backward models">
+  <TRFModelsFig />
+  <Fragment slot="caption">
+    Forward model: the stimulus feature, convolved with one TRF per channel, predicts the EEG;
+    accuracy is the correlation between predicted and recorded EEG on held-out data. Backward model:
+    a decoder combines all channels over a window of lags after each moment to reconstruct the
+    stimulus; accuracy is the correlation between reconstructed and true stimulus.
+  </Fragment>
+</Figure>
+
+What can be a stimulus feature: the broadband envelope (or its derivative, which emphasizes onsets), a
+spectrogram (one feature per frequency band), discrete onsets of words or notes, or linguistic features
+such as phonetic categories, which improve the prediction of EEG beyond the acoustics
+<Cite id="diliberto2015" />. With several features the model is a multivariate TRF, and the question
+becomes which features add predictive power, assessed by comparing cross-validated accuracies of
+models with and without them.
+
+## Estimating a TRF: ridge regression and λ
+
+With lags from −100 to 500 ms at 64 Hz the model has 40 weights per feature and channel, and adjacent
+lags of a smooth envelope are almost the same predictor. Ordinary least squares then fits noise: the
+TRF wiggles wildly. <Term id="ridge-regression">Ridge regression</Term> adds a penalty λ on the squared
+weights, trading a little bias (weights shrink towards zero and are smoothed) for much less variance.
+λ is chosen by **cross-validation**: fit on all trials but one, predict the left-out trial, correlate
+prediction and data, repeat for every trial and every λ, and take the λ with the highest mean r.
+
+That r is optimistic, because λ was chosen to maximize it. **Nested cross-validation** fixes this: for
+each held-out trial, λ is chosen by cross-validation among the remaining trials only, and the held-out
+trial is predicted once <Cite id="crosse2021" />. With one λ and a handful of weights the bias is small;
+with many features, channels or lags and little data it can be large.
+
+<Demo title="A forward TRF and the choice of λ, simulated" caption="Simulated data, not a recording: a speech-like envelope (syllable-sized bumps at about 4 per second, grouped into words with pauses) drives one EEG channel through a known TRF (deflections at 50, 100 and 190 ms) plus pink noise. Default: 3 minutes in 30-s trials at −20 dB signal-to-noise ratio. The cross-validation curve (right) is flat for small λ, peaks around λ = 30 (r = 0.070) and falls for large λ; nested cross-validation gives r = 0.068, both below the noise ceiling of 0.078, the r of the noise-free response with the data. Prediction accuracies of this size, a few hundredths, are typical of EEG and still highly reliable over minutes of data. Left: the TRF at the λ shown. At λ = 0.01 it is dominated by noise (r = 0.19 with the true shape); at λ = 10 it has the right peaks (r = 0.76); very large λ shrinks it and smears it towards the cross-correlation of envelope and EEG (r = 0.66). Add minutes or raise the SNR: the curve flattens, the best λ falls and the estimate approaches the truth. Lower the SNR to −30 dB: even the noise ceiling drops to about 0.03.">
+  <TRFForward client:visible />
+</Demo>
+
+Practical choices around the regression matter as much as λ:
+
+- **Filtering and sampling.** Envelope tracking is a low-frequency phenomenon, so the EEG is usually
+  low-pass filtered and downsampled (64 or 128 Hz is enough), with the same anti-aliasing applied to
+  the stimulus feature. Filtering the EEG and not the stimulus distorts the TRF; causal filters shift it.
+- **Normalization.** z-score stimulus and EEG (per trial or over all data) so that λ means the same
+  thing across participants and the bias term is near zero.
+- **Lag range.** Include some negative lags (EEG before the stimulus) as a check: a TRF that is large
+  there signals filtering artifacts or a misaligned stimulus. Too long a range adds parameters and noise.
+- **Trials.** Cross-validation needs several separate segments (trials or chunks of a few tens of
+  seconds); folds should not share data, and adjacent samples of one segment must not end up in both
+  training and test sets.
+- **Statistics.** Test prediction accuracy against a null built by mismatching stimuli and EEG
+  (permuting trials or circularly shifting the stimulus), and compare TRF weights across participants
+  as you would compare ERPs, with corrections over lags and channels.
+
+## Forward and backward models
+
+A <Term id="encoding-model">forward (encoding) model</Term> fits a TRF per channel: it answers *where
+and when* the stimulus is represented, and its weights are responses, comparable to ERPs. Its accuracy
+per channel is low because each channel is mostly unrelated activity.
+
+A <Term id="decoding-model">backward (decoding) model</Term> reconstructs the stimulus from all channels
+and lags at once. Because it can combine channels, it can suppress activity that is common to channels
+but unrelated to the stimulus, and it usually reconstructs the envelope better than any forward model
+predicts a channel. The price is interpretability: a decoder puts large weights on channels that
+carry **no** stimulus-related signal if they help cancel noise in others. <Cite id="haufe2014" narrative />
+showed that weights of a backward model must be transformed into **patterns**, the covariance of each
+channel with the decoded signal, $A = \mathrm{Cov}(X)\,w / \mathrm{Var}(\hat s)$, before they can be read
+as where the signal is (the <Term id="activation-pattern">activation pattern</Term>). mTRFpy’s `to_forward`
+does this lag by lag with the zero-lag channel covariance; with strongly autocorrelated noise, using the
+full covariance of the lagged EEG, as in the demo, gives cleaner maps.
+
+<Demo title="Decoder weights are not brain maps, simulated" caption="Simulated data: 16 channels, 10 minutes at 32 Hz. One frontocentral source follows the envelope through the TRF of the demo above; a slow, eye-movement-like source with a frontal-pole maximum, unrelated to the speech, and pink noise at each channel are added. The decoder uses the EEG 0 to 250 ms after each envelope sample, λ is chosen by leave-one-out on 8 minutes and the reconstruction is tested on the last 2. Default (−15 dB per channel, interference 30 dB above the speech source): reconstruction r = 0.72. At 188 ms (the P2-like peak of the TRF) the decoder weights put 31% of their total magnitude on Fp1, Fp2, F7 and F8, where the speech source contributes 3%: those channels mainly measure the interference, and the decoder uses them to subtract it from the others. The pattern puts 2% there and correlates 0.92 with the true speech map (weights: 0.71). Set the interference to 0 dB: weights and pattern now look alike (31% falls to 3%), because there is nothing structured to cancel. The sign of the maps flips with the TRF’s deflections across lags.">
+  <TRFBackward client:visible />
+</Demo>
+
+Both directions are used, often together: forward models to describe responses and test which features
+the brain tracks, backward models when the goal is a sensitive single-trial readout, such as decoding
+attention. For classifying conditions rather than reconstructing a stimulus, see
+[time-resolved decoding](../decoding/).
+
+## A classic result
+
+<ClassicResult cite="osullivan2015" title="Decoding whom a listener attends to, from single-trial EEG">
+
+#### The question
+
+In a ‘cocktail party’, two people talk at once and the listener follows one. Cortical activity tracks
+the attended talker more strongly than the ignored one, as shown with MEG <Cite id="ding2012" /> and
+with intracranial recordings. Can this be read out from unaveraged EEG, a cheap, widely available
+technology, for single trials?
+
+#### What was done
+
+<Cite id="osullivan2015" narrative /> recorded EEG from listeners attending to one of two talkers in a
+naturalistic multi-speaker setting, and used stimulus reconstruction (backward models) to decide, from
+single trials, which talker was attended: the attended talker is the one whose envelope the
+reconstruction resembles more.
+
+#### What was found
+
+According to the abstract, single trials of about 60 s of unaveraged EEG could be decoded to determine
+which talker was attended; the EEG-based measure of attention correlated with performance on a
+high-level attention task; and decoding at individual latencies identified processing at about 200 ms
+as critical.
+
+<Demo title="Attention decoding against window length, simulated" caption="Simulated data, not the original recordings: two talkers’ envelopes drive the same frontocentral source, the ignored one at half the gain of the attended one (tracking slider), with interference and noise as in the decoder demo; 12 one-minute trials at 32 Hz, −30 dB per channel. For each minute, a decoder trained on the attended envelope of the other eleven reconstructs the envelope, and each decision window is assigned to the talker whose envelope correlates more with the reconstruction. Over whole minutes the reconstruction correlates 0.19 with the attended envelope and 0.09 with the ignored one, a small difference in a single number, yet every one of the 12 minutes is decoded correctly; with 5-s windows accuracy falls to 70%, with 1-s windows to 62%. Accuracy grows with window length because the correlation of a short window is noisy. Set the tracking of the ignored talker to 0: decoding becomes easy (93% at 5 s). Set it to 100%: the two talkers are represented equally and decoding is at chance, whatever the window.">
+  <TRFClassicAttention client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The study moved stimulus reconstruction from invasive and MEG recordings to EEG and to single trials,
+which made the TRF framework usable for applied questions (hearing, development, clinical populations)
+and for brain-computer interfaces that steer hearing aids. It also illustrates the trade-off in the
+demo: decoding accuracy depends steeply on the length of the decision window, so ‘decodable’ needs a
+window length attached to it.
+
+#### Later developments
+
+Multivariate TRFs with phonetic and linguistic features <Cite id="diliberto2015" />, practical guidance
+on data quantity, preprocessing and validation for applied research <Cite id="crosse2021" />, and the
+use of the same models for music, whose temporal modulations peak at slower rates than those of speech
+(around 2 Hz for music versus about 5 Hz for speech) <Cite id="ding2017" />.
+
+</ClassicResult>
+
+<TheMath>
+**Lagged design.** For a stimulus feature $s(t)$ sampled at $f_s$ and lags $\tau_1 \dots \tau_L$ (in
+samples), the forward model of channel $c$ is
+
+$$
+r_c(t) = b_c + \sum_{k=1}^{L} w_c(\tau_k)\, s(t - \tau_k) + \varepsilon_c(t),
+$$
+
+or, stacking the lagged copies of $s$ (zero-padded at the edges) in a matrix $X$ with a column of ones,
+$r = Xw + \varepsilon$. The backward model swaps the roles: $\hat s(t) = b + \sum_c \sum_k g_c(\tau_k)
+\, r_c(t + \tau_k)$, with lags after the stimulus.
+
+**Ridge solution.** With $M$ the identity matrix except a zero for the bias,
+
+$$
+\hat w = (X^\top X + \lambda M)^{-1} X^\top r .
+$$
+
+mTRFpy scales the penalty and the weights with the sampling rate (it solves with $\lambda f_s M$ and
+multiplies $\hat w$ by $f_s$, then divides predictions by $f_s$), and averages $X^\top X$ and
+$X^\top r$ over training trials; the browser code does the same so that λ values match. As
+$\lambda \to 0$ this is least squares; as $\lambda \to \infty$ the weights shrink towards zero in the
+direction of $X^\top r$, the cross-correlation of stimulus and response.
+
+**Accuracy.** Pearson’s $r$ between prediction and data on each held-out trial, averaged over trials
+(and channels). In nested cross-validation, for each outer test trial $j$, $\lambda_j = \arg\max_\lambda$
+of the leave-one-out curve computed without trial $j$; the reported accuracy is the mean over $j$ of $r$
+on trial $j$ with the model fitted at $\lambda_j$ on all other trials.
+
+**Patterns** <Cite id="haufe2014" />. For a decoder $\hat s = Xg$ (here $X$ holds the lagged EEG), the
+activation pattern is
+
+$$
+A = \frac{\mathrm{Cov}(X)\, g}{\mathrm{Var}(\hat s)},
+$$
+
+the covariance of each lagged channel with the reconstruction. If the data are $X = a\,s^\top + \text{noise}$
+with noise uncorrelated with $s$, $A$ recovers $a$ (up to scale), whereas $g$ depends on the noise
+covariance as well.
+</TheMath>
+
+<Choosing>
+- **Assumes:** the response is a linear, time-invariant function of the chosen stimulus features;
+  stimulus and EEG are precisely aligned; responses to different moments add up.
+- **Use a forward model when:** you want to know which features are tracked, where and with what
+  latency; to compare responses between conditions or groups; to interpret weights.
+- **Use a backward model when:** you want the most sensitive readout of stimulus tracking from all
+  channels, such as attention decoding or a single number per participant; you will not interpret
+  raw weights.
+- **It falls short when:**
+  - the response is strongly non-linear or adapts over time (only an average linear approximation is
+    estimated);
+  - the stimulus feature is correlated with another one you have not modelled (the TRF absorbs it);
+  - there is too little data for the number of weights (use fewer lags or features, or more data).
+- **Alternatives:** event-related averages for discrete onsets; [overlap correction](../overlap-correction/)
+  for overlapping discrete events; cross-correlation or coherence between stimulus and EEG for a
+  quick, model-free check; [time-resolved decoding](../decoding/) for classification.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Direction** | Forward to describe responses; backward to read out tracking | Backward weights need the Haufe transformation before interpretation. |
+| **Feature** | Broadband envelope (or its onsets); add spectrogram or linguistic features as nested models | More features: better prediction, more parameters, harder λ choice. |
+| **Lags** | About −100 to 500 ms forward; 0 to 250–500 ms after the stimulus backward | Longer windows add parameters and noise. |
+| **Sampling and filtering** | Low-pass and downsample EEG and stimulus identically (64–128 Hz) | Mismatched filtering distorts or shifts the TRF. |
+| **λ selection** | Leave-one-trial-out over a log-spaced grid; nested cross-validation for the reported accuracy | Nested CV costs a factor of the number of trials in computation. |
+| **Statistics** | Accuracy against mismatched stimulus–EEG pairs; TRF weights across participants with corrections over lags and channels | One fold’s r is noisy; average over folds and participants. |
+</Decisions>
+
+<Pitfalls>
+- **Reporting the r that chose λ.** It is optimistic; report nested cross-validated accuracy or test
+  on held-out data.
+- **Reading decoder weights as brain activity.** Large weights at a channel can mean noise
+  cancellation; transform to patterns <Cite id="haufe2014" />.
+- **Misaligned stimulus and EEG.** Audio delays of the presentation system shift the TRF; measure the
+  delay with a sound card loopback or photodiode-like audio trigger and correct it.
+- **Filtering EEG and stimulus differently, or with causal filters.** The TRF picks up the filters’
+  impulse responses and delays.
+- **Overlapping training and test data.** Adjacent samples are strongly correlated; split by trials
+  or long segments, never by random samples.
+- **Comparing r across studies without context.** Prediction accuracy depends on SNR, the amount of
+  data, filtering and the number of channels; values of a few hundredths can be highly reliable.
+- **Ignoring correlated features.** An envelope TRF absorbs whatever correlates with the envelope (word
+  onsets, pitch); test features in nested models and report the unique contribution.
+</Pitfalls>
+
+## MNE-Python and mTRFpy code
+
+The code under each demo reproduces the demo’s simulation and fits it with mTRFpy (`pip install mtrf`).
+On recorded data, the same steps start from MNE epochs or raw data:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+import mtrf
+from mtrf.stats import nested_crossval
+
+FS = 64
+# raw: mne.io.Raw of one participant listening to speech; envs: list of stimulus envelopes (one per trial)
+raw.filter(1.0, 15.0).resample(FS)
+events = mne.find_events(raw)                               # trial onsets
+resp = [raw.get_data(start=e[0], stop=e[0] + len(env)).T for e, env in zip(events, envs)]
+resp = [(r - r.mean(0)) / r.std(0) for r in resp]          # samples x channels, z-scored
+stim = [((env - env.mean()) / env.std())[:, None] for env in envs]  # filtered/resampled like the EEG
+
+lambdas = list(np.logspace(-2, 6, 17))
+fwd = mtrf.TRF(direction=1)                                 # forward model, every channel
+r_cv = fwd.train(stim, resp, FS, -0.1, 0.5, lambdas, k=-1)   # leave-one-trial-out curve, refits best
+r_nested, best = nested_crossval(mtrf.TRF(direction=1), stim, resp, FS, -0.1, 0.5, lambdas, k=-1)
+fwd.plot(channel="avg")                                     # TRF (weights / FS) against lag
+
+dec = mtrf.TRF(direction=-1)                                # backward model (decoder)
+dec.train(stim, resp, FS, 0, 0.25, lambdas, k=-1)
+patterns = dec.to_forward(resp)                             # Haufe transformation (zero-lag covariance)
+```
+
+</CodeToggle>
+
+MNE-Python also offers `mne.decoding.ReceptiveField` for forward and backward models with
+scikit-learn estimators, and computes patterns for backward models with `patterns_`.
+
+<Reporting>
+Report the stimulus features and how they were computed (envelope method, filtering, resampling,
+normalization), the alignment of stimulus and EEG and how it was verified, the EEG preprocessing
+(filters, reference, sampling rate), the lag range, the direction of the model, the λ grid and how λ
+was selected (cross-validation scheme, whether accuracy was nested), the accuracy metric and its null
+distribution, and for backward models how weights were transformed before interpretation. The COBIDAS
+MEEG recommendations ask for complete descriptions of preprocessing and of the statistical model,
+including how parameters were chosen <Cite id="pernet2020" />.
+
+> *"EEG (64 channels, average reference) was filtered between 1 and 15 Hz and resampled to 64 Hz; the
+> broadband speech envelope (absolute Hilbert transform, same filter and sampling) was aligned with the
+> EEG using the measured audio latency. Forward TRFs (lags −100 to 500 ms) were estimated with ridge
+> regression (mTRFpy 2.1); λ was selected from 17 log-spaced values between 10⁻² and 10⁶ by
+> leave-one-trial-out cross-validation within each training set, and prediction accuracy (Pearson’s r)
+> was evaluated on the held-out trial (nested cross-validation, 20 trials of 60 s) and compared with
+> 1000 mismatched stimulus–EEG pairings."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['crosse2016', 'crosse2021', 'lalor2010', 'lalor2006', 'haufe2014', 'osullivan2015', 'ding2012', 'diliberto2015', 'ding2017', 'pernet2020']}
+  notes={{
+    crosse2016: 'The mTRF toolbox: forward and backward models with ridge regression, the reference implementation (Python port: mTRFpy).',
+    crosse2021: 'Practical guidance for TRF analyses in applied research: data quantity, preprocessing, regularization and validation.',
+    lalor2010: 'Responses to uninterrupted natural speech extracted from EEG with precise temporal resolution (the AESPA).',
+    lalor2006: 'The VESPA: the same regression approach for continuous visual stimuli.',
+    haufe2014: 'Why backward-model weights are not brain maps, and how to transform them into patterns.',
+    osullivan2015: 'The classic result above: attention decoded from single-trial EEG by stimulus reconstruction.',
+    ding2012: 'MEG evidence that cortex represents the attended talker in a mixture of two.',
+    diliberto2015: 'Phonetic features improve EEG prediction beyond the acoustic envelope: a multivariate TRF.',
+    ding2017: 'Temporal modulation spectra of speech and music, which set the rates TRF analyses work at.',
+    pernet2020: 'The published COBIDAS MEEG recommendations for reporting preprocessing and statistical models.',
+  }}
+/>

@@ -98,7 +98,7 @@ export default function CCArena() {
                         title={`${m.long}: mean ${fmt(mean, 3)}; above the null's 95th percentile in ${Math.round(det * 100)}% of ${CC_REPS} recordings`}
                         style={{ background: `color-mix(in srgb, var(--accent) ${pct}%, transparent)`, fontWeight: det >= 0.8 ? 700 : 400, textAlign: 'right', border: '1px solid var(--border)' }}
                       >
-                        {m.id.startsWith('gc') ? fmt(mean, 3) : fmt(mean, 2)}
+                        {mean.toFixed(m.id.startsWith('gc') ? 3 : 2)}
                       </td>
                     );
                   })}
@@ -113,7 +113,7 @@ export default function CCArena() {
         {thr && (
           <>
             {' '}
-            · null 95th percentiles: coherence <b>{fmt(thr.coh, 2)}</b>, wPLI <b>{fmt(thr.wpli, 2)}</b>, debiased wPLI <b>{fmt(thr.wpli2_debiased, 3)}</b>, Granger <b>{fmt(thr.gcXY, 4)}</b>
+            · null 95th percentiles: coherence <b>{thr.coh.toFixed(2)}</b>, wPLI <b>{thr.wpli.toFixed(2)}</b>, debiased wPLI² <b>{thr.wpli2_debiased.toFixed(3)}</b>, Granger x→y <b>{thr.gcXY.toFixed(4)}</b>
           </>
         )}
       </div>

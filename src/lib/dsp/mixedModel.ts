@@ -326,7 +326,7 @@ export function nelderMead(f: (x: number[]) => number, x0: number[], opts: { ste
   }
   let vals = pts.map(f);
   for (let it = 0; it < maxIter; it++) {
-    const order = vals.map((v, i) => i).sort((a, b) => vals[a] - vals[b]);
+    const order = vals.map((_, i) => i).sort((a, b) => vals[a] - vals[b]);
     pts = order.map((i) => pts[i]);
     vals = order.map((i) => vals[i]);
     if (Math.abs(vals[n] - vals[0]) <= tol * (Math.abs(vals[0]) + 1e-30)) {
@@ -379,7 +379,6 @@ export function nelderMead(f: (x: number[]) => number, x0: number[], opts: { ste
 export function fitLmm(groups: LmmGroup[], p: number, q: number, opts: { reml?: boolean; restarts?: number } = {}): LmmFit {
   const reml = opts.reml ?? true;
   const stats = groups.map((g) => groupStats(g, p, q));
-  const nTheta = (q * (q + 1)) / 2;
   const f = (th: number[]) => {
     const pr = profile(stats, p, q, th, reml);
     return pr ? -pr.objective : 1e300;

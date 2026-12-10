@@ -4,7 +4,7 @@
  * phase-synchrony page (src/components/demos/conn/connSim.ts): one Fourier coefficient per epoch.
  */
 import { useMemo, useState } from 'react';
-import { LinePlot, Segmented, fmt, seriesColors } from '../ui';
+import { LinePlot, Segmented, seriesColors } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { pairMeasures, simulatePair } from './connSim';
 import type { ConnMethod } from '../../../lib/dsp/connectivity';
@@ -76,13 +76,13 @@ export default function CCBias() {
         ))}
       </div>
       <div className="demo-readout">
-        With 10 epochs: coherence <b>{fmt(at('coh', 10), 2)}</b>, PLI <b>{fmt(at('pli', 10), 2)}</b>, wPLI <b>{fmt(at('wpli', 10), 2)}</b>, PPC{' '}
-        <b>{fmt(at('ppc', 10), 3)}</b>, debiased wPLI² <b>{fmt(at('wpli2_debiased', 10), 3)}</b>; with 320 epochs: coherence <b>{fmt(at('coh', 320), 2)}</b>, wPLI{' '}
-        <b>{fmt(at('wpli', 320), 2)}</b>
+        With 10 epochs: coherence <b>{at('coh', 10).toFixed(2)}</b>, PLI <b>{at('pli', 10).toFixed(2)}</b>, wPLI <b>{at('wpli', 10).toFixed(2)}</b>, PPC{' '}
+        <b>{at('ppc', 10).toFixed(3)}</b>, debiased wPLI² <b>{at('wpli2_debiased', 10).toFixed(3)}</b>; with 320 epochs: coherence <b>{at('coh', 320).toFixed(2)}</b>, wPLI{' '}
+        <b>{at('wpli', 320).toFixed(2)}</b>
       </div>
       <p className="demo-note">
         Mean over {REPS} simulations per point, one complex Fourier coefficient per epoch and signal, no noise or mixing.
-        {scen === 'coupled' ? ' The coupled signals share 30% of their amplitude with a phase lag of 60°: the true coherence is 0.3 and the true PPC 0.09 (PPC estimates the squared PLV).' : ''}
+        {scen === 'coupled' ? ' The coupled signals share 30% of their amplitude with a phase lag of 60°: the true coherence is 0.3; PPC estimates the square of the true PLV, and the debiased wPLI² the square of the true wPLI.' : ''}
       </p>
       <CodeBlock title="NumPy" code={biasCode({ scenario: scen })} />
     </div>

@@ -99,9 +99,24 @@ def simulate_forward(n_trials, trial_sec, fs, snr_db, seed):
 const MULTI_SIM = `
 
 CHANNELS = ["Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8", "FCz", "C3", "Cz", "C4", "P7", "Pz", "P8", "O1", "O2"]
-montage = mne.channels.make_standard_montage("standard_1005")
-pos = montage.get_positions()["ch_pos"]
-U = np.array([pos[ch] / np.linalg.norm(pos[ch]) for ch in CHANNELS])  # directions (+x right, +y front)
+U = np.array([  # electrode directions (+x right, +y front, +z up; MNE standard_1005)
+    [-0.28805, 0.95411, -0.08187],  # Fp1
+    [0.27233, 0.95867, -0.08232],  # Fp2
+    [-0.76107, 0.63346, -0.1397],  # F7
+    [-0.53526, 0.73079, 0.42361],  # F3
+    [-0.00669, 0.75806, 0.65215],  # Fz
+    [0.53085, 0.74239, 0.40873],  # F4
+    [0.75419, 0.64092, -0.1429],  # F8
+    [-0.00616, 0.45297, 0.8915],  # FCz
+    [-0.72555, 0.05676, 0.68583],  # C3
+    [-0.00583, 0.0774, 0.99698],  # Cz
+    [0.72843, 0.06521, 0.68201],  # C4
+    [-0.79099, -0.61019, -0.04462],  # P7
+    [-0.00631, -0.62188, 0.78309],  # Pz
+    [0.78754, -0.61456, -0.04583],  # P8
+    [-0.3021, -0.9506, 0.07142],  # O1
+    [0.28904, -0.95464, 0.07155],  # O2
+])
 unit = lambda v: np.asarray(v) / np.linalg.norm(v)
 TOPO_SPEECH = np.maximum(0, U @ unit([0, 0.35, 0.94])) ** 2  # frontocentral speech-tracking source
 TOPO_OCULAR = np.maximum(0, U @ unit([0, 1, -0.1])) ** 4  # frontal-pole, eye-movement-like source
@@ -149,7 +164,7 @@ print(f"best lambda {lambdas[np.argmax(r_cv)]:.3g}: r = {max(r_cv):.3f}  (optimi
 
 # nested cross-validation: lambda chosen without the test trial, which is then tested once
 r_test, best = nested_crossval(mtrf.TRF(direction=1), stim, resp, FS, TMIN, TMAX, list(lambdas), k=-1, verbose=False)
-print(f"nested r = {np.mean(r_test):.3f}; lambdas chosen: {sorted(set(np.round(best, 3)))}")
+print(f"nested r = {np.mean(r_test):.3f}; lambdas chosen: {sorted({float(f'{b:.3g}') for b in best})}")
 
 ceiling = np.mean([np.corrcoef(c, y[:, 0])[0, 1] for c, y in zip(clean, resp)])
 print(f"noise ceiling (r of the noise-free response with the data) = {ceiling:.3f}")
@@ -164,8 +179,7 @@ print(f"lambda ${p.lambda}: r(estimated, true TRF shape) = {np.corrcoef(w, true_
 }
 
 export function backwardCode(p: { minutes: number; snrDb: number; interfDb: number; lambdas: number[]; seed: number; lagMs: number }): string {
-  return `${SIM_PY}import mne
-${MULTI_SIM}
+  return `${SIM_PY}${MULTI_SIM}
 import mtrf
 
 FS = 32
@@ -182,7 +196,7 @@ print(f"reconstruction r on the {len(stim[test])} held-out minutes = {r_test:.3f
 
 # decoder weights (channels x lags) and Haufe patterns. mTRFpy's to_forward uses the zero-lag
 # channel covariance at every lag; the full version uses the covariance of the lagged EEG.
-X = np.vstack([mtrf.model.lag_matrix(r, dec.times * FS) for r in resp[train]])  # with bias column
+X = np.vstack([mtrf.model.lag_matrix(r, np.round(dec.times * FS).astype(int)) for r in resp[train]])  # with bias column
 w = dec.weights[:, :, 0]  # channels x lags (lags -250..0 ms)
 s_hat = X[:, 1:] @ (w.T.ravel() / FS)
 cov = np.cov(X[:, 1:], rowvar=False, bias=True)
@@ -199,8 +213,7 @@ fwd = dec.to_forward(resp[train])  # mTRFpy's own transformation, for comparison
 }
 
 export function attentionCode(p: { snrDb: number; ignoredGain: number; lambda: number; seed: number; minutes: number; segs: number[] }): string {
-  return `${SIM_PY}import mne
-${MULTI_SIM}
+  return `${SIM_PY}${MULTI_SIM}
 import mtrf
 
 FS = 32

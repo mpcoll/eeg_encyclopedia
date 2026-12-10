@@ -52,11 +52,11 @@ export default function AELeakage() {
     <div>
       <div className="demo-row">
         <div>
-          <div className="demo-panel-title">Two sensors, 8–13 Hz, first 10 s (oscillating line: signal; smooth line: envelope)</div>
+          <div className="demo-panel-title">Two sensors, 8–13 Hz, first 10 s (grey: signal; coloured: envelope)</div>
           <LinePlot
             x={t}
             series={[
-              { y: pick(sensors.a.re), color: 'var(--accent)' },
+              { y: pick(sensors.a.re), color: 'var(--text-muted)' },
               { y: env(sensors.a), color: 'var(--accent)' },
             ]}
             yDomain={[-lim, lim]}
@@ -67,7 +67,7 @@ export default function AELeakage() {
           <LinePlot
             x={t}
             series={[
-              { y: pick(sensors.b.re), color: 'var(--c-pitfall)' },
+              { y: pick(sensors.b.re), color: 'var(--text-muted)' },
               { y: env(sensors.b), color: 'var(--c-pitfall)' },
             ]}
             yDomain={[-lim, lim]}

@@ -75,12 +75,15 @@ function MatrixPlot(props: { M: Float64Array; labels: string[]; title: string })
   const S = 300;
   const m = { l: 34, t: 8, r: 50, b: 30 };
   const c = (S - m.l - m.r) / n;
+  let top = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) top = Math.max(top, M[i * n + j]);
+  const vmax = Math.max(0.1, Math.ceil(top * 10) / 10);
   return (
     <svg className="demo-plot" viewBox={`0 0 ${S} ${m.t + n * c + m.b}`} role="img" aria-label={props.title} style={{ maxWidth: 360, display: 'block', margin: '0 auto' }}>
       {labels.map((li, i) =>
         labels.map((_, j) => {
           const v = i === j ? NaN : M[i * n + j];
-          const [r, g, b] = Number.isFinite(v) ? colorAt(colormaps.viridis, v, 0, 1) : [200, 200, 200];
+          const [r, g, b] = Number.isFinite(v) ? colorAt(colormaps.viridis, v, 0, vmax) : [200, 200, 200];
           return (
             <rect key={`${i}-${j}`} x={m.l + j * c} y={m.t + i * c} width={c - 1} height={c - 1} fill={Number.isFinite(v) ? `rgb(${r},${g},${b})` : 'var(--border)'}>
               <title>{`${li}–${labels[j]}: ${Number.isFinite(v) ? v.toFixed(2) : ''}`}</title>
@@ -98,7 +101,7 @@ function MatrixPlot(props: { M: Float64Array; labels: string[]; title: string })
         const [r, g, b] = colorAt(colormaps.viridis, 1 - k / 10, 0, 1);
         return <rect key={k} x={S - m.r + 14} y={m.t + (k * n * c) / 11} width={10} height={(n * c) / 11 + 0.5} fill={`rgb(${r},${g},${b})`} />;
       })}
-      <text x={S - m.r + 28} y={m.t + 9} className="tick">1</text>
+      <text x={S - m.r + 28} y={m.t + 9} className="tick">{vmax.toFixed(1)}</text>
       <text x={S - m.r + 28} y={m.t + n * c} className="tick">0</text>
     </svg>
   );
@@ -109,17 +112,19 @@ function DistancePlot(props: { plain: Float64Array; orth: Float64Array; n: numbe
   const H = 280;
   const m = { top: 12, right: 14, bottom: 42, left: 52 };
   const sx = linearScale([4, 20], [m.left, W - m.right]);
-  const all = [...props.plain, ...props.orth];
-  const lo = Math.min(0, ...all);
-  const sy = linearScale([lo, 1], [H - m.bottom, m.top]);
+  const off: number[] = [];
+  for (let i = 0; i < props.n; i++) for (let j = 0; j < props.n; j++) if (i !== j) off.push(props.plain[i * props.n + j], props.orth[i * props.n + j]);
+  const lo = Math.min(0, ...off, ...props.chance);
+  const hi = Math.max(0.2, Math.ceil(Math.max(...off) * 10) / 10);
+  const sy = linearScale([lo, hi], [H - m.bottom, m.top]);
   const pts: { d: number; p: number; o: number }[] = [];
   for (let i = 0; i < props.n; i++) for (let j = i + 1; j < props.n; j++) pts.push({ d: DIST[i][j], p: props.plain[i * props.n + j], o: props.orth[i * props.n + j] });
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Envelope correlation against the distance between electrodes">
-      {niceTicks(lo, 1, 4).map((v) => (
+      {niceTicks(lo, hi, 5).map((v) => (
         <g key={v}>
           <line x1={m.left} x2={W - m.right} y1={sy(v)} y2={sy(v)} className="grid" />
-          <text x={m.left - 6} y={sy(v) + 4} className="tick" textAnchor="end">{v}</text>
+          <text x={m.left - 6} y={sy(v) + 4} className="tick" textAnchor="end">{Number(v.toFixed(2))}</text>
         </g>
       ))}
       {[4, 8, 12, 16, 20].map((v) => (

@@ -55,7 +55,15 @@ export default function DCNetwork() {
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>dashed: below chance</span>
         <span>grey halo: a true connection</span>
       </div>
-      <div className="demo-panel-title" style={{ marginTop: '1rem' }}>
+      <div className="demo-controls">
+        <Segmented
+          label="Spectra for"
+          options={(Object.keys(PAIRS) as Pair[]).map((p) => ({ value: p, label: `${NAMES[PAIRS[p][1]]}→${NAMES[PAIRS[p][0]]}` }))}
+          value={pair}
+          onChange={setPair}
+        />
+      </div>
+      <div className="demo-panel-title">
         PDC and DTF from {NAMES[s]} to {NAMES[t]} (solid: fitted model; dashed: true model)
       </div>
       <LinePlot
@@ -80,20 +88,14 @@ export default function DCNetwork() {
         <Slider label="Coupling Y → Z" value={yz} min={0} max={0.3} step={0.02} format={(v) => v.toFixed(2)} onChange={setYz} />
         <Slider label="Direct coupling X → Z" value={xz} min={0} max={0.3} step={0.02} format={(v) => v.toFixed(2)} onChange={setXz} />
         <Slider label="Recording length" value={duration} min={5} max={60} step={5} unit="s" onChange={setDuration} />
-        <Segmented
-          label="Spectra for"
-          options={(Object.keys(PAIRS) as Pair[]).map((p) => ({ value: p, label: `${NAMES[PAIRS[p][1]]}→${NAMES[PAIRS[p][0]]}` }))}
-          value={pair}
-          onChange={setPair}
-        />
         <div style={{ alignSelf: 'end' }}>
           <button type="button" className="demo-button" onClick={() => setSeed(seed + 1)}>New simulation</button>
         </div>
       </div>
       <div className="demo-readout">
         <span>model order (BIC) <b>{res.p}</b></span>
-        <span>chance level (95%) <b>{fmt(res.chance, 4)}</b></span>
-        <span>{NAMES[s]}→{NAMES[t]}: pairwise <b>{fmt(res.pairwise[k], 3)}</b>, conditional <b>{fmt(res.conditional[k], 3)}</b></span>
+        <span>chance level (95%) <b>{fmt(res.chance, 2)}</b></span>
+        <span>{NAMES[s]}→{NAMES[t]}: pairwise <b>{fmt(res.pairwise[k], 2)}</b>, conditional <b>{fmt(res.conditional[k], 2)}</b></span>
         <span>at 10 Hz: PDC <b>{fmt(spectra.pdc[i10][k], 2)}</b>, DTF <b>{fmt(spectra.dtf[i10][k], 2)}</b></span>
       </div>
       <CodeBlock code={dcNetworkCode({ xy, yz, xz, duration, seed, pair: PAIRS[pair] })} title="Python: the same simulation (the browser’s random numbers), GC by least squares, order by statsmodels" />

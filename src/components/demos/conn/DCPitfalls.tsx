@@ -10,10 +10,10 @@ import { DC_MAXP, DC_MAXP_FILTERED, analyzePair, bandpass, simulatePitfall, type
 import { dcPitfallCode } from './code/directedConnectivity';
 
 const SCENARIOS: { value: DCScenario; label: string }[] = [
-  { value: 'true', label: 'X drives Y' },
-  { value: 'none', label: 'No coupling' },
-  { value: 'single', label: 'One source, two sensors' },
-  { value: 'common', label: 'Hidden common driver' },
+  { value: 'true', label: 'X → Y' },
+  { value: 'none', label: 'None' },
+  { value: 'single', label: 'One source' },
+  { value: 'common', label: 'Hidden driver' },
 ];
 const DURATION = 20;
 
@@ -66,15 +66,15 @@ export default function DCPitfalls() {
             <tbody>
               <tr>
                 <td>original</td>
-                <td>{fmt(res.ab, 3)}</td>
-                <td>{fmt(res.ba, 3)}</td>
-                <td><b>{net >= 0 ? '+' : ''}{fmt(net, 3)}</b></td>
+                <td>{fmt(res.ab, 2)}</td>
+                <td>{fmt(res.ba, 2)}</td>
+                <td><b>{net >= 0 ? '+' : ''}{fmt(net, 2)}</b></td>
               </tr>
               <tr>
                 <td>time-reversed</td>
-                <td>{fmt(res.abRev, 3)}</td>
-                <td>{fmt(res.baRev, 3)}</td>
-                <td><b>{netRev >= 0 ? '+' : ''}{fmt(netRev, 3)}</b></td>
+                <td>{fmt(res.abRev, 2)}</td>
+                <td>{fmt(res.baRev, 2)}</td>
+                <td><b>{netRev >= 0 ? '+' : ''}{fmt(netRev, 2)}</b></td>
               </tr>
             </tbody>
           </table>
@@ -88,7 +88,7 @@ export default function DCPitfalls() {
         </div>
       </div>
       <div className="demo-controls">
-        <Segmented label="Sources" options={SCENARIOS} value={scenario} onChange={setScenario} />
+        <Segmented label="Sources and coupling" options={SCENARIOS} value={scenario} onChange={setScenario} />
         <Slider label="Mixing (volume conduction)" value={mix} min={0} max={0.6} step={0.05} format={(v) => v.toFixed(2)} onChange={setMix} />
         <Slider label="Noise at sensor A" value={noiseA} min={0.1} max={2} step={0.1} format={(v) => v.toFixed(1)} onChange={setNoiseA} />
         <Slider label="Noise at sensor B" value={noiseB} min={0.1} max={2} step={0.1} format={(v) => v.toFixed(1)} onChange={setNoiseB} />
@@ -100,7 +100,7 @@ export default function DCPitfalls() {
       </div>
       <div className="demo-readout">
         <span>model order (BIC, up to {maxP}) <b>{res.p}</b></span>
-        <span>chance level (95%) <b>{fmt(res.chance, 3)}</b></span>
+        <span>chance level (95%) <b>{fmt(res.chance, 2)}</b></span>
       </div>
       <CodeBlock
         code={dcPitfallCode({ scenario, mix, noiseA, noiseB, duration: DURATION, seed, filtered, withZ: useZ, maxP })}
