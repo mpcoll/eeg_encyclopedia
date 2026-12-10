@@ -233,6 +233,16 @@ const core: Record<string, Reference> = {
     pages: '381–384',
     doi: '10.1016/0013-4694(95)00040-6',
   },
+  kane2017: {
+    authors: 'Kane, N., Acharya, J., Beniczky, S., Caboclo, L., Finnigan, S., Kaplan, P. W., Shibasaki, H., Pressler, R., & van Putten, M. J. A. M.',
+    short: 'Kane et al.',
+    year: 2017,
+    title: 'A revised glossary of terms most commonly used by clinical electroencephalographers and updated proposal for the report format of the EEG findings. Revision 2017',
+    source: 'Clinical Neurophysiology Practice',
+    volume: '2',
+    pages: '170–185',
+    doi: '10.1016/j.cnp.2017.07.002',
+  },
   keil2014: {
     authors: 'Keil, A., Debener, S., Gratton, G., Junghöfer, M., Kappenman, E. S., Luck, S. J., Luu, P., Miller, G. A., & Yee, C. M.',
     short: 'Keil et al.',
@@ -306,6 +316,14 @@ const core: Record<string, Reference> = {
     volume: '23',
     pages: '1473–1483',
     doi: '10.1038/s41593-020-00709-0',
+  },
+  pernet2018: {
+    authors: 'Pernet, C. R., Garrido, M., Gramfort, A., Maurits, N., Michel, C., Pang, E., Salmelin, R., Schoffelen, J. M., Valdes-Sosa, P. A., & Puce, A.',
+    short: 'Pernet et al.',
+    year: 2018,
+    title: 'Best practices in data analysis and sharing in neuroimaging using MEEG (full COBIDAS MEEG report; preprint updated in 2019)',
+    source: 'OSF Preprints',
+    doi: '10.31219/osf.io/a8dhx',
   },
   pfurtscheller1977: {
     authors: 'Pfurtscheller, G., & Aranibar, A.',

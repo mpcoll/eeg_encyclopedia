@@ -44,7 +44,13 @@ Pull requests are built but not deployed.
 3. Follow the page template; the live reference is the
    [Page template](https://mpcoll.github.io/eeg_encyclopedia/about/page-template/) page
    (source: `src/content/topics/about/page-template.mdx`).
-4. Demos: write a React component in `src/components/demos/`, import it in the MDX file and
+4. Standards: when a page states a convention or what to report (band edges, reference, baseline
+   length, decomposition parameters, figures, resting-state details), use the COBIDAS MEEG report
+   as the primary source: cite `pernet2018` (the full report) and, where useful, `pernet2020`.
+   Canonical frequency bands follow COBIDAS: delta 0.1 to <4 Hz, theta 4 to <8 Hz, alpha 8 to
+   <13 Hz, beta 13 to 30 Hz, gamma >30 to 80 Hz. In code, a band includes its lower edge and
+   excludes its upper edge (beta includes 30 Hz).
+5. Demos: write a React component in `src/components/demos/`, import it in the MDX file and
    use it with `client:visible` inside a `<Demo>` frame.
 
 ## References
