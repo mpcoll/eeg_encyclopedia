@@ -93,7 +93,10 @@ proposed pooling the baselines of many trials into one long reference.
 
 On the choice of normalization itself, decibels are recommended in textbooks for their symmetry and
 for putting all frequencies on a common scale <Cite id="cohen2014" />, while percent change remains the
-convention for ERD/ERS <Cite id="pfurtscheller1999" />. The baseline window, the handling of noisy
+convention for ERD/ERS <Cite id="pfurtscheller1999" />. Reporting standards do not prescribe a
+normalization either: the COBIDAS MEEG report asks only that the baseline correction be reported and
+that the baseline last at least three cycles of the slowest frequency analysed
+<Cite id="pernet2018" />. The baseline window, the handling of noisy
 trials and whether conditions share a baseline are rarely compared formally, which is a reason to
 report them and, where they might matter, to show that conclusions do not depend on them (see
 [multiverse analysis](../../statistics/multiverse/)).
@@ -181,13 +184,14 @@ report them and, where they might matter, to show that conclusions do not depend
 ## Key references
 
 <References
-  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'cohen2014', 'makeig1993']}
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'cohen2014', 'pernet2018', 'makeig1993']}
   notes={{
     grandchamp2011: 'Single-trial normalization and the influence of noisy trials.',
     hu2014: 'Bias of single-trial percent change and the single-trial subtraction alternative.',
     ciuparu2016: 'A general account of normalization bias and the pooled-baseline fix.',
     pfurtscheller1999: 'The ERD/ERS convention of percent change relative to a reference period.',
     cohen2014: 'Textbook treatment of baseline normalization choices, with code.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
     makeig1993: 'The ERSP in dB relative to a pre-stimulus baseline.',
   }}
 />

@@ -219,8 +219,12 @@ gabor = epochs.compute_tfr("morlet", freqs=np.arange(4.0, 41.0), n_cycles=np.ara
 <Reporting>
 Report the window type and length, the hop size (or overlap), the FFT length, the resulting temporal
 and spectral resolution (e.g. FWHM), how edge windows were handled, whether power was averaged over
-single trials, and the baseline window and normalization. These follow the guidelines of
-<Cite id="keil2014" narrative /> and <Cite id="pernet2020" narrative />.
+single trials, and the baseline window and normalization. These follow the COBIDAS MEEG report,
+which lists the windowing, the number of data points, zero padding, spectral smoothing and the time
+and frequency resolutions among the parameters to report <Cite id="pernet2018,pernet2020" />, and the
+guidelines of <Cite id="keil2014" narrative />. The report also recommends a baseline of at least
+three cycles of the slowest frequency analysed: the example's 500 ms baseline covers three cycles from
+6 Hz up, so an analysis that starts at 4 Hz should use 750 ms or more.
 
 > *"Spectrograms were computed for each trial with a short-time Fourier transform (Hann window of
 > 400 ms, 20 ms steps, 1 Hz frequency bins from 4 to 40 Hz; SciPy 1.16), giving a temporal FWHM of
@@ -232,7 +236,7 @@ single trials, and the baseline window and normalization. These follow the guide
 ## Key references
 
 <References
-  ids={['makeig1993', 'harris1978', 'gabor1946', 'bruns2004', 'cohen2014', 'delorme2004', 'keil2014', 'pernet2020']}
+  ids={['makeig1993', 'harris1978', 'gabor1946', 'bruns2004', 'cohen2014', 'delorme2004', 'keil2014', 'pernet2018', 'pernet2020']}
   notes={{
     makeig1993: 'The classic result above: the event-related spectral perturbation.',
     harris1978: 'The standard reference on window shapes, side lobes and leakage.',
@@ -240,5 +244,6 @@ single trials, and the baseline window and normalization. These follow the guide
     bruns2004: 'Why the STFT, wavelets and filter-Hilbert are formally equivalent.',
     cohen2014: 'A textbook chapter on the short-time FFT with worked examples.',
     delorme2004: 'EEGLAB, which implements the ERSP with Fourier or wavelet decompositions.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
   }}
 />

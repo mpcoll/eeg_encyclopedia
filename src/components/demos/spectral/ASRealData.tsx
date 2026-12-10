@@ -5,12 +5,21 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { loadEegbciRest, type EegbciRestData } from '../../../lib/data/eegbciRest';
-import { bandMean, welch } from '../../../lib/dsp/spectrum';
+import { welch } from '../../../lib/dsp/spectrum';
 import { LinePlot, Segmented } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { asymmetryRealCode, type BandMode, type Cond, type Pair, type Ref } from './code/asymmetry';
 
-const FIXED: [number, number] = [8, 13];
+const FIXED: [number, number] = [8, 13]; // COBIDAS MEEG alpha band: 8 to < 13 Hz
+
+/** Mean PSD over a band that includes its lower edge and excludes its upper one (COBIDAS MEEG: alpha = 8 to < 13 Hz). */
+function bandMeanHalfOpen(freqs: ArrayLike<number>, psd: ArrayLike<number>, band: [number, number]): number {
+  let s = 0;
+  let c = 0;
+  for (let i = 0; i < freqs.length; i++) if (freqs[i] >= band[0] && freqs[i] < band[1]) (s += psd[i]), c++;
+  return c ? s / c : NaN;
+}
+
 
 function corr(a: number[], b: number[]): number {
   const n = a.length;
@@ -66,7 +75,7 @@ export function asymmetryScores(
     const b: [number, number] = band === 'fixed' ? FIXED : [iafs[s] - 2, iafs[s] + 2];
     const pr = psdOf(sig(R), sf, seg);
     const pl = psdOf(sig(L), sf, seg);
-    return Math.log(bandMean(pr.freqs, pr.psd, b)) - Math.log(bandMean(pl.freqs, pl.psd, b));
+    return Math.log(bandMeanHalfOpen(pr.freqs, pr.psd, b)) - Math.log(bandMeanHalfOpen(pl.freqs, pl.psd, b));
   };
   const subj = data.meta.subjects.map((_, s) => s);
   const open = subj.map((s) => score(data.data.open[s], s, ref));
@@ -105,7 +114,7 @@ export default function ASRealData() {
     <div className="demo-controls">
       <Segmented<Pair> label="Electrode pair" value={pair} onChange={setPair} options={[{ value: 'F4F3', label: 'F4 − F3' }, { value: 'F8F7', label: 'F8 − F7' }]} />
       <Segmented<Ref> label="Reference" value={ref} onChange={setRef} options={[{ value: 'average', label: 'Average' }, { value: 'Cz', label: 'Cz' }]} />
-      <Segmented<BandMode> label="Alpha band" value={band} onChange={setBand} options={[{ value: 'fixed', label: '8–13 Hz' }, { value: 'iaf', label: 'IAF ± 2 Hz' }]} />
+      <Segmented<BandMode> label="Alpha band" value={band} onChange={setBand} options={[{ value: 'fixed', label: '8 to <13 Hz' }, { value: 'iaf', label: 'IAF ± 2 Hz' }]} />
       <Segmented<string> label="Welch segments" value={String(seg)} onChange={(v) => setSeg(Number(v))} options={[{ value: '1', label: '1 s' }, { value: '2', label: '2 s' }, { value: '4', label: '4 s' }]} />
       <Segmented<Cond> label="Recording (halves, references)" value={cond} onChange={setCond} options={[{ value: 'closed', label: 'Eyes closed' }, { value: 'open', label: 'Eyes open' }]} />
     </div>

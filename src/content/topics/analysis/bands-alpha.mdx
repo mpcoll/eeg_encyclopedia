@@ -9,12 +9,15 @@ import BAClassicBands from '../../../components/demos/spectral/BAClassicBands.ts
 
 <TLDR>
 The delta, theta, alpha, beta and gamma bands are **conventions**: their edges differ between
-labs and textbooks, and nothing in the brain switches at 8 or 13 Hz. The dominant posterior rhythm,
+labs and textbooks, and nothing in the brain switches at 8 or 13 Hz. This site uses the bands
+recommended by the COBIDAS MEEG report: delta 0.1 to &lt;4, theta 4 to &lt;8, alpha 8 to &lt;13,
+beta 13 to 30 and gamma &gt;30 to 80 Hz. The dominant posterior rhythm,
 alpha, peaks at a different frequency in each person (the **individual alpha frequency**, IAF),
 roughly between 8 and 13 Hz in adults. Estimate it from an eyes-closed resting recording, as the
 **peak** in a search range (if there is one) or as the **centre of gravity**, and say which. When
 groups or conditions may differ in IAF, fixed bands mix a shift in frequency with a change in power:
-anchor the bands to the IAF, or model the spectrum instead. Report band edges exactly, prefer log
+anchor the bands to the IAF, or model the spectrum instead. Report band edges exactly, as COBIDAS
+asks, prefer log
 absolute power, and treat ratios such as theta/beta with suspicion: they change with the IAF and with
 the aperiodic background.
 </TLDR>
@@ -23,26 +26,55 @@ the aperiodic background.
 
 The names go back to Hans Berger, who first described the human EEG <Cite id="berger1929" /> and,
 in his early reports, called its large regular waves *alpha* and the smaller, faster ones *beta*
-(see [power spectra](../power-spectra/)). The other Greek letters were added later, and over the
-decades the field settled on a set of bands that most papers use, give or take a hertz:
+(see [power spectra](../power-spectra/)). The other Greek letters were added later, and the edges
+have varied between textbooks, clinical glossaries and research labs ever since.
 
-| Band | Typical range | Variants you will meet |
+To make studies comparable, the reporting recommendations of the OHBM Committee on Best Practices
+in Data Analysis and Sharing, the **COBIDAS MEEG report**, ask authors to always state the band
+boundaries explicitly, and recommend a standard set <Cite id="pernet2018" />. It follows the
+glossary of the International Federation of Clinical Neurophysiology (IFCN) <Cite id="kane2017" />,
+which the report describes as close to the bands proposed by Berger, Walter, and Jasper and Andrews
+in the 1920s and 1930s, with one adjustment: the IFCN glossary defines alpha as 8–13 Hz inclusive
+and beta as 14–30 Hz, and COBIDAS moves the transition so that alpha ends just below 13 Hz and beta
+starts at 13 Hz. This site uses the COBIDAS bands for all fixed bands.
+
+| Band | COBIDAS MEEG <Cite id="pernet2018" /> | Variants you will meet |
 |---|---|---|
-| Delta | 1–4 Hz | 0.5–4, 1–3.5, 2–4 Hz |
-| Theta | 4–8 Hz | 3.5–7.5, 4–7, 5–7 Hz |
-| Alpha | 8–13 Hz | 8–12, 7.5–12.5 Hz; split into lower (8–10) and upper (10–12) alpha |
-| Beta | 13–30 Hz | 12–30, 13–25, 15–30 Hz; often split into beta 1 and beta 2 (or low, mid, high) |
-| Gamma | > 30 Hz | 30–45 (below line noise), 30–80, 40–100 Hz; "high gamma" above ~60–80 Hz |
+| Infra-slow | &lt;0.1 Hz | Needs DC or very low high-pass recordings; removed by the usual 0.1–1 Hz high-pass filter |
+| Delta | 0.1 to &lt;4 Hz | 0.5–4 Hz (the IFCN's practical lower limit), 1–4, 1–3.5, 2–4 Hz |
+| Theta | 4 to &lt;8 Hz | 3.5–7.5, 4–7, 5–7 Hz |
+| Alpha | 8 to &lt;13 Hz | IFCN 8–13 Hz inclusive; 8–12, 7.5–12.5 Hz; split into lower (8–10) and upper (10–12) alpha |
+| Beta | 13 to 30 Hz | IFCN 14–30 Hz; 12–30, 13–25, 15–30 Hz; often split into beta 1 and beta 2 (or low, mid, high) |
+| Gamma | &gt;30 to 80 Hz | 30–45 Hz (below line noise), 40–100 Hz; up to hundreds of Hz in MEG and intracranial recordings |
 
-The boundaries are not natural kinds. They were chosen by eye on recordings from a few people, and
-they are kept because they make studies roughly comparable. Three consequences follow.
+When this site computes fixed-band power, a frequency bin on a shared edge belongs to the higher
+band (theta is $[4, 8)$ Hz, alpha $[8, 13)$ Hz), and beta includes 30 Hz.
+
+The report adds advice for particular rhythms <Cite id="pernet2018" />:
+
+- **Gamma.** Most studies use the lower part of the range, and statistical analyses may pick out a
+  narrower range within it, so reporting the actual frequencies of interest can be more useful than
+  the band name. Gamma must also be separated from saccade-related potentials and muscle activity.
+- **Mu.** The sensorimotor mu rhythm has components near 10 and near 20 Hz, with different sources.
+  Rather than calling them "alpha" or "beta", report the actual frequencies and refer to mu rhythm
+  components.
+- **Age.** The posterior alpha rhythm changes over the lifespan: a reactive posterior rhythm appears
+  at about 4 Hz at 3–4 months, reaches about 8 Hz at 36 months and adult values of about 10 Hz by
+  6–12 years, and slows again in older age. In infants and children, specify the frequency,
+  distribution and reactivity of the activity instead of using terms such as "baby alpha".
+
+Even a recommended standard is a convention, chosen to keep studies comparable. Three consequences
+follow.
 
 - **Edges matter.** A difference "in theta" with a 4–8 Hz band and a null result with a 4–7 Hz band
   may be the same data. Always give the exact edges, and whether they are inclusive (with 4–8 and
-  8–13 Hz, the 8 Hz bin must belong to one band only).
+  8–13 Hz, the 8 Hz bin must belong to one band only), even when you use the COBIDAS bands.
 - **A band is not a rhythm.** Band power counts everything in the range: an oscillation if there
   is one, the tail of a neighbouring rhythm, and the broadband aperiodic background that is present
-  at every frequency (see [aperiodic activity](../aperiodic/)).
+  at every frequency (see [aperiodic activity](../aperiodic/)). This is why the COBIDAS MEEG report
+  reserves the word **oscillation** for a spectral peak within a band, described by its peak
+  frequency, bandwidth and power, and not for any increase of power in a canonical band
+  <Cite id="pernet2018" />.
 - **Bands are not specific markers.** A review of 184 resting-state studies across psychiatric
   disorders found that changes in the same bands were reported for many different disorders
   <Cite id="newson2019" />. A band-power difference says where in the spectrum something changed,
@@ -90,7 +122,10 @@ Practical choices that change the estimate:
 - **Spectral resolution and smoothing.** With 4 s Welch windows, the bins are 0.25 Hz apart, enough
   for an IAF. Two-second windows quantize the PAF to 0.5 Hz; longer windows give noisier spectra
   with spurious local maxima unless smoothed. Smoothing (Savitzky–Golay, or averaging over channels)
-  helps the PAF more than the CoG. Welch, multitaper and other estimators are compared in
+  helps the PAF more than the CoG. As the COBIDAS MEEG report points out, the frequency resolution
+  (how far apart two components must be to be told apart) is not the spacing at which values are
+  reported, and the spectral smoothing of Welch or multitaper estimates can blend nearby peaks
+  <Cite id="pernet2018" />. Welch, multitaper and other estimators are compared in
   [Compare: spectral estimators](../compare-spectral/).
 - **Channels.** Alpha is strongest over parieto-occipital sites. Averaging the spectra of a few
   posterior channels (O1, O2, Pz, POz) is more robust than one channel.
@@ -124,7 +159,7 @@ and upper alpha from IAF to IAF + 2 Hz. <Cite id="doppelmayr1998" narrative /> d
 fixed percentages of the IAF instead, and found that event-related band power computed this way
 separated conditions better than with fixed bands.
 
-<Demo title="Spectra aligned to each IAF" dataset="eegbci" caption="Real data: eyes-closed or eyes-open rest, mean of the O1 and O2 spectra (Welch, 4 s Hann windows), 20 participants. Grey: individual spectra; black: their mean in dB. In absolute frequency (shaded: fixed theta 4–8 Hz and alpha 8–13 Hz), the eyes-closed group peak reaches 19.2 dB at 10.5 Hz, but the individual peaks spread from about 7 to 13 Hz, so the group spectrum is lower and broader than most individual peaks. Re-expressed relative to each participant’s IAF (shaded: IAF-anchored theta, lower alpha and upper alpha), the alpha peaks line up. Aligned on the centre of gravity, the group peak rises modestly, to 19.9 dB. Aligned on the PAF, it rises to 21.7 dB and becomes a sharp spike, but part of that is built in: each spectrum’s own maximum is placed at 0 Hz. Switch to eyes open to see this: the group spectrum has almost no alpha bump in absolute frequency, yet PAF alignment of the 17 participants with a peak still produces a cusp at 0.">
+<Demo title="Spectra aligned to each IAF" dataset="eegbci" caption="Real data: eyes-closed or eyes-open rest, mean of the O1 and O2 spectra (Welch, 4 s Hann windows), 20 participants. Grey: individual spectra; black: their mean in dB. In absolute frequency (shaded: fixed COBIDAS theta 4 to <8 Hz and alpha 8 to <13 Hz), the eyes-closed group peak reaches 19.2 dB at 10.5 Hz, but the individual peaks spread from about 7 to 13 Hz, so the group spectrum is lower and broader than most individual peaks. Re-expressed relative to each participant’s IAF (shaded: IAF-anchored theta, lower alpha and upper alpha), the alpha peaks line up. Aligned on the centre of gravity, the group peak rises modestly, to 19.9 dB. Aligned on the PAF, it rises to 21.7 dB and becomes a sharp spike, but part of that is built in: each spectrum’s own maximum is placed at 0 Hz. Switch to eyes open to see this: the group spectrum has almost no alpha bump in absolute frequency, yet PAF alignment of the 17 participants with a peak still produces a cusp at 0.">
   <BAAlignedSpectra client:visible />
 </Demo>
 
@@ -167,7 +202,7 @@ frequency differs between people in ways related to age and memory performance, 
 dissociation was visible only with IAF-anchored bands. Upper-alpha desynchronization was related to
 semantic long-term memory performance, theta synchronization to the encoding of new information.
 
-<Demo title="Fixed vs anchored bands, simulated" caption="Simulated spectra, not data from the review. Both participants have the same alpha peak (a Gaussian with SD 1.2 Hz) on the same 1/f background, and no theta rhythm at all; only the IAF differs (A 10.5 Hz, B 8.5 Hz by default). With fixed bands, B seems to have twice as much theta as A (33 vs 16 µV²) and less alpha (51 vs 67 µV²), so B’s theta/alpha ratio is 2.7 times A’s and the fixed theta/beta ratio more than doubles (2.4 vs 1.0). With bands anchored to each IAF, alpha power is similar (74 vs 69 µV²). Theta still differs (14.5 vs 8.1 µV²), because B’s anchored theta band (2.5–4.5 Hz) sits where the 1/f background is higher: anchoring corrects for the shift of the peak, not for the background. Turn the background off: the anchored values become identical, while the fixed bands still differ. Move B’s IAF above A’s to see the bias reverse.">
+<Demo title="Fixed vs anchored bands, simulated" caption="Simulated spectra, not data from the review. Both participants have the same alpha peak (a Gaussian with SD 1.2 Hz) on the same 1/f background, and no theta rhythm at all; only the IAF differs (A 10.5 Hz, B 8.5 Hz by default). With the fixed COBIDAS bands (theta 4 to <8, alpha 8 to <13, beta 13 to 30 Hz), B seems to have twice as much theta as A (33 vs 16 µV²) and less alpha (51 vs 67 µV²), so B’s theta/alpha ratio is 2.7 times A’s and the fixed theta/beta ratio more than doubles (2.4 vs 1.0). With bands anchored to each IAF, alpha power is similar (74 vs 69 µV²). Theta still differs (14.5 vs 8.1 µV²), because B’s anchored theta band (2.5–4.5 Hz) sits where the 1/f background is higher: anchoring corrects for the shift of the peak, not for the background. Turn the background off: the anchored values become identical, while the fixed bands still differ. Move B’s IAF above A’s to see the bias reverse.">
   <BAClassicBands client:visible />
 </Demo>
 
@@ -228,7 +263,7 @@ $$
 The PAF counts as a peak only if it lies inside $R$ (not on its first or last bin) and $P$ there
 is larger than at both neighbouring bins; a maximum on the edge of $R$ means there is no peak inside it.
 
-Band power in a band $[f_1, f_2)$ and relative band power over a total range $T$ (e.g. 1–40 Hz) are
+Band power in a band $[f_1, f_2)$ (for the COBIDAS beta band the upper edge, 30 Hz, is included) and relative band power over a total range $T$ (e.g. 1–40 Hz) are
 
 $$
 B = \sum_{f_1 \le f_k < f_2} P(f_k)\,\Delta f, \qquad
@@ -241,7 +276,7 @@ alpha $= [\text{IAF}, \text{IAF} + 2)$ Hz.
 
 Why ratios depend on the aperiodic background: for a pure power law $P(f) = b\,f^{-\chi}$ with no
 oscillation at all, the band power is $b\,(f_2^{1-\chi} - f_1^{1-\chi})/(1-\chi)$ (or
-$b \ln(f_2/f_1)$ for $\chi = 1$). The theta/beta ratio with 4–8 and 13–30 Hz bands is then about
+$b \ln(f_2/f_1)$ for $\chi = 1$). The theta/beta ratio with the COBIDAS theta (4–8 Hz) and beta (13–30 Hz) bands is then about
 0.83 for $\chi = 1$, 1.5 for $\chi = 1.5$ and 2.9 for $\chi = 2$: a steeper background alone more
 than triples it.
 </TheMath>
@@ -264,7 +299,7 @@ than triples it.
 <Decisions>
 | Decision | Recommended default | Trade-off |
 |---|---|---|
-| **Band edges** | State them exactly, half-open (e.g. theta [4, 8), alpha [8, 13) Hz) | Different edges change results; a bin on a shared edge must not be counted twice. |
+| **Band edges** | The COBIDAS MEEG bands <Cite id="pernet2018" />, stated exactly with how shared edges are handled (e.g. theta [4, 8), alpha [8, 13) Hz) | Different edges change results; a bin on a shared edge must not be counted twice. |
 | **Recording for the IAF** | Eyes-closed rest, at least 1–2 min | Eyes-open or task data give smaller peaks and a state-dependent IAF. |
 | **Estimator** | PAF when peaks are clear, CoG as a check or fallback; or an automated method <Cite id="corcoran2018" /> | PAF fails without a peak and is quantized; CoG depends on the range and the background. |
 | **Spectral resolution** | Welch, 4 s Hann windows, 50% overlap (0.25 Hz bins) | Shorter windows quantize the PAF; longer ones need smoothing. |
@@ -281,8 +316,9 @@ than triples it.
 - **Taking the maximum as a peak.** If the largest value in the search range sits on its edge,
   there is no alpha peak there. Reporting it as the IAF (typically 7 or 8 Hz in eyes-open data) adds
   artefactual "slow alpha".
-- **Unstated or overlapping band edges.** "Alpha power" without numbers cannot be reproduced. With
-  closed intervals 4–8 and 8–13 Hz, the 8 Hz bin is counted twice.
+- **Unstated or overlapping band edges.** "Alpha power" without numbers cannot be reproduced, which
+  is why the COBIDAS MEEG report asks for explicit boundaries <Cite id="pernet2018" />. With closed
+  intervals 4–8 and 8–13 Hz, the 8 Hz bin is counted twice.
 - **Comparing fixed bands across groups that differ in IAF.** Older adults or patients with slower
   alpha show "more theta" and "less alpha" with fixed bands even if their spectra are only shifted
   (see the classic result above).
@@ -291,9 +327,13 @@ than triples it.
 - **Interpreting ratios as a balance of rhythms.** Theta/beta and similar ratios change with the
   alpha peak frequency and with the aperiodic slope <Cite id="donoghue2020b" />.
 - **Confusing bin spacing with precision.** Zero-padding a 2 s window to 0.1 Hz bins does not make
-  the PAF more precise than about 0.5 Hz.
+  the PAF more precise than about 0.5 Hz: the frequency resolution is not the spacing at which values
+  are reported <Cite id="pernet2018" />.
 - **Estimating the IAF in one state and applying it to another.** Alpha frequency shifts with task
   demands <Cite id="haegens2014" />; say which recording the IAF came from.
+- **Calling every rhythm in 8–13 Hz "alpha".** Sensorimotor mu components and the slower posterior
+  rhythm of infants and children fall in the same range; COBIDAS recommends naming them by frequency,
+  location and reactivity instead <Cite id="pernet2018" />.
 - **Choosing bands after looking at the group difference.** Picking the edges where the effect is
   largest is circular; fix the bands (or the IAF procedure) in advance.
 </Pitfalls>
@@ -343,20 +383,22 @@ iaf = paf if has_peak else cog                        # pre-specified fallback
 print(f"PAF {paf:.2f} Hz, CoG {cog:.2f} Hz -> IAF {iaf:.2f} Hz")
 
 
-def band_power(psd, f1, f2):
-    """Power in [f1, f2) Hz (µV²), summed over frequency bins."""
-    sel = (freqs >= f1) & (freqs < f2)
+def band_power(psd, f1, f2, include_upper=False):
+    """Power in [f1, f2) Hz, or [f1, f2] if include_upper (µV²), summed over frequency bins."""
+    sel = (freqs >= f1) & ((freqs <= f2) if include_upper else (freqs < f2))
     return psd[..., sel].sum(axis=-1) * (freqs[1] - freqs[0])
 
 
-fixed = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30)}
+# COBIDAS MEEG bands (Pernet et al.): delta 0.1 to <4, theta 4 to <8, alpha 8 to <13, beta 13 to 30 Hz.
+# Delta starts at 1 Hz here because the spectrum was computed from 1 Hz (after a 0.5 Hz high-pass).
+fixed = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30, True)}
 anchored = {"theta": (iaf - 6, iaf - 4), "lower_alpha": (iaf - 4, iaf), "upper_alpha": (iaf, iaf + 2)}
 
 o1 = spec.ch_names.index("O1")
 total = band_power(psd, 1, 40)                        # per channel, for relative power
 for label, bands in {"fixed": fixed, "IAF-anchored": anchored}.items():
-    for name, (f1, f2) in bands.items():
-        bp = band_power(psd, f1, f2)                  # per channel
+    for name, (f1, f2, *upper) in bands.items():
+        bp = band_power(psd, f1, f2, *upper)          # per channel
         print(f"{label:12s} {name:12s} {f1:5.2f}-{f2:5.2f} Hz: "
               f"log10 power at O1 {np.log10(bp[o1]):.2f}, relative {bp[o1] / total[o1]:.2f}")
 ```
@@ -364,27 +406,43 @@ for label, bands in {"fixed": fixed, "IAF-anchored": anchored}.items():
 </CodeToggle>
 
 <Reporting>
-Report the recording used for the IAF (eyes closed or open, duration), the channels, the spectral
-estimator and its parameters (window length, overlap, taper, resulting bin spacing), any smoothing,
-the IAF search range and estimator (PAF, CoG or an automated method), how participants without a
-clear peak were handled and how many there were, the exact band edges (or anchoring rule), whether
-power was absolute or relative (and over which total range), and any log transform. If you report
-ratios, report the component band powers too, and preferably the aperiodic fit.
+Follow the COBIDAS MEEG report <Cite id="pernet2018" />, which asks, for spectral analyses of
+resting EEG, for:
 
-> *"Individual alpha frequency was estimated from 3 min of eyes-closed resting EEG as the peak of the
+- **The recording:** eyes closed or open, and with eyes open whether there was a fixation point; the
+  instructions given; the participant's position (seated or lying); the length of artefact-free
+  data used.
+- **The reference** (the channel or method) and, if unusual, why it was chosen.
+- **The spectral decomposition:** the method and its parameters, including the number of data
+  points, window type, zero-padding, frequency resolution and any spectral smoothing.
+- **The exact frequency bands**, preferably the COBIDAS bands; with how shared edges were handled.
+- **Figures** with labelled axes and units, and a logarithmic power scale where the range is large.
+
+For the IAF and band power, add: the channels, the IAF search range and estimator (PAF, CoG or an
+automated method), how participants without a clear peak were handled and how many there were, the
+anchoring rule for individualized bands, whether power was absolute or relative (and over which
+total range), and any log transform. If you report ratios, report the component band powers too,
+and preferably the aperiodic fit.
+
+> *"Participants sat with their eyes closed for 3 min. EEG was re-referenced to the average of all
+> channels. Individual alpha frequency was estimated from the artefact-free data (mean 2.8 min) as the peak of the
 > mean power spectrum of O1, Oz, O2, Pz and POz (Welch's method, 4 s Hann windows, 50% overlap,
 > 0.25 Hz resolution; Savitzky–Golay smoothing, 11 bins, order 5) within 7–13 Hz. For three
 > participants without a peak in this range, the centre of gravity was used. Theta (IAF − 6 to
 > IAF − 4 Hz), lower alpha (IAF − 4 to IAF) and upper alpha (IAF to IAF + 2 Hz) power were computed
 > per channel as the sum of the spectral density over each band and log-transformed. Relative power
-> was computed with respect to 1–40 Hz."*
+> was computed with respect to 1–40 Hz. Fixed bands followed the COBIDAS MEEG recommendations
+> (theta 4 to &lt;8, alpha 8 to &lt;13, beta 13 to 30 Hz)."*
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
+  ids={['pernet2018', 'kane2017', 'pernet2020', 'klimesch1999', 'doppelmayr1998', 'corcoran2018', 'haegens2014', 'grandy2013', 'chiang2011', 'samaha2015', 'buergers2022', 'lansbergen2011', 'arns2013', 'donoghue2020b', 'newson2019']}
   notes={{
+    pernet2018: 'The full COBIDAS MEEG report: the band definitions and reporting recommendations used on this page.',
+    kane2017: 'The IFCN glossary of EEG terms, on which the COBIDAS bands are based.',
+    pernet2020: 'The published summary of the COBIDAS MEEG recommendations.',
     klimesch1999: 'The classic result above: alpha and theta in cognition, and bands anchored to the IAF.',
     doppelmayr1998: 'Bands defined as percentages of the IAF for event-related band power.',
     corcoran2018: 'An automated, smoothed estimator of the PAF and CoG, with open code.',

@@ -4,7 +4,6 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import {
-  bandMean,
   multitaper,
   periodogram,
   welch,
@@ -15,6 +14,7 @@ import {
   type EegbciRestData,
   type RestCondition,
 } from "../../../lib/data/eegbciRest";
+import { bandMeanHalfOpen, bandSum } from "../../../lib/dsp/psExtras";
 import { Checkbox, LinePlot, Segmented, Slider, fmt } from "../ui";
 import CodeBlock from "../CodeBlock";
 import {
@@ -25,8 +25,8 @@ import {
 
 const SEGMENTS = [0.25, 0.5, 1, 2, 4, 8];
 const BANDWIDTHS: (number | null)[] = [null, 0.25, 0.5, 1, 2];
-const ALPHA: [number, number] = [8, 12];
-const TOTAL: [number, number] = [1, 40];
+const ALPHA: [number, number] = [8, 13]; // COBIDAS MEEG alpha: 8 to <13 Hz
+const TOTAL: [number, number] = [1, 40]; // 1 to 40 Hz inclusive, for relative power
 
 type Who = "all" | "one";
 
@@ -117,20 +117,16 @@ export default function PSExplorer() {
       }
       out[cond] = { freqs: Array.from(freqs!), psd: Array.from(acc!) };
     }
-    const a = (c: RestCondition) => bandMean(out[c].freqs, out[c].psd, ALPHA);
-    const tot = (c: RestCondition) => bandMean(out[c].freqs, out[c].psd, TOTAL);
+    const a = (c: RestCondition) => bandMeanHalfOpen(out[c].freqs, out[c].psd, ALPHA);
+    const rel = (c: RestCondition) => bandSum(out[c].freqs, out[c].psd, ALPHA) / bandSum(out[c].freqs, out[c].psd, TOTAL, true);
     return {
       freqs: out.open.freqs,
       open: out.open.psd,
       closed: out.closed.psd,
       alphaOpen: a("open"),
       alphaClosed: a("closed"),
-      relOpen:
-        (a("open") * (ALPHA[1] - ALPHA[0])) /
-        (tot("open") * (TOTAL[1] - TOTAL[0])),
-      relClosed:
-        (a("closed") * (ALPHA[1] - ALPHA[0])) /
-        (tot("closed") * (TOTAL[1] - TOTAL[0])),
+      relOpen: rel("open"),
+      relClosed: rel("closed"),
       nRec: idx.length,
       ...info,
     };
@@ -395,7 +391,7 @@ export default function PSExplorer() {
       </div>
       <div className="demo-readout">
         <span>
-          alpha (8–12 Hz): open <b>{fmt(res.alphaOpen, 2)}</b>, closed{" "}
+          alpha (8 to &lt;13 Hz): open <b>{fmt(res.alphaOpen, 2)}</b>, closed{" "}
           <b>{fmt(res.alphaClosed, 2)}</b> µV²/Hz, ratio{" "}
           <b>{fmt(res.alphaClosed / res.alphaOpen, 2)}</b>
         </span>

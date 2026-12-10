@@ -163,18 +163,19 @@ def spectrum(iaf):
     return alpha + background  # µV²/Hz
 
 
-def band_power(p, f1, f2):
-    sel = (freqs >= f1) & (freqs < f2)
+def band_power(p, f1, f2, include_upper=False):
+    """Power in [f1, f2), or [f1, f2] if include_upper (the COBIDAS beta band includes 30 Hz)."""
+    sel = (freqs >= f1) & ((freqs <= f2) if include_upper else (freqs < f2))
     return p[sel].sum() * 0.25  # µV²
 
 
 for name, iaf in {"A": 10.5, "B": ${num(p.iafB, 2)}}.items():
     p = spectrum(iaf)
-    fixed = band_power(p, 4, 8), band_power(p, 8, 13)  # fixed theta 4-8 Hz, alpha 8-13 Hz
+    fixed = band_power(p, 4, 8), band_power(p, 8, 13)  # COBIDAS theta 4 to <8 Hz, alpha 8 to <13 Hz
     indiv = band_power(p, iaf - 6, iaf - 4), band_power(p, iaf - 4, iaf + 2)  # anchored to the IAF
     print(f"{name}: IAF {iaf:.2f} Hz")
     print(f"   fixed bands:         theta {fixed[0]:5.2f}  alpha {fixed[1]:5.2f}  theta/alpha {fixed[0] / fixed[1]:.3f}")
     print(f"   individualized:      theta {indiv[0]:5.2f}  alpha {indiv[1]:5.2f}  theta/alpha {indiv[0] / indiv[1]:.3f}")
-    print(f"   fixed theta/beta (13-30 Hz): {fixed[0] / band_power(p, 13, 30):.2f}")
+    print(f"   fixed theta/beta (beta 13 to 30 Hz): {fixed[0] / band_power(p, 13, 30, include_upper=True):.2f}")
 `;
 }

@@ -4,7 +4,8 @@
  * PhysioNet EEG Motor Movement/Imagery dataset, 20 participants. Not Berger's recordings.
  */
 import { useEffect, useMemo, useState } from "react";
-import { bandMean, welch } from "../../../lib/dsp/spectrum";
+import { welch } from "../../../lib/dsp/spectrum";
+import { bandMeanHalfOpen } from "../../../lib/dsp/psExtras";
 import {
   loadEegbciRest,
   type EegbciRestData,
@@ -14,7 +15,7 @@ import { LinePlot, Segmented, Slider, fmt } from "../ui";
 import CodeBlock from "../CodeBlock";
 import { bergerCode } from "./code/powerSpectra";
 
-const ALPHA: [number, number] = [8, 12];
+const ALPHA: [number, number] = [8, 13]; // COBIDAS MEEG alpha: 8 to <13 Hz
 const TRACE: [number, number] = [10, 14]; // s shown of the raw recordings
 const CONDS: RestCondition[] = ["closed", "open"];
 
@@ -53,7 +54,7 @@ export default function PSClassicBerger() {
         freqs = Array.from(a.freqs);
         if (!grand[cond].length) grand[cond] = p.map(() => 0);
         p.forEach((v, k) => (grand[cond][k] += v / data.meta.subjects.length));
-        alpha[cond] = bandMean(freqs, p, ALPHA);
+        alpha[cond] = bandMeanHalfOpen(freqs, p, ALPHA);
       }
       ratios.push(alpha.closed / alpha.open);
     });

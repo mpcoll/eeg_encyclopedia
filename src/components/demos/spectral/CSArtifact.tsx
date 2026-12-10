@@ -21,11 +21,16 @@ const HP20 = {
   b: [0.2595466561, -1.0381866244, 1.5572799366, -1.0381866244, 0.2595466561],
   a: [1, -1.4713390748, 1.1780454126, -0.4355487104, 0.0678132999],
 };
-const BANDS: [string, number, number][] = [
-  ['delta 1–4 Hz', 1, 4],
-  ['alpha 8–12 Hz', 8, 12],
-  ['beta 13–30 Hz', 13, 30],
-  ['gamma 30–45 Hz', 30, 45],
+/**
+ * Canonical bands with the COBIDAS MEEG report's edges (lower edge included, upper excluded, except
+ * beta, which includes 30 Hz, and gamma, which starts above 30 Hz). Delta starts at 1 Hz and gamma
+ * stops at 60 Hz here, below the 64 Hz Nyquist frequency of the simulation.
+ */
+const BANDS: [string, (f: number) => boolean][] = [
+  ['delta 1 to <4 Hz', (f) => f >= 1 && f < 4],
+  ['alpha 8 to <13 Hz', (f) => f >= 8 && f < 13],
+  ['beta 13–30 Hz', (f) => f >= 13 && f <= 30],
+  ['gamma >30–60 Hz', (f) => f > 30 && f <= 60],
 ];
 const GRID = Array.from({ length: 64 * 4 + 1 }, (_, i) => i / 4);
 const truth = csTruth(false);
@@ -81,10 +86,10 @@ export default function CSArtifact() {
     const ref = welch(clean, CS_SFREQ, { ...opts, average: 'mean' });
     const truthF = mean.freqs.map(truth);
     const err = (p: Float64Array) =>
-      BANDS.map(([, lo, hi]) => {
+      BANDS.map(([, inBand]) => {
         let sp = 0;
         let st = 0;
-        mean.freqs.forEach((f, b) => f >= lo && f <= hi && ((sp += p[b]), (st += truthF[b])));
+        mean.freqs.forEach((f, b) => inBand(f) && ((sp += p[b]), (st += truthF[b])));
         return 10 * Math.log10(sp / st);
       });
     const step = 2; // plot the signal at 64 Hz
@@ -102,7 +107,7 @@ export default function CSArtifact() {
     };
   }, [clean, kind, count, amplitude, duration, seed]);
 
-  const sgn = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+  const sgn = (v: number) => (Math.abs(v) < 0.05 ? '0.0' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`);
   return (
     <div>
       <div className="demo-controls">

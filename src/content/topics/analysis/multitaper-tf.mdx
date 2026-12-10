@@ -201,7 +201,11 @@ power_gamma.plot(picks="Oz", tmin=-0.5, tmax=2.2)
 Report the window length (or `n_cycles`), the smoothing half-bandwidth W in Hz, the number of tapers
 and the time-bandwidth product (and which convention, full 2TW or half TW, it follows), the frequency
 range and step, the step between windows, how lower frequencies were analysed if a different method
-was used, and the baseline normalization.
+was used, and the baseline normalization. The COBIDAS MEEG report notes that multitaper smoothing
+can blend closely spaced narrow-band components, and asks for this to be considered and reported; for
+gamma, it recommends giving the frequencies analysed rather than only the band name and describing
+how saccadic potentials were separated from gamma activity, and it warns that muscle activity can
+contaminate gamma, beta and even alpha <Cite id="pernet2018" />.
 
 > *"Power between 30 and 100 Hz (2 Hz steps) was estimated with multitapers (MNE-Python 1.13): a
 > sliding 400 ms window and seven Slepian tapers, giving ±10 Hz spectral smoothing (time-bandwidth
@@ -212,7 +216,7 @@ was used, and the baseline normalization.
 ## Key references
 
 <References
-  ids={['thomson1982', 'slepian1978', 'mitra1999', 'hoogenboom2006', 'prerau2017', 'vanvugt2007', 'yuvalgreenberg2008', 'cohen2014']}
+  ids={['thomson1982', 'slepian1978', 'mitra1999', 'hoogenboom2006', 'prerau2017', 'vanvugt2007', 'yuvalgreenberg2008', 'pernet2018', 'cohen2014']}
   notes={{
     thomson1982: 'The original multitaper method.',
     slepian1978: 'The discrete prolate spheroidal sequences (Slepian tapers).',
@@ -221,5 +225,6 @@ was used, and the baseline normalization.
     prerau2017: 'An accessible tutorial on multitaper spectrograms, with sleep EEG.',
     vanvugt2007: 'Simulation comparison of wavelets and multitapers.',
     yuvalgreenberg2008: 'Essential reading before interpreting gamma in scalp EEG.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
   }}
 />

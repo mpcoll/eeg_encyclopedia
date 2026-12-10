@@ -29,3 +29,28 @@ export function paddedPeriodogram(x: ArrayLike<number>, sfreq: number, window: W
   }
   return { freqs: Float64Array.from({ length: nBins }, (_, k) => (k * sfreq) / N), psd };
 }
+
+/**
+ * Mean of the PSD over a half-open band [lo, hi) (lower edge included, upper edge excluded), as the
+ * COBIDAS MEEG band definitions (e.g. alpha 8 to <13 Hz) imply. Pass includeHi for a closed upper edge
+ * (e.g. beta 13 to 30 Hz).
+ */
+export function bandMeanHalfOpen(freqs: ArrayLike<number>, psd: ArrayLike<number>, band: [number, number], includeHi = false): number {
+  let s = 0;
+  let c = 0;
+  for (let i = 0; i < freqs.length; i++) {
+    const f = freqs[i];
+    if (f >= band[0] && (includeHi ? f <= band[1] : f < band[1])) (s += psd[i]), c++;
+  }
+  return c ? s / c : NaN;
+}
+
+/** Sum of the PSD over [lo, hi) (or [lo, hi] with includeHi): proportional to band power for equally spaced bins. */
+export function bandSum(freqs: ArrayLike<number>, psd: ArrayLike<number>, band: [number, number], includeHi = false): number {
+  let s = 0;
+  for (let i = 0; i < freqs.length; i++) {
+    const f = freqs[i];
+    if (f >= band[0] && (includeHi ? f <= band[1] : f < band[1])) s += psd[i];
+  }
+  return s;
+}

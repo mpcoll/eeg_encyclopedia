@@ -1,7 +1,7 @@
 ---
 description: "Compare: spectral estimators. The periodogram, Welch's method and multitapers on a signal whose spectrum is known exactly: frequency resolution, leakage and broadband bias, variance, robustness to artefacts and computing cost, and how to choose."
 status: review
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 import CSArena from '../../../components/demos/spectral/CSArena.tsx';
 import CSRealData from '../../../components/demos/spectral/CSRealData.tsx';
@@ -43,9 +43,13 @@ periodograms of tapered data, and differ in what they average:
 Three numbers describe each estimator at a given frequency:
 
 - **Resolution.** How close two peaks can be and still be separated, or how much a peak is smoothed.
-  A convenient single number is the **equivalent noise bandwidth** (ENBW) of the estimator's spectral
-  window: the width of a rectangular band that would collect the same noise power. For a rectangular
-  window of T seconds it is 1/T; tapering the data widens it (Hann: 1.5/T).
+  The COBIDAS MEEG report defines the required frequency resolution in exactly these terms, as the
+  minimum frequency interval two distinct oscillatory components need in order to be dissociated, and
+  warns not to confuse it with the spacing at which values are reported, for example after
+  zero-padding or oversampling <Cite id="pernet2018" />. A convenient single number is the
+  **equivalent noise bandwidth** (ENBW) of the estimator's spectral window: the width of a
+  rectangular band that would collect the same noise power. For a rectangular window of T seconds it
+  is 1/T; tapering the data widens it (Hann: 1.5/T).
 - **Variance.** Each periodogram value is roughly the true PSD times a χ²₂/2 variable, whose standard
   deviation equals its mean: a single periodogram is about as uncertain as its own value, however long
   the recording. Averaging K roughly independent periodograms (segments or tapers) divides the
@@ -139,7 +143,7 @@ The truth is unknown in real EEG, but the same contrasts are visible. Eyes-close
 the PhysioNet EEG Motor Movement/Imagery dataset <Cite id="schalk2004,goldberger2000" /> has a large
 alpha peak and 60 Hz line noise.
 
-<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). With 60 s, Welch (59 segments) and the multitaper (58 tapers) overlap almost everywhere, with alpha power of 27.8 and 28.2 dB re 1 µV²/Hz and peaks at 10.00 and 9.97 Hz; the periodogram has the same band power (28.5 dB) but no readable shape. Shorten the data to 4 s: Welch and the multitaper are left with 3 segments and 3 tapers, and are equally ragged.">
+<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). With 60 s, Welch (59 segments) and the multitaper (58 tapers) overlap almost everywhere, with alpha power (8 to <13 Hz) of 27.4 dB re 1 µV²/Hz for both and peaks at 10.00 and 9.97 Hz; the periodogram has nearly the same band power (27.6 dB) but no readable shape. Shorten the data to 4 s: Welch and the multitaper are left with 3 segments and 3 tapers, and are equally ragged.">
   <CSRealData client:visible />
 </Demo>
 
@@ -167,19 +171,19 @@ muscle burst can contain more high-frequency power than the rest of the recordin
 **median** ignores a minority of outlying segments. MNE divides it by a bias factor so that it
 estimates the mean of an exponential distribution <Cite id="allen2012" />.
 
-<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Defaults: two 1 s muscle bursts of 10 µV RMS touch 6 of the 59 segments and lift the mean spectrum by 6.6 dB in the 30–45 Hz band; the median stays within 0.6 dB of the truth in every band. Switch to movements: the mean is now 8.7 dB too high at 1–4 Hz, the median 0.8 dB.">
+<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Errors are given in the canonical bands of the COBIDAS MEEG report (delta 1 to <4 Hz here, alpha 8 to <13 Hz, beta 13–30 Hz, gamma above 30 Hz, up to 60 Hz here because the simulation is sampled at 128 Hz). Defaults: two 1 s muscle bursts of 10 µV RMS touch 6 of the 59 segments and lift the mean spectrum by 8.2 dB in gamma and 1.6 dB in beta; the median stays within 0.6 dB of the truth in every band. Switch to movements: the mean is now 9.0 dB too high in delta, the median 0.8 dB.">
   <CSArtifact client:visible />
 </Demo>
 
 The median protects as long as a minority of segments is affected: with six 1 s bursts (18 of 59
-segments), the mean is 9.9 dB too high at 30–45 Hz and the median 1.3 dB. It is not free. On clean
+segments), the mean is 11.5 dB too high in gamma and the median 1.2 dB. It is not free. On clean
 data its variance is about twice that of the mean (relative SD ≈ 1.44/√K instead of 1/√K for many
 segments), and its bias correction assumes that, across segments, power at each frequency is
 exponentially distributed, as for stationary Gaussian noise. Real alpha activity waxes and wanes, so
 power across segments is more skewed, and the median then **underestimates** the mean power: in
-the real-data demo above, by 1.3 dB at 8–12 Hz for participant 1 with eyes open (12.2 vs 13.5 dB),
-and by about 0.8 and 1.4 dB with eyes closed and open on average over the 20 participants (see
-[Power spectra](../power-spectra/)). Use the median as a safeguard against residual artefacts,
+the real-data demo above, by 1.3 dB in the alpha band (8 to &lt;13 Hz) for participant 1 with eyes open
+(12.8 vs 14.1 dB), and by about 0.8 and 1.3 dB with eyes closed and open for the group-average alpha
+power of the 20 participants at O1 (see also [Power spectra](../power-spectra/)). Use the median as a safeguard against residual artefacts,
 not as a substitute for cleaning, and do not compare median-based and mean-based spectra.
 
 <Pitfalls>
@@ -203,7 +207,9 @@ not as a substitute for cleaning, and do not compare median-based and mean-based
   depends on the sampling rate (1.6 s segments at 160 Hz, 0.25 s at 1000 Hz). Set `n_fft`,
   `n_per_seg`, `n_overlap` and `window` explicitly.
 - **Zero-padding is not resolution.** Padding (`n_fft > n_per_seg`) interpolates the spectrum on a
-  finer grid; it neither separates close peaks nor reduces variance.
+  finer grid; it neither separates close peaks nor reduces variance. The COBIDAS MEEG report makes
+  the same distinction between resolution and the increments at which values are reported, and asks
+  for zero-padding to be reported <Cite id="pernet2018" />.
 </Pitfalls>
 
 ## What the literature says
@@ -225,6 +231,11 @@ In neuroscience, multitapers were popularized by <Cite id="mitra1999" narrative 
 in sleep EEG <Cite id="prerau2017" />; <Cite id="babadi2014" narrative /> review their use for
 biomedical signals. Formal comparisons on EEG are rare, and most practical guidance (Welch with 1–4 s
 Hann segments and 50% overlap for resting data) is convention rather than the result of a benchmark.
+The COBIDAS MEEG report, the reporting standard of the Organization for Human Brain Mapping, does not
+recommend one estimator. It requires instead that the spectral decomposition algorithm and its
+parameters be specified in detail, "since these crucially affect the outcome", and notes that the
+smoothing of overlapping Welch windows or multitapers can blend closely spaced narrow peaks, which
+"should be carefully considered and reported" <Cite id="pernet2018,pernet2020" />.
 The arena's lesson matches the theory: once resolution is matched and a well-behaved taper is used,
 the estimators differ little; leakage and averaging (mean or median) matter more. When the spectrum
 will be decomposed into aperiodic and periodic parts, broadband bias and resolution directly change
@@ -234,7 +245,7 @@ the fitted exponent and peaks (see [Periodic vs aperiodic activity](../aperiodic
 
 ## Decision guide
 
-<Demo title="Which spectral estimator?" caption="A starting point, not a rule. Whatever you choose, report the resolution and the number of averages.">
+<Demo title="Which spectral estimator?" caption="A starting point, not a rule. Whatever you choose, report the estimator and its parameters, the resulting resolution and the number of averages, as the COBIDAS MEEG report asks.">
   <DecisionGuide
     client:visible
     start="goal"
@@ -354,15 +365,30 @@ print("tapers:", (ratios > 0.9).sum())
 </CodeToggle>
 
 <Reporting>
-Report the estimator and its settings in enough detail to reproduce the resolution and the number of
-averages: for a periodogram, the window and data length; for Welch, the segment length, window,
-overlap, number of segments and averaging (mean or median); for multitaper, the bandwidth (or
-time-half-bandwidth product), the number of tapers, adaptive or eigenvalue weights, and, with MNE, the
-normalization. State the resulting frequency resolution and the units.
+Follow the COBIDAS MEEG report <Cite id="pernet2018,pernet2020" />. It asks for the spectral
+decomposition algorithm and its parameters "in sufficient detail": the frequency resolution, the
+exact frequency bands, the number of data points, zero-padding, the window and the spectral
+smoothing, and whether the decomposition was applied before or after segmentation. For the estimators
+on this page, that means:
 
-> *"Power spectra were estimated with Welch's method (MNE-Python 1.13): 2 s Hann-windowed segments
-> with 50% overlap (equivalent noise bandwidth 0.75 Hz; 59 segments per 60 s recording), median
-> across segments to limit the influence of residual artefacts."*
+- **Periodogram:** the window and the data length.
+- **Welch:** the segment length, window, overlap, number of segments and averaging (mean or median).
+- **Multitaper:** the bandwidth (or time-half-bandwidth product), the number of tapers, adaptive or
+  eigenvalue weights, and, with MNE, the normalization.
+- **For all:** the resulting frequency resolution (not just the bin spacing), any zero-padding, the
+  units, and the band edges. Use the canonical bands of the COBIDAS MEEG report (delta 0.1 to &lt;4 Hz,
+  theta 4 to &lt;8 Hz, alpha 8 to &lt;13 Hz, beta 13–30 Hz, gamma above 30 to 80 Hz) or state your own
+  edges explicitly.
+
+The report also asks, for resting-state data, whether the eyes were open or closed (and whether there
+was a fixation point), how long the artefact-free data were, and which reference was used. In figures,
+label the axes with units, and consider a logarithmic power axis for spectra with a large range.
+
+> *"Power spectra of 60 s of artefact-free eyes-closed resting EEG (average reference) were estimated
+> with Welch's method (MNE-Python 1.13): 2 s Hann-windowed segments with 50% overlap, no zero-padding
+> (equivalent noise bandwidth 0.75 Hz; 59 segments per recording), median across segments to limit
+> the influence of residual artefacts. Alpha power was the mean power spectral density from 8 to
+> &lt; 13 Hz (COBIDAS MEEG band edges), in µV²/Hz."*
 >
 > *"Spectra of each 4 s epoch were estimated with multitapers (bandwidth 2 Hz, 7 Slepian tapers,
 > adaptive weights, normalization to µV²/Hz) and averaged across epochs."*
@@ -371,7 +397,7 @@ normalization. State the resulting frequency resolution and the units.
 ## Key references
 
 <References
-  ids={['welch1967', 'bartlett1948', 'harris1978', 'thomson1982', 'slepian1978', 'bronez1992', 'percival1993', 'kay1981', 'allen2012', 'babadi2014', 'mitra1999', 'prerau2017', 'donoghue2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  ids={['welch1967', 'bartlett1948', 'harris1978', 'thomson1982', 'slepian1978', 'bronez1992', 'percival1993', 'kay1981', 'allen2012', 'babadi2014', 'mitra1999', 'prerau2017', 'donoghue2020', 'pernet2018', 'pernet2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
   notes={{
     welch1967: 'Averaging windowed, overlapping segment periodograms: the default EEG spectrum.',
     bartlett1948: 'The original idea of averaging the periodograms of segments to reduce variance.',
@@ -386,6 +412,8 @@ normalization. State the resulting frequency resolution and the units.
     mitra1999: 'Multitapers introduced to neuroscience data analysis.',
     prerau2017: 'Multitaper spectral analysis of sleep EEG, with practical parameter choices.',
     donoghue2020: 'Why the aperiodic background matters when interpreting spectra.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral analyses (Section 4.5) and the canonical frequency bands (Section 6.2.1).',
+    pernet2020: 'The published summary of the COBIDAS MEEG recommendations.',
     gramfort2013: 'MNE-Python, used for the code on this page.',
     schalk2004: 'Source of the resting-state data in the real-data demo (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',

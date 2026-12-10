@@ -17,11 +17,13 @@ import { builderCode, groupBuilderCode, GROUP_SIM, type SpectrumParams } from '.
 
 const FREQS = Array.from({ length: 89 }, (_, i) => 1 + 0.5 * i); // 1–45 Hz
 const REF: SpectrumParams = { offset: 2, exponent: 1.5, kneeHz: 0, cf: 10, height: 0.6, bw: 2 };
-const BANDS: { name: string; lo: number; hi: number }[] = [
-  { name: 'theta', lo: 4, hi: 8 },
-  { name: 'alpha', lo: 8, hi: 12 },
-  { name: 'beta', lo: 13, hi: 30 },
+/** COBIDAS MEEG band edges: lower edge included, upper edge excluded (beta includes 30 Hz). */
+const BANDS: { name: string; lo: number; hi: number; hiIncl: boolean; label: string }[] = [
+  { name: 'theta', lo: 4, hi: 8, hiIncl: false, label: '4 to <8 Hz' },
+  { name: 'alpha', lo: 8, hi: 13, hiIncl: false, label: '8 to <13 Hz' },
+  { name: 'beta', lo: 13, hi: 30, hiIncl: true, label: '13–30 Hz' },
 ];
+const inBand = (f: number, b: (typeof BANDS)[number]) => f >= b.lo && (b.hiIncl ? f <= b.hi : f < b.hi);
 
 function build(p: SpectrumParams) {
   const knee = p.kneeHz > 0 ? p.kneeHz ** p.exponent : 0;
@@ -38,8 +40,8 @@ const sem = (v: number[]) => {
   const m = mean(v);
   return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1) / v.length);
 };
-const bandMeanLog = (log: number[], lo: number, hi: number) => {
-  const v = FREQS.map((f, i) => (f >= lo && f <= hi ? log[i] : NaN)).filter(Number.isFinite);
+const bandMeanLog = (log: number[], b: (typeof BANDS)[number]) => {
+  const v = FREQS.map((f, i) => (inBand(f, b) ? log[i] : NaN)).filter(Number.isFinite);
   return mean(v);
 };
 
@@ -81,18 +83,18 @@ function simulate(a: SpectrumParams, b: SpectrumParams, n: number, paired: boole
       apFit: fit.apFit,
       flat,
       exponent: fit.aperiodic.exponent,
-      band: BANDS.map((bd) => bandPower(log, bd.lo, bd.hi)),
-      periodic: BANDS.map((bd) => bandMeanLog(flat, bd.lo, bd.hi)),
+      band: BANDS.map((bd) => bandPower(log, bd)),
+      periodic: BANDS.map((bd) => bandMeanLog(flat, bd)),
     };
   };
   return { A: A.map(measure), B: B.map(measure) };
 }
 
-function bandPower(log: number[], lo: number, hi: number): number {
+function bandPower(log: number[], b: (typeof BANDS)[number]): number {
   let s = 0;
   let n = 0;
   FREQS.forEach((f, i) => {
-    if (f >= lo && f <= hi) {
+    if (inBand(f, b)) {
       s += 10 ** log[i];
       n++;
     }
@@ -151,7 +153,7 @@ export default function APSpectrumBuilder() {
     if (!ready) return null;
     const r = build(REF);
     const c = build(cur);
-    const bands = BANDS.map((b) => ({ ...b, ref: bandPower(r.log, b.lo, b.hi), cur: bandPower(c.log, b.lo, b.hi) }));
+    const bands = BANDS.map((b) => ({ ...b, ref: bandPower(r.log, b), cur: bandPower(c.log, b) }));
     const tbr = (x: typeof bands, k: 'ref' | 'cur') => x[0][k] / x[2][k];
     const fit = specparam(FREQS, c.log, { peakWidthLimits: [1, 8], maxNPeaks: 4, aperiodicMode: kneeHz > 0 ? 'knee' : 'fixed' });
     return { r, c, bands, tbrRef: tbr(bands, 'ref'), tbrCur: tbr(bands, 'cur'), fit };
@@ -347,7 +349,7 @@ export default function APSpectrumBuilder() {
       <div className="demo-readout">
         {res.bands.map((b) => (
           <span key={b.name}>
-            {b.name} ({b.lo}–{b.hi} Hz): <b>{fmt(b.ref, 2)}</b> → <b>{fmt(b.cur, 2)}</b> µV²/Hz ({ratio(b.cur, b.ref)})
+            {b.name} ({b.label}): <b>{fmt(b.ref, 2)}</b> → <b>{fmt(b.cur, 2)}</b> µV²/Hz ({ratio(b.cur, b.ref)})
           </span>
         ))}
       </div>

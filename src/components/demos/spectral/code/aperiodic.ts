@@ -88,16 +88,20 @@ def spectrum(offset, exponent, knee_hz, cf, height, bw):
 ${specLine('reference', ref)}
 ${specLine('current', cur)}
 
-bands = {"theta": (4, 8), "alpha": (8, 12), "beta": (13, 30)}
-for name, (lo, hi) in bands.items():
-    sel = (freqs >= lo) & (freqs <= hi)
+def band(lo, hi, include_hi=False):
+    """Frequency mask; COBIDAS MEEG edges include the lower edge and exclude the upper one (beta: 13-30 Hz)."""
+    return (freqs >= lo) & ((freqs <= hi) if include_hi else (freqs < hi))
+
+
+bands = {"theta": band(4, 8), "alpha": band(8, 13), "beta": band(13, 30, include_hi=True)}
+for name, sel in bands.items():
     p_ref, p_cur = (10 ** reference[sel]).mean(), (10 ** current[sel]).mean()  # µV²/Hz
     print(f"{name}: {p_ref:.2f} -> {p_cur:.2f} µV²/Hz (x{p_cur / p_ref:.2f})")
 
 
 def theta_beta(log_power):
     p = 10 ** log_power
-    return p[(freqs >= 4) & (freqs <= 8)].mean() / p[(freqs >= 13) & (freqs <= 30)].mean()
+    return p[bands["theta"]].mean() / p[bands["beta"]].mean()
 
 
 print("theta/beta ratio:", theta_beta(reference), "->", theta_beta(current))
@@ -132,7 +136,14 @@ from specparam import SpectralModel  # pip install specparam (2.0)
 
 rng = np.random.default_rng(${o.seed})
 freqs = np.arange(1, 45.5, 0.5)
-bands = {"theta": (4, 8), "alpha": (8, 12), "beta": (13, 30)}
+
+
+def band(lo, hi, include_hi=False):
+    """Frequency mask; COBIDAS MEEG edges include the lower edge and exclude the upper one (beta: 13-30 Hz)."""
+    return (freqs >= lo) & ((freqs <= hi) if include_hi else (freqs < hi))
+
+
+bands = {"theta": band(4, 8), "alpha": band(8, 13), "beta": band(13, 30, include_hi=True)}
 n = ${o.n}  # ${o.paired ? 'participants, each recorded in both conditions' : 'participants per group'}
 
 
@@ -178,8 +189,7 @@ def measure(log_power):
     ap_fit = ${mode === 'knee' ? 'ap[0] - np.log10(ap[1] + freqs ** ap[2])' : 'ap[0] - ap[1] * np.log10(freqs)'}
     flat = log_power - ap_fit
     out = {"exponent": ap[-1]}
-    for name, (lo, hi) in bands.items():
-        sel = (freqs >= lo) & (freqs <= hi)
+    for name, sel in bands.items():
         out[name + " band power"] = (10 ** log_power[sel]).mean()
         out[name + " above 1/f"] = flat[sel].mean()
     return out
@@ -267,7 +277,7 @@ groups = {
     "older": [simulate(${num(base.exponent - p.dExp, 2)}, ${num(base.offset, 2)} - ${num(p.dExp, 2)} * np.log10(${p.pivot}), ${num(base.alphaH + p.dAlpha, 2)}) for _ in range(${p.n})],
 }
 
-alpha_band = (freqs >= 8) & (freqs <= 12)
+alpha_band = (freqs >= 8) & (freqs < 13)  # COBIDAS MEEG alpha: 8 to <13 Hz
 fit_range = (freqs >= 2) & (freqs <= 40)
 res = {}
 for name, spectra in groups.items():
@@ -279,7 +289,7 @@ ${p.estimator === 'specparam'
         fm.fit(freqs, psd, [2, 40])
         exps.append(fm.get_params("aperiodic", "exponent"))
         peaks = np.atleast_2d(fm.get_params("periodic"))
-        in_alpha = (peaks[:, 0] >= 8) & (peaks[:, 0] <= 12)
+        in_alpha = (peaks[:, 0] >= 8) & (peaks[:, 0] < 13)
         alpha_pw.append(peaks[in_alpha, 1].max() if in_alpha.any() else 0.0)  # alpha above the 1/f`
     : `        # Simple log-log line over 2-40 Hz, alpha peak included (no peak removal)
         slope, intercept = np.polyfit(np.log10(freqs[fit_range]), np.log10(psd[fit_range]), 1)

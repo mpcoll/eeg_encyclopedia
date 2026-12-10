@@ -22,7 +22,7 @@ export function asymmetryRealCode(p: { pair: Pair; ref: Ref; band: BandMode; seg
   const refLine = p.ref === 'Cz' ? `raw.set_eeg_reference(["Cz"], verbose="error")  # re-reference to the vertex` : `# (average reference, as loaded)`;
   const bandCode =
     p.band === 'fixed'
-      ? `    band = (8.0, 13.0)  # fixed alpha band`
+      ? `    band = (8.0, 13.0)  # fixed alpha band, 8 to < 13 Hz (COBIDAS MEEG)`
       : `    # Individual alpha band: peak of the eyes-closed posterior spectrum (4 s segments), ± 2 Hz
     iaf = individual_alpha_frequency(load(subject, 2))
     band = (iaf - 2.0, iaf + 2.0)`;
@@ -61,7 +61,7 @@ def score(raw, band, tmin=0.0, tmax=None):
     raw = raw.copy().crop(tmin, tmax, include_tmax=tmax is None)  # 30 s halves: 4800 samples each
     ${refLine}
     p, f = psd(raw, [right, left], seg)
-    sel = (f >= band[0]) & (f <= band[1])
+    sel = (f >= band[0]) & (f < band[1])  # lower edge included, upper excluded
     alpha = p[:, sel].mean(axis=1)
     return np.log(alpha[0]) - np.log(alpha[1])  # ln(right) - ln(left): > 0 means more right alpha
 
@@ -97,7 +97,7 @@ def asymmetry(inst, band=(8.0, 13.0), seg=2.0):
     spec = inst.compute_psd(method="welch", picks=[right, left], fmin=1.0, fmax=30.0,
                             n_fft=n, n_per_seg=n, n_overlap=n // 2, verbose="error")
     p, f = spec.get_data(return_freqs=True)
-    alpha = p[:, (f >= band[0]) & (f <= band[1])].mean(axis=1)
+    alpha = p[:, (f >= band[0]) & (f < band[1])].mean(axis=1)  # 8 to < 13 Hz (COBIDAS MEEG)
     return np.log(alpha[0]) - np.log(alpha[1])
 
 

@@ -84,8 +84,9 @@ geometric mean, which down-weights trials with high power.
   extend further, so a baseline that ends at 0 s already contains part of the response at low
   frequencies. End the baseline at least half the window length (at the lowest frequency) before the
   event, or more.
-- **Make it long enough.** Several cycles of the lowest frequency, and in practice a few hundred
-  milliseconds or more, so that *B*(*f*) is a stable estimate.
+- **Make it long enough.** The COBIDAS MEEG report recommends at least three cycles of the slowest
+  frequency analysed <Cite id="pernet2018" />: 750 ms at 4 Hz, 300 ms at 10 Hz. Longer is better,
+  because *B*(*f*) is then a more stable estimate.
 - **Keep it free of task activity.** A baseline right after a warning cue, or during anticipation of
   a predictable stimulus, contains preparatory activity: changes relative to it are changes relative
   to an active state, not to rest. A fixation period, the inter-trial interval or a separate
@@ -225,20 +226,24 @@ single_trial_db = 10 * np.log10(tfr.data / pooled)     # (n_trials, n_channels, 
 </CodeToggle>
 
 <Reporting>
-Report the baseline window, the normalization (and its formula if it is not standard), whether it
-was applied to trial-averaged or single-trial power, whether conditions had separate or shared
-baselines, and how noisy trials were handled. State the units on every colour bar.
+The COBIDAS MEEG report asks for the baseline period and the baseline correction to be reported,
+and for every time-frequency figure to have a colour bar with units <Cite id="pernet2018" />. Report
+the baseline window (at least three cycles of the slowest frequency), the normalization (and its
+formula if it is not standard), whether it was applied to trial-averaged or single-trial power,
+whether conditions had separate or shared baselines, and how noisy trials were handled. State the
+units on every colour bar.
 
 > *"Power was averaged across trials and expressed in decibels relative to the mean power between −1.5
 > and −0.5 s before the cue, separately for each frequency and condition (MNE-Python 1.13,
 > `apply_baseline` with `mode="logratio"`, multiplied by 10). The baseline ended 0.5 s before the cue,
-> more than half the wavelet's duration at the lowest frequency (temporal FWHM 280 ms at 4 Hz)."*
+> more than half the wavelet's duration at the lowest frequency (temporal FWHM 280 ms at 4 Hz), and
+> lasted 1 s, four cycles of the lowest frequency."*
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014', 'schalk2004', 'goldberger2000']}
+  ids={['grandchamp2011', 'hu2014', 'ciuparu2016', 'pfurtscheller1999', 'pfurtscheller1977', 'makeig1993', 'cohen2014', 'pernet2018', 'schalk2004', 'goldberger2000']}
   notes={{
     grandchamp2011: 'The classic result above: single-trial normalization reduces the influence of noisy trials.',
     hu2014: 'Single-trial percent change is biased; subtract single-trial baselines instead (nociceptive EEG data).',
@@ -247,6 +252,7 @@ baselines, and how noisy trials were handled. State the units on every colour ba
     pfurtscheller1977: 'The origin of expressing event-related power relative to a reference period.',
     makeig1993: 'The event-related spectral perturbation, in dB relative to a pre-stimulus baseline.',
     cohen2014: 'Textbook chapter on baseline normalization, with code.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
   }}

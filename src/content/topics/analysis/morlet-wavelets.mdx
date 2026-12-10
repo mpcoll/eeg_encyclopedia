@@ -130,7 +130,11 @@ trials, so every setting below recomputes the map from the data.
 What to look for:
 
 - **Desynchronization during movement.** Power in the mu (~8–12 Hz) and beta (~13–30 Hz) bands drops
-  while the fist moves: an event-related desynchronization <Cite id="pfurtscheller1999" />. It is
+  while the fist moves: an event-related desynchronization <Cite id="pfurtscheller1999" />. The
+  sensorimotor mu rhythm itself has components near 10 and 20 Hz, so the beta decrease partly
+  reflects its 20 Hz component; the COBIDAS MEEG report recommends giving the actual frequencies and
+  speaking of mu rhythm components rather than relabelling them alpha or beta
+  <Cite id="pernet2018" />. It is
   strongest over the hemisphere *opposite* the moving hand: compare C3 and C4 for each hand.
 - **Beta rebound after movement.** About a second after the movement stops, beta power rises above
   baseline at the contralateral electrode (post-movement beta synchronization).
@@ -334,8 +338,11 @@ Report: the frequency range, number and spacing of frequencies; the number of cy
 values) **and** the resulting temporal and spectral FWHM at representative frequencies; the
 wavelet normalization if absolute power is shown; epoch length and how edges were handled; whether
 power was averaged over trials (total power) or computed on the ERP; the baseline window and
-normalization; and the software and version. These items follow the publication guidelines of
-<Cite id="keil2014" narrative /> and the COBIDAS-MEEG recommendations <Cite id="pernet2020" />.
+normalization; and the software and version. These items follow the COBIDAS MEEG report, which
+asks for the type of wavelet and its tuning parameters, the time and frequency resolutions, the exact
+frequencies, the number of data points and any zero padding <Cite id="pernet2018,pernet2020" />, and
+the publication guidelines of <Cite id="keil2014" narrative />. The same report recommends a
+baseline of at least three cycles of the slowest frequency (here 1 s, four cycles at 4 Hz).
 
 > *"Time-frequency decompositions were computed by convolving single-trial data with complex
 > Morlet wavelets (MNE-Python 1.13; Gramfort et al., 2013) at 30 logarithmically spaced frequencies
@@ -348,7 +355,7 @@ normalization; and the software and version. These items follow the publication 
 ## Key references
 
 <References
-  ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'yuvalgreenberg2008', 'herrmann2014', 'roach2008', 'bruns2004', 'torrence1998', 'cole2017', 'pfurtscheller1999', 'tallonbaudry1999', 'goupillaud1984', 'donoghue2020', 'keil2014', 'pernet2020', 'schalk2004', 'goldberger2000', 'gramfort2013']}
+  ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'yuvalgreenberg2008', 'herrmann2014', 'roach2008', 'bruns2004', 'torrence1998', 'cole2017', 'pfurtscheller1999', 'tallonbaudry1999', 'goupillaud1984', 'donoghue2020', 'keil2014', 'pernet2018', 'pernet2020', 'schalk2004', 'goldberger2000', 'gramfort2013']}
   notes={{
     cohen2019: 'Argues for specifying wavelets by their FWHM; the source of the reporting advice on this page.',
     cohen2014: 'Chapters 12–13 walk through wavelet convolution step by step, including the choice of cycles.',
@@ -362,5 +369,6 @@ normalization; and the software and version. These items follow the publication 
     pfurtscheller1999: 'The reference review on event-related desynchronization and synchronization, as seen in the real-data demo.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+    pernet2018: 'The full COBIDAS MEEG report: what to report about spectral and time-frequency analyses, baselines and figures.',
   }}
 />

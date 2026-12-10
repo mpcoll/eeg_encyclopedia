@@ -15,9 +15,10 @@ function spectrum(iaf: number, aperiodic: boolean): number[] {
   return FREQS.map((f) => 20 * Math.exp(-((f - iaf) ** 2) / (2 * 1.2 ** 2)) + (aperiodic ? 30 * f ** -1.2 : 0.5));
 }
 
-function bandPower(p: number[], f1: number, f2: number): number {
+/** Band power over [f1, f2), or [f1, f2] with includeUpper (the COBIDAS beta band includes 30 Hz). */
+function bandPower(p: number[], f1: number, f2: number, includeUpper = false): number {
   let s = 0;
-  FREQS.forEach((f, i) => f >= f1 && f < f2 && (s += p[i]));
+  FREQS.forEach((f, i) => f >= f1 && (includeUpper ? f <= f2 : f < f2) && (s += p[i]));
   return s * DF;
 }
 
@@ -36,7 +37,7 @@ export default function BAClassicBands() {
       const p = spectrum(iaf, aperiodic);
       const fixed = { theta: bandPower(p, 4, 8), alpha: bandPower(p, 8, 13) };
       const indiv = { theta: bandPower(p, iaf - 6, iaf - 4), alpha: bandPower(p, iaf - 4, iaf + 2) };
-      return { name, iaf, p, fixed, indiv, thetaBeta: fixed.theta / bandPower(p, 13, 30) };
+      return { name, iaf, p, fixed, indiv, thetaBeta: fixed.theta / bandPower(p, 13, 30, true) };
     });
     return who;
   }, [iafB, aperiodic]);
@@ -108,7 +109,7 @@ export default function BAClassicBands() {
         </thead>
         <tbody>
           <tr>
-            <td>Fixed (θ 4–8, α 8–13 Hz)</td>
+            <td>Fixed, COBIDAS (θ 4 to &lt;8, α 8 to &lt;13 Hz)</td>
             {cell(A.fixed.theta)}
             {cell(A.fixed.alpha)}
             {cell(A.fixed.theta / A.fixed.alpha)}
@@ -130,7 +131,7 @@ export default function BAClassicBands() {
       <p className="demo-note">Band power in µV² (density summed over the band). Neither simulated participant has any theta rhythm.</p>
       <div className="demo-readout">
         <span>
-          fixed-band θ/β (4–8 / 13–30 Hz): A <b>{fmt(A.thetaBeta, 2)}</b>, B <b>{fmt(B.thetaBeta, 2)}</b>
+          fixed-band θ/β (COBIDAS: 4 to &lt;8 / 13 to 30 Hz): A <b>{fmt(A.thetaBeta, 2)}</b>, B <b>{fmt(B.thetaBeta, 2)}</b>
         </span>
       </div>
       <CodeBlock code={classicCode({ iafB, aperiodic })} title="Python code for the current settings" />

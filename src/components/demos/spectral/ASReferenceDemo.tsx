@@ -5,7 +5,7 @@
  * bad channel change it.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { bandMean, welch } from '../../../lib/dsp/spectrum';
+import { welch } from '../../../lib/dsp/spectrum';
 import { bandNoise, colouredNoise } from '../../../lib/dsp/simulate';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { LinePlot, Segmented, Slider } from '../ui';
@@ -14,7 +14,16 @@ import { asymmetryReferenceCode } from './code/asymmetry';
 
 const SFREQ = 160;
 const N = 60 * SFREQ;
-const BAND: [number, number] = [8, 13];
+const BAND: [number, number] = [8, 13]; // COBIDAS MEEG alpha band: 8 to < 13 Hz
+
+/** Mean PSD over a band that includes its lower edge and excludes its upper one (COBIDAS MEEG: alpha = 8 to < 13 Hz). */
+function bandMeanHalfOpen(freqs: ArrayLike<number>, psd: ArrayLike<number>, band: [number, number]): number {
+  let s = 0;
+  let c = 0;
+  for (let i = 0; i < freqs.length; i++) if (freqs[i] >= band[0] && freqs[i] < band[1]) (s += psd[i]), c++;
+  return c ? s / c : NaN;
+}
+
 const BG = 0.6; // background (non-alpha) pink noise at every electrode, relative to the lateral alpha
 const CS = Array.from({ length: 21 }, (_, i) => i * 0.1); // midline alpha amplitudes for the curve
 
@@ -26,7 +35,7 @@ function psd(x: Float64Array) {
 }
 const alpha = (x: Float64Array) => {
   const p = psd(x);
-  return bandMean(p.freqs, p.psd, BAND);
+  return bandMeanHalfOpen(p.freqs, p.psd, BAND);
 };
 
 export default function ASReferenceDemo() {

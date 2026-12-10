@@ -14,7 +14,7 @@ const FREQS = Array.from({ length: 89 }, (_, i) => 1 + 0.5 * i); // 1–45 Hz
 const BASE = { exponent: 1.4, offset: 2.0, expSd: 0.2, offSd: 0.1, alphaH: 0.6, noise: 0.05 };
 const PIVOT = 20;
 const FIT_IDX = FREQS.map((f, i) => (f >= 2 && f <= 40 ? i : -1)).filter((i) => i >= 0);
-const ALPHA_IDX = FREQS.map((f, i) => (f >= 8 && f <= 12 ? i : -1)).filter((i) => i >= 0);
+const ALPHA_IDX = FREQS.map((f, i) => (f >= 8 && f < 13 ? i : -1)).filter((i) => i >= 0); // COBIDAS MEEG alpha: 8 to <13 Hz
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -93,7 +93,7 @@ export default function APClassic() {
     const est = (p: Person): Person => {
       if (estimator === 'line') return { ...p, exponent: lineExponent(p.log), alphaPw: NaN };
       const r = specparam(FIT_IDX.map((i) => FREQS[i]), FIT_IDX.map((i) => p.log[i]), { peakWidthLimits: [1, 8], maxNPeaks: 4, minPeakHeight: 0.1 });
-      const alpha = r.peaks.filter((k) => k.cf >= 8 && k.cf <= 12);
+      const alpha = r.peaks.filter((k) => k.cf >= 8 && k.cf < 13);
       return { ...p, exponent: r.aperiodic.exponent, alphaPw: alpha.length ? Math.max(...alpha.map((k) => k.pw)) : 0 };
     };
     const y = sim.younger.map(est);
@@ -147,7 +147,7 @@ export default function APClassic() {
         height={240}
         xLabel="Frequency (Hz)"
         yLabel="log10 µV²/Hz"
-        spans={[{ x0: 8, x1: 12, label: 'alpha', color: 'var(--text-muted)' }]}
+        spans={[{ x0: 8, x1: 13, label: 'alpha', color: 'var(--text-muted)' }]}
         vlines={dExp > 0 ? [{ x: PIVOT, label: 'pivot' }] : undefined}
         series={[
           { y: res.meanY, color: Y },
@@ -166,7 +166,7 @@ export default function APClassic() {
       />
       <div className="demo-readout">
         <span>
-          alpha band power (8–12 Hz, log10): younger <b>{res.band.y.toFixed(2)}</b>, older <b>{res.band.o.toFixed(2)}</b>, {tTxt(res.band)}
+          alpha band power (8 to &lt;13 Hz, log10): younger <b>{res.band.y.toFixed(2)}</b>, older <b>{res.band.o.toFixed(2)}</b>, {tTxt(res.band)}
         </span>
       </div>
       <div className="demo-readout">

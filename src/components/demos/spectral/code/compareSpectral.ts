@@ -120,7 +120,7 @@ for name, spec in spectra.items():
     psd = spec.get_data()[0] * 1e12  # µV²/Hz
     freqs = spec.freqs
     a = (freqs >= 7) & (freqs <= 14)
-    alpha = (freqs >= 8) & (freqs <= 12)
+    alpha = (freqs >= 8) & (freqs < 13)  # alpha band of the COBIDAS MEEG report: 8 to < 13 Hz
     print(f"{name:13s} peak {freqs[a][np.argmax(psd[a])]:.2f} Hz, "
           f"alpha {10 * np.log10(psd[alpha].mean()):.1f} dB re 1 µV²/Hz")
 `;
@@ -154,13 +154,20 @@ for onset in onsets:
     i0 = int(onset * sfreq)
     x[i0:i0 + n_burst] += burst
 
+
+
+def bands(f):
+    """Band edges of the COBIDAS MEEG report; delta from 1 Hz, gamma up to 60 Hz (Nyquist: 64 Hz)."""
+    return {"delta 1 to <4 Hz": (f >= 1) & (f < 4), "alpha 8 to <13 Hz": (f >= 8) & (f < 13),
+            "beta 13-30 Hz": (f >= 13) & (f <= 30), "gamma >30-60 Hz": (f > 30) & (f <= 60)}
+
+
 kw = dict(n_fft=256, n_per_seg=256, n_overlap=128, window="hann", verbose=False)  # 2 s, 50%
 for average in ("mean", "median"):
     psd, freqs = psd_array_welch(x, sfreq, average=average, **kw)
     truth = true_psd(freqs)
-    for lo, hi in [(1, 4), (8, 12), (13, 30), (30, 45)]:
-        band = (freqs >= lo) & (freqs <= hi)
+    for name, band in bands(freqs).items():
         err = 10 * np.log10(psd[band].mean() / truth[band].mean())
-        print(f"{average:6s} {lo}-{hi} Hz: {err:+.1f} dB")
+        print(f"{average:6s} {name}: {err:+.1f} dB")
 `;
 }

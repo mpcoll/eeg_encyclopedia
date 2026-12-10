@@ -39,7 +39,7 @@ function alphaPeak(e: PSD) {
   let c = 0;
   e.freqs.forEach((f, i) => {
     if (f >= 7 && f <= 14 && (best < 0 || e.psd[i] > e.psd[best])) best = i;
-    if (f >= 8 && f <= 12) (s += e.psd[i]), c++;
+    if (f >= 8 && f < 13) (s += e.psd[i]), c++; // COBIDAS MEEG alpha: 8 to < 13 Hz
   });
   return { f: e.freqs[best], db: 10 * Math.log10(s / c) };
 }
@@ -177,7 +177,7 @@ export default function CSRealData() {
               <th>Averages</th>
               <th>Resolution</th>
               <th>Alpha peak (7–14 Hz)</th>
-              <th>Alpha power (8–12 Hz)</th>
+              <th>Alpha power (8 to &lt;13 Hz)</th>
               <th>Time</th>
             </tr>
           </thead>

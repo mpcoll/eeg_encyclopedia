@@ -85,9 +85,11 @@ for cond, run in RUNS.items():
 freqs = spectrum.freqs
 psd_db = {c: 10 * np.log10(p * 1e12) for c, p in psd.items()}  # dB re 1 µV²/Hz
 
-alpha = (freqs >= 8) & (freqs <= 12)
+alpha = (freqs >= 8) & (freqs < 13)  # COBIDAS MEEG alpha band: 8 to <13 Hz
+total = (freqs >= 1) & (freqs <= 40)
 for cond in RUNS:
     print(cond, "alpha power:", psd[cond][alpha].mean() * 1e12, "µV²/Hz")
+    print(cond, "relative alpha (share of 1-40 Hz):", psd[cond][alpha].sum() / psd[cond][total].sum())
 print("eyes closed / open:", psd["closed"][alpha].mean() / psd["open"][alpha].mean())
 `;
 }
@@ -133,7 +135,7 @@ for subject in range(1, 21):
         p = spectrum.get_data().mean(axis=0)  # mean of O1 and O2 (V²/Hz)
         psd[cond].append(p)
         freqs = spectrum.freqs
-        alpha[cond] = p[(freqs >= 8) & (freqs <= 12)].mean()
+        alpha[cond] = p[(freqs >= 8) & (freqs < 13)].mean()  # alpha: 8 to <13 Hz
     alpha_ratio[subject] = alpha["closed"] / alpha["open"]
 
 ratios = np.array(list(alpha_ratio.values()))

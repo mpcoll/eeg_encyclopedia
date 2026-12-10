@@ -276,7 +276,7 @@ import mne
 from mne.datasets import eegbci
 
 PAIRS = [("F4", "F3"), ("F8", "F7")]  # (right, left)
-BAND = (8.0, 13.0)                    # or an individual band, e.g. IAF ± 2 Hz
+BAND = (8.0, 13.0)  # alpha, 8 to < 13 Hz (COBIDAS MEEG); or an individual band, e.g. IAF ± 2 Hz
 
 
 def alpha_asymmetry(raw, pairs=PAIRS, band=BAND, seg=2.0, reject_uv=None):
@@ -289,7 +289,7 @@ def alpha_asymmetry(raw, pairs=PAIRS, band=BAND, seg=2.0, reject_uv=None):
     spec = epochs.compute_psd(method="welch", fmin=1.0, fmax=30.0,
                               window="hamming", verbose="error")  # one Hamming-windowed periodogram per epoch
     p, f = spec.average().get_data(return_freqs=True)
-    alpha = dict(zip(spec.ch_names, p[:, (f >= band[0]) & (f <= band[1])].mean(axis=1)))
+    alpha = dict(zip(spec.ch_names, p[:, (f >= band[0]) & (f < band[1])].mean(axis=1)))
     scores = {f"{r}-{l}": np.log(alpha[r]) - np.log(alpha[l]) for r, l in pairs}
     return scores, len(epochs)
 
