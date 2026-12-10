@@ -1,0 +1,308 @@
+---
+description: What scalp EEG measures well and poorly. Millisecond timing, centimetre-scale blurring by the skull, sensitivity to the depth and orientation of sources, the inverse problem, and how EEG compares with MEG and fMRI.
+status: review
+---
+import WSTiming from '../../../components/demos/foundations/WSTiming.tsx';
+import WSDepthOrientation from '../../../components/demos/foundations/WSDepthOrientation.tsx';
+import WSSameMap from '../../../components/demos/foundations/WSSameMap.tsx';
+import WSClassicLocalization from '../../../components/demos/foundations/WSClassicLocalization.tsx';
+
+<TLDR>
+EEG follows brain activity with **millisecond** precision, because electrical fields reach the
+electrodes without delay. In space it is blurred: the skull spreads the potential of a single source
+over many square centimetres of scalp, deep sources are weak and widespread, and activity that is
+asynchronous, closed-field or cancelled by an opposite source is invisible. Many different source
+configurations produce the same scalp map, so **where** activity comes from can only be estimated
+with assumptions. MEG shares EEG's timing, sees tangential sources more sharply and radial ones not
+at all; fMRI localizes to millimetres but follows a haemodynamic response that lasts seconds.
+</TLDR>
+
+## What reaches the electrodes
+
+Scalp EEG is dominated by the postsynaptic currents of cortical pyramidal neurons, whose long apical
+dendrites are aligned perpendicular to the cortical surface. One neuron's contribution is far too
+small to record; what reaches the scalp is the sum over large patches of cortex in which many such
+neurons are active at the same time, each patch acting as a <Term id="current-dipole">current
+dipole</Term> <Cite id="buzsaki2012" /> <Cite id="cohen2017" />. The
+[Neural origins](../neural-origins/) page explains this in detail. Several kinds of activity follow
+from it that EEG records poorly or not at all:
+
+- **Asynchronous activity.** Contributions with unrelated timing partly cancel. In monkeys,
+  <Cite id="musall2014" narrative /> found that EEG power depended on the synchrony between cortical
+  sites as well as on the power of the local field potential, and could increase when local power
+  decreased.
+- **Closed fields.** Neurons whose dendrites spread in all directions, such as stellate cells,
+  produce much weaker dipoles than pyramidal cells <Cite id="murakami2006" />.
+- **Cancelling sources.** Activity on opposite walls of a sulcus, or in several distant regions, has
+  opposite orientations and partly cancels at the sensors <Cite id="ahlfors2010" />.
+- **Deep sources.** Their fields are weaker and more spread out by the time they reach the scalp,
+  but not necessarily invisible: with 256 electrodes and source imaging, alpha-band activity
+  recorded directly in the thalamus and nucleus accumbens of three patients could be detected from
+  the scalp <Cite id="seeber2019" />.
+
+## Time: milliseconds
+
+At the frequencies of brain activity, the head behaves as a simple conductor: a change in the
+neural currents changes the potential at every electrode at once, with no measurable delay
+<Cite id="hamalainen1993" /> <Cite id="nunez2006" />. EEG's temporal resolution is therefore limited
+by the sampling rate and by the signal-to-noise ratio, not by the measurement itself. Responses that
+differ by a few milliseconds can be told apart.
+
+The <Term id="bold">BOLD signal</Term> of fMRI is different in kind. It measures changes in blood
+oxygenation, which follow neural activity through a haemodynamic response that peaks several seconds
+after a brief event and lasts many seconds; its shape and timing also vary between people and
+between brain regions <Cite id="handwerker2004" /> <Cite id="logothetis2008" />. Events a few hundred
+milliseconds apart produce overlapping responses; in one study, linear deconvolution recovered the
+responses to brief events when they were at least 4 s apart, but the response to fully overlapping
+events could not be predicted from the response to a single one <Cite id="glover1999" />.
+
+<Demo title="Milliseconds vs seconds" caption="CAPTION_TIMING">
+  <WSTiming client:visible />
+</Demo>
+
+## Space: centimetres
+
+The skull conducts electricity much less well than the brain and scalp. Currents that reach it
+spread sideways, so the potential of a single point source covers a large part of the scalp
+<Cite id="nunez2006" />. How much depends on the skull's conductivity, which is not well known:
+source models have commonly assumed a brain-to-skull conductivity ratio of about 80, while
+measurements in living participants and in fresh skull samples gave about 15 <Cite id="oostendorp2000" />. The demos on this
+page use MNE-Python's default spherical head model (brain, CSF, skull and scalp, with a ratio of 1:80).
+
+Two properties of a source matter as much as its position: its **depth** and its **orientation**.
+For EEG, the potential of a deeper source is weaker and more widespread. For MEG, the fall-off with
+depth is steeper; and in a spherical head, a dipole pointing radially (towards the scalp, as on the
+crown of a gyrus) produces no magnetic field outside the head at all, while a tangential one (as in
+the wall of a sulcus) does <Cite id="hamalainen1993" /> <Cite id="sarvas1987" />. The magnetic field
+is also barely affected by the skull's conductivity <Cite id="hamalainen1993" />. The two techniques
+are therefore complementary: across the cortex, MEG has the higher signal-to-noise ratio for most
+superficial sources and EEG for deep ones <Cite id="goldenholz2009" />.
+
+<Demo title="Depth, orientation, EEG and MEG" caption="CAPTION_DEPTH">
+  <WSDepthOrientation client:visible />
+</Demo>
+
+More electrodes do not remove this blur; they sample it more finely, which helps to tell nearby
+sources apart and to estimate them (see [Montages](../../design-recording/montages/)). Spatial
+filters such as the surface Laplacian sharpen the map by removing broad, shared components (see
+[Re-referencing](../../preprocessing/referencing/)).
+
+## The inverse problem
+
+Computing the scalp map produced by known sources (the **forward problem**) has a unique answer. The
+reverse, finding the sources from the scalp map, does not: <Cite id="helmholtz1853" narrative />
+showed that the currents inside a conductor cannot be determined uniquely from measurements on its
+surface. This is the <Term id="inverse-problem">inverse problem</Term>, and the COBIDAS MEEG
+recommendations describe it in the same terms: it has no unique solution, so source estimates
+depend on the head model and on the assumptions of the source model <Cite id="pernet2020" />.
+
+<Demo title="One scalp map, many sources" caption="CAPTION_SAMEMAP">
+  <WSSameMap client:visible />
+</Demo>
+
+Every source-localization method chooses one of the possible solutions by adding assumptions: a
+small number of dipoles, the smoothest or the weakest distribution of currents, sources confined to
+the cortex, and so on. The [Source localization](../../source/inverse-problem/) section compares
+them.
+
+<TheMath>
+For a source of current density $\mathbf{J}$, the potentials at the $M$ electrodes are a linear
+function of the sources, because the quasi-static approximation holds at the frequencies of brain
+activity <Cite id="hamalainen1993" />. Discretizing the brain into $N$ candidate dipole positions,
+
+$$
+\mathbf{v} = \mathbf{L}\,\mathbf{j} + \mathbf{n},
+$$
+
+where $\mathbf{L}$ is the $M \times 3N$ <Term id="leadfield">leadfield</Term>, $\mathbf{j}$ the
+dipole moments and $\mathbf{n}$ the noise. With $M$ of the order of 64–256 and $3N$ of the order of
+thousands, $\mathbf{L}$ has a large null space: for any $\mathbf{j}_0$ with
+$\mathbf{L}\,\mathbf{j}_0 = \mathbf{0}$, the sources $\mathbf{j}$ and $\mathbf{j} + \mathbf{j}_0$
+produce identical data. The null space is not only a matter of too few electrodes. In a spherical head,
+a uniform layer of radial dipoles covering a whole sphere produces no potential outside it, whatever
+the number of sensors (the demo above adds one), and a radial dipole produces no magnetic field
+outside the head <Cite id="sarvas1987" />.
+</TheMath>
+
+## EEG, MEG and fMRI compared
+
+| | EEG | MEG | fMRI (BOLD) |
+|---|---|---|---|
+| What it measures | Potential differences on the scalp produced by the currents of synchronously active neurons | Magnetic fields produced by the same currents | Changes in blood oxygenation that follow neural activity |
+| Timing | Milliseconds | Milliseconds | Seconds: the haemodynamic response peaks several seconds after a brief event |
+| Spatial detail | Centimetres; blurred by the skull | Sharper than EEG for superficial, tangential sources; little affected by the skull | Millimetres |
+| Most sensitive to | Superficial sources of any orientation; deep sources better than MEG | Superficial tangential sources (walls of sulci) | Regions where activity changes blood flow and oxygenation |
+| Blind or weak for | Asynchronous activity, closed fields, cancelling sources; deep sources | The same, plus radial sources (crowns of gyri); deep sources | Fast dynamics; activity that does not change the haemodynamic signal |
+| Localization needs | A head model with skull conductivity, which is uncertain | A simpler head model | No inversion: the signal is measured in each voxel |
+
+Sources: <Cite id="hamalainen1993" /> <Cite id="lopesdasilva2013" /> <Cite id="goldenholz2009" />
+<Cite id="logothetis2008" />. The two measures of neural activity can also disagree because they
+weight it differently: the BOLD signal mainly reflects a region's input and local processing rather
+than its spiking output <Cite id="logothetis2008" />, while EEG depends on synchrony and on the
+geometry of the active cortex, so that cancellation can hide activity that fMRI detects
+<Cite id="ahlfors2010" />.
+
+## A classic result
+
+<ClassicResult cite="cohen1990" title="MEG versus EEG localization with implanted sources">
+
+#### The question
+
+By the late 1980s it was widely believed that MEG could localize a source in the brain to within a
+few millimetres and was therefore much more accurate than EEG, whose localization errors were
+reported to be around 20 mm. <Cite id="cohen1990" narrative /> tested this belief directly, with
+sources at known positions inside living human heads.
+
+#### What was done
+
+Three patients with epilepsy had depth electrodes implanted for seizure monitoring. Passing a weak
+current pulse between electrode contacts created a dipole at a known location; four such dipoles
+were made in each patient. MEG and EEG were recorded at 16 places on the head, and the location of
+each dipole was estimated separately from the MEG and from the EEG data.
+
+#### What was found
+
+After excluding MEG recordings with weak signals, the average localization error was 8 mm for MEG,
+worse than expected, and 10 mm for EEG, better than expected. The authors concluded that MEG offered
+no significant advantage over EEG for localizing a focal source.
+
+<Demo title="Localizing one dipole from EEG and from MEG" caption="CAPTION_CLASSIC">
+  <WSClassicLocalization client:visible />
+</Demo>
+
+#### Why it matters
+
+Localization accuracy is not a fixed property of a technique. It depends on the number of sensors,
+the signal-to-noise ratio, the depth and orientation of the source, and the head model used to
+compute the forward solution. EEG is more sensitive than MEG to errors in that model, especially in
+the skull's conductivity, while MEG is insensitive to radial sources and loses signal faster with
+depth.
+
+#### Later critique
+
+With 16 recording sites and only 12 dipoles, the study could not settle the question. In a phantom
+with a real human skull and 32 dipoles, <Cite id="leahy1998" narrative /> found average errors of
+7–8 mm for EEG and 3 mm for MEG, and attributed EEG's larger errors to its sensitivity to simplified
+assumptions about the conductivities of the skull, scalp and brain. Measurements of the skull's
+conductivity itself later suggested that the ratio most models assumed was off by a factor of about
+five <Cite id="oostendorp2000" />. Simulations on realistic cortical surfaces showed that the two
+techniques are complementary rather than ranked <Cite id="goldenholz2009" />.
+
+</ClassicResult>
+
+<Pitfalls>
+- **Reading topography as location.** An effect that peaks at Pz does not come from the cortex under
+  Pz. A tangential source produces positive and negative peaks on either side of it, a deep source
+  peaks over a wide area, and the reference changes every topography (see
+  [Re-referencing](../../preprocessing/referencing/)). Describe sensor-level effects by electrode or
+  scalp region, not by brain region.
+- **Equating a larger EEG response with more neural activity.** Synchrony, orientation and
+  cancellation change the scalp signal without any change in how much the neurons are active
+  <Cite id="musall2014" /> <Cite id="ahlfors2010" />.
+- **Expecting EEG and fMRI to agree.** They are sensitive to different aspects of neural activity and
+  to different parts of the cortex, so a difference between them is not in itself a contradiction
+  <Cite id="logothetis2008" /> <Cite id="ahlfors2010" />.
+- **Assuming that more electrodes give millimetre resolution.** Dense arrays sample the blurred
+  potential more finely; they do not undo the blurring, and source estimates still depend on the head
+  model. COBIDAS recommends that source reconstructions from fewer than 128 channels be justified and
+  interpreted with caution <Cite id="pernet2020" />.
+- **Saying EEG cannot see deep structures, or that it localizes them reliably.** Deep sources are
+  weak and widespread at the scalp but can be detected with dense arrays and source imaging
+  <Cite id="seeber2019" />; attributing a scalp effect to a deep source requires a source analysis and
+  its assumptions.
+- **Ranking MEG above EEG, or the reverse.** Which one sees a source better depends on its depth and
+  orientation <Cite id="goldenholz2009" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.io.constants import FIFF
+
+mne.set_log_level("error")
+# 64 electrodes of a 10-10 cap (BioSemi 64 layout) plus TP9/TP10, projected onto a 9 cm sphere
+names = mne.channels.make_standard_montage("biosemi64").ch_names + ["TP9", "TP10"]
+std = mne.channels.make_standard_montage("standard_1005").get_positions()["ch_pos"]
+pts = np.array([std[ch] for ch in names])
+A = np.c_[2 * pts, np.ones(len(pts))]
+centre = np.linalg.lstsq(A, (pts**2).sum(1), rcond=None)[0][:3]  # best-fitting sphere
+u = (pts - centre) / np.linalg.norm(pts - centre, axis=1, keepdims=True)
+info_eeg = mne.create_info(names, sfreq=1000.0, ch_types="eeg")
+info_eeg.set_montage(mne.channels.make_dig_montage(dict(zip(names, 0.09 * u)), coord_frame="head"))
+
+# Radial point magnetometers 2 cm above each electrode (an idealized MEG helmet)
+info_meg = mne.create_info([f"M{ch}" for ch in names], sfreq=1000.0, ch_types="mag")
+with info_meg._unlock():
+    info_meg["dev_head_t"] = mne.transforms.Transform("meg", "head", np.eye(4))
+for ch, ez in zip(info_meg["chs"], u):
+    ex = np.cross([0.0, 1.0, 0.0], ez) if abs(ez[1]) < 0.9 else np.cross([1.0, 0.0, 0.0], ez)
+    ex /= np.linalg.norm(ex)
+    ch["coil_type"] = FIFF.FIFFV_COIL_POINT_MAGNETOMETER
+    ch["loc"][:12] = np.r_[0.11 * ez, ex, np.cross(ez, ex), ez]
+
+# Brain, CSF, skull and scalp (MNE's defaults: radii 0.90/0.92/0.97/1.00 x 9 cm,
+# conductivities 0.33/1.0/0.004/0.33 S/m)
+sphere = mne.make_sphere_model(r0=(0.0, 0.0, 0.0), head_radius=0.09)
+
+# EEG and MEG of a 10 nA.m dipole under the vertex: radial or tangential, 2 or 5 cm below the scalp
+for depth in (0.02, 0.05):
+    for name, ori in [("radial", [0.0, 0.0, 1.0]), ("tangential", [1.0, 0.0, 0.0])]:
+        dip = mne.Dipole([0.0], [[0.0, 0.0, 0.09 - depth]], [10e-9], [ori], [100.0])
+        peaks = []
+        for info, scale in [(info_eeg, 1e6), (info_meg, 1e15)]:
+            fwd, stc = mne.make_forward_dipole(dip, sphere, info)
+            evoked = mne.apply_forward(fwd, stc, info)
+            if info is info_eeg:
+                evoked.set_eeg_reference("average")
+            peaks.append(np.abs(evoked.data[:, 0]).max() * scale)
+        print(f"{name:10s} {depth * 100:.0f} cm deep: EEG {peaks[0]:5.2f} uV, MEG {peaks[1]:6.1f} fT")
+
+# radial     2 cm deep: EEG  3.20 uV, MEG    0.0 fT
+# tangential 2 cm deep: EEG  1.54 uV, MEG  189.1 fT
+# radial     5 cm deep: EEG  1.25 uV, MEG    0.0 fT
+# tangential 5 cm deep: EEG  0.90 uV, MEG   44.3 fT
+```
+
+</CodeToggle>
+
+With a participant's MRI, the spherical model is replaced by a boundary-element model of the head
+(`mne.make_bem_model`, `mne.make_forward_solution`); see [Head models](../../source/head-models/).
+
+## How to report it
+
+<Reporting>
+This page is about interpretation rather than a processing step, but two reporting habits follow from
+it. Describe sensor-level results by electrode or scalp region; claims about brain regions require a
+source analysis. When a source analysis is reported, the COBIDAS MEEG recommendations ask for the
+forward model (head model, numerical method such as boundary or finite elements, and
+conductivities), the source model (distributed or focal), the localization method with its
+parameters (for example, the regularization parameter), the software and its version, and
+information on the quality of the reconstruction; reconstructions from fewer than 128 channels should
+be justified and interpreted with caution <Cite id="pernet2020" />.
+
+> *"The effect was largest over centro-parietal electrodes (CP1, CPz, CP2, Pz). Because scalp
+> topographies do not identify their generators, we did not attribute it to a brain region."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['lopesdasilva2013', 'nunez2006', 'hamalainen1993', 'goldenholz2009', 'ahlfors2010', 'logothetis2008', 'cohen1990', 'leahy1998', 'oostendorp2000', 'helmholtz1853', 'pernet2020']}
+  notes={{
+    lopesdasilva2013: 'Review of what EEG and MEG measure and what they contribute to neuroscience.',
+    nunez2006: 'The physics of EEG: volume conduction, the skull and spatial resolution.',
+    hamalainen1993: 'The physics and practice of MEG, including why radial sources are silent in a spherical head.',
+    goldenholz2009: 'Maps of where EEG and where MEG has the better signal-to-noise ratio on a realistic cortex.',
+    ahlfors2010: 'How extended and distributed sources cancel in EEG and MEG.',
+    logothetis2008: 'What the BOLD signal reflects and what fMRI can and cannot tell.',
+    cohen1990: 'The classic result above: EEG and MEG localization of implanted sources.',
+    leahy1998: 'Phantom study of EEG and MEG dipole localization accuracy and its dependence on the head model.',
+    oostendorp2000: 'Measurements of the skull’s conductivity, and why the commonly assumed value may be wrong.',
+    helmholtz1853: 'The original proof that the sources inside a conductor cannot be recovered uniquely from its surface.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about source modelling.',
+  }}
+/>
