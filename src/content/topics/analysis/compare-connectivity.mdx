@@ -1,0 +1,293 @@
+---
+description: "Coherence, imaginary coherency, lagged coherence, PLV, PPC, PLI, wPLI, debiased wPLI, envelope correlations and Granger causality run on the same simulated sensors: which ones are fooled by volume conduction, by power changes, by few epochs and by unequal noise, and how to choose."
+status: review
+updated: 2026-12-10
+---
+import CCArena from '../../../components/demos/conn/CCArena.tsx';
+import CCBias from '../../../components/demos/conn/CCBias.tsx';
+
+<TLDR>
+No connectivity measure is right for every question; each trades one failure for another. Measures
+that use the whole cross-spectrum (**coherence, PLV, PPC**) or raw amplitude envelopes (**AEC**) detect
+any coupling, including coupling at zero lag, and are fooled by volume conduction and by changes in
+power. Measures that keep only the lagged part (**imaginary coherency, lagged coherence, PLI, wPLI,
+debiased wPLI, orthogonalized AEC**) resist zero-lag mixing but are blind to true zero-lag coupling.
+Most estimates are **biased upwards with few epochs**; PPC and the debiased wPLI are not. **Granger
+causality** gives a direction, but volume conduction, unequal noise and unequal power produce
+directions that are not there. Choose the measure for the question, equalize epochs and power across
+conditions, and test directions against time-reversed data.
+</TLDR>
+
+## The contestants
+
+Every measure on this page is computed from the same two ingredients: the Fourier coefficients of each
+signal in each epoch at the frequency of interest (for the spectral measures), or the amplitude
+envelopes of band-passed signals (for envelope correlations), or the raw time series (for Granger
+causality). Their definitions are on the method pages: [connectivity overview](../connectivity-intro/),
+[coherence](../coherence/), [phase synchrony](../phase-synchrony/),
+[envelope correlation](../envelope-correlation/) and [directed connectivity](../directed-connectivity/).
+
+| Measure | Captures | Zero-lag mixing | Few epochs | Power changes | Direction |
+|---|---|---|---|---|---|
+| **Coherence** (\|coherency\|) | consistent phase difference, weighted by amplitude <Cite id="bastos2016" /> | inflated | biased up | change it | no |
+| **Imaginary coherency** | only the out-of-phase part of coherency <Cite id="nolte2004" /> | rejected | \|ImC\| biased up | change it (normalization) | sign gives lead |
+| **Lagged coherence** | coherency after removing the zero-lag part <Cite id="pascualmarqui2011" /> | rejected | biased up | change it | no |
+| **PLV** | consistent phase difference, amplitude ignored <Cite id="lachaux1999" /> | inflated | biased up | change the phase noise | no |
+| **PPC** | unbiased estimate of the squared PLV <Cite id="vinck2010" /> | inflated | unbiased | change the phase noise | no |
+| **PLI** | asymmetry of the phase difference around zero <Cite id="stam2007pli" /> | rejected | biased up | little | sign gives lead |
+| **wPLI** | PLI weighted by the size of the imaginary part <Cite id="vinck2011" /> | rejected | biased up | little | sign gives lead |
+| **Debiased wPLI²** | unbiased estimate of the squared wPLI <Cite id="vinck2011" /> | rejected | unbiased | little | no |
+| **AEC** | co-fluctuation of amplitude envelopes | inflated | unbiased (signed r) | change it | no |
+| **Orthogonalized AEC** | AEC after removing the zero-lag part of one signal <Cite id="hipp2012" /> | rejected | biased up (absolute r) | little | no |
+| **Granger causality** | improvement in predicting one signal from the past of the other <Cite id="granger1969" /> | spurious, both directions | biased up | spurious direction | yes |
+| **PDC / DTF** | frequency-domain Granger-type measures <Cite id="baccala2001,kaminski1991" /> | as Granger | as Granger | as Granger | yes |
+
+"Rejected" means that mixing of the signals at zero lag does not create a value by itself. It does not
+mean that the measure is immune to volume conduction: mixing still changes its value when there is real
+lagged coupling, and in source space nearby sources leak into each other in more complex ways
+([source connectivity](../../source/source-connectivity/)).
+
+## The arena
+
+Two sources, X and Y, each a 10 Hz rhythm with random fluctuations, are recorded by two sensors, x and y.
+Seven scenarios set what really happens between them: nothing; volume conduction only (each sensor
+also records the other source); a true interaction at zero lag; a true interaction at a lag (X drives Y);
+the lagged interaction plus volume conduction; volume conduction with X three times stronger; and
+volume conduction with sensor y three times noisier. Every measure is then computed on the same
+recordings.
+
+<Demo title="Twelve measures, seven scenarios" caption="Simulated data: two 10 Hz sources (AR(2) oscillators) and two sensors, 20 recordings per scenario; cells show the mean value, shaded by how often the measure exceeds the 95th percentile of the first scenario (no coupling, no mixing). At the defaults (30 epochs, mixing 0.5, coupling 0.3 with Y 25 ms behind X), volume conduction alone gives a coherence of 0.76, a PLV of 0.88 and an envelope correlation of 0.56, all far above their null, and Granger causality fires in both directions; the lag-based measures stay at their null values (wPLI 0.18, debiased wPLI −0.01). A true interaction at zero lag (second coupled row) is invisible to the same lag-based measures: they cannot tell it from volume conduction, and neither can anything else at the sensor level. Lagged coupling is detected by every measure, and Granger causality finds the right direction (0.018 from x to y, 0.003 back). Add volume conduction: wPLI barely changes (0.68 to 0.67), imaginary coherency drops (0.27 to 0.18) because mixing inflates the power that normalizes it, and Granger causality now fires in both directions. Make X three times stronger without any coupling: coherence rises from 0.76 to 0.90 and Granger causality from x to y triples (0.148 against 0.045 back). Make sensor y noisier: Granger causality points from the clean sensor to the noisy one (0.056 against 0.011). Set the lag to 0 ms or 50 ms (half a cycle) and watch the lag-based measures lose the lagged coupling; set it to 25 ms (a quarter cycle), where they are most sensitive.">
+  <CCArena client:visible />
+</Demo>
+
+### What the arena shows
+
+- **Volume conduction inflates everything that uses the real part of the cross-spectrum.** Coherence,
+  PLV, PPC and plain envelope correlation fire on two independent sources as soon as each sensor sees
+  both. With sensor-level EEG, such values say little about interactions
+  <Cite id="nolte2004,bastos2016" />.
+- **Lag-based measures reject zero-lag mixing, and true zero-lag coupling with it.** With symmetric
+  mixing $m$, the imaginary part of the cross-spectrum is only scaled, by $1 - m^2$, so PLI and wPLI keep
+  their value, while imaginary coherency shrinks because the powers that normalize it grow
+  <Cite id="vinck2011" />. A genuine zero-lag interaction, as between two areas driven by a common
+  input, is lost.
+- **Power is not neutral.** Making one source stronger changes the share of each sensor that comes from
+  each source, and coherence and envelope correlation follow. Phase measures depend on power too:
+  with less power, phase estimates are noisier and phase consistency falls
+  <Cite id="bastos2016" />. Comparing connectivity between conditions that differ in power confounds
+  the two.
+- **Granger causality reports directions that are not there.** Mixing plus sensor noise makes each
+  sensor's past predict the other, so both directions fire; unequal noise or unequal power then tilts
+  the balance towards the cleaner or stronger signal. In Haufe and colleagues' simulations, Granger
+  causality with standard significance tests detected spurious connections from volume conduction,
+  in sensor space and after source reconstruction alike <Cite id="haufe2013" />. Using time-reversed
+  data as surrogates fixes most of this: interactions due to mixing do not change when the data are
+  reversed in time, true lagged influences reverse <Cite id="haufe2013,winkler2016" />
+  ([directed connectivity](../directed-connectivity/)). The phase-slope index, which they also tested,
+  does not suffer from the problem <Cite id="haufe2013" />.
+
+## The number of epochs
+
+Measures built from magnitudes (the length of an average vector, an absolute correlation) are positive
+even when nothing is coupled, by an amount that shrinks with the number of epochs. Unbiased estimators
+(PPC, the debiased wPLI²) average products of pairs of epochs instead, so their expected value without
+coupling is zero <Cite id="vinck2010,vinck2011" />.
+
+<Demo title="Bias with the number of epochs" caption="Simulated data, one Fourier coefficient per epoch, mean of 200 simulations per point. Independent signals: with 10 epochs, coherence is about 0.28, PLI 0.25 and wPLI 0.32 although nothing is coupled; with 320 epochs they fall to about 0.05. PPC and the debiased wPLI² stay at zero for every number of epochs. Switch to coupled signals: the biased measures fall towards their true values as epochs are added (coherence towards 0.3), while PPC and the debiased wPLI² are on target from about 10 epochs on, at the cost of more scatter between simulations. Comparing conditions or groups with different numbers of epochs therefore creates differences with the biased measures; equalize the counts or use the unbiased ones.">
+  <CCBias client:visible />
+</Demo>
+
+Granger causality has the same problem: the estimated improvement in prediction is positive on average
+even without any influence, by an amount that grows with the model order and shrinks with the number of
+samples, so models with different orders or data lengths are not comparable
+([directed connectivity](../directed-connectivity/)).
+
+<ClassicResult cite="colclough2016" title="How reliable are connectivity measures on real data?">
+
+#### The question
+
+Simulations show which measures can be fooled. On real resting-state data, which measures give the
+same answer when a participant is measured again, and the same group-level network across samples?
+
+#### What they did
+
+Colclough and colleagues used the resting-state MEG recordings of the Human Connectome Project,
+reconstructed sources with a beamformer, and estimated networks between brain regions with 12 methods,
+including coherence-based and phase-based measures, envelope correlations with and without leakage
+correction, and partial correlations. They scored each method on two criteria: networks of individual
+participants should be repeatable across sessions, and group-level networks should be reproducible.
+
+#### What they found
+
+Spatial leakage had a profound effect: it confounded many measures and artificially *inflated* their
+consistency, because leakage itself is highly repeatable. Among the measures robust to leakage,
+phase- and coherence-based metrics such as the phase lag index and the imaginary part of coherency had
+poor test-retest reliability. Simple amplitude envelope correlation and partial correlation measures
+were the most consistent across all tests <Cite id="colclough2016" />.
+
+#### Why it matters
+
+Robustness to volume conduction and reliability are different properties, and they can conflict: the
+lag-based measures that resist leakage are also noisy, because they discard most of the cross-spectrum.
+A measure that looks stable may be stable because of leakage. The result concerns MEG sources at rest
+and stationary connectivity; for EEG, where volume conduction is stronger, the same trade-off applies
+with more force.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the frequency band and the time window contain enough power for phases and envelopes to
+  be estimated; conditions or groups are compared with equal numbers of epochs and similar power.
+- **Use it when:** pick the measure for the question.
+  - *Is there any interaction, including at zero lag?* Coherence or PPC, preferably in source space,
+    and only with controls for volume conduction (a contrast between conditions with matched power).
+  - *Is there a lagged interaction that mixing cannot explain?* Debiased wPLI² or imaginary coherency;
+    wPLI with large and equal epoch counts.
+  - *Do power fluctuations co-vary over seconds?* Orthogonalized envelope correlation
+    <Cite id="hipp2012" />.
+  - *Which signal leads?* Granger causality, PDC or DTF, with a time-reversal check, preferably in
+    source space.
+- **It falls short when:**
+  - true interactions are at zero lag: lag-based measures miss them, and other measures cannot separate
+    them from volume conduction;
+  - epochs are few: biased measures are inflated and unbiased ones are noisy;
+  - power differs between conditions: all measures change with it.
+- **Alternatives:** source-space connectivity with leakage correction
+  ([source connectivity](../../source/source-connectivity/)); contrasts between conditions rather than
+  absolute values <Cite id="bastos2016" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Measure (phase)** | Debiased wPLI² at the sensor level; coherence or PPC only for contrasts in source space | Lag-based measures miss zero-lag coupling and are noisy. |
+| **Measure (amplitude)** | Orthogonalized envelope correlation | Orthogonalization also removes true zero-lag envelope coupling. |
+| **Direction** | Granger causality or PDC/DTF in source space, with time-reversed Granger causality | Sensor-level directions are dominated by mixing and noise differences. |
+| **Epochs** | Equal across conditions (random subsampling), as many as possible | Discards data; repeat the subsampling. |
+| **Power** | Check that power does not differ between conditions, or match it (e.g. by trial selection) | Matching is approximate and costs data. |
+| **Statistics** | Compare conditions or test against surrogates (shuffled epochs, time-shifted signals), corrected over pairs | Absolute values have no fixed chance level. |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting sensor-level coherence or PLV as interaction.** Volume conduction alone produces high
+  values <Cite id="nolte2004" />.
+- **Assuming lag-based measures see all coupling.** They miss zero-lag interactions by construction.
+- **Comparing unequal epoch counts.** Coherence, PLV, PLI, wPLI and AEC are higher with fewer epochs.
+- **Ignoring power differences.** A condition with more alpha power has different connectivity
+  estimates, coupled or not.
+- **Reading Granger causality from sensor data as information flow.** Mixing, unequal noise and unequal
+  power produce directions; check with time reversal <Cite id="haufe2013,winkler2016" />.
+- **Reporting the measure that worked.** Computing many measures and reporting the significant one
+  multiplies false positives; choose in advance, or report all.
+- **Common reference.** A shared reference electrode mixes every channel with the same signal, like
+  volume conduction ([Compare: references](../../preprocessing/compare-references/)).
+</Pitfalls>
+
+<TheMath>
+With $X_k$ and $Y_k$ the Fourier coefficients of the two signals in epoch $k = 1 \ldots N$ and the
+cross-spectrum $S_k = X_k \overline{Y_k}$, coherency is
+$C = \dfrac{\langle S_k \rangle}{\sqrt{\langle |X_k|^2 \rangle \langle |Y_k|^2 \rangle}}$, with $\langle \cdot \rangle$
+the mean over epochs. Then
+
+$$
+\text{coh} = |C|, \qquad \text{ImC} = \operatorname{Im} C, \qquad \text{lagged} = \frac{(\operatorname{Im} C)^2}{1 - (\operatorname{Re} C)^2},
+$$
+
+$$
+\text{PLV} = \left| \left\langle \frac{S_k}{|S_k|} \right\rangle \right|, \qquad
+\text{PPC} = \frac{\left|\sum_k S_k/|S_k|\right|^2 - N}{N(N-1)},
+$$
+
+$$
+\text{PLI} = \left| \langle \operatorname{sign} \operatorname{Im} S_k \rangle \right|, \qquad
+\text{wPLI} = \frac{\left| \langle \operatorname{Im} S_k \rangle \right|}{\langle |\operatorname{Im} S_k| \rangle}, \qquad
+\text{wPLI}^2_\text{deb} = \frac{\left(\sum_k \operatorname{Im} S_k\right)^2 - \sum_k (\operatorname{Im} S_k)^2}{\left(\sum_k |\operatorname{Im} S_k|\right)^2 - \sum_k (\operatorname{Im} S_k)^2}.
+$$
+
+PPC and the debiased wPLI² remove the terms $k = l$ from a double sum over pairs of epochs, which is
+what makes them unbiased <Cite id="vinck2010,vinck2011" />.
+
+**Mixing.** If $x = X + mY$ and $y = Y + mX$, then
+$S_{xy} = (1 + m^2)\operatorname{Re} S_{XY} + m(S_{XX} + S_{YY}) + i(1 - m^2)\operatorname{Im} S_{XY}$ (with
+$S_{XX}$ and $S_{YY}$ real): mixing adds to the real part and only scales the imaginary part.
+Measures built on $\operatorname{Im} S$ alone and invariant to its scale (PLI, wPLI) are unchanged;
+imaginary coherency is divided by the inflated powers.
+
+**Envelopes.** With analytic signals $x(t)$, $y(t)$, AEC $= \operatorname{corr}(|x|, |y|)$. Pairwise
+orthogonalization replaces $y$ by $y_{\perp x}(t) = \operatorname{Im}\!\left(y(t)\,\overline{x(t)}/|x(t)|\right)$, the part
+of $y$ at 90° from $x$, and averages the correlations computed in both directions <Cite id="hipp2012" />.
+
+**Granger causality** from $y$ to $x$ compares the residual variance of an autoregressive model of $x$
+on its own past ($\sigma^2_{x|x}$) with that of a model that also uses the past of $y$ ($\sigma^2_{x|x,y}$):
+$F_{y \to x} = \ln\left(\sigma^2_{x|x} / \sigma^2_{x|x,y}\right)$ <Cite id="granger1969,seth2015" />.
+</TheMath>
+
+## mne-connectivity code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import envelope_correlation, spectral_connectivity_epochs
+
+# Equal epoch counts before comparing conditions
+mne.epochs.equalize_epoch_counts([epochs_a, epochs_b], method="random")
+
+methods = ["coh", "imcoh", "plv", "ppc", "pli", "wpli", "wpli2_debiased"]
+con = spectral_connectivity_epochs(
+    epochs_a, method=methods, mode="multitaper", mt_bandwidth=2.0,
+    fmin=8.0, fmax=12.0, faverage=True,
+)
+for m, c in zip(methods, con):
+    W = c.get_data(output="dense")[:, :, 0]          # lower triangle filled
+    print(m, np.round(W[1, 0], 3))
+
+# Orthogonalized amplitude envelope correlation on band-limited analytic signals
+analytic = epochs_a.copy().filter(8.0, 12.0).apply_hilbert().get_data()
+aec_orth = envelope_correlation(analytic, orthogonalize="pairwise").combine()  # mean over epochs
+```
+
+</CodeToggle>
+
+The arena's code panel ports the browser's simulation to Python and computes every measure with
+mne-connectivity, MNE-Python and NumPy; it reproduces the table above.
+
+<Reporting>
+Report the measure and why it was chosen (including whether it rejects zero-lag mixing), the frequency
+band and spectral estimation (method, tapers or wavelet cycles), the number of epochs per condition and
+whether counts were equalized, the power in each condition, the reference, whether the analysis is in
+sensor or source space (with the inverse method), how chance levels were obtained, and the correction
+for the number of pairs, following the COBIDAS MEEG recommendations for connectivity analyses
+<Cite id="pernet2020" />. For directed measures, also report the model order and how it was chosen, and
+any time-reversal or surrogate test.
+
+> *"Phase synchronization between electrodes was quantified in the alpha band (8–12 Hz, multitaper,
+> 2-Hz bandwidth) with the debiased squared weighted phase lag index, which is insensitive to zero-lag
+> mixing and unbiased by the number of epochs (mne-connectivity 0.9). Epoch counts were equalized across
+> conditions (80 epochs each); alpha power did not differ between conditions (paired t-test, p = 0.4)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['colclough2016', 'bastos2016', 'nolte2004', 'pascualmarqui2011', 'lachaux1999', 'vinck2010', 'stam2007pli', 'vinck2011', 'hipp2012', 'granger1969', 'baccala2001', 'kaminski1991', 'haufe2013', 'winkler2016', 'seth2015', 'pernet2020']}
+  notes={{
+    colclough2016: 'The classic result above: test-retest reliability of 12 resting-state connectivity measures in source-space MEG.',
+    bastos2016: 'Tutorial review of coherence, phase synchronization and Granger causality, with simulations of their pitfalls (reference, signal-to-noise ratio, volume conduction, common input, sample size).',
+    nolte2004: 'The imaginary part of coherency, insensitive to zero-lag mixing.',
+    pascualmarqui2011: 'Lagged coherence (and phase synchronization), with zero-lag contributions removed.',
+    lachaux1999: 'The phase-locking value.',
+    vinck2010: 'The pairwise phase consistency, an unbiased estimator of the squared PLV.',
+    stam2007pli: 'The phase lag index.',
+    vinck2011: 'The weighted phase lag index and its debiased squared estimator.',
+    hipp2012: 'Orthogonalized amplitude envelope correlation.',
+    granger1969: 'The original definition of Granger causality.',
+    baccala2001: 'Partial directed coherence.',
+    kaminski1991: 'The directed transfer function.',
+    haufe2013: 'Simulated EEG: volume conduction makes Granger causality detect spurious connections in sensor and source space; time-reversed surrogates as a remedy.',
+    winkler2016: 'When time reversal is a valid test of Granger causality.',
+    seth2015: 'Review of Granger causality for neuroscience, its assumptions and its limits.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about connectivity analyses.',
+  }}
+/>

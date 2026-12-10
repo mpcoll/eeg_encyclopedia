@@ -1,0 +1,58 @@
+---
+/** Why the amplitude band must be wide: a fast rhythm at f_A whose amplitude follows a slow
+ *  rhythm at f_P has power at f_A and in side bands at f_A ± f_P. A band-pass filter narrower than
+ *  ± f_P removes the side bands, and with them the modulation. Schematic spectrum. */
+const X0 = 40;
+const X1 = 640;
+const FMAX = 100;
+const BASE = 210;
+const fx = (f: number) => X0 + ((X1 - X0) * f) / FMAX;
+const peak = (f0: number, h: number, w: number) =>
+  Array.from({ length: 61 }, (_, i) => {
+    const f = f0 - 3 * w + (6 * w * i) / 60;
+    return `${i ? 'L' : 'M'}${fx(f).toFixed(1)},${(BASE - h * Math.exp(-0.5 * ((f - f0) / w) ** 2)).toFixed(1)}`;
+  }).join('');
+const trap = (lo: number, hi: number, tr: number, h: number) =>
+  `M${fx(lo - tr)},${BASE} L${fx(lo)},${BASE - h} L${fx(hi)},${BASE - h} L${fx(hi + tr)},${BASE}`;
+---
+<svg viewBox="0 0 660 270" role="img" class="fig-pacside"
+  aria-label="A schematic power spectrum. A slow rhythm at 6 Hz has a peak at 6 Hz. Fast activity at 80 Hz whose amplitude is modulated at 6 Hz has a central peak at 80 Hz and two side bands, at 74 and 86 Hz. A narrow amplitude filter from 78 to 82 Hz passes only the central peak, so its envelope cannot follow the 6 Hz modulation. A wide filter from 73 to 87 Hz passes the side bands too.">
+  <style>
+    .fig-pacside text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 15px; }
+    .fig-pacside .small { font-size: 13px; fill: var(--fig-muted); }
+    .fig-pacside .axis { stroke: var(--fig-muted); stroke-width: 1.2; }
+    .fig-pacside .pk { stroke: var(--fig-ink); stroke-width: 2; fill: none; }
+    .fig-pacside .side { stroke: var(--fig-ink); stroke-width: 2; fill: none; }
+    .fig-pacside .slowpk { stroke: var(--fig-accent); stroke-width: 2; fill: none; }
+    .fig-pacside .wide { stroke: var(--fig-accent); stroke-width: 2; fill: var(--fig-accent); fill-opacity: 0.1; }
+    .fig-pacside .narrow { stroke: var(--fig-neg); stroke-width: 2; fill: none; stroke-dasharray: 5 3; }
+    .fig-pacside .tick { stroke: var(--fig-muted); stroke-width: 1; }
+  </style>
+  <line x1={X0} x2={X1} y1={BASE} y2={BASE} class="axis" />
+  {[0, 20, 40, 60, 80, 100].map((f) => (
+    <g>
+      <line x1={fx(f)} x2={fx(f)} y1={BASE} y2={BASE + 5} class="tick" />
+      <text x={fx(f)} y={BASE + 22} class="small" text-anchor="middle">{f}</text>
+    </g>
+  ))}
+  <text x={(X0 + X1) / 2 - 60} y={BASE + 44} class="small" text-anchor="middle">Frequency (Hz)</text>
+
+  <path d={peak(6, 150, 0.8)} class="slowpk" />
+  <text x={fx(6) + 12} y={BASE - 140}>slow rhythm, f<tspan baseline-shift="sub" font-size="11">P</tspan> = 6 Hz</text>
+
+  <path d={trap(73, 87, 3.5, 128)} class="wide" />
+  <path d={trap(78, 82, 2, 138)} class="narrow" />
+  <path d={peak(80, 110, 0.6)} class="pk" />
+  <path d={peak(74, 45, 0.6)} class="side" />
+  <path d={peak(86, 45, 0.6)} class="side" />
+  <text x={fx(80)} y={BASE - 146} text-anchor="middle">f<tspan baseline-shift="sub" font-size="11">A</tspan> = 80 Hz</text>
+  <text x={fx(74)} y={BASE + 40} class="small" text-anchor="middle">f<tspan baseline-shift="sub" font-size="10">A</tspan> − f<tspan baseline-shift="sub" font-size="10">P</tspan></text>
+  <text x={fx(86)} y={BASE + 40} class="small" text-anchor="middle">f<tspan baseline-shift="sub" font-size="10">A</tspan> + f<tspan baseline-shift="sub" font-size="10">P</tspan></text>
+
+  <g transform={`translate(${fx(14)} 22)`}>
+    <rect x="0" y="-11" width="22" height="12" class="wide" />
+    <text x="30" y="0">wide band 73–87 Hz: keeps the side bands</text>
+    <line x1="0" x2="22" y1="20" y2="20" class="narrow" />
+    <text x="30" y="25">narrow band 78–82 Hz: loses the modulation</text>
+  </g>
+</svg>

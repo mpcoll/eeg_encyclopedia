@@ -597,4 +597,221 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'design-recording/montages',
   },
   /* end design-recording/hardware + design-recording/montages */
+  /* analysis/envelope-correlation + analysis/directed-connectivity */
+  'amplitude-envelope-correlation': {
+    term: 'Amplitude envelope correlation (AEC)',
+    definition: 'The correlation over time between the amplitude envelopes (or log power) of two band-limited signals. It detects co-fluctuations of power regardless of phase, and is inflated by volume conduction unless the signals are orthogonalized first.',
+    see: 'analysis/envelope-correlation',
+  },
+  orthogonalization: {
+    term: 'Orthogonalization (leakage correction)',
+    definition: 'Removing from one signal the part that has the same phase as another (zero-lag, linear mixing) before computing their connectivity, as in pairwise envelope orthogonalization (Hipp et al., 2012). It also removes true zero-lag coupling.',
+    see: 'analysis/envelope-correlation',
+  },
+  'granger-causality': {
+    term: 'Granger causality',
+    definition: 'Signal Y Granger-causes X if the past of Y improves the prediction of X beyond what the past of X (and of other modelled signals) already provides. Measured as the log ratio of the prediction-error variances without and with Y. It is a statement about prediction, not physical causation.',
+    see: 'analysis/directed-connectivity',
+  },
+  mvar: {
+    term: 'Multivariate autoregressive (MVAR) model',
+    definition: 'A model in which each signal at time t is a weighted sum of the past values (up to a model order p) of all signals, plus noise. Granger causality, PDC and DTF are computed from its coefficients and residual covariance.',
+    see: 'analysis/directed-connectivity',
+  },
+  pdc: {
+    term: 'Partial directed coherence (PDC)',
+    definition: 'A frequency-domain measure of direct directed influence from an MVAR model (Baccalá & Sameshima, 2001), normalized by all the outflow of the source, so that it reflects direct connections only.',
+    see: 'analysis/directed-connectivity',
+  },
+  dtf: {
+    term: 'Directed transfer function (DTF)',
+    definition: 'A frequency-domain measure of directed influence from the transfer function of an MVAR model (Kamiński & Blinowska, 1991), normalized by all the inflow to the target. It reflects direct and indirect (cascade) influences.',
+    see: 'analysis/directed-connectivity',
+  },
+  'time-reversed-granger': {
+    term: 'Time-reversed Granger causality (TRGC)',
+    definition: 'A robustness check that compares net Granger causality on the original data with net Granger causality on the time-reversed data. Directions created by mixing or unequal noise tend to keep their sign after reversal; genuine time-lagged influences flip (Haufe et al., 2013).',
+    see: 'analysis/directed-connectivity',
+  },
+  /* end analysis/envelope-correlation + analysis/directed-connectivity */
+  /* analysis/graph-metrics + analysis/compare-connectivity */
+  'graph-density': {
+    term: 'Graph density',
+    definition: 'The fraction of all possible edges that a graph contains: 2m / (n(n − 1)) for m edges between n nodes. Most graph metrics change with density alone, so graphs are compared at equal density or with metrics normalized against random graphs of the same density.',
+    see: 'analysis/graph-metrics',
+  },
+  'proportional-threshold': {
+    term: 'Proportional (density) threshold',
+    definition: 'Turning a connectivity matrix into a graph by keeping a fixed fraction of its strongest edges (for example the top 10%), so that every graph has the same density whatever its overall level of connectivity.',
+    see: 'analysis/graph-metrics',
+  },
+  'clustering-coefficient': {
+    term: 'Clustering coefficient',
+    definition: 'For one node, the fraction of pairs of its neighbours that are themselves connected (the density of triangles around it); averaged over nodes for a whole graph. In a random graph it equals the density.',
+    see: 'analysis/graph-metrics',
+  },
+  'characteristic-path-length': {
+    term: 'Characteristic path length',
+    definition: 'The average, over all pairs of nodes, of the smallest number of edges (or, in weighted graphs, the smallest total length) needed to go from one to the other. Global efficiency is the average of its inverse, which stays defined when the graph falls apart.',
+    see: 'analysis/graph-metrics',
+  },
+  'small-world': {
+    term: 'Small-world network',
+    definition: 'A graph that is much more clustered than a random graph of the same size and density, while its path length is nearly as short (Watts & Strogatz, 1998). Summarized by the small-world index σ = (C/C_rand)/(L/L_rand) > 1. Thresholded EEG correlation and coherence graphs are almost always small-world, partly because of volume conduction.',
+    see: 'analysis/graph-metrics',
+  },
+  modularity: {
+    term: 'Modularity',
+    definition: 'How well a graph divides into communities (modules) with many edges within them and few between them, compared with a random graph with the same degrees; Q ranges up to 1 and is maximized by algorithms such as Louvain.',
+    see: 'analysis/graph-metrics',
+  },
+  'minimum-spanning-tree': {
+    term: 'Minimum spanning tree (MST)',
+    definition: 'The tree that connects all n nodes with n − 1 edges and no loops, chosen to include the strongest connections (a maximum spanning tree of the connectivity weights). It gives every graph the same number of edges, avoiding the choice of a threshold (Tewarie et al., 2015).',
+    see: 'analysis/graph-metrics',
+  },
+  /* end analysis/graph-metrics + analysis/compare-connectivity */
+  /* analysis/connectivity-intro + analysis/coherence + analysis/phase-synchrony */
+  'functional-connectivity': {
+    term: 'Functional connectivity',
+    definition: 'A statistical dependence between signals recorded at different places, such as coherence, phase synchrony or amplitude-envelope correlation, without a claim about which region influences which (Friston, 2011). In sensor-level EEG it is confounded by volume conduction and by the reference.',
+    see: 'analysis/connectivity-intro',
+  },
+  'effective-connectivity': {
+    term: 'Effective connectivity',
+    definition: 'The directed influence that one neural population exerts on another, estimated with a model of how the signals are generated (for example dynamic causal modelling), as opposed to the statistical dependence measured by functional connectivity.',
+    see: 'analysis/connectivity-intro',
+  },
+  coherence: {
+    term: 'Coherence',
+    definition: 'The magnitude of the coherency of two signals at one frequency: the mean cross-spectrum over epochs divided by the square root of the product of the mean power spectra. From 0 (no consistent phase and amplitude relation) to 1. Raised by volume conduction and the reference, which add zero-lag correlation. Some software reports its square (magnitude-squared coherence).',
+    see: 'analysis/coherence',
+  },
+  'lagged-coherence': {
+    term: 'Lagged coherence',
+    definition: 'Pascual-Marqui’s measure Im(C)² / (1 − Re(C)²) for the complex coherency C: the squared imaginary part, rescaled by the variance left once the zero-lag (real) part is removed, so a lagged interaction is not underestimated when strong zero-lag mixing is also present.',
+    see: 'analysis/coherence',
+  },
+  'phase-locking-value': {
+    term: 'Phase-locking value (PLV)',
+    definition: 'The length of the mean, over epochs, of the unit phasors of the phase difference between two signals at one frequency: 0 when the phase difference is random, 1 when it is constant. Ignores amplitude; biased upward with few epochs; sensitive to zero-lag mixing (Lachaux et al., 1999).',
+    see: 'analysis/phase-synchrony',
+  },
+  'phase-lag-index': {
+    term: 'Phase-lag index (PLI)',
+    definition: 'The absolute mean, over epochs, of the sign of the phase difference between two signals (the sign of the imaginary part of the cross-spectrum): how consistently one signal leads the other. Zero-lag mixing does not raise it, but noise near 0° and 180° flips signs easily (Stam et al., 2007).',
+    see: 'analysis/phase-synchrony',
+  },
+  'pairwise-phase-consistency': {
+    term: 'Pairwise phase consistency (PPC)',
+    definition: 'The mean cosine of the difference between the phases of all pairs of epochs (or trials): an unbiased estimator of the squared phase-locking value, so it does not depend on the number of epochs. Can be slightly negative by chance (Vinck et al., 2010).',
+    see: 'analysis/phase-synchrony',
+  },
+  /* end analysis/connectivity-intro + analysis/coherence + analysis/phase-synchrony */
+  /* begin analysis/mass-univariate-glm + analysis/overlap-correction */
+  rerp: {
+    term: 'Regression ERP (rERP)',
+    definition: 'An ERP waveform estimated by regressing the single trials on predictors, one regression per time point (and channel), instead of averaging (Smith & Kutas, 2015). With one dummy-coded predictor per condition the rERPs are the condition averages; continuous predictors give slope waveforms (µV per unit of the predictor).',
+    see: 'analysis/mass-univariate-glm',
+  },
+  'design-matrix': {
+    term: 'Design matrix',
+    definition: 'The matrix X of a linear model: one row per observation (trial, or sample in a time-expanded model) and one column per predictor. The estimated coefficients are (XᵀX)⁻¹XᵀY, and what each coefficient means depends entirely on how the columns are coded.',
+    see: 'analysis/mass-univariate-glm',
+  },
+  'dummy-coding': {
+    term: 'Dummy, treatment and effect coding',
+    definition: 'Ways to turn a categorical factor into predictor columns. Dummy coding: one 0/1 column per level, no intercept, betas = level means. Treatment coding: an intercept plus 0/1 columns for all but a reference level, betas = differences from the reference. Effect (sum) coding: ±1 columns, intercept = mean of the level means. The fit is identical; the betas answer different questions.',
+    see: 'analysis/mass-univariate-glm',
+  },
+  vif: {
+    term: 'Variance inflation factor (VIF)',
+    definition: 'How much the sampling variance of one regression coefficient is inflated because its predictor is correlated with the other predictors: 1/(1 − R²), with R² from regressing that predictor on the others. A VIF of 4 means the estimate is as noisy as it would be with a quarter of the trials in an uncorrelated design.',
+    see: 'analysis/mass-univariate-glm',
+  },
+  'time-expanded-design': {
+    term: 'Time-expanded design (deconvolution)',
+    definition: 'A regression on the continuous EEG in which every predictor is copied into one column per time lag, so that each event adds its whole response waveform to the samples that follow it. Responses to events that overlap in time are then estimated jointly, by least squares, instead of being averaged together (overlap correction; Smith & Kutas, 2015; Ehinger & Dimigen, 2019).',
+    see: 'analysis/overlap-correction',
+  },
+  /* end analysis/mass-univariate-glm + analysis/overlap-correction */
+  /* begin analysis/pac + analysis/compare-pac */
+  pac: {
+    term: 'Phase-amplitude coupling (PAC)',
+    definition: 'A form of cross-frequency coupling in which the amplitude of faster activity varies with the phase of a slower rhythm, e.g. high-gamma power that is largest at the trough of theta. Measured from the phase of one band-passed signal and the amplitude envelope of another.',
+    see: 'analysis/pac',
+  },
+  comodulogram: {
+    term: 'Comodulogram',
+    definition: 'A map of a coupling measure (e.g. the modulation index) over many pairs of phase frequency (x axis) and amplitude frequency (y axis). Every cell is a separate test, so a comodulogram needs a correction for multiple comparisons.',
+    see: 'analysis/pac',
+  },
+  'modulation-index': {
+    term: 'Modulation index (MI, Tort)',
+    definition: 'A phase-amplitude coupling measure: the mean amplitude in each of N phase bins is normalized to a distribution, and its Kullback–Leibler divergence from the uniform distribution is divided by log N. 0 when the amplitude does not depend on phase (Tort et al., 2010).',
+    see: 'analysis/pac',
+  },
+  'mean-vector-length': {
+    term: 'Mean vector length (MVL)',
+    definition: 'A phase-amplitude coupling measure: the length of the average of the complex values A·e^(iφ), amplitude times phase (Canolty et al., 2006). It scales with the amplitude, so it is normalized, debiased or z-scored against surrogates before comparisons.',
+    see: 'analysis/pac',
+  },
+  'surrogate-data': {
+    term: 'Surrogate data',
+    definition: 'Artificial data built from the real data so that one property (e.g. the timing relation between phase and amplitude) is destroyed while others (spectra, amplitude distribution) are kept; the measure computed on many surrogates gives its distribution under the null hypothesis.',
+    see: 'analysis/pac',
+  },
+  /* end analysis/pac + analysis/compare-pac */
+  /* begin analysis/single-trial-models + analysis/temporal-response-functions */
+  'two-level-model': {
+    term: 'Two-level (hierarchical) model',
+    definition: 'A group analysis in two stages: a regression is fitted to each participant’s single trials (first level), and the participants’ coefficients are then tested or modelled across participants (second level). The approach of LIMO EEG; also called the summary-statistics approach.',
+    see: 'analysis/single-trial-models',
+  },
+  'mixed-effects-model': {
+    term: 'Linear mixed-effects model',
+    definition: 'A regression with fixed effects, shared by all participants (or items), and random effects, deviations of each participant from them, with their variances estimated from the data. Fitted to all single trials at once, usually by (restricted) maximum likelihood.',
+    see: 'analysis/single-trial-models',
+  },
+  'partial-pooling': {
+    term: 'Partial pooling (shrinkage)',
+    definition: 'Estimating each participant’s effect as a compromise between their own data and the group: noisy estimates (few trials, much noise) are pulled more towards the group mean. A mixed model’s predictions of the random effects (BLUPs) are partially pooled; no pooling fits each participant alone, complete pooling ignores participants.',
+    see: 'analysis/single-trial-models',
+  },
+  'trimmed-mean': {
+    term: 'Trimmed mean',
+    definition: 'The mean after removing a fixed proportion (often 20%) of the smallest and the largest values; a robust estimate of the centre. Its one-sample t-test (Tukey–McLaughlin; Yuen’s test for two groups) takes the standard error from the winsorized variance.',
+    see: 'analysis/single-trial-models',
+  },
+  trf: {
+    term: 'Temporal response function (TRF)',
+    definition: 'The linear filter that maps a continuous stimulus feature (e.g. the speech envelope) onto the EEG over a range of time lags, estimated by regularized regression; like an ERP obtained without discrete events.',
+    see: 'analysis/temporal-response-functions',
+  },
+  'encoding-model': {
+    term: 'Encoding (forward) model',
+    definition: 'A model that predicts the brain signal from the stimulus, e.g. a TRF predicting each EEG channel from the speech envelope. Its weights are interpretable as responses (unlike a decoder’s). Not to be confused with the forward model of source analysis.',
+    see: 'analysis/temporal-response-functions',
+  },
+  'decoding-model': {
+    term: 'Decoding (backward) model',
+    definition: 'A model that reconstructs the stimulus (or classifies the condition) from many channels and lags at once. It usually predicts better than an encoding model, but its weights also cancel noise and are not maps of brain activity; transform them into patterns (Haufe et al., 2014) before interpreting them.',
+    see: 'analysis/temporal-response-functions',
+  },
+  'ridge-regression': {
+    term: 'Ridge regression',
+    definition: 'Least-squares regression with a penalty λ on the sum of squared weights, w = (XᵀX + λI)⁻¹Xᵀy: stabilizes the weights when predictors are many or correlated (e.g. neighbouring time lags), at the cost of shrinking them. λ is chosen by cross-validation.',
+    see: 'analysis/temporal-response-functions',
+  },
+  'nested-cross-validation': {
+    term: 'Nested cross-validation',
+    definition: 'Cross-validation with two loops: the inner loop chooses a hyperparameter (e.g. λ) on the training data only, the outer loop tests the resulting model on data that played no part in that choice. Gives an unbiased estimate of accuracy; picking the hyperparameter from the curve that reports accuracy does not.',
+    see: 'analysis/temporal-response-functions',
+  },
+  'activation-pattern': {
+    term: 'Activation pattern (Haufe transformation)',
+    definition: 'The forward-model counterpart of a decoder’s weights: A = Cov(X)·w / Var(ŝ), the covariance of each channel with the decoded signal. Unlike the weights, patterns show where the decoded signal is in the data (Haufe et al., 2014).',
+    see: 'analysis/temporal-response-functions',
+  },
+  /* end analysis/single-trial-models + analysis/temporal-response-functions */
 };

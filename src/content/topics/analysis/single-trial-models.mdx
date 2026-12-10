@@ -1,0 +1,335 @@
+---
+description: "Modelling single trials across participants: the two-level (hierarchical, LIMO) approach with regressions per participant and robust tests across participants, linear mixed-effects models with partial pooling, and what neither can do about latency jitter."
+updated: 2026-12-10
+status: review
+---
+import STTwoStage from '../../../components/demos/glm/STTwoStage.tsx';
+import STPooling from '../../../components/demos/glm/STPooling.tsx';
+import STClassicKutas from '../../../components/demos/glm/STClassicKutas.tsx';
+import STLevelsFig from '../../../components/figures/glm/STLevelsFig.astro';
+
+<TLDR>
+Single-trial models ask how the EEG of each trial depends on what happened on that trial (its
+condition, response time, stimulus properties) **and** generalize the answer to the population of
+participants. The **two-level approach** of LIMO EEG fits a regression to each participant’s trials
+(first level) and then tests the participants’ coefficients like any other per-participant measure
+(second level), with robust estimators and corrections for the many time points and channels. A
+**linear mixed-effects model** fits all trials at once, with participant (and item) effects as random
+effects; it weights participants by how much information they carry and **shrinks** noisy
+participant estimates towards the group. Both assume that effects are linear in amplitude: neither
+turns a single-trial latency shift into a clean coefficient.
+</TLDR>
+
+## From averages to single trials
+
+An average throws away everything that varies from trial to trial except the condition label.
+Single-trial models keep it: the trials are the observations, and the variables that describe them
+become predictors. How such a regression works at one participant, time point and channel (design
+matrix, coding of conditions, correlated predictors, why a slope is a waveform) is the subject of the
+[mass-univariate GLM](../mass-univariate-glm/) page. This page is about the next question: once every
+participant has coefficients, **how do we draw conclusions about people in general?**
+
+Two things make that question non-trivial. Trials are nested in participants, so the trials of one
+participant are not independent observations of the population; treating them as such (pooling all
+trials into one regression) makes standard errors too small. And participants differ in how many
+usable trials they have and how noisy those trials are, so their estimates are not equally reliable.
+The two approaches below handle both, in different ways.
+
+Response time is the running example, on the ERP CORE oddball data. Splitting trials into fast and
+slow halves ([experimental design](../../design-recording/experimental-design/) has that demo on the
+same rare trials) is the dichotomized version of the question; regressing on response time keeps all
+of its information, and the per-participant slopes are what the models below combine.
+
+## Two levels: a regression per participant, then the group
+
+<Term id="two-level-model">Two-level (hierarchical) modelling</Term> is the approach of LIMO EEG
+<Cite id="pernet2011" /> and of the summary-statistics approach to fMRI. At the **first level**, a
+regression is fitted to each participant’s trials at every time point and electrode (LIMO uses ordinary
+least squares). At the **second level**, the coefficients of interest from all participants (one
+waveform per participant and predictor, or a contrast of them) are the data for a group test: a
+one-sample test of whether the coefficient differs from zero, a paired test between two coefficients,
+a regression on age, and so on.
+
+<Figure title="Two-stage analysis and a mixed model">
+  <STLevelsFig />
+  <Fragment slot="caption">
+    Left: one regression per participant, then the participants’ slopes are summarized across
+    participants; every participant counts once. Right: a mixed model fits all trials together; each
+    participant’s line is a compromise between their own trials (dashed) and the group line (thick),
+    and the participant with the fewest trials moves most.
+  </Fragment>
+</Figure>
+
+The second level is where most decisions are. LIMO’s robust tools are worth borrowing whatever
+software you use <Cite id="pernet2011,wilcox2018" />:
+
+- **Robust estimators.** Per-participant coefficients are often skewed, with a few extreme
+  participants. A <Term id="trimmed-mean">20% trimmed mean</Term> (with its winsorized standard error)
+  or a bootstrap-t confidence interval is less affected by them than the mean and t-test.
+- **Multiple comparisons.** A coefficient waveform at every time point and electrode is thousands of
+  tests. LIMO corrects with bootstrap distributions, under the null, of the maximum statistic or of
+  the largest spatio-temporal or temporal cluster sum; see
+  [cluster-based permutation](../../statistics/cluster-permutation/), [TFCE](../../statistics/tfce/)
+  and [the multiple comparisons problem](../../statistics/multiple-comparisons/).
+- **Everything participants have in common is still a group design.** Between-group comparisons,
+  correlations with age or symptoms, and repeated-measures contrasts all operate on the first-level
+  coefficients.
+
+<Demo title="Two-stage regression on the P3, real data" dataset="erpcore" caption="Real data: ERP CORE active visual oddball, Pz, the artifact-free trials with a response inside the epoch of 34 participants (6123 trials, 123 to 196 per participant). Each participant’s trials are fitted at every time point; the thin lines are the participants’ coefficient waveforms and the thick line their group mean (or 20% trimmed mean) with a pointwise 95% confidence interval. Start with the default, the response-time slope in the condition × RT model: around 300 ms the slope is negative in 31 of 34 participants (group mean −3.19 µV per 100 ms, t(33) = −7.35 at 301 ms), and after 500 ms it is positive (+2.59 µV at 613 ms, 31 of 34 positive). A P3 that peaks later on slow trials produces exactly this sign change. Switch to the trimmed mean: the estimate moves towards zero (−2.86 µV at 301 ms) because the most extreme participants have steep negative slopes, and its interval reflects the 22 participants left after trimming (df = 21). The participant lines show what the group mean summarizes: a spread far larger than the interval of the mean. The intercept and the rare − frequent coefficient are the familiar ERP and difference wave, here of a trial with a typical response time.">
+  <STTwoStage client:visible />
+</Demo>
+
+Two-stage analysis is simple, fast enough for every time point and channel, and its second level
+inherits the whole toolbox of group statistics. Its limits are that every participant counts equally
+whatever their number of trials or noise, that trial-level information (which item was shown) is
+lost unless it is in the first-level design, and that a participant with few trials can produce a
+wildly unstable coefficient that the second level treats as a full observation.
+
+## Mixed models: all trials at once
+
+A <Term id="mixed-effects-model">linear mixed-effects model</Term> keeps all trials in one model. The
+**fixed effects** are the group-level intercept and slopes; the **random effects** are each
+participant’s deviations from them, assumed to come from a normal distribution whose variances (and
+covariances) are estimated from the data, usually by restricted maximum likelihood (REML), as in lme4
+<Cite id="bates2015" />. The approach is widely used for single-trial ERP amplitudes
+<Cite id="fromer2018,volpertesmond2021" /> for three reasons:
+
+- **Partial pooling.** Each participant’s estimate is a compromise between their own trials and the
+  group (<Term id="partial-pooling">shrinkage</Term>): noisy participants are pulled in more, and the
+  fixed effect weights participants by how much information they contribute rather than equally.
+- **Crossed random effects.** Items (words, faces, objects) can be random effects alongside
+  participants, so that conclusions generalize over stimuli too; Frömer et al. use random intercepts
+  and slopes for items <Cite id="fromer2018" />. In a two-stage analysis, item effects can only be
+  averaged away or modelled within each participant.
+- **Unbalanced data and trial-level covariates** (response time, trial number, item properties)
+  enter naturally, with no need for equal trial counts.
+
+The costs: one model per time point and channel is slow (mixed models are usually fitted to window
+amplitudes or to a few time points, or combined with cluster tests over time), the random-effects
+structure must be chosen and can fail to converge, and degrees of freedom for the fixed effects are
+approximate.
+
+<Demo title="No pooling, partial pooling and complete pooling, real data" dataset="erpcore" caption="Real data: the same 34 participants; each trial’s mean amplitude at Pz from 250 to 350 ms, modelled as condition × response time (RT centred within participant and condition). Hollow dots: each participant’s RT slope from their own trials only (no pooling). Filled dots: the same slopes from a mixed model with a random intercept and a random RT slope per participant (partial pooling). Dashed line: one regression on all trials, ignoring participants (complete pooling). Grey dots: each participant’s slope from all of their trials. With 10 trials per condition (default), the no-pooling slopes scatter from −11 to +4 µV per 100 ms; the mixed-model slopes are pulled towards the group, and they are closer to the slope estimated from each participant’s left-out trials (RMS distance 2.4 vs 3.3). With 5 trials the difference is larger (2.8 vs 6.2); draw other trials to see how much the no-pooling estimates jump. With all trials, the two-stage group slope is −2.72 µV per 100 ms (SE 0.38): every participant counts once, including a few with very steep slopes. The mixed model gives −2.22 (SE 0.26), weighting participants by their information, and estimates the SD of the true slopes across participants at 0.97. Complete pooling gives −2.10 with a naive SE of 0.21, too small because 6123 trials are treated as independent.">
+  <STPooling client:visible />
+</Demo>
+
+**Which one?** With a few dozen participants, a hundred trials each and a simple design, the two
+approaches usually agree on the direction and significance of effects, as here. Mixed models earn
+their complexity when trial counts are small or unequal, when stimuli vary and should be a random
+factor, or when the question is about trial-level variation itself. Two-stage analysis remains the
+practical choice for exploring all time points and channels with robust, corrected statistics, and its
+group step is easy to explain. A common workflow uses both: mass-univariate two-stage analysis to find
+where and when, then a mixed model on window amplitudes to model trial and item effects (see
+[mixed-effects models](../../statistics/mixed-models/) in the statistics section).
+
+## A classic result
+
+<ClassicResult cite="kutas1977" title="P300 latency tracks stimulus evaluation, trial by trial">
+
+#### The question
+
+Does the P300 reflect the time needed to evaluate a stimulus, or the time needed to select and make
+a response? Averaging cannot answer it: if the P300’s latency varies from trial to trial, the average
+smears it, and the relation with each trial’s response time is lost.
+
+#### What was done
+
+<Cite id="kutas1977" narrative /> estimated the latency of the P300 on single trials while
+participants categorized words or names, under instructions that stressed either speed or accuracy,
+and related it to the response time of the same trials.
+
+#### What was found
+
+According to the abstract, P300 latency was more tightly coupled with response time when accuracy was
+stressed than when speed was; under speed instructions, responses could come before the stimulus had
+been fully evaluated. The authors concluded that P300 latency indexes stimulus evaluation time and is
+relatively independent of response selection.
+
+<Demo title="The P3 follows the response time, real data" dataset="erpcore" caption="Real data, not the original experiment: all 1139 artifact-free rare-letter trials of the 34 ERP CORE participants at Pz, sorted by response time (fastest at the bottom) and smoothed over 40 neighbouring trials; the black line is each trial’s response. The positivity bends with the response: it starts and peaks later on slow trials. Averages of five response-time bins (median 311, 367, 414, 467 and 552 ms) peak at 316, 340, 379, 395 and 410 ms: the peak moves, but only by about 0.4 ms per ms of response time, and it falls well before the response on slow trials. Pooling trials across participants mixes between-participant differences (slow participants fill the top rows) with within-participant ones; the regression demos above keep them apart.">
+  <STClassicKutas client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The study made single-trial latency a measure in its own right, and established the logic of
+relating trial-by-trial ERP variation to behaviour. It also shows what a linear amplitude model does
+with a latency effect: in the two-stage demo, a P3 that peaks later on slow trials appears as an RT
+slope that is negative early and positive late, a sign change that only makes sense once you know the
+waveform shifts. The [mass-univariate GLM](../mass-univariate-glm/) page checks the model against
+response-time terciles: the linear model cannot move a peak.
+
+#### Later developments
+
+Regression-based ERPs with continuous predictors and non-linear (spline) effects
+<Cite id="smith2015a" />, hierarchical regression with robust group statistics <Cite id="pernet2011" />,
+and mixed models on single-trial amplitudes <Cite id="fromer2018,volpertesmond2021" /> all extend the same
+idea: explain trial-to-trial variation instead of averaging it away. Latency itself still needs other
+tools: response-locked averages, RT-sorted ERP images, or explicit single-trial latency estimates.
+
+</ClassicResult>
+
+<TheMath>
+**Two-stage.** For participant $i$ with $n_i$ trials, design $X_i$ ($n_i \times p$) and amplitudes
+$y_i$ at one time point and channel, the first level is ordinary least squares,
+
+$$
+\hat\beta_i = (X_i^\top X_i)^{-1} X_i^\top y_i .
+$$
+
+The second level treats $\hat\beta_{i,j}$ ($i = 1 \dots N$) as $N$ observations: mean $\bar\beta_j$,
+$\mathrm{SE} = s/\sqrt{N}$, $t$ with $N - 1$ degrees of freedom. With 20% trimming, $g = \lfloor 0.2N
+\rfloor$ values are removed at each end, $\mathrm{SE} = s_w / (0.6\sqrt{N})$ with $s_w$ the standard
+deviation of the winsorized values, and $N - 2g - 1$ degrees of freedom.
+
+**Mixed model.** All trials of participant $i$:
+
+$$
+y_i = X_i\beta + Z_i b_i + \varepsilon_i,\qquad b_i \sim \mathcal N(0, D),\qquad \varepsilon_i \sim \mathcal N(0, \sigma^2 I),
+$$
+
+so $\mathrm{Cov}(y_i) = V_i = Z_i D Z_i^\top + \sigma^2 I$. Here $Z_i$ holds the columns with random
+effects (intercept and RT slope in the demo). For given variance parameters, the fixed effects are
+generalized least squares,
+
+$$
+\hat\beta = \Big(\sum_i X_i^\top V_i^{-1} X_i\Big)^{-1} \sum_i X_i^\top V_i^{-1} y_i ,
+\qquad \mathrm{Cov}(\hat\beta) = \Big(\sum_i X_i^\top V_i^{-1} X_i\Big)^{-1},
+$$
+
+which weights each participant by the precision of their data. The variance parameters maximize the
+REML likelihood (the likelihood of residuals that do not depend on $\beta$). The random effects are
+predicted by their conditional means (BLUPs),
+
+$$
+\hat b_i = D Z_i^\top V_i^{-1} (y_i - X_i\hat\beta),
+$$
+
+which shrink the participant’s own deviation towards zero by an amount that grows with $\sigma^2 / n_i$
+relative to $D$. For a random intercept only, the shrinkage factor is $D / (D + \sigma^2/n_i)$: with
+few or noisy trials, $\hat b_i$ is pulled towards the group; with many, it approaches the participant’s
+own estimate.
+
+**Complete pooling** fits $y = X\beta + \varepsilon$ to all trials with $\mathrm{Cov}(\hat\beta) =
+\sigma^2 (X^\top X)^{-1}$, which ignores that trials of one participant share $b_i$: the standard
+errors are too small whenever participants differ.
+</TheMath>
+
+<Choosing>
+- **Assumes:** effects are linear and additive in amplitude at each time point; trials are
+  independent given the predictors (and the random effects); for mixed models, random effects are
+  roughly normal and the random-effects structure is adequate.
+- **Use two-stage (LIMO) when:** you want every time point and channel with robust group statistics
+  and multiple-comparison control; participants have reasonable numbers of trials; the group
+  question involves between-participant variables (groups, age, symptoms).
+- **Use a mixed model when:** trial counts are small or unequal; stimuli vary and should generalize
+  (crossed random effects for items); the question concerns trial-level variation; the analysis is
+  on a few windows or time points.
+- **It falls short when:**
+  - the effect is a change of latency or shape rather than amplitude (see the classic result);
+  - responses to successive events overlap (use [overlap correction](../overlap-correction/));
+  - the stimulus is continuous (use a [temporal response function](../temporal-response-functions/)).
+- **Alternatives:** condition averages and [difference waves](../difference-waves/) for balanced
+  designs; median or tercile splits only as a descriptive check; Bayesian hierarchical models for
+  full uncertainty on the random effects ([Bayesian approaches](../../statistics/bayesian/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Group approach** | Two-stage for exploring time × channels; mixed model on window amplitudes for trial and item effects | Two-stage weights participants equally; mixed models are slow and need a random-effects structure. |
+| **Second-level estimator** | Mean with t; 20% trimmed mean or bootstrap-t when coefficients are skewed or have outliers | Trimming changes the estimand (the centre of the middle 60%); report which. |
+| **Centring of continuous predictors** | Within participant (and condition, if the predictor differs between conditions) | Grand-mean centring mixes between- and within-participant effects. |
+| **Random effects** | Random intercepts and slopes for the predictors of interest, by participant and by item | Maximal structures may not converge; simplify and report what was dropped. |
+| **Estimation** | REML for variance components and fixed-effect SEs; ML to compare fixed-effect structures | Fixed-effect df are approximate (Satterthwaite or Kenward–Roger). |
+| **Multiple comparisons** | Cluster or TFCE over time and channels on the second-level statistic | Point-wise mixed models over all time points need the same correction. |
+</Decisions>
+
+<Pitfalls>
+- **Pooling all trials in one regression.** It ignores that trials are nested in participants:
+  standard errors are far too small (0.21 vs 0.26 for the mixed model in the demo, and the gap grows
+  when participants differ more).
+- **Grand-mean centring a predictor that differs between participants.** A participant who is slow
+  overall shifts every trial’s predictor; the slope then mixes ‘slow people have smaller P3s’ with
+  ‘slow trials have smaller P3s’. Centre within participant.
+- **Reading a sign change of a slope as two effects.** Negative-then-positive RT slopes around the P3
+  are what a latency shift looks like to a linear model.
+- **Not checking convergence.** Mixed-model optimizers can stop at a poor solution. On the P3 window
+  data, statsmodels’ default optimizer stops early and returns implausible variance estimates, while
+  L-BFGS and others agree; check the convergence flag and refit with another optimizer.
+- **Two-stage with very few trials per participant.** Unstable first-level coefficients enter the
+  group test as full observations; consider a mixed model, or at least report trial counts.
+- **Treating BLUPs as data.** Shrunken participant estimates are not independent measurements;
+  correlating them with another variable in a second step underestimates uncertainty. Put the
+  variable in the model.
+</Pitfalls>
+
+## MNE-Python and statsmodels code
+
+The code under each demo rebuilds the demo’s data from the ERP CORE files and reproduces its numbers.
+In outline:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+# epochs: mne.Epochs of one participant; metadata with 'cond' (+0.5/-0.5) and 'rt' (ms)
+def first_level(epochs, pick="Pz"):
+    md = epochs.metadata.copy()
+    md["rtc"] = md.groupby("cond")["rt"].transform(lambda r: (r - r.mean()) / 100)
+    X = np.c_[np.ones(len(md)), md.cond, md.rtc, md.cond * md.rtc]
+    Y = epochs.get_data(picks=pick)[:, 0] * 1e6        # trials x times (µV)
+    B, *_ = np.linalg.lstsq(X, Y, rcond=None)           # predictors x times
+    return B
+
+betas = np.array([first_level(ep) for ep in all_epochs])  # participants x predictors x times
+rt_slope = betas[:, 2]
+t, p = stats.ttest_1samp(rt_slope, 0)                    # second level, every time point
+trimmed = stats.trim_mean(rt_slope, 0.2, axis=0)
+
+# mixed model on a window amplitude: one row per trial, all participants
+lmm = smf.mixedlm("y ~ cond * rtc", trials_df, groups="subject",
+                  re_formula="~rtc").fit(reml=True, method="lbfgs")
+assert lmm.converged
+print(lmm.summary())
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the first-level model (predictors, their coding and centring, how many trials per
+participant entered it and why trials were excluded), the second-level test and estimator (mean or
+trimmed mean, parametric or bootstrap), and the correction for multiple comparisons. For mixed models,
+report the full formula, including the random-effects structure and any simplification, the
+estimation method (REML or ML), the optimizer and its convergence, how degrees of freedom or p-values
+were obtained, and the estimated variance components. The COBIDAS MEEG recommendations ask that the
+statistical model and the multiple-comparison method be fully described <Cite id="pernet2020" />.
+
+> *"For each participant, single-trial amplitudes at Pz (−200 to 800 ms) were regressed on condition
+> (rare +0.5, frequent −0.5), response time (centred within participant and condition, per 100 ms) and
+> their interaction (OLS; 123–196 trials per participant). Response-time coefficients were tested
+> across the 34 participants at every time point with one-sample t-tests and a cluster-based
+> permutation correction. Mean amplitudes from 250 to 350 ms were analysed with a linear mixed model
+> (statsmodels 0.15, REML, L-BFGS, converged) with fixed effects of condition, response time and their
+> interaction and by-participant random intercepts and response-time slopes."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['pernet2011', 'kutas1977', 'fromer2018', 'volpertesmond2021', 'bates2015', 'wilcox2018', 'smith2015a', 'kappenman2021', 'pernet2020']}
+  notes={{
+    pernet2011: 'LIMO EEG: hierarchical linear modelling of single trials at every electrode and time point, with bootstrap-based robust tests and corrections.',
+    kutas1977: 'The classic result above: single-trial P300 latency follows stimulus evaluation time.',
+    fromer2018: 'A pipeline for single-trial EEG analyses with linear mixed models, including random effects for items.',
+    volpertesmond2021: 'A tutorial review of multilevel models for ERPs: data set-up, model specification, tests, effect sizes and power.',
+    bates2015: 'lme4, the reference implementation of linear mixed models fitted by REML.',
+    wilcox2018: 'Robust estimators (trimmed means, bootstrap) for neuroscience data.',
+    smith2015a: 'Regression-based ERPs (rERPs), the first-level model in its general form.',
+    kappenman2021: 'ERP CORE, source of the oddball data in the demos (CC BY-SA 4.0).',
+    pernet2020: 'The published COBIDAS MEEG recommendations for reporting statistical analyses.',
+  }}
+/>

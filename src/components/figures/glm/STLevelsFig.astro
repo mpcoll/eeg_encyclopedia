@@ -1,0 +1,87 @@
+---
+/** Two ways to model single trials across participants: two-stage (first level per participant,
+ * second level across participants' coefficients) and one mixed model with partial pooling. */
+const W = 640, H = 290;
+// three participants: intercept, slope, colour class; trials at fixed x with deterministic noise
+const parts = [
+  { a: 0.62, b: -0.5, cls: 'p1', n: 9 },
+  { a: 0.48, b: -0.15, cls: 'p2', n: 4 },
+  { a: 0.55, b: -0.32, cls: 'p3', n: 10 },
+];
+const noise = (i: number, j: number) => 0.12 * Math.sin(1.7 * i + 2.9 * j + 0.5) + 0.06 * Math.cos(3.3 * i - j);
+const pts = parts.map((p, j) => Array.from({ length: p.n }, (_, i) => {
+  const x = -0.8 + (1.6 * (i + 0.5)) / p.n + 0.05 * Math.sin(i * 2.1 + j);
+  return { x, y: p.a + p.b * x + noise(i, j) };
+}));
+// least-squares slope per participant (no pooling)
+const fit = pts.map((ps) => {
+  const mx = ps.reduce((s, q) => s + q.x, 0) / ps.length;
+  const my = ps.reduce((s, q) => s + q.y, 0) / ps.length;
+  const b = ps.reduce((s, q) => s + (q.x - mx) * (q.y - my), 0) / ps.reduce((s, q) => s + (q.x - mx) ** 2, 0);
+  return { a: my - b * mx, b };
+});
+const gb = fit.reduce((s, f) => s + f.b, 0) / 3;
+const ga = fit.reduce((s, f) => s + f.a, 0) / 3;
+// partial pooling: shrink towards the group, more with fewer trials
+const shrunk = fit.map((f, j) => {
+  const k = parts[j].n / (parts[j].n + 4);
+  return { a: ga + k * (f.a - ga), b: gb + k * (f.b - gb) };
+});
+const box = (x0: number, y0: number, w: number, h: number) => ({
+  sx: (x: number) => x0 + ((x + 1) / 2) * w,
+  sy: (y: number) => y0 + h - y * h,
+});
+const small = [0, 1, 2].map((j) => box(16 + j * 118, 44, 104, 92));
+const big = box(408, 44, 216, 160);
+const line = (bx: ReturnType<typeof box>, a: number, b: number) => `M${bx.sx(-0.95).toFixed(1)},${bx.sy(a - 0.95 * b).toFixed(1)}L${bx.sx(0.95).toFixed(1)},${bx.sy(a + 0.95 * b).toFixed(1)}`;
+const slopeAxis = { x0: 40, x1: 330, y: 214 };
+const sx2 = (b: number) => slopeAxis.x0 + ((b + 0.7) / 0.8) * (slopeAxis.x1 - slopeAxis.x0);
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Left: two-stage analysis. A regression line is fitted to each participant's trials separately (first level), and the participants' slopes are then summarized across participants (second level). Right: a mixed model fits all trials at once; each participant's line is pulled towards the group line, most for the participant with the fewest trials." class="st-levels">
+  <text x="16" y="18" class="t-head">Two-stage (LIMO): first level, one regression per participant</text>
+  {small.map((bx, j) => (
+    <g>
+      <rect x={bx.sx(-1)} y={bx.sy(1)} width={104} height={92} class="box" />
+      {pts[j].map((q) => <circle cx={bx.sx(q.x)} cy={bx.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />)}
+      <path d={line(bx, fit[j].a, fit[j].b)} class={`l ${parts[j].cls}`} />
+      <text x={bx.sx(0)} y={bx.sy(1) - 5} class="t-col" text-anchor="middle">participant {j + 1} ({parts[j].n} trials)</text>
+    </g>
+  ))}
+  <text x="16" y="168" class="t-col">x: predictor (e.g. RT) · y: amplitude in a window, or at one time point</text>
+  <text x="16" y="192" class="t-head">second level: the slopes as data</text>
+  <line x1={slopeAxis.x0} x2={slopeAxis.x1} y1={slopeAxis.y} y2={slopeAxis.y} class="axis" />
+  <line x1={sx2(0)} x2={sx2(0)} y1={slopeAxis.y - 6} y2={slopeAxis.y + 6} class="axis" />
+  <text x={sx2(0)} y={slopeAxis.y + 18} class="t-col" text-anchor="middle">0</text>
+  {fit.map((f, j) => <circle cx={sx2(f.b)} cy={slopeAxis.y} r="4.5" class={`d ${parts[j].cls}`} />)}
+  <line x1={sx2(gb)} x2={sx2(gb)} y1={slopeAxis.y - 14} y2={slopeAxis.y + 14} class="g" />
+  <text x={sx2(gb)} y={slopeAxis.y + 30} class="t-col" text-anchor="middle">mean (or trimmed mean), t-test</text>
+  <text x="16" y={H - 14} class="t-note">every participant counts once, whatever their number of trials</text>
+
+  <text x="408" y="18" class="t-head">Mixed model: all trials at once</text>
+  <rect x={big.sx(-1)} y={big.sy(1)} width={216} height={160} class="box" />
+  {pts.map((ps, j) => ps.map((q) => <circle cx={big.sx(q.x)} cy={big.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />))}
+  {fit.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls} dashed`} />)}
+  {shrunk.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls}`} />)}
+  <path d={line(big, ga, gb)} class="g" />
+  <text x="408" y="222" class="t-col">thick: fixed effect (group line)</text>
+  <text x="408" y="238" class="t-col">solid: each participant’s line, pulled towards it</text>
+  <text x="408" y="254" class="t-col">dashed: the same participant fitted alone</text>
+  <text x="408" y={H - 14} class="t-note">participant 2 (4 trials) moves most</text>
+</svg>
+
+<style>
+  .st-levels { font-family: var(--font-sans); }
+  .box { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .t-head { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 11px; }
+  .t-note { fill: var(--fig-muted); font-size: 11.5px; font-style: italic; }
+  .d { stroke: none; }
+  .l { fill: none; stroke-width: 1.6; }
+  .dashed { stroke-dasharray: 4 3; opacity: 0.7; }
+  .g { fill: none; stroke: var(--fig-ink); stroke-width: 3; }
+  .p1 { fill: var(--fig-pos); stroke: var(--fig-pos); }
+  .p2 { fill: var(--fig-accent); stroke: var(--fig-accent); }
+  .p3 { fill: var(--fig-neg); stroke: var(--fig-neg); }
+  .l.p1, .l.p2, .l.p3 { fill: none; }
+</style>

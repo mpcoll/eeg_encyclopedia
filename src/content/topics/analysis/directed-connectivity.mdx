@@ -1,0 +1,300 @@
+---
+description: "Directed connectivity from EEG: Granger causality as improvement in prediction, multivariate autoregressive (MVAR) models and their order, pairwise vs conditional Granger causality, spectral Granger causality, partial directed coherence (PDC) and the directed transfer function (DTF), and why volume conduction, unequal noise, hidden common drivers and filtering create spurious directions, with the time-reversal test."
+updated: 2026-12-10
+status: review
+---
+import DCNetwork from '../../../components/demos/conn/DCNetwork.tsx';
+import DCPitfalls from '../../../components/demos/conn/DCPitfalls.tsx';
+import DCClassicBeta from '../../../components/demos/conn/DCClassicBeta.tsx';
+
+<TLDR>
+**<Term id="granger-causality">Granger causality</Term>** (GC) asks whether the past of one signal
+improves the prediction of another beyond what that signal's own past (and the past of other recorded
+signals) already provides. It is estimated by fitting a **<Term id="mvar">multivariate autoregressive
+(MVAR)</Term>** model, whose <Term id="model-order">order</Term> must be chosen, and it has frequency-domain
+versions: spectral GC, **<Term id="pdc">partial directed coherence</Term>** (PDC, direct influences,
+normalized by what the source sends) and the **<Term id="dtf">directed transfer function</Term>** (DTF,
+direct and indirect influences, normalized by what the target receives). GC is about prediction, not
+mechanism. In EEG, volume conduction combined with unequal noise, unrecorded common drivers and
+band-pass filtering all produce directions that do not exist. Use conditional GC, unfiltered data and a
+data-driven model order, and check that the direction reverses when time is reversed
+(<Term id="time-reversed-granger">time-reversed GC</Term>).
+</TLDR>
+
+## Granger's idea
+
+Granger proposed an operational definition: $Y$ ‘causes’ $X$ if predictions of $X$ that use the past of
+$Y$ are better than predictions that do not, all other available information being used in both
+<Cite id="granger1969" />. With linear prediction this becomes a comparison of two regressions: predict
+$x(t)$ from $p$ past values of $x$ (the reduced model), or from $p$ past values of $x$ and of $y$ (the
+full model). Geweke's measure is the log ratio of the two prediction-error variances,
+
+$$
+F_{y\to x} = \ln \frac{\sigma^2_{\text{reduced}}}{\sigma^2_{\text{full}}},
+$$
+
+zero when $y$'s past adds nothing and growing with the improvement <Cite id="geweke1982" />. The
+definition explains both its appeal and its limits. It needs no model of the brain, only of the signals.
+But it is about **prediction**: it says that information about $x$'s future is present in $y$'s past,
+not that $y$ acts on $x$. Anything that puts such information there, a common driver with a longer
+delay to $x$, or noise that makes $x$'s own past a worse predictor of $x$ than $y$'s past, creates GC
+<Cite id="seth2015" />.
+
+## The MVAR model
+
+In practice, all recorded signals are modelled together as a vector autoregressive process,
+
+$$
+\mathbf{x}(t) = \sum_{k=1}^{p} A_k\, \mathbf{x}(t-k) + \mathbf{e}(t),
+$$
+
+where element $(i, j)$ of $A_k$ is the influence of signal $j$ at lag $k$ on signal $i$, and
+$\mathbf{e}$ is the innovation (the part of each signal that its past cannot predict), with covariance
+$\Sigma$. The model is fitted by least squares, pooling the epochs. Three choices matter:
+
+- **Model order $p$.** Too low misses long delays and the spectral peaks they shape; too high adds
+  parameters and variance. Information criteria choose $p$ from the data: BIC penalizes parameters more
+  than AIC and picks lower orders. For $n$ signals the model has $p\,n^2$ coefficients, so many
+  channels and long lags quickly need a lot of data.
+- **Stationarity.** The coefficients are assumed constant over the data fitted. For task data, fit
+  short windows over many trials (removing the average evoked response first, so that a shared
+  stimulus-locked response is not read as interaction), or use time-varying models.
+- **Stability.** The fitted model must be stable (all eigenvalues of its companion matrix inside the
+  unit circle), otherwise its spectra are meaningless.
+
+Under the null hypothesis of no causality, $N\,F_{y\to x}$ ($N$ samples) follows approximately a
+$\chi^2$ distribution with $p$ degrees of freedom for one source signal, which gives an asymptotic chance
+level. With real EEG, permutation or surrogate tests are safer.
+
+<Demo title="Pairwise and conditional Granger causality, simulated" caption="Simulated: three damped 10 Hz oscillators (MVAR model of order 2 at 200 Hz), X driving Y and Y driving Z, each with a 10-ms delay, and no direct X → Z connection. With the defaults (couplings 0.1, 20 s), BIC picks the true order, 2, and the chance level is 0.0015. Pairwise GC finds X → Y (0.167) and Y → Z (0.279), but also X → Z (0.054), 36 times the chance level: X’s past predicts Z because it predicts Y. Conditioned on Y, X → Z is 0.000. Look at the spectra for X → Z: PDC, which measures direct influences, is flat near 0 (0.02 at 10 Hz) like the true PDC, while DTF is 0.82 at 10 Hz, because DTF also counts the indirect path. Add a direct X → Z coupling of 0.1: conditional GC rises to 0.142 and PDC to 0.64. Shorten the recording to 5 s: the chance level quadruples (0.0059) and estimates scatter more between simulations.">
+  <DCNetwork client:visible />
+</Demo>
+
+## Pairwise or conditional
+
+**Pairwise** (bivariate) GC fits a model to each pair alone. It cannot tell a direct influence from an
+indirect one ($X \to Y \to Z$ gives $X \to Z$) or from a common driver of the two signals (a third
+signal reaching $x$ later than $y$ gives $y \to x$). **Conditional** GC includes all the other recorded
+signals in both the full and the reduced model, and asks whether $y$ helps beyond all of them
+<Cite id="ding2006" />. It removes indirect paths and common drivers, but only those that were recorded.
+An unrecorded driver, and in EEG most of the brain is unrecorded at any one electrode, still produces
+spurious conditional GC.
+
+## Spectral measures: spectral GC, PDC and DTF
+
+The fitted model has a frequency-domain form. With
+$\bar A(f) = I - \sum_k A_k e^{-i 2\pi f k / f_s}$, the transfer function is $H(f) = \bar A(f)^{-1}$ and
+the spectral matrix is $S(f) = H(f)\,\Sigma\,H(f)^{H}$. Three directed measures follow; they answer
+different questions.
+
+| Measure | Built from | Normalized by | Shows |
+|---|---|---|---|
+| Spectral GC (Geweke) | $S$, $H$, $\Sigma$ | the target's power at $f$ | how much of the target's power at $f$ the source's innovations explain; averages to time-domain GC |
+| PDC | $\bar A(f)$ | everything the source sends (column) | direct influences, as a share of the source's outflow |
+| DTF | $H(f)$ | everything the target receives (row) | direct and indirect influences, as a share of the target's inflow |
+
+Because of their normalizations, PDC and DTF are relative: their squares add up to 1 over all the
+targets of a source (PDC) or over all the sources of a target (DTF). A PDC of 0.6 from $j$ to $i$ says
+that a large share of what $j$ sends at that frequency goes to $i$, not that the influence is strong in
+absolute terms. Neither uses the innovation covariance $\Sigma$ (in their original forms), so a
+large zero-lag correlation of the innovations, which volume conduction produces, is simply ignored rather
+than accounted for <Cite id="baccala2001,kaminski1991" />.
+
+<TheMath>
+**Time domain.** With $x$ the target, $y$ the source and $\mathbf{z}$ the other signals, fit
+$x(t) = \sum_k a_k x(t-k) + \sum_k b_k y(t-k) + \sum_k \mathbf{c}_k^\top \mathbf{z}(t-k) + e(t)$ and the
+same model without the $b_k$, both by least squares on the same samples, and take
+$F_{y\to x\mid z} = \ln(\sigma^2_{\text{reduced}}/\sigma^2_{\text{full}})$ <Cite id="geweke1982" />.
+
+**Spectral GC** (two signals, Geweke 1982; Ding et al. 2006). With $\Sigma = \begin{pmatrix}\Sigma_{xx} & \Sigma_{xy}\\ \Sigma_{xy} & \Sigma_{yy}\end{pmatrix}$,
+
+$$
+f_{y\to x}(f) = \ln \frac{S_{xx}(f)}{S_{xx}(f) - \big(\Sigma_{yy} - \Sigma_{xy}^2/\Sigma_{xx}\big)\,|H_{xy}(f)|^2},
+$$
+
+and, under mild conditions, the average of $f_{y\to x}(f)$ over frequencies from 0 to Nyquist equals $F_{y\to x}$
+<Cite id="geweke1982,ding2006" />.
+
+**PDC** <Cite id="baccala2001" /> and **DTF** <Cite id="kaminski1991" />:
+
+$$
+\pi_{ij}(f) = \frac{|\bar A_{ij}(f)|}{\sqrt{\sum_m |\bar A_{mj}(f)|^2}},
+\qquad
+\gamma_{ij}(f) = \frac{|H_{ij}(f)|}{\sqrt{\sum_m |H_{im}(f)|^2}},
+$$
+
+each the influence of $j$ on $i$. $\sum_i \pi_{ij}^2 = 1$ (the outflow of $j$) and
+$\sum_j \gamma_{ij}^2 = 1$ (the inflow of $i$). $\bar A_{ij} = 0$ for $i \neq j$ at all frequencies when
+$A_k(i, j) = 0$ for every lag, so PDC is zero exactly where there is no direct coupling; $H$ is the
+inverse of $\bar A$ and mixes all paths, so DTF is not.
+</TheMath>
+
+## Why EEG makes spurious directions
+
+At the scalp, each electrode records a mixture of sources plus noise. For GC this is worse than for
+undirected measures, because GC is not insensitive to zero-lag mixing: a mixture of independent sources
+generally shows GC, and a mixture of truly interacting sources can show it in the wrong direction
+<Cite id="haufe2013" />. The demo below isolates the mechanisms.
+
+- **Measurement noise and unequal signal-to-noise ratio.** If two sensors see the same source, the
+  cleaner one predicts the noisier one better than the noisier one predicts itself: GC points from
+  the high-SNR to the low-SNR sensor, with no interaction at all.
+- **Mixing (volume conduction).** Each sensor contains part of each source, so their pasts share
+  information; combined with unequal noise, mixing of two independent sources yields a clear,
+  spurious direction.
+- **Hidden common drivers.** A third region that reaches one site after the other makes the earlier
+  site Granger-cause the later one. Conditioning removes it only if the driver is recorded.
+- **Filtering.** GC is in theory unchanged by invertible filtering, so band-pass filtering cannot
+  isolate a band; in practice it forces much higher model orders and makes estimates unreliable. Use
+  spectral GC on broadband data instead, and filter only to remove line noise <Cite id="barnett2011" />.
+
+The **time-reversal test** targets the first two. Reversing time leaves zero-lag mixing and noise
+unchanged but reverses a genuine time-lagged influence. Haufe and colleagues proposed using the
+time-reversed data as a reference: a direction is trusted only if the net GC (A → B minus B → A) changes
+sign, or is clearly larger than its time-reversed counterpart <Cite id="haufe2013,winkler2016" />.
+
+<Demo title="Spurious Granger causality between two sensors, simulated" caption="Simulated, 20 s at 200 Hz: two sensors A and B record sources X and Y (10 Hz damped oscillators), each with its own white noise, and with optional mixing of each source into the other sensor. Defaults: X drives Y, equal noise (0.5): A → B is 0.343, B → A 0.003, and the net direction flips under time reversal (+0.340 vs −0.216), as a real lagged influence should. Choose one source, two sensors (both see X, no interaction): with equal noise, GC appears in both directions (0.13 and 0.17). Lower the noise at A to 0.2 and raise it at B to 1.5: A → B is 0.188 and B → A 0.010, a convincing direction from the cleaner sensor, but the time-reversed net has the same sign (+0.202), so the test rejects it. No coupling with mixing 0.4 and the same unequal noise gives the same pattern (0.085 vs 0.006, flagged). Choose the hidden common driver (Z reaches X after 10 ms and Y after 30 ms): A → B is 0.283, and the time-reversal test does not help, because this pattern is truly lagged; record Z and condition on it, and the two directions fall to 0.007 and 0.014. Finally, go back to X drives Y and band-pass both sensors at 8–12 Hz: BIC now asks for the maximum of 40 lags instead of 10, and a reverse influence B → A of 0.038 appears, above its chance level of 0.014.">
+  <DCPitfalls client:visible />
+</Demo>
+
+What the test does not do: it cannot detect a common driver with unequal delays (that pattern is
+genuinely time-asymmetric), and it is a test of direction, not a correction of magnitude. Source
+reconstruction reduces mixing but does not remove it, so the same checks apply in source space
+<Cite id="haufe2013" />; see [source connectivity](../../source/source-connectivity/). Even in ideal
+conditions, GC magnitudes do not measure the strength of the underlying coupling: they depend on the
+dynamics and noise of the receiving signal too <Cite id="stokes2017" />.
+
+## A classic result
+
+<ClassicResult cite="brovelli2004" title="Directed beta-band influences in a sensorimotor network">
+Brovelli, Ding, Ledberg, Chen, Nakamura and Bressler recorded from pre- and postcentral sites in two
+monkeys pressing a lever during the wait period of a visual discrimination task. Power and coherence
+spectra revealed a beta-synchronized (14–30 Hz) network linking primary somatosensory, motor and
+inferior posterior parietal (area 7b) cortex. Coherence has no direction, so they computed Granger
+causality spectra between recording sites. In both monkeys, strong Granger-causal influences ran from
+primary somatosensory cortex to motor cortex and to inferior posterior parietal cortex, which in turn
+influenced motor cortex; influences from motor cortex to postcentral sites were weak in one monkey and
+absent in the other <Cite id="brovelli2004" />. The study helped establish spectral Granger causality
+as a way to add direction to coherence in invasive recordings.
+</ClassicResult>
+
+<Demo title="Coherence vs spectral Granger causality: a simulated beta network" caption="Simulated, not the original recordings: three damped 20 Hz oscillators named after the sites of the study, S1 → M1, S1 → 7b and 7b → M1 (30 s at 200 Hz). With no feedback, coherence between S1 and M1 peaks at 20 Hz (0.66) and is the same whichever way you read it, while spectral GC from S1 to M1 peaks at 0.77 and from M1 to S1 stays at 0.00. Conditional GC recovers the three true connections (0.104, 0.089 and 0.060) and nothing else. Add feedback from M1 to S1: a second, smaller GC peak appears in the reverse direction, while coherence just changes height.">
+  <DCClassicBeta client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** stationary signals over the fitted data, linear interactions with delays, all relevant
+  signals recorded (for conditional GC), enough samples for $p\,n^2$ coefficients.
+- **Use it when:** you have a directional hypothesis between a few well-separated signals (intracranial
+  recordings, source estimates of a few regions, independent components), with enough data, and you
+  can test robustness (time reversal, conditioning, model order).
+- **It falls short when:** applied to scalp electrodes without addressing volume conduction; to many
+  channels with little data; to band-pass filtered data; or when the question is about mechanism
+  (Granger causality is about prediction).
+- **Alternatives:** the phase-slope index, lagged phase measures ([phase synchrony](../phase-synchrony/)),
+  dynamic causal modelling for explicit hypotheses about effective connectivity; undirected measures
+  ([coherence](../coherence/)) when direction is not needed.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Signals** | Source estimates or components, few at a time; not raw neighbouring electrodes | Mixing persists in source space <Cite id="haufe2013" />. |
+| **Pairwise vs conditional** | Conditional on the other signals of interest | Needs more data; cannot condition on unrecorded drivers. |
+| **Model order** | BIC (or AIC) over a range, reported; check that conclusions hold at nearby orders | Too low misses delays; too high inflates variance. |
+| **Filtering** | None beyond what removes drifts and line noise; use spectral GC for bands | Band-pass filtering raises the required order and distorts GC <Cite id="barnett2011" />. |
+| **Stationarity** | Short windows across many trials, evoked response removed, for task data | Short windows need many trials. |
+| **Measure** | Time-domain or spectral GC; PDC for direct, DTF for total influence | PDC and DTF are relative (normalized) and ignore zero-lag innovation correlation. |
+| **Statistics** | Permutation or surrogate tests; time-reversal test for direction | Asymptotic $\chi^2$ levels assume a correct model. |
+</Decisions>
+
+<Pitfalls>
+- **Reading GC as physiological causation.** It shows predictive information, which common drivers and
+  noise can create <Cite id="seth2015" />.
+- **Running GC on scalp electrodes.** Volume conduction and unequal SNR create directions; at least use
+  the time-reversal test <Cite id="haufe2013" />.
+- **Band-pass filtering before GC** to get ‘alpha GC’. Use spectral GC on broadband data
+  <Cite id="barnett2011" />.
+- **Treating pairwise GC as network structure.** Indirect paths and common inputs appear as connections.
+- **Comparing GC magnitudes across conditions** that differ in power or noise. The receiving signal's
+  noise and dynamics change GC without any change in coupling <Cite id="stokes2017" />.
+- **Reading DTF as direct influence.** It includes all indirect paths; PDC is the direct measure.
+- **Fitting a fixed high order to short data.** With $p\,n^2$ parameters, estimates become noisy and
+  spurious connections appear.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import spectral_connectivity_epochs  # pip install mne-connectivity
+from statsmodels.tsa.api import VAR
+
+# epochs: mne.Epochs of a few source or component time courses (not filtered into a band)
+seeds, targets = ["A"], ["B"]
+i = [epochs.ch_names.index(c) for c in seeds]
+j = [epochs.ch_names.index(c) for c in targets]
+
+# Spectral GC from the cross-spectra (state-space method), and on time-reversed data
+fwd = spectral_connectivity_epochs(epochs, method=["gc", "gc_tr"], indices=([i], [j]),
+                                   fmin=4, fmax=40, gc_n_lags=20)
+bwd = spectral_connectivity_epochs(epochs, method=["gc", "gc_tr"], indices=([j], [i]),
+                                   fmin=4, fmax=40, gc_n_lags=20)
+net = fwd[0].get_data()[0] - bwd[0].get_data()[0]           # A->B minus B->A, per frequency
+net_tr = fwd[1].get_data()[0] - bwd[1].get_data()[0]        # the same on time-reversed data
+trgc = net - net_tr                                         # time-reversed GC (Haufe et al. 2013)
+
+# Time domain: an MVAR model, its order chosen by BIC (data demeaned, no constant)
+data = epochs.get_data()                                    # (n_epochs, n_signals, n_times)
+data = data - data.mean(axis=-1, keepdims=True)
+order = VAR(data[0].T).select_order(30, trend="n").bic      # or pool epochs with your own fit
+```
+
+</CodeToggle>
+
+mne-connectivity estimates GC from the cross-spectral density with a state-space method rather than by
+fitting the MVAR model directly, so its numbers differ slightly from least-squares fits; its `gc_n_lags`
+plays the role of the model order. Statsmodels fits MVAR models to one continuous recording; to pool
+epochs, fit the least-squares model yourself (as the demo scripts on this page do). The demos’ own
+scripts reproduce the browser’s numbers.
+
+<Reporting>
+Report which signals were analysed (electrodes, components or source estimates with the inverse method),
+preprocessing and any filtering, the model (MVAR, order and how it was chosen, AIC or BIC and the range
+tried; or the lags of the state-space method), whether GC was pairwise or conditional and on what, the
+window length and number of trials, how evoked responses were handled, the measure (time-domain GC,
+spectral GC, PDC, DTF and their normalization), the software and version, the statistical test
+(permutation, surrogate, time reversal) and its correction across pairs and frequencies. Follow the
+COBIDAS MEEG recommendations for connectivity analyses <Cite id="pernet2020" />.
+
+> *"Granger causality between the source time courses of left and right auditory cortex (LCMV beamformer,
+> 160 epochs of 1 s per condition, evoked response subtracted) was computed with mne-connectivity 0.9
+> (spectral_connectivity_epochs, method 'gc' and 'gc_tr', 20 lags, 4–40 Hz), conditional on no other
+> signals. Directions were accepted only if the time-reversed Granger causality score (net minus
+> time-reversed net) exceeded the 95th percentile of a null distribution from 1000 trial-shuffled
+> surrogates, corrected across frequencies."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['granger1969', 'geweke1982', 'ding2006', 'baccala2001', 'kaminski1991', 'brovelli2004', 'barnett2011', 'haufe2013', 'winkler2016', 'seth2015', 'stokes2017', 'bastos2016', 'pernet2020']}
+  notes={{
+    granger1969: 'The original definition: causality as improvement in prediction.',
+    geweke1982: 'The log-ratio measure of linear dependence and feedback, and its frequency decomposition.',
+    ding2006: 'Tutorial chapter on Granger causality in neuroscience: spectral and conditional GC.',
+    baccala2001: 'Partial directed coherence: direct influences, normalized by the source’s outflow.',
+    kaminski1991: 'The directed transfer function, from the MVAR transfer matrix.',
+    brovelli2004: 'The classic result above: beta-band Granger causality from somatosensory to motor cortex in monkeys.',
+    barnett2011: 'Why band-pass filtering before GC does not isolate a band and harms estimation.',
+    haufe2013: 'Simulations of EEG connectivity measures: spurious GC from volume conduction, and the time-reversal test.',
+    winkler2016: 'When time reversal is a valid test of Granger causality.',
+    seth2015: 'Review of Granger causality in neuroscience and neuroimaging and its interpretation.',
+    stokes2017: 'Why GC magnitudes need not reflect the strength of the underlying coupling.',
+    bastos2016: 'Tutorial review of connectivity measures, including Granger causality and its pitfalls.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about connectivity analyses.',
+  }}
+/>

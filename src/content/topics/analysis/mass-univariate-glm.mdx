@@ -1,0 +1,276 @@
+---
+description: "Regression ERPs (rERPs): averaging recast as a linear model fitted at every time point and channel, so that one analysis handles conditions, continuous predictors such as response time, confounds and interactions, with a second-level test across participants."
+updated: 2026-12-10
+status: review
+---
+import GLMRerp from '../../../components/demos/glm/GLMRerp.tsx';
+import GLMCollinear from '../../../components/demos/glm/GLMCollinear.tsx';
+import GLMMatrixFig from '../../../components/figures/glm/GLMMatrixFig.astro';
+
+<TLDR>
+A **mass-univariate GLM** fits the same linear regression to the single trials at every time point
+and channel: the trials are the observations, the predictors describe each trial (its condition,
+its response time, a stimulus property), and the coefficients, plotted over time, are
+**regression ERPs (rERPs)** <Cite id="smith2015a" />. With one 0/1 predictor per condition the rERPs
+*are* the condition averages, so nothing is lost; what is gained is that continuous predictors,
+confounds and interactions enter the same model. The thing to remember: **what a coefficient
+means depends on how the predictors are coded**, and correlated predictors make each other’s
+coefficients noisy, not biased.
+</TLDR>
+
+## Averaging is a regression
+
+To estimate an ERP, we [average](../erp-averaging/) the epochs of a condition at each time point.
+The same number comes out of a regression with one predictor that is 1 on every trial: the
+least-squares estimate of a constant is the mean. Give the regression one 0/1 column per condition
+(**dummy coding**), and each coefficient is the mean of its condition’s trials. Fit that
+regression at every time point and channel, collect the coefficients, and you have the
+condition ERPs, now called rERPs <Cite id="smith2015a" />. This is why the approach is called
+*mass-univariate*: thousands of ordinary regressions, one per time point and channel, each blind
+to the others.
+
+<Figure title="One regression per time point">
+  <GLMMatrixFig />
+  <Fragment slot="caption">
+    The single trials Y (one row per trial, one column per time point) are modelled as the
+    <Term id="design-matrix">design matrix</Term> X (one row per trial, one column per predictor)
+    times the coefficients B (one waveform per predictor), plus residuals. Here the predictors
+    are ‘rare’ and ‘frequent’ (dummy coded, filled = 1) and the response time (centred: orange
+    above the mean, blue below). Each column of Y gets its own regression, with the same X.
+  </Fragment>
+</Figure>
+
+What regression adds is everything that averaging cannot do in one step:
+
+- **Continuous predictors.** Instead of splitting trials into ‘fast’ and ‘slow’ (see the
+  [median split](../../design-recording/experimental-design/) and its problems), enter the response
+  time itself. Its coefficient is a *slope waveform*: how many microvolts the ERP changes per unit
+  of the predictor, at each time point.
+- **Several predictors at once.** A condition effect and a nuisance variable that is correlated
+  with it (word length and word frequency, say) are estimated together, each adjusted for the other.
+- **Interactions.** Does the slope of the response time differ between conditions? Add the
+  product of the two predictors.
+- **Unbalanced designs** need no trial-count matching: each coefficient uses all the trials.
+
+The price is that you must say what you want each coefficient to mean, through the coding of
+the predictors, and look at what the model assumes: that every effect is **linear** in its
+predictor and adds to the others.
+
+<Demo title="Rare and frequent oddball trials as a regression" dataset="erpcore" caption="Real data: ERP CORE active visual oddball task, Pz, the artifact-free trials with a response inside the epoch of 34 participants (6123 trials). Each participant’s trials are fitted at every time point; with ‘All participants’ the betas are averaged and tested across participants (the second level, t with 33 degrees of freedom). The image on the left is that participant’s design matrix, one row per trial. With the default model and dummy coding, the two beta waveforms are the rare and frequent averages, to within rounding error (the readout gives the largest difference). Switch to treatment coding: the intercept becomes the frequent average and the second beta the rare-minus-frequent difference wave; effect coding gives the mean of the two averages and half the difference. Same fit, different questions. Now add the response time (in units of 100 ms, centred within each participant): its slope is negative around 285 ms (−1.81 µV per 100 ms, t = −6.1) and positive around 543 ms (+2.29 µV, t = 6.6). That signature, earlier positive and later negative for fast trials, is what a P3 that peaks later on slow trials looks like to a linear model. The model check splits the rare trials into response-time terciles (mean 351, 414 and 500 ms) and compares their averages with the model’s predictions: the observed peaks move from 332 to 402 ms, but the linear slope can only move amplitude up and down at each time point, so the predicted peaks barely move (395–410 ms). A latency shift is not a linear effect of response time.">
+  <GLMRerp client:visible />
+</Demo>
+
+## Coding: the same fit, different questions
+
+A factor with two levels can be coded in three common ways
+(<Term id="dummy-coding">dummy, treatment and effect coding</Term>). All three give the same
+fitted values and residuals; only the coefficients change meaning:
+
+| Coding | Columns | Betas |
+|---|---|---|
+| Dummy (cell means) | rare (0/1), frequent (0/1), no intercept | rare average; frequent average |
+| Treatment | intercept, rare (0/1) | frequent average (the reference); rare − frequent |
+| Effect (sum, ±1) | intercept, rare = +1 / frequent = −1 | mean of the two averages; half of rare − frequent |
+
+With a continuous predictor in the model, the intercept (or each dummy beta) is the predicted ERP
+when that predictor is **zero**. Response time zero is not a trial anyone has, so centre continuous
+predictors (subtract their mean, within each participant) to make the intercept the ERP of a
+trial with an average response time. And with an interaction in the model, a main-effect
+coefficient is the effect *at zero of the other predictor*: with treatment coding, the ‘RT’
+slope is the slope for frequent trials only, and the interaction is how much steeper it is for rare
+ones. This is the most common source of misread regression ERPs.
+
+## Correlated predictors
+
+When predictors are correlated, least squares assigns each one only the part of the signal it
+explains *beyond* the others. Leaving out a correlated predictor that has an effect biases the
+coefficients of those that stay in; putting it in keeps them unbiased but makes them **noisier**. The noise grows with
+the <Term id="vif">variance inflation factor</Term>, VIF = 1/(1 − R²), where R² is how well a
+predictor is predicted by the other predictors <Cite id="smith2015a" />.
+
+<Demo title="Collinearity makes betas noisy, not wrong" caption="Simulated single trials: two predictors, x1 and x2, correlated in the population by the slider value; x1 adds a 2 µV deflection at 300 ms (dashed grey), x2 nothing unless you give it an effect (1 µV at 300 ms); white noise of 3 µV. The lines are the estimated beta waveforms, each with ±2 standard errors (dashed, about a 95% interval at each time point). At the default (r = 0.8, 100 trials, no effect of x2) this sample has r = 0.78 and a VIF of 2.5: the beta of x1 is on target (2.02 µV at 300 ms) but its standard error is 0.50 µV, against 0.32 µV with uncorrelated predictors (set r to 0). Push r to 0.95: the VIF is about 9, the standard error 0.94 µV, and the two betas wander in opposite directions from sample to sample (press New sample); with 400 trials the standard error falls back to 0.46 µV, since each trial is worth about 1/VIF of a trial in an uncorrelated design. Now give x2 its effect and drop it from the model: the beta of x1 absorbs about r times the effect of x2 (2.55 µV at 300 ms in this sample, against the true 2), with a small standard error (0.32 µV): precise and wrong. The omitted variable biases; the included one only costs precision.">
+  <GLMCollinear client:visible />
+</Demo>
+
+Two consequences matter for designs. Adding a predictor that is **uncorrelated** with the others
+costs nothing: its VIF is 1 and it does not change the others <Cite id="smith2015a" />. And
+collinearity is not ‘fixed’ by dropping a predictor that matters, or by replacing two correlated
+predictors with their principal component: that changes which question the coefficient answers.
+If two correlated predictors are both needed, more trials (or a design that decorrelates them) are
+the only cure.
+
+<TheMath>
+For one channel and time point, with $n$ trials and $p$ predictors, the model is
+
+$$
+\mathbf{y} = X\boldsymbol\beta + \boldsymbol\varepsilon, \qquad
+\hat{\boldsymbol\beta} = (X^\top X)^{-1} X^\top \mathbf{y},
+$$
+
+and since $X$ is the same at every time point, all of them are solved at once:
+$\hat B = (X^\top X)^{-1} X^\top Y$ with $Y$ the $n \times T$ matrix of single trials. With dummy
+coding, $X^\top X$ is diagonal with the trial counts $n_k$, and $X^\top \mathbf{y}$ holds the sums of
+each condition’s trials, so $\hat\beta_k = \frac{1}{n_k}\sum_{i \in k} y_i$, the average.
+
+The residual variance is $\hat\sigma^2 = \lVert \mathbf{y} - X\hat{\boldsymbol\beta}\rVert^2/(n-p)$,
+and the standard error of coefficient $j$ is
+$\sqrt{\hat\sigma^2 \,[(X^\top X)^{-1}]_{jj}}$; $t_j = \hat\beta_j / \mathrm{SE}_j$ with $n - p$
+degrees of freedom. These are exactly what `mne.stats.linear_regression` returns. A contrast
+$\mathbf{c}$ (for instance $[1, -1]$ with dummy coding) is estimated as
+$\mathbf{c}^\top\hat{\boldsymbol\beta}$ with variance
+$\hat\sigma^2\,\mathbf{c}^\top (X^\top X)^{-1}\mathbf{c}$.
+
+For predictor $j$, $[(X^\top X)^{-1}]_{jj} = \dfrac{1}{\sum_i (x_{ij} - \bar x_j)^2}\cdot\dfrac{1}{1 - R_j^2}$
+(for a model with an intercept), where $R_j^2$ comes from regressing $x_j$ on the other
+predictors: the second factor is the VIF. For two predictors, $R_j^2 = r^2$.
+
+**Two levels.** The first-level standard errors treat trials as independent and ignore
+differences between participants. To generalize to a population, take each participant’s beta
+(or contrast) waveforms to a second level, here a one-sample t-test across participants at every
+time point, and correct for the many time points and channels tested
+([multiple comparisons](../../statistics/multiple-comparisons/),
+[cluster-based permutation](../../statistics/cluster-permutation/)). This summary-statistics approach
+is what LIMO EEG implements <Cite id="pernet2011" />; a
+[mixed model](../../statistics/mixed-models/) fitted to all single trials at once is the
+alternative that also weights participants by their number of trials.
+</TheMath>
+
+<ClassicResult cite="smith2015a" title="The rERP framework">
+Smith and Kutas <Cite id="smith2015a" /> introduced regression ERPs with the data of a published
+language experiment (DeLong et al., 2005), in which readers saw *a* or *an* after a context
+that made one of the two more or less expected. With dummy coding, the regression gave the
+*a* and *an* averages exactly; with treatment coding, the difference wave. With word expectancy
+(cloze probability, from 0 to 1) as a continuous predictor, the slope rERP showed a positive
+deflection peaking around 300 ms: more expected words were more positive, the N400 effect of the
+original study, estimated without binning the words. Entering *a*/*an* and expectancy together
+barely changed the expectancy slope, because the experiment had been designed to keep them
+uncorrelated.
+
+The paper’s lasting contribution is its plain account of collinearity. A model that leaves out
+a correlated variable is *inconsistent*: more data only converge on the wrong answer. A model that
+includes it is consistent but needs more data, by the factor VIF = 1/(1 − R²): with two predictors
+correlated at r = 0.5 (VIF 1.33), an estimate that would need 60 trials in an orthogonal design
+needs 80. Uncorrelated predictors cost nothing, and collinearity affects only the predictors
+involved. The companion paper <Cite id="smith2015b" /> extended the framework to non-linear
+effects and to overlapping responses ([overlap correction](../overlap-correction/)).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** each predictor’s effect is linear and additive at each time point (unless you
+  model it otherwise); trials are independent given the predictors; the time-locked response does
+  not overlap with responses to other events (if it does, see
+  [overlap correction](../overlap-correction/)).
+- **Use it when:**
+  - a variable of interest is continuous (response time, stimulus intensity, word frequency,
+    trial number);
+  - conditions are confounded with a nuisance variable that you cannot balance by design;
+  - designs are unbalanced or factorial with interactions;
+  - you want one model to give averages, differences and slopes consistently.
+- **It falls short when:**
+  - the effect is a change of latency or shape (a linear slope only scales amplitude at each
+    time point; consider splines <Cite id="smith2015b" />, or
+    [single-trial latency models](../single-trial-models/));
+  - responses to successive events overlap (use a time-expanded model:
+    [overlap correction](../overlap-correction/));
+  - the stimulus is continuous rather than a sequence of events (use a
+    [temporal response function](../temporal-response-functions/)).
+- **Alternatives:** condition averages and [difference waves](../difference-waves/) for simple
+  balanced designs (the same numbers); [mixed models](../../statistics/mixed-models/) on single
+  trials.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Coding of factors** | Dummy coding to look at the waveforms; treatment or effect coding (or a contrast) to test differences | Coefficients change meaning; the fit does not. |
+| **Continuous predictors** | Centre within participant; scale to a meaningful unit (e.g. per 100 ms) | Uncentred predictors make the intercept the ERP at zero. |
+| **Predictors to include** | Every variable you know affects the EEG and is correlated with a variable of interest | Each correlated predictor inflates variance (check the VIFs). |
+| **Interactions** | Only those you have a hypothesis about, with centred predictors | Main effects then mean ‘at the mean of the other predictor’. |
+| **Baseline** | Baseline the epochs (or, equivalently, the betas) as for averages | Without overlap correction, the order does not matter. |
+| **Second level** | One-sample t-tests of participants’ betas, corrected across time and channels; or a mixed model | Summary statistics ignore differences in trial counts. |
+</Decisions>
+
+<Pitfalls>
+- **Misreading coefficients.** With treatment coding, the intercept is the reference condition,
+  not the grand mean; with an interaction, a ‘main effect’ is the effect at zero of the other
+  predictor. Write down what each beta means before looking at it.
+- **Forgetting to centre.** With an uncentred response time, the intercept is the ERP of a trial
+  answered in 0 ms, an extrapolation far outside the data.
+- **Omitting a correlated predictor.** Its effect is absorbed by the predictors that remain (the
+  omitted-variable bias in the demo above). Collinearity is not a reason to drop it.
+- **Reading a slope as a latency effect, or the reverse.** A P3 that peaks later on slow trials
+  produces a negative-then-positive slope waveform (as in the demo), which looks like two
+  effects of opposite sign. Plot the data binned by the predictor to see what the slope means.
+- **Testing first-level t-values across participants.** They grow with the number of trials;
+  take betas (or contrasts) to the second level.
+- **Uncorrected tests at every time point.** A mass-univariate model makes thousands of tests;
+  correct for them ([multiple comparisons](../../statistics/multiple-comparisons/)).
+- **Overlapping responses.** If the next event or the response falls inside the epoch, its
+  activity is regressed onto whatever predictor correlates with its timing (response time,
+  above all). Model it explicitly ([overlap correction](../overlap-correction/)).
+</Pitfalls>
+
+## MNE-Python code
+
+The demo above shows the code for its current settings. In general:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pandas as pd
+import mne
+from mne.stats import linear_regression
+
+# epochs: one participant's epochs; metadata holds the trial variables
+md = epochs.metadata
+rt_c = (md["rt"] - md["rt"].mean()) / 0.1          # centred, in units of 100 ms
+design = pd.DataFrame({
+    "intercept": 1.0,
+    "rare": (md["condition"] == "rare").astype(float),    # treatment coding (ref. = frequent)
+    "rt": rt_c,
+})
+res = linear_regression(epochs, design_matrix=design.values, names=list(design.columns))
+beta_rt = res["rt"].beta            # an Evoked: µV per 100 ms at every channel and time
+t_rt = res["rt"].t_val
+
+# Collinearity check: VIF of each predictor (excluding the intercept)
+X = design.values[:, 1:]
+vif = np.diag(np.linalg.inv(np.corrcoef(X, rowvar=False)))
+
+# Second level: stack each participant's beta Evoked and test across participants
+# (e.g. mne.stats.permutation_cluster_1samp_test on the participants × times × channels array)
+```
+
+</CodeToggle>
+
+<Reporting>
+Report, for each model: every predictor and how it was coded (dummy, treatment with which
+reference, effect), how continuous predictors were transformed (centred within or across
+participants, scaled, units of the slope), which interactions were included, the number of trials
+per participant entering the model, the VIFs or the correlations between predictors, and how the
+betas were taken to the group level and corrected for multiple comparisons. COBIDAS MEEG asks for
+enough detail to reproduce every analysis step, including the statistical model and its design
+<Cite id="pernet2020" />; a figure of one participant’s design matrix does that efficiently.
+
+> *"Single-trial EEG at each channel and time point was regressed on a design matrix containing an
+> intercept, a treatment-coded condition predictor (rare = 1, frequent = 0) and the response time
+> (centred within participant, in units of 100 ms; VIFs 1.00–1.34, because rare stimuli were answered more slowly), using ordinary least squares
+> (mne.stats.linear_regression, MNE-Python 1.13; on average 180 trials per participant). The
+> participants’ beta waveforms were tested against zero with cluster-based permutation tests across
+> time points and channels."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['smith2015a', 'smith2015b', 'pernet2011', 'ehinger2019', 'pernet2020', 'kappenman2021']}
+  notes={{
+    smith2015a: 'The rERP framework: averaging as regression, coding schemes, slope rERPs, and a clear treatment of collinearity and VIFs (the classic result above).',
+    smith2015b: 'The companion paper: non-linear effects with splines, overlap correction, and baselining, filtering and artifact rejection with rERPs.',
+    pernet2011: 'LIMO EEG, the hierarchical (first level per participant, second level across participants) mass-univariate GLM toolbox for EEGLAB.',
+    ehinger2019: 'The Unfold toolbox, which combines rERPs, overlap correction and non-linear predictors.',
+    pernet2020: 'The published COBIDAS MEEG recommendations on reporting statistical models.',
+    kappenman2021: 'ERP CORE, the source of the oddball data in the demo (CC BY-SA 4.0).',
+  }}
+/>

@@ -1,0 +1,81 @@
+---
+/** The mass-univariate GLM as matrices: single trials Y (trials × time) = design X (trials ×
+ * predictors) · betas B (predictors × time) + residuals E. */
+const W = 600, H = 262;
+const nT = 9; // trials drawn
+const top = 64, rowH = 18;
+const wave = (x0: number, w: number, y0: number, amp: number, shift = 0) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    const v = amp * Math.exp(-((t - 0.55 - shift) ** 2) / (2 * 0.12 ** 2)) - 0.25 * amp * Math.exp(-((t - 0.22) ** 2) / (2 * 0.05 ** 2));
+    pts.push(`${(x0 + t * w).toFixed(1)},${(y0 - v).toFixed(1)}`);
+  }
+  return pts.join(' ');
+};
+const trials = Array.from({ length: nT }, (_, i) => ({ rare: i < 3, rt: [0.6, -0.8, 0.2, 1, -0.3, 0.4, -1, 0.1, -0.2][i] }));
+const yX = 20, yW = 110; // Y block
+const xX = 176, xW = 96; // X block
+const bX = 312, bW = 110; // B block
+const eX = 534, eW = 54; // E block
+const cols = ['rare', 'freq.', 'RT'];
+const betas = [
+  { amp: 9, label: 'rare' },
+  { amp: 5, label: 'frequent' },
+  { amp: 3, shift: 0.0, label: 'RT slope' },
+];
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Matrix form of the regression: the single trials (one row per trial, one column per time point) equal the design matrix (one row per trial, one column per predictor: rare, frequent and response time) times the beta waveforms (one per predictor), plus residuals." class="glm-mat">
+  <text x={yX + yW / 2} y="18" class="t-head" text-anchor="middle">Y</text><text x={yX + yW / 2} y="33" class="t-col" text-anchor="middle">trials × time</text>
+  <text x={xX + xW / 2} y="18" class="t-head" text-anchor="middle">X</text><text x={xX + xW / 2} y="33" class="t-col" text-anchor="middle">trials × predictors</text>
+  <text x={bX + bW / 2} y="18" class="t-head" text-anchor="middle">B</text><text x={bX + bW / 2} y="33" class="t-col" text-anchor="middle">predictors × time</text>
+  <text x={eX + eW / 2} y="18" class="t-head" text-anchor="middle">E</text><text x={eX + eW / 2} y="33" class="t-col" text-anchor="middle">residuals</text>
+  <rect x={yX - 4} y={top - 12} width={yW + 8} height={nT * rowH + 6} class="box" />
+  {trials.map((tr, i) => (
+    <polyline points={wave(yX, yW, top + i * rowH, tr.rare ? 9 : 5, 0.03 * tr.rt)} class={tr.rare ? 'w-rare' : 'w-freq'} />
+  ))}
+  <text x={yX + yW + 22} y={top + (nT * rowH) / 2} class="t-op" text-anchor="middle">=</text>
+  <rect x={xX - 4} y={top - 12} width={xW + 8} height={nT * rowH + 6} class="box" />
+  {cols.map((c, j) => (
+    <text x={xX + (j + 0.5) * (xW / 3)} y={top - 16} class="t-col" text-anchor="middle">{c}</text>
+  ))}
+  {trials.map((tr, i) => (
+    <g>
+      <rect x={xX + 2} y={top + i * rowH - 9} width={xW / 3 - 4} height={rowH - 4} class={tr.rare ? 'c-on' : 'c-off'} />
+      <rect x={xX + xW / 3 + 2} y={top + i * rowH - 9} width={xW / 3 - 4} height={rowH - 4} class={tr.rare ? 'c-off' : 'c-on'} />
+      <rect x={xX + (2 * xW) / 3 + 2} y={top + i * rowH - 9} width={xW / 3 - 4} height={rowH - 4} class={tr.rt >= 0 ? 'c-pos' : 'c-neg'} style={`opacity:${0.25 + 0.75 * Math.abs(tr.rt)}`} />
+    </g>
+  ))}
+  <text x={xX + xW + 20} y={top + (nT * rowH) / 2} class="t-op" text-anchor="middle">·</text>
+  <rect x={bX - 4} y={top - 12} width={bW + 8} height={3 * 34 + 6} class="box" />
+  {betas.map((b, j) => (
+    <g>
+      <polyline points={wave(bX, bW, top + 12 + j * 34, b.amp, b.shift ?? 0)} class={j === 0 ? 'w-rare' : j === 1 ? 'w-freq' : 'w-rt'} />
+      <text x={bX + bW + 8} y={top + 8 + j * 34} class="t-col">{b.label}</text>
+    </g>
+  ))}
+  <text x={eX - 18} y={top + (nT * rowH) / 2} class="t-op" text-anchor="middle">+</text>
+  <rect x={eX - 4} y={top - 12} width={eW + 8} height={nT * rowH + 6} class="box" />
+  {trials.map((_, i) => (
+    <polyline points={Array.from({ length: 21 }, (_, k) => `${(eX + (k / 20) * eW).toFixed(1)},${(top + i * rowH + 2.2 * Math.sin(k * 1.7 + i * 2.3) + 1.4 * Math.cos(k * 3.1 + i)).toFixed(1)}`).join(' ')} class="w-res" />
+  ))}
+  <text x={W / 2} y={H - 30} class="t-note" text-anchor="middle">fitted separately at every time point (and channel): one regression per column of Y</text>
+  <text x={W / 2} y={H - 12} class="t-note" text-anchor="middle">dummy coding (rare, frequent) makes each beta waveform the average of its trials</text>
+</svg>
+
+<style>
+  .glm-mat { font-family: var(--font-sans); }
+  .box { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .t-head { fill: var(--fig-ink); font-size: 13px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 11.5px; }
+  .t-op { fill: var(--fig-ink); font-size: 22px; font-weight: 600; }
+  .t-note { fill: var(--fig-muted); font-size: 12.5px; }
+  .w-rare { fill: none; stroke: var(--fig-pos); stroke-width: 1.5; }
+  .w-freq { fill: none; stroke: var(--fig-neg); stroke-width: 1.5; }
+  .w-rt { fill: none; stroke: var(--fig-accent); stroke-width: 1.5; }
+  .w-res { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .c-on { fill: var(--fig-ink); }
+  .c-off { fill: none; stroke: var(--fig-muted); stroke-width: 0.6; }
+  .c-pos { fill: var(--fig-pos); }
+  .c-neg { fill: var(--fig-neg); }
+</style>

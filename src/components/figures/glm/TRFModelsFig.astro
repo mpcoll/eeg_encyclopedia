@@ -1,0 +1,77 @@
+---
+/** Forward (encoding) and backward (decoding) temporal response function models. */
+const W = 640, H = 250;
+const env = (x0: number, w: number, y0: number, amp: number, phase = 0) => {
+  const p: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60;
+    const v = Math.max(0, Math.sin(2 * Math.PI * (3.2 * t + phase))) ** 1.5 * (0.6 + 0.4 * Math.sin(7 * t + 1));
+    p.push(`${(x0 + t * w).toFixed(1)},${(y0 - amp * v).toFixed(1)}`);
+  }
+  return p.join(' ');
+};
+const eeg = (x0: number, w: number, y0: number, amp: number, k: number) => {
+  const p: string[] = [];
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60;
+    const v = 0.6 * Math.sin(2 * Math.PI * (3.2 * t - 0.15) + k) + 0.35 * Math.sin(17 * t + 2 * k) + 0.2 * Math.cos(29 * t + k);
+    p.push(`${(x0 + t * w).toFixed(1)},${(y0 - amp * v).toFixed(1)}`);
+  }
+  return p.join(' ');
+};
+const trf = (x0: number, w: number, y0: number, amp: number) => {
+  const p: string[] = [];
+  const g = (t: number, m: number, s: number) => Math.exp(-0.5 * ((t - m) / s) ** 2);
+  for (let i = 0; i <= 40; i++) {
+    const t = -0.1 + (0.6 * i) / 40;
+    const v = 0.6 * g(t, 0.05, 0.015) - g(t, 0.1, 0.022) + 0.8 * g(t, 0.19, 0.035);
+    p.push(`${(x0 + (i / 40) * w).toFixed(1)},${(y0 - amp * v).toFixed(1)}`);
+  }
+  return p.join(' ');
+};
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top: forward model. The stimulus envelope, filtered by one temporal response function per channel, predicts each EEG channel; accuracy is the correlation between predicted and recorded EEG. Bottom: backward model. All channels at a range of lags after each moment are combined with decoder weights to reconstruct the envelope; accuracy is the correlation between reconstructed and true envelope." class="trf-models">
+  <text x="12" y="18" class="t-head">Forward (encoding) model: stimulus → each channel</text>
+  <polyline points={env(20, 140, 78, 34)} class="w-stim" />
+  <text x="90" y="96" class="t-col" text-anchor="middle">speech envelope</text>
+  <text x="182" y="66" class="t-op" text-anchor="middle">∗</text>
+  <line x1="206" x2="320" y1="62" y2="62" class="axis" />
+  <polyline points={trf(206, 114, 62, 24)} class="w-trf" />
+  <text x="263" y="96" class="t-col" text-anchor="middle">TRF (lags −100…500 ms)</text>
+  <text x="342" y="66" class="t-op" text-anchor="middle">→</text>
+  {[0, 1, 2].map((k) => <polyline points={eeg(366, 150, 40 + k * 18, 6, k)} class="w-eeg" />)}
+  <text x="441" y="96" class="t-col" text-anchor="middle">predicted EEG, every channel</text>
+  <text x="536" y="50" class="t-col">r(predicted,</text>
+  <text x="536" y="64" class="t-col">recorded EEG)</text>
+
+  <line x1="12" x2={W - 12} y1="118" y2="118" class="sep" />
+
+  <text x="12" y="142" class="t-head">Backward (decoding) model: all channels → stimulus</text>
+  {[0, 1, 2, 3].map((k) => <polyline points={eeg(20, 150, 166 + k * 15, 5, k + 3)} class="w-eeg" />)}
+  <rect x="96" y="156" width="40" height="62" class="win" />
+  <text x="95" y="234" class="t-col" text-anchor="middle">EEG 0–250 ms after each moment</text>
+  <text x="196" y="196" class="t-op" text-anchor="middle">·</text>
+  <text x="196" y="214" class="t-col" text-anchor="middle">decoder</text>
+  <text x="196" y="227" class="t-col" text-anchor="middle">weights</text>
+  <text x="240" y="196" class="t-op" text-anchor="middle">→</text>
+  <polyline points={env(266, 150, 206, 34, 0)} class="w-stim" />
+  <polyline points={env(266, 150, 206, 30, 0.02)} class="w-rec" />
+  <text x="341" y="234" class="t-col" text-anchor="middle">reconstructed vs true envelope</text>
+  <text x="440" y="180" class="t-col">r(reconstructed, true)</text>
+  <text x="440" y="200" class="t-col">weights are not brain maps:</text>
+  <text x="440" y="214" class="t-col">transform them into patterns</text>
+</svg>
+
+<style>
+  .trf-models { font-family: var(--font-sans); }
+  .t-head { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 11px; }
+  .t-op { fill: var(--fig-ink); font-size: 20px; font-weight: 600; }
+  .axis { stroke: var(--fig-muted); stroke-width: 0.8; }
+  .sep { stroke: var(--fig-muted); stroke-width: 0.6; stroke-dasharray: 3 3; }
+  .w-stim { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; }
+  .w-rec { fill: none; stroke: var(--fig-accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .w-trf { fill: none; stroke: var(--fig-accent); stroke-width: 1.8; }
+  .w-eeg { fill: none; stroke: var(--fig-neg); stroke-width: 1.1; }
+  .win { fill: var(--fig-accent); opacity: 0.15; stroke: var(--fig-accent); stroke-width: 0.8; }
+</style>

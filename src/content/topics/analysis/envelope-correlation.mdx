@@ -1,0 +1,241 @@
+---
+description: "Amplitude-envelope correlation (AEC): correlating the slow fluctuations of band-limited amplitude between two signals, why volume conduction and leakage inflate it, pairwise orthogonalization (Hipp et al., 2012) and what it removes along with the leakage, log and Fisher-z transforms, and coupling that coherence misses (Bruns et al., 2000)."
+updated: 2026-12-10
+status: review
+---
+import AELeakage from '../../../components/demos/conn/AELeakage.tsx';
+import AERest from '../../../components/demos/conn/AERest.tsx';
+import AEBruns from '../../../components/demos/conn/AEBruns.tsx';
+import AEOrthGeometry from '../../../components/figures/conn/AEOrthGeometry.astro';
+
+<TLDR>
+**<Term id="amplitude-envelope-correlation">Amplitude-envelope correlation</Term>** (AEC) band-pass
+filters two signals, takes their amplitude envelopes with the Hilbert transform, and correlates the
+envelopes over time. It measures whether band power rises and falls together, on a scale of seconds,
+whatever the phases do, so it can detect coupling that coherence misses, even between different
+frequencies. Its weakness is <Term id="volume-conduction">volume conduction</Term>: one source seen by
+two electrodes gives them the same envelope. **<Term id="orthogonalization">Orthogonalization</Term>**
+removes, at every moment, the part of one signal that is in phase with the other before taking its
+envelope. That removes the effect of mixing on the pair, but also any genuine zero-lag coupling, and it
+does not remove everything when mixing is strong. Report the band, the envelope processing, whether
+and how signals were orthogonalized, and a chance level.
+</TLDR>
+
+## What envelope correlation measures
+
+Take two signals and one frequency band. Band-pass filter each signal and compute its analytic signal
+with the [Hilbert transform](../hilbert/): its magnitude is the **amplitude envelope**, the momentary
+size of the band-limited oscillation. In resting EEG, alpha and beta envelopes wax and wane over
+hundreds of milliseconds to seconds. AEC is the Pearson correlation between two such envelopes over
+the recording (or over each epoch, then averaged).
+
+It throws the phase away. Two regions whose rhythms are never in a consistent phase relation, but
+whose excitability is modulated by the same slow process (arousal, a neuromodulator, a shared input
+that changes how much each region oscillates), have correlated envelopes and no coherence. Because
+envelopes from different bands can be correlated as easily as envelopes in the same band, AEC also
+works across frequencies <Cite id="bruns2000" />. For the same reason it is the electrophysiological
+measure closest to resting-state fMRI connectivity, which correlates slow fluctuations too
+<Cite id="brookes2011" />. In MEG, envelope correlation was among the most reliable connectivity
+measures across sessions, more so than phase-based measures <Cite id="colclough2016" />.
+
+Three processing choices shape the number:
+
+- **The band** and the filter's bandwidth. A narrow band gives a smooth envelope that changes slowly,
+  so fewer independent samples and a wider chance distribution.
+- **Log or not.** Envelopes are skewed (a few bursts of large amplitude dominate a plain correlation).
+  Correlating log power, $\ln |x(t)|^2$, as Hipp and colleagues did, makes the distribution closer to
+  normal <Cite id="hipp2012" />; mne-connectivity's `log=True` does this.
+- **Smoothing.** Many studies low-pass filter or down-sample the envelopes (to about 1 Hz or below)
+  before correlating, which emphasizes the slowest fluctuations and further reduces the effective
+  number of samples.
+
+To average or compare correlations, use the Fisher transform $z = \operatorname{artanh} r$, which
+makes their sampling distribution roughly normal; with autocorrelated envelopes, its variance is not
+$1/(N-3)$ with $N$ the number of samples, so take chance levels from surrogates instead (below).
+
+## Why volume conduction inflates it
+
+If a single source reaches both electrodes, both envelopes follow that source's amplitude, and AEC is
+high with no interaction at all. Unlike coherence, AEC has no imaginary part that mixing cannot
+produce: the envelope of a mixture is not a linear function of the sources, and both zero-lag and lagged
+coupling raise it. The demo shows how far mixing pushes it.
+
+<Demo title="Mixing and envelope correlation, simulated" caption="Simulated: two alpha sources (7–13 Hz carriers whose amplitude follows a slow random process), each recorded by its own sensor with independent noise; each sensor also picks up a fraction of the other source (mixing). Both sensors are then filtered at 8–13 Hz. Default: no coupling at all between the sources, 120 s. Without mixing, both measures sit at chance (about 0.08, from circularly shifted surrogates). At a mixing of 0.3, the plain AEC between the sensors is 0.27, three times chance, and coherence is 0.53; orthogonalized AEC (0.05) stays at chance. At 0.6, plain AEC reaches 0.75, and orthogonalization leaves 0.11, above its chance level of 0.06: each sensor contains both sources plus noise, and removing the zero-lag projection at each moment does not undo the mixing exactly. Choose shared envelopes (ρ = 0.6, independent phases): the sources correlate 0.23, which orthogonalization reduces to 0.18 even without mixing, and mixing inflates both (0.81 and 0.26 at 0.6). Choose a zero-lag copy: the sources correlate 0.43, and orthogonalization (0.08) throws this real coupling away with the leakage. A copy lagged by 25 ms (about a quarter of a cycle) survives orthogonalization (0.44) and also shows in the imaginary part of coherency.">
+  <AELeakage client:visible />
+</Demo>
+
+## Orthogonalization
+
+Hipp and colleagues proposed removing, before computing the envelope of $x$, the part of $x$ that a
+zero-lag copy of $y$ could explain <Cite id="hipp2012" />. At each time point, $x(t)$ and $y(t)$ are
+complex numbers. The part of $x$ along the direction of $y$ (same phase or opposite phase) is what a
+shared zero-lag source would contribute; the part at a right angle to $y$ cannot come from it. The
+envelope of that perpendicular part is correlated with the envelope of $y$, then the roles are swapped
+and the two correlations averaged.
+
+<Figure title="Pairwise orthogonalization at one moment" maxWidth="760px" caption="The analytic value of x at one time point is split into a part along y (in phase or in antiphase: what a shared zero-lag source would add) and a part at 90° to y. Only the length of the second enters the orthogonalized envelope of x. The projection is recomputed at every time point, because the phases of both signals keep turning.">
+  <AEOrthGeometry />
+</Figure>
+
+What it costs:
+
+- **True zero-lag coupling goes too.** Two regions that really oscillate in phase lose their
+  correlation, exactly like a leaked copy (the zero-lag scenario in the demo above).
+- **It underestimates the correlation that remains.** Even for envelope coupling with unrelated
+  phases, part of each signal is momentarily in phase with the other and is removed with the leakage
+  (0.23 → 0.18 in the demo; Hipp and colleagues discuss this underestimation, see
+  [source connectivity](../../source/source-connectivity/)).
+- **It is pairwise and asymmetric.** The two directions differ, hence the averaging. Leakage from
+  third regions is not removed; symmetric (multivariate) orthogonalization handles all signals at once
+  <Cite id="colclough2015" />.
+- **It is incomplete when mixing is strong**, and it does not remove the spread of a true interaction
+  to neighbouring regions, the ghost interactions of <Cite id="palva2018" narrative />.
+
+<TheMath>
+With $x(t)$, $y(t)$ the analytic signals, the part of $x$ orthogonal to $y$ at time $t$ is
+
+$$
+x_{\perp y}(t) = \operatorname{Im}\!\left( x(t)\,\frac{y^*(t)}{|y(t)|} \right),
+$$
+
+a real number whose magnitude is the length of the component of $x(t)$ at 90° to $y(t)$. The
+orthogonalized correlation in one direction is
+
+$$
+r_{x\to y} = \operatorname{corr}\big( |x_{\perp y}(t)|,\; |y(t)| \big),
+$$
+
+and the reported value is $\tfrac12\big(|r_{x\to y}| + |r_{y\to x}|\big)$ in mne-connectivity
+(`orthogonalize="pairwise"`, `absolute=True`), or the same with $\ln$ of the squared envelopes when
+`log=True` <Cite id="hipp2012" />. If $x = a\,y + w$ with $a$ real, then
+$\operatorname{Im}(x\,y^*) = \operatorname{Im}(w\,y^*)$: the copy of $y$ disappears exactly, whatever $a$.
+If $a$ is complex (a lagged copy), its imaginary part survives. Plain AEC is
+$\operatorname{corr}(|x(t)|, |y(t)|)$, symmetric, and mne-connectivity does not take its absolute value.
+</TheMath>
+
+## Envelope correlation in real resting EEG
+
+<Demo title="Envelope correlation between electrodes, real data" dataset="eegbci" caption="Real data: 60 s of resting EEG from each of 20 participants (PhysioNet EEG Motor Movement/Imagery dataset; eight electrodes, average reference over 64, 0.5 Hz high-pass), filtered with MNE’s default band-pass, envelopes from the Hilbert transform, AEC computed per participant and averaged. Left: the group matrix; right: every pair of electrodes against the distance between them (template head). Dashed lines: the same computation between electrode i of one participant and electrode j of the next, who share no brain and give the chance level. Eyes closed, alpha: plain AEC is about 0.48 between neighbours and still 0.46 between electrodes more than 15 cm apart, and 0.61 between O1 and O2, against a chance level of 0.00: alpha is strong, widespread and further spread by the average reference. Orthogonalized, the values fall to 0.12–0.17, above their chance level of 0.05 (orthogonalized values are absolute, so chance is not zero). Switch to eyes open, theta: plain AEC is about 0.60 at every distance, probably because eye movements and blinks, which were not removed, modulate all channels at once through the average reference; orthogonalization brings it down to 0.12–0.14. Beta shows the clearest decay with distance (eyes open: 0.31 between neighbours, 0.17 far apart), the signature of volume conduction. None of these numbers can be read as brain coupling between the regions under the electrodes.">
+  <AERest client:visible />
+</Demo>
+
+At the scalp, plain AEC mostly measures how widely the same activity spreads. Orthogonalization makes
+the numbers more interpretable, but a scalp electrode is still a mixture of many sources, so the
+remaining coupling is not between ‘the region under F3’ and ‘the region under O1’. For regions, work in
+[source space](../../source/source-connectivity/), where the same problems appear as leakage.
+
+## A classic result
+
+<ClassicResult cite="bruns2000" title="Envelope correlation detects coupling among incoherent signals">
+Bruns, Eckhorn, Jokeit and Ebner recorded subdural EEG in patients performing a visual delayed
+match-to-sample task. Gamma activation spread over broad cortical regions, yet phase coupling between
+distant areas was rarely found. They compared spectral amplitude, coherence and amplitude-envelope
+correlation, which can detect coupling without phase coherence, even between different frequencies.
+The measures often disagreed; in particular, AEC revealed gamma coupling that coherence missed
+completely. They proposed that coherence and AEC reflect different mechanisms, of short-range and of
+long-range interactions respectively <Cite id="bruns2000" />.
+</ClassicResult>
+
+The demo reproduces the principle with simulated signals, not the original recordings.
+
+<Demo title="Coupled envelopes, incoherent phases: simulated" caption="Simulated, 60 s at 250 Hz: X is 35–45 Hz noise, Y is noise in the same band or in 15–25 Hz, and the amplitudes of both follow a slow random fluctuation (0.05–1 Hz), a fraction ρ of which is shared; the carriers are independent, so there is no phase relation. Each signal is filtered in its own band for the envelope. With the defaults (same band, ρ = 0.7), the envelopes rise and fall together and AEC is 0.32, against a chance level of 0.09, while coherence averages 0.12 over 35–45 Hz, close to its no-coupling value of 0.06. Switch Y to 15–25 Hz: AEC is still 0.35, while coherence, which can only compare the same frequency in both signals, is at chance in both bands (0.05 and 0.06). Set ρ to 0: AEC falls to chance. The small excess of coherence in the same band is not phase coupling: when a few high-amplitude epochs dominate both signals at once, the cross-spectrum is averaged over fewer effective epochs and its chance level rises.">
+  <AEBruns client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** coupling shows as co-fluctuating band power over seconds; recordings long enough for
+  many independent envelope fluctuations (minutes for resting state).
+- **Use AEC when:** you study slow, large-scale coupling (resting-state networks, comparison with
+  fMRI), coupling across frequencies, or coupling without a stable phase relation.
+- **It falls short when:** you are interested in phase relations, fast or transient interactions
+  (seconds of data give few envelope fluctuations), or direction (see
+  [directed connectivity](../directed-connectivity/)).
+- **Alternatives:** coherence, PLV and lag-insensitive phase measures for phase coupling
+  ([coherence](../coherence/), [phase synchrony](../phase-synchrony/)); cross-frequency coupling
+  measures for amplitude–phase relations within a signal.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Space** | Source space for regions; sensor space only for contrasts with orthogonalization | Leakage persists in source space <Cite id="palva2018" />. |
+| **Orthogonalization** | Pairwise (Hipp) as a default; symmetric multivariate for whole networks | Removes true zero-lag coupling and underestimates the rest <Cite id="hipp2012,colclough2015" />. |
+| **Envelope** | Filter-Hilbert in a predefined band; log power envelopes | Narrow bands give slow envelopes and fewer independent samples. |
+| **Smoothing** | Report it; low-pass or down-sample envelopes only for a reason (e.g. comparison with fMRI) | Smoothing reduces the effective sample size. |
+| **Data length** | Several minutes of artefact-free data for resting state | Short segments give wide chance distributions. |
+| **Statistics** | Fisher z for averaging; chance from surrogates (circular shifts, or pairs from different participants) | Envelope autocorrelation invalidates parametric tests on raw samples. |
+</Decisions>
+
+<Pitfalls>
+- **Reading plain sensor-level AEC as coupling between regions.** Between electrodes it mostly measures
+  shared sources and the reference.
+- **Forgetting that orthogonalization removes true zero-lag coupling.** A drop after orthogonalization
+  does not show that the original correlation was artefactual.
+- **Assuming orthogonalization removes all leakage.** It is pairwise, imperfect with strong mixing,
+  and leaves ghost interactions <Cite id="palva2018" />.
+- **Comparing conditions that differ in power.** Higher power raises signal-to-noise ratio, so
+  envelopes are estimated better and correlations rise.
+- **Testing raw correlations against zero with $N$ = number of samples.** Envelopes are strongly
+  autocorrelated; the effective number of samples is far smaller.
+- **Artefacts.** Blinks, eye movements and muscle bursts modulate many channels at once and create
+  envelope correlation directly; clean the data first.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import envelope_correlation  # pip install mne-connectivity
+
+# raw: continuous resting EEG, cleaned and referenced (or source time courses, n_signals x n_times)
+raw_band = raw.copy().filter(8.0, 13.0)                 # alpha, MNE's default FIR
+raw_band.apply_hilbert(envelope=False)                  # complex analytic signal
+epochs = mne.make_fixed_length_epochs(raw_band, duration=10.0, preload=True)
+data = epochs.get_data()                                # (n_epochs, n_channels, n_times), complex
+
+plain = envelope_correlation(data, orthogonalize=False)           # per epoch
+orth = envelope_correlation(data, orthogonalize="pairwise", log=True)
+plain_m = plain.combine().get_data("dense")[:, :, 0]     # mean over epochs, channels x channels
+orth_m = orth.combine().get_data("dense")[:, :, 0]
+z = np.arctanh(np.clip(orth_m, -0.999, 0.999))           # Fisher z before group statistics
+```
+
+</CodeToggle>
+
+Filter and apply the Hilbert transform to the continuous data before epoching, so that filter edge
+effects do not fall inside each epoch. The demos on this page show their own scripts, which reproduce
+the browser’s numbers.
+
+<Reporting>
+Report the band and filter, how the envelope was obtained (filter-Hilbert or wavelet), whether it was
+log-transformed, smoothed or down-sampled, the segment length and amount of data per participant,
+whether and how signals were orthogonalized (pairwise in which software and version, symmetric), the
+space (sensor with reference, or source with inverse method and parcellation), how correlations were
+averaged (Fisher z), the chance level or null model, and power in the same band and conditions. Follow
+the COBIDAS MEEG recommendations for connectivity analyses <Cite id="pernet2020" />.
+
+> *"Alpha (8–13 Hz) amplitude envelopes were obtained by FIR band-pass filtering and the Hilbert
+> transform of 5 min of artefact-free resting EEG per participant, after source reconstruction (eLORETA,
+> 68 regions). Envelopes were orthogonalized pairwise (mne-connectivity 0.9, envelope_correlation,
+> log power envelopes, both directions averaged) and correlated in 10-s segments; correlations were
+> averaged across segments after Fisher z-transformation. Chance was estimated from 1000 circularly
+> shifted surrogates per pair."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bruns2000', 'hipp2012', 'colclough2015', 'brookes2011', 'colclough2016', 'palva2018', 'pernet2020']}
+  notes={{
+    bruns2000: 'The classic result above: AEC finds gamma coupling in subdural recordings that coherence misses.',
+    hipp2012: 'Pairwise orthogonalization of envelopes and frequency-specific resting networks in MEG.',
+    colclough2015: 'Symmetric multivariate orthogonalization, which removes zero-lag leakage from all signals at once.',
+    brookes2011: 'Resting-state networks from MEG source estimates and ICA, resembling those of fMRI.',
+    colclough2016: 'Test–retest reliability of MEG connectivity measures: envelope correlation and partial correlation were the most consistent.',
+    palva2018: 'Ghost interactions: leakage spreads true interactions to neighbouring pairs, even after correction.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about connectivity analyses.',
+  }}
+/>

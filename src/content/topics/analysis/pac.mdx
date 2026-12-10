@@ -1,0 +1,361 @@
+---
+description: "Phase-amplitude coupling (PAC): how the phase of a slow rhythm and the amplitude of faster activity are extracted and combined, the estimators (modulation index, mean vector length, PLV, GLM), surrogate statistics, and the many ways to find coupling that is not there."
+status: review
+updated: 2026-12-10
+---
+import PacExplorer from '../../../components/demos/cfc/PacExplorer.tsx';
+import PacSpurious from '../../../components/demos/cfc/PacSpurious.tsx';
+import PacPipeline from '../../../components/figures/cfc/PacPipeline.astro';
+import PacSidebands from '../../../components/figures/cfc/PacSidebands.astro';
+
+<TLDR>
+**Phase-amplitude coupling** (PAC) means that the amplitude of fast activity depends on the phase of
+a slower rhythm: for example, high-gamma power that peaks at every theta trough. It is measured by
+band-pass filtering the same signal twice, taking the **phase** of the slow band and the **amplitude
+envelope** of the fast band, and asking whether the amplitude is distributed unevenly across phases.
+Estimators (modulation index, mean vector length, phase-locking value, GLM) are never zero on real
+data, so they must be compared with **surrogates** in which phase and amplitude are misaligned in
+time. The amplitude band must be **at least twice as wide as the phase frequency**, or the coupling
+is filtered out. And a significant result is not yet evidence of interacting rhythms: **sharp,
+non-sinusoidal waveforms**, evoked responses, muscle activity and power differences all produce
+coupling-like values. In scalp EEG, where high-frequency activity is weak and contaminated, PAC is
+hard to measure; treat claims cautiously and check the raw waveforms.
+</TLDR>
+
+## What phase-amplitude coupling is
+
+Brain rhythms at different frequencies can interact. In <Term id="pac">phase-amplitude coupling</Term>,
+the phase of a slow rhythm modulates the amplitude of faster activity. The landmark observation in
+humans came from electrodes on the cortical surface: the phase of the theta rhythm (4–8 Hz)
+modulated the power of high-gamma activity (80–150 Hz) <Cite id="canolty2006" />. The classic
+result section of the [Hilbert transform](../hilbert/) page describes that study and shows its
+analysis on simulated data. Such coupling has been proposed as a way to coordinate local
+processing, reflected in fast activity, with large-scale rhythms <Cite id="canolty2010" />.
+
+PAC is one form of cross-frequency coupling. Others relate the phases of two frequencies
+(phase–phase coupling), the amplitudes of two bands (amplitude–amplitude), or the phase of one band
+to the frequency of another. This page deals with phase-amplitude coupling within one signal; the
+same estimators can be applied between two channels or sources, with the leakage problems described
+in [source-space connectivity](../../source/source-connectivity/).
+
+## The pipeline
+
+<Figure title="From one signal to a coupling estimate" maxWidth="660px">
+  <PacPipeline />
+  <Fragment slot="caption">Schematic. The signal is filtered twice: in a narrow band around the slow frequency, whose analytic signal gives the phase φ(t), and in a wide band around the fast frequency, whose analytic signal gives the amplitude envelope A(t). The coupling is the dependence of A on φ, here the mean amplitude in 18 phase bins (dashed: no coupling). Each estimator summarizes this dependence in one number, which is compared with surrogates.</Fragment>
+</Figure>
+
+1. **Filter for phase.** A narrow band around the slow frequency $f_P$ (for example $f_P \pm 1$ Hz),
+   with a zero-phase filter so that the phase is not shifted. The phase is the angle of the
+   [analytic signal](../hilbert/). It is only meaningful if there is an oscillation at $f_P$ to begin
+   with: check for a peak in the [power spectrum](../power-spectra/).
+2. **Filter for amplitude.** A band around the fast frequency $f_A$, whose analytic signal gives the
+   amplitude envelope $A(t)$.
+3. **Drop the edges.** Filters, especially the narrow phase filter at low frequencies, have long
+   impulse responses. Filter the continuous data (or long epochs) and discard at least a second at
+   each end.
+4. **Combine.** Measure how much $A$ depends on $\varphi$ with one of the estimators below.
+5. **Test.** Compare the value with its distribution in <Term id="surrogate-data">surrogates</Term>,
+   and correct for every phase-amplitude pair tested.
+
+### The amplitude band must be wide
+
+A fast rhythm whose amplitude rises and falls $f_P$ times per second is no longer a single
+frequency. Its spectrum has a central peak at $f_A$ and side bands at $f_A - f_P$ and $f_A + f_P$:
+the modulation lives in the side bands. A band-pass filter narrower than $\pm f_P$ around $f_A$ removes
+them, and the envelope of what is left cannot follow the slow rhythm.
+
+<Figure title="Side bands of an amplitude-modulated rhythm" maxWidth="660px">
+  <PacSidebands />
+  <Fragment slot="caption">Schematic spectrum. Fast activity at 80 Hz whose amplitude follows a 6 Hz rhythm has power at 80 Hz and at 74 and 86 Hz. The wide filter (73–87 Hz, shaded) passes the side bands and keeps the modulation. The narrow one (78–82 Hz, dashed) passes only the central peak: its envelope varies too slowly to follow a 6 Hz rhythm.</Fragment>
+</Figure>
+
+<Cite id="dvorak2014" narrative /> showed in simulations that the amplitude filter needs a
+bandwidth of at least twice the modulating frequency ($f_A \pm f_P$), and that the phase filter
+should be fairly narrow. A common choice is an
+amplitude band of $f_A \pm (f_P + 1)$ Hz, which grows with the phase frequency. The consequence for
+comodulograms is that high phase frequencies require wide amplitude bands, so the amplitude
+frequency axis can only start well above the phase frequency.
+
+<Demo title="Phase-amplitude coupling, simulated" caption="Simulated data: 32 s at 512 Hz of a 6 Hz rhythm that wanders between 5 and 7 Hz, 70–90 Hz activity whose amplitude is multiplied by 1 + c·cos(φ − 180°), so that it is largest at the troughs, and a pink-noise background. Left: the comodulogram of the modulation index for phase frequencies of 2–14 Hz (bands f ± 1 Hz) and amplitude frequencies of 30–150 Hz; the box marks the true pair; blank cells are amplitude bands too wide for that phase frequency. Right: the share of the 80 Hz amplitude in each of 18 phase bins at 6 Hz (dashed: no coupling). With the defaults (c = 0.5, 14 Hz amplitude band) the distribution peaks at the trough, the comodulogram has a single hot spot at 6 Hz × 80 Hz, and every estimator is far above its surrogates (z ≈ 6 for the MVL, ≈ 11 for the MI). Narrow the amplitude band to 4 Hz: the side bands at 74 and 86 Hz are filtered out and the coupling disappears from every estimator (z ≈ 0). At 2 Hz, the comodulogram stays warm whatever you do: few cycles mean a noisy phase distribution and a biased MI, which only a comparison with surrogates corrects. Set the coupling to 0: the values do not reach zero. Switch to two preferred phases (peak and trough): the MVL, PLV and GLM, which look for one preferred phase, fall to chance; the MI sees the two bumps, though at c = 0.5 it misses them in about half of the recordings (raise the coupling). New signal draws another recording with the same settings.">
+  <PacExplorer client:visible />
+</Demo>
+
+## Estimators
+
+All estimators start from the same two time series, $\varphi(t)$ and $A(t)$; they differ in what
+dependence they look for and in how they scale. The
+[comparison page](../compare-pac/) runs them side by side on many simulated recordings.
+
+- **Mean vector length (MVL)** <Cite id="canolty2006" />. Each sample becomes a vector of length
+  $A$ pointing at angle $\varphi$; with coupling, the long vectors cluster at the preferred phase
+  and their average is long. It scales with the amplitude of the fast activity, so it is never used
+  raw to compare conditions or electrodes. <Term id="mean-vector-length">MVL</Term> variants divide
+  by the amplitude <Cite id="ozkurt2011" /> or subtract the bias that arises when phases are not
+  uniformly distributed, the debiased PAC (dPAC) <Cite id="vandriel2015" />.
+- **Modulation index (MI)** <Cite id="tort2010" />. The mean amplitude in each phase bin (usually 18)
+  is normalized to a distribution, and the <Term id="modulation-index">MI</Term> is its
+  Kullback–Leibler divergence from the uniform distribution, divided by log of the number of bins.
+  It detects any non-uniform shape, including two preferred phases, and does not scale with the
+  overall amplitude.
+- **Phase-locking value (PLV)** <Cite id="penny2008,cohen2008" />. The phase of the amplitude
+  envelope itself, filtered in the phase band, is compared with the phase of the slow rhythm. It
+  ignores how strong the modulation is, only how consistently it follows the rhythm.
+- **General linear model (GLM)** <Cite id="penny2008" />. The amplitude is regressed on
+  $\cos\varphi$ and $\sin\varphi$; the proportion of variance explained ($R^2$) measures the
+  coupling. Penny and colleagues found it the best all-round measure in their comparison. With only
+  $\cos\varphi$ and $\sin\varphi$ as predictors it detects a single preferred phase; versions with
+  more flexible functions of phase can capture other shapes.
+
+<TheMath>
+With $N$ samples of phase $\varphi_t$ and amplitude $A_t$:
+
+$$
+\mathrm{MVL} = \left| \frac{1}{N} \sum_t A_t\, e^{i\varphi_t} \right| ,\qquad
+\mathrm{MVL}_{\text{norm}} = \frac{\left| \sum_t A_t\, e^{i\varphi_t} \right|}{\sqrt{N \sum_t A_t^2}} ,\qquad
+\mathrm{dPAC} = \left| \frac{1}{N} \sum_t A_t \left(e^{i\varphi_t} - \overline{e^{i\varphi}}\right) \right| .
+$$
+
+For the modulation index, the phases are divided into $K$ bins, $\bar{A}_k$ is the mean amplitude in
+bin $k$ and $p_k = \bar{A}_k / \sum_j \bar{A}_j$:
+
+$$
+\mathrm{MI} = \frac{D_{\mathrm{KL}}(p \,\|\, U)}{\log K} = \frac{1}{\log K} \sum_{k=1}^{K} p_k \log (K p_k) .
+$$
+
+With $\psi_t$ the phase of the amplitude envelope filtered in the phase band,
+$\mathrm{PLV} = \left| \frac{1}{N} \sum_t e^{i(\varphi_t - \psi_t)} \right|$. The GLM fits
+$A_t = \beta_0 + \beta_1 \cos\varphi_t + \beta_2 \sin\varphi_t + \varepsilon_t$ by least squares and
+reports $R^2$. For a modulation $A_t = a\,(1 + c \cos(\varphi_t - \varphi_0))$ with uniformly
+distributed phases, $\mathrm{MVL} = a c / 2$: it grows with both the coupling $c$ and the amplitude
+$a$.
+
+**Surrogates.** For a circular shift by $s$ samples (at least one slow cycle, here 1 s), the
+amplitude $A_{t+s}$ (indices modulo $N$) is paired with $\varphi_t$, which keeps both time series
+intact and destroys only their alignment. With $M$ surrogate values $v_m$, the observed value $v$
+becomes $z = (v - \bar{v}_m)/\mathrm{sd}(v_m)$, and the one-sided permutation p-value is
+$(\#\{v_m \ge v\} + 1)/(M + 1)$.
+</TheMath>
+
+## Surrogates and normalization
+
+Every estimator is positive on data without any coupling: a finite recording never has a perfectly
+uniform distribution of amplitude over phase. How large this floor is depends on the number of
+cycles (low phase frequencies and short recordings have fewer), on the amplitude, and on the
+estimator. The usual answer is to compare the observed value with values computed on
+surrogates in which the timing relation is destroyed but everything else is kept
+<Cite id="theiler1992,tort2010" />:
+
+- **Time-shifted amplitude.** Shift the amplitude series relative to the phase by a random lag of
+  at least one slow cycle, wrapping around the end (or cut it at a random point and swap the two
+  parts). Spectra, waveforms and the amplitude distribution stay the same.
+- **Shuffled epochs.** With trials, pair the phase of one trial with the amplitude of another.
+  Event-locked responses survive this shuffle, so it also tests whether the coupling is more than an
+  evoked response.
+- **Phase-randomized data** keep the power spectrum but destroy the waveform shape, so they turn
+  the non-sinusoidal waveforms discussed below into "coupling".
+
+Express the result as a z-score or a permutation p-value against the surrogates, or subtract the
+surrogate mean. The z-score also puts estimators with different scales on a common one, which is how
+the [comparison page](../compare-pac/) compares them. It does not remove every difference between
+conditions: a higher signal-to-noise ratio in one condition still yields larger z-scores for the same
+coupling.
+
+## A classic result
+
+<ClassicResult cite="kramer2008" title="Sharp edges make coupling where there is none">
+
+#### The question
+
+By 2008, EEG, electrocorticography and local field potential studies were reporting interactions
+between frequency bands, measured as the modulation of high-frequency amplitude envelopes by the
+phase or the signal of low-frequency activity. <Cite id="kramer2008" narrative /> asked whether such
+measures could be fooled by the shape of the signal itself.
+
+#### What was done and found
+
+In a short communication, they described how abrupt increases or decreases in voltage produce
+spurious coupling in these measures, and suggested techniques to detect such effects. The mechanism
+is the one in the demo: a sharp edge is broadband, so it puts power at high frequencies at the same
+phase of every slow cycle. Band-pass filtering at a high frequency turns each edge into a brief burst
+of amplitude, locked to the slow phase, which is exactly what the estimators look for.
+
+<Demo title="Spurious coupling from a non-sinusoidal rhythm" caption="Simulated data with NO coupling: a 6 Hz rhythm with the same phase and envelope as in the demo above, but a waveform that goes from a sinusoid (0) to a sawtooth (1) with a sharp edge once per cycle, plus 70–90 Hz activity of constant mean amplitude and pink noise. The spectrum shows the harmonics of the rhythm (grey lines at multiples of 6 Hz). At the default sharpness of 0.9, the harmonics reach into the beta band: the comodulogram lights up at 5–7 Hz phase and 20–30 Hz amplitude, and the MI and MVL at 30 Hz are far above their surrogates (z ≈ 23 and 7). At 80 Hz, where the harmonics are buried in the fast activity, there is nothing. Raise the sharpness to 1: the true sawtooth’s edge is broad enough to produce significant coupling at 80 Hz as well (MI z ≈ 10). Lower it to 0.7 or below: the harmonics are too weak to matter in this simulation. Time-shifted surrogates cannot catch this, because the harmonics really are locked to the phase.">
+  <PacSpurious client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+A significant estimator only shows that the high-frequency amplitude is distributed unevenly over the
+slow phase. A waveform that is not sinusoidal, whether from an artifact, an epileptic spike or the
+natural shape of a brain rhythm, has harmonics locked to its own phase, and any amplitude band that
+contains two of them is modulated at the fundamental. The surrogates keep the waveform, so they do
+not help.
+
+#### Later critiques and extensions
+
+<Cite id="lozanosoldevilla2016" narrative /> found coupling between posterior alpha phase and
+beta–low-gamma amplitude (20–45 Hz) in MEG recordings, and showed with bicoherence and simulations
+that a sizable part of it could be explained by two to three harmonics produced by the characteristic
+asymmetry between the peaks and troughs of the alpha rhythm. <Cite id="cole2017" narrative /> reviewed
+the importance of waveform shape and how non-sinusoidal rhythms bias phase, amplitude and coupling
+estimates. <Cite id="aru2015" narrative /> pointed out that apparent coupling can also arise from
+spectral correlations due to shared non-stationarities, in the total absence of interactions between
+frequency components, and gave practical recommendations for avoiding common errors.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** a genuine oscillation at the phase frequency (a spectral peak), enough high-frequency
+  signal for its envelope to be estimated, continuous data or long epochs, and a waveform that is
+  close to sinusoidal, or a check that it is.
+- **Use it when:** you have a hypothesis about specific phase and amplitude bands, ideally in
+  intracranial recordings, MEG or high-quality EEG with many minutes of data, and a control
+  condition or a surrogate test.
+- **It falls short when:**
+  - recordings are short (a few seconds per estimate);
+  - the fast activity is weak or contaminated by muscle, as for high gamma in most scalp EEG;
+  - the slow rhythm is non-sinusoidal or event-locked (evoked responses produce coupling too);
+  - conditions differ in power at either frequency.
+- **Alternatives:** check the waveform shape and the bicoherence; compare coupling between
+  conditions with matched power; for interactions *between* channels, see
+  [connectivity](../connectivity-intro/) and [envelope correlation](../envelope-correlation/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Phase band** | $f_P \pm 1$–2 Hz, around a spectral peak | Narrower: cleaner phase, longer filter. Wider: mixes neighbouring rhythms. |
+| **Amplitude band** | At least $f_A \pm (f_P + 1)$ Hz | Narrower bands remove the side bands and the coupling <Cite id="dvorak2014" />; wider ones mix frequencies. |
+| **Filters** | Zero-phase FIR on continuous data, edges discarded | Filtering short epochs creates edge artifacts that look like coupling. |
+| **Estimator** | MI (any shape, robust), with the MVL as a check | See the [comparison page](../compare-pac/). |
+| **Surrogates** | Circular time shifts (≥ 1 slow cycle), 200–1000 of them | Shuffling trials also removes evoked effects; phase randomization destroys the waveform. |
+| **Data length** | As long as possible, the same in every condition | All estimators depend on data length <Cite id="tort2010,hulsemann2019" />. |
+| **Multiple comparisons** | One hypothesized pair, or a corrected comodulogram (cluster or max-statistic permutation) | Picking the hottest cell of an uncorrected comodulogram is circular. |
+</Decisions>
+
+<Pitfalls>
+- **Non-sinusoidal waveforms.** Sharp edges and asymmetric rhythms produce coupling without any
+  interaction <Cite id="kramer2008,lozanosoldevilla2016,cole2017" />. Look at the raw and averaged
+  waveforms (average the raw signal around the troughs of the slow rhythm), the spectrum for
+  harmonics, and whether the coupling is broadband in amplitude frequency.
+- **Evoked responses.** An event-locked response adds power at many frequencies at the same phase
+  on every trial. Coupling computed over epochs that contain a response reflects that response;
+  remove the average response, shuffle trials, or analyse periods without events.
+- **Narrow amplitude bands.** They filter out the modulation (demo above). Report both bands.
+- **Power differences.** More high-frequency power, or a stronger slow rhythm, raises the
+  signal-to-noise ratio of the amplitude and phase, and with it every estimator and every
+  surrogate z-score, with the same underlying coupling (see the
+  [comparison page](../compare-pac/)). The raw MVL also scales directly with amplitude. Compare
+  conditions only with power checked, and ideally matched.
+- **Short data.** Few slow cycles mean a noisy distribution of amplitude over phase: estimators are
+  biased upwards and tests lose power <Cite id="tort2010,hulsemann2019" />. Use the same amount of
+  data in every condition.
+- **Phase clustering.** When phases are not uniformly distributed (a non-sinusoidal rhythm, a
+  transient), the MVL is biased <Cite id="vandriel2015" />; use dPAC, the MI or surrogates.
+- **Uncorrected comodulograms.** A 13 × 13 comodulogram is 169 tests. Without correction, a few cells
+  will be significant by chance in every dataset.
+- **Muscle and eye artifacts in EEG.** Scalp high-frequency activity is dominated by muscle
+  <Cite id="muthukumaraswamy2013" />, and saccade-related spike potentials can produce transient
+  gamma-band responses <Cite id="yuvalgreenberg2008" />. If muscle tension or eye movements follow a
+  rhythm or a task, they couple to it. Check topographies, and prefer source-space or intracranial
+  data for high gamma.
+- **No oscillation at the phase frequency.** Without a spectral peak, the "phase" is the phase of
+  filtered noise.
+</Pitfalls>
+
+## MNE-Python code
+
+MNE-Python provides the filters and the Hilbert transform; the estimators take a few lines of numpy.
+[tensorpac](https://etiennecmb.github.io/tensorpac/) and
+[pactools](https://pactools.github.io/) implement them with comodulograms and surrogates (the
+values in the demos match both, for the same filters).
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+# raw: continuous recording; the high-frequency band must lie well below Nyquist
+x = raw.copy().load_data().pick("Pz")
+sfreq = x.info["sfreq"]
+f_phase, f_amp = 6.0, 80.0
+w = 2 * (f_phase + 1)  # amplitude band f_amp +/- (f_phase + 1) Hz
+
+slow = x.copy().filter(f_phase - 1, f_phase + 1, l_trans_bandwidth=1, h_trans_bandwidth=1)
+fast = x.copy().filter(f_amp - w / 2, f_amp + w / 2, l_trans_bandwidth=w / 4, h_trans_bandwidth=w / 4)
+phase = np.angle(slow.apply_hilbert().get_data()[0])
+amp = fast.apply_hilbert(envelope=True).get_data()[0]
+edge = int(2 * sfreq)  # discard 2 s at each end (filter edges)
+phase, amp = phase[edge:-edge], amp[edge:-edge]
+
+
+def modulation_index(phase, amp, n_bins=18):
+    bins = np.minimum(((phase + np.pi) / (2 * np.pi) * n_bins).astype(int), n_bins - 1)
+    p = np.bincount(bins, amp, n_bins) / np.bincount(bins, minlength=n_bins)
+    p /= p.sum()
+    return np.sum(p * np.log(p * n_bins)) / np.log(n_bins)  # Tort et al. (2010)
+
+
+mi = modulation_index(phase, amp)
+rng = np.random.default_rng(0)
+shifts = rng.integers(int(sfreq), len(amp) - int(sfreq), 500)  # >= 1 s
+surr = np.array([modulation_index(phase, np.roll(amp, s)) for s in shifts])
+z = (mi - surr.mean()) / surr.std(ddof=1)
+p = (np.sum(surr >= mi) + 1) / (len(surr) + 1)
+
+# Checks: spectrum (a peak at f_phase? harmonics?) and the trough-locked raw waveform
+psd = x.compute_psd(fmax=100)
+troughs = np.flatnonzero(np.diff(np.sign(np.diff(slow.get_data()[0]))) > 0) + 1
+troughs = troughs[(troughs > sfreq) & (troughs < len(x.times) - sfreq)]
+win = np.arange(-int(0.25 * sfreq), int(0.25 * sfreq))
+trough_locked = x.get_data()[0][troughs[:, None] + win].mean(axis=0)
+```
+
+</CodeToggle>
+
+<Reporting>
+State the type of coupling, the phase and amplitude bands, the filters and their parameters, how
+edges were handled, the estimator (with the number of phase bins for the MI), the amount of data per
+estimate and per condition, the surrogate method and number, and how multiple phase-amplitude pairs
+were corrected for. The COBIDAS MEEG recommendations ask for exactly this: *"For cross-frequency
+coupling (CFC)-based analyses, coupling type should be explicitly noted. CFC occurs when activity at
+lower frequencies modulates higher frequency amplitude, phase or frequency. Since even one type of CFC
+can be extracted using multiple methods, analysis methods and all associated parameters, such as
+filtering, must also be specified in detail."* <Cite id="pernet2020" />. Also report the checks for
+spurious coupling: the spectrum, the waveform shape, and power in both bands in every condition.
+
+> *"Phase-amplitude coupling between theta phase (5–7 Hz; zero-phase FIR filter, 1 Hz transition
+> bands) and gamma amplitude (73–87 Hz, i.e. 80 ± 7 Hz to include the modulation side bands) was
+> computed at Pz on 5 min of continuous data per condition (2 s discarded at each end) with the
+> modulation index (Tort et al., 2010; 18 phase bins). Each value was z-scored against 500
+> surrogates in which the amplitude series was circularly shifted by at least 1 s. Theta and gamma
+> power did not differ between conditions (paired t-tests, p > 0.3), and trough-locked averages of
+> the raw signal showed no sharp transients."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['canolty2006', 'tort2010', 'kramer2008', 'aru2015', 'dvorak2014', 'penny2008', 'ozkurt2011', 'vandriel2015', 'cohen2008', 'hulsemann2019', 'lozanosoldevilla2016', 'cole2017', 'canolty2010', 'theiler1992', 'muthukumaraswamy2013', 'yuvalgreenberg2008', 'pernet2020']}
+  notes={{
+    canolty2006: 'The landmark observation of theta phase – high-gamma amplitude coupling in the human cortex, and the mean vector length.',
+    tort2010: 'The modulation index, a review of other measures, and the effects of data length and surrogates.',
+    kramer2008: 'The classic result above: sharp edges produce spurious coupling.',
+    aru2015: 'A critical review of the pitfalls of cross-frequency coupling analyses, with practical recommendations.',
+    dvorak2014: 'Why the amplitude band must be at least twice as wide as the phase frequency.',
+    penny2008: 'The GLM approach and a comparison of coupling measures, including the PLV.',
+    ozkurt2011: 'The amplitude-normalized mean vector length (direct PAC estimate).',
+    vandriel2015: 'The phase-clustering bias of the MVL and its correction (dPAC).',
+    cohen2008: 'A phase-synchrony approach to transient cross-frequency coupling in EEG data.',
+    hulsemann2019: 'A simulation comparison of the MVL, MI, PLV and a spline GLM (see the comparison page).',
+    lozanosoldevilla2016: 'Spurious alpha – beta/low-gamma coupling from the non-sinusoidal shape of the alpha rhythm.',
+    cole2017: 'Why waveform shape matters for oscillation measures, including coupling.',
+    canolty2010: 'Review of the proposed functions of cross-frequency coupling.',
+    theiler1992: 'The logic of surrogate data testing.',
+    muthukumaraswamy2013: 'Muscle artifacts in high-frequency EEG and MEG.',
+    yuvalgreenberg2008: 'Transient induced gamma-band responses produced by miniature saccades.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report for cross-frequency coupling.',
+  }}
+/>

@@ -1,0 +1,383 @@
+---
+description: "Graph metrics for EEG connectivity: turning a connectivity matrix into a network, thresholding by weight, density or spanning tree, clustering, path length, efficiency, modularity and small-worldness, and why density, volume conduction and the choice of nodes drive most of the numbers."
+status: review
+updated: 2026-12-10
+---
+import GMThreshold from '../../../components/demos/conn/GMThreshold.tsx';
+import GMDensity from '../../../components/demos/conn/GMDensity.tsx';
+import GMVolume from '../../../components/demos/conn/GMVolume.tsx';
+import GMClassicWS from '../../../components/demos/conn/GMClassicWS.tsx';
+import GMMatrixToGraph from '../../../components/figures/conn/GMMatrixToGraph.astro';
+
+<TLDR>
+Graph theory summarizes a connectivity matrix (electrodes or sources × electrodes or sources) as a
+network of **nodes** and **edges**, and describes it with a few numbers: how clustered it is, how short
+its paths are, whether it has hubs or modules, whether it is a "small world". The numbers are easy to
+compute and hard to interpret. Most of them change with the **density** of the graph, so a condition
+with stronger overall connectivity looks more clustered and more efficient after a fixed threshold even
+if its organization is the same; **volume conduction** alone makes sensor-level coherence graphs
+clustered and small-world; and the nodes (64 electrodes, 68 regions, 5000 sources) change every
+value. Compare graphs at equal density (or with a spanning tree), use a connectivity measure that
+rejects zero-lag mixing, compare against a degree-preserving null model, and report the global
+connectivity difference alongside any graph metric.
+</TLDR>
+
+## From a connectivity matrix to a graph
+
+A [connectivity](../connectivity-intro/) analysis of $n$ signals gives an $n \times n$ matrix: one
+value per pair, for example the alpha-band [coherence](../coherence/) or
+[wPLI](../phase-synchrony/) between every two electrodes. Graph theory treats each signal as a
+**node** and each pair as a potential **edge**, and asks about the shape of the resulting network rather
+than about any one pair <Cite id="bullmore2009,rubinov2010" />.
+
+Two choices come before any metric.
+
+- **What is a node?** In EEG, either an electrode or a source (a dipole or a region of a cortical
+  atlas). Electrodes are convenient but they are not brain regions: neighbouring electrodes record largely
+  the same sources, so their connectivity is high whatever the brain does. Source-level nodes reduce this
+  mixing without removing it ([source connectivity](../../source/source-connectivity/)). The number of
+  nodes is itself a parameter: metrics computed on 19, 64 or 128 electrodes, or on 68 or 400 regions, are
+  not comparable <Cite id="vanwijk2010" />.
+- **What is an edge?** Any symmetric connectivity measure gives a weighted, undirected graph; directed
+  measures ([Granger causality, PDC, DTF](../directed-connectivity/)) give directed graphs. The measure
+  decides what the graph means: a coherence graph mixes true coupling with volume conduction, an
+  imaginary-coherency or wPLI graph discards zero-lag interactions, real or not
+  ([Compare: connectivity metrics](../compare-connectivity/)).
+
+Most graph metrics were defined for **binary** graphs, where a pair is either connected or not, so the
+weighted matrix is usually **thresholded**: keep the strong edges, set the rest to zero.
+
+<Figure title="From a connectivity matrix to a graph" maxWidth="820px">
+  <GMMatrixToGraph />
+  <Fragment slot="caption">Schematic, 8 nodes. The weighted matrix (1) is thresholded by keeping its 10 strongest pairs, giving a binary adjacency matrix (2) of density 36%, which defines a graph (3). The clustering coefficient of a node is the fraction of its neighbour pairs that are linked; the path length between two nodes is the smallest number of edges between them.</Fragment>
+</Figure>
+
+### Three ways to threshold
+
+- **Absolute threshold.** Keep edges with a weight above a fixed value (coherence ≥ 0.5). Simple, but
+  the number of edges then depends on the overall level of connectivity, and every metric with it.
+- **Proportional (density) threshold.** Keep the strongest fraction of edges, the same in every graph
+  (the top 10%): every graph has the same <Term id="graph-density">density</Term>. This is the usual
+  choice for group comparisons. Its cost: a participant with weak, noisy connectivity gets as many
+  edges as one with strong connectivity, many of them noise, and the graph can fall apart into pieces at
+  low density <Cite id="vanwijk2010" />.
+- **Minimum spanning tree.** Keep the $n-1$ strongest edges that connect all nodes without forming a
+  loop (a maximum spanning tree of the weights, conventionally called the
+  <Term id="minimum-spanning-tree">minimum spanning tree</Term> of the distances $1/w$). Every graph
+  has the same number of edges and is connected, and no threshold has to be chosen; but a tree has no
+  triangles, so clustering is zero by construction and other metrics replace it (leaf fraction, diameter)
+  <Cite id="tewarie2015,stam2014" />.
+
+A fourth option is not to threshold: weighted versions of every metric exist, at the cost of letting
+thousands of weak, noisy edges contribute.
+
+<Demo title="Thresholding a real alpha coherence matrix" dataset="eegbci" caption="Real data: group-mean alpha (8–12.5 Hz) coherence between 64 electrodes, eyes closed, 20 participants. At the default density of 10%, the 202 strongest pairs (coherence ≥ 0.73) form a graph dominated by short edges: 56% join electrodes less than a fifth of the head apart, and the most connected node, AFz with 18 neighbours, sits where the cap is densest. A fan of long edges (16% span more than half the head) joins frontal and posterior electrodes, probably because the average reference spreads the posterior alpha rhythm, with opposite sign, over the front of the head. Clustering is 0.41 against about 0.2 for random graphs with the same degrees (γ = 2.1), path length 3.1 against 2.4 (λ = 1.3): a small world, σ = 1.6, made of 10 local communities (Q = 0.42; four nodes without edges count as their own communities). Raise the density: clustering, efficiency and the giant component grow and σ shrinks towards 1. Switch to an absolute threshold of 0.5: 918 pairs pass with eyes closed and 499 with eyes open, so the two graphs differ before any metric is computed. Choose the spanning tree: 63 edges, no triangles, a path length of 9.3. Switch to wPLI: the same density keeps mostly long edges (only 17% are short), and clustering falls to 0.09, below its random-graph value (γ = 0.45): once zero-lag coupling between neighbours is discarded, the graph is no longer a small world. Eyes open, coherence is more local (64% short edges) and more small-world (σ = 2.8).">
+  <GMThreshold client:visible />
+</Demo>
+
+## The metrics
+
+Each metric answers one question about the graph. The most used:
+
+- **Degree** (binary) or **strength** (weighted): how many, or how strong, the edges of a node are.
+  Nodes with high degree are called **hubs**. In sensor graphs the hubs are where the electrodes are
+  densest or the signal-to-noise ratio is highest.
+- **<Term id="clustering-coefficient">Clustering coefficient</Term>** $C$: the fraction of a node's
+  neighbours that are connected to each other, averaged over nodes. It measures local "cliquishness",
+  read as segregation or specialized processing.
+- **<Term id="characteristic-path-length">Characteristic path length</Term>** $L$: the average number
+  of edges on the shortest path between two nodes. Its inverse average, **global efficiency** $E$, is
+  read as integration. Path length is infinite between nodes in separate pieces, so it is either averaged
+  over connected pairs only, or replaced by efficiency, which counts those pairs as 0.
+- **Small-worldness** $\sigma$: clustering relative to random graphs ($\gamma = C / C_\text{rand}$)
+  divided by path length relative to random graphs ($\lambda = L / L_\text{rand}$); $\sigma > 1$ is called
+  a <Term id="small-world">small world</Term> <Cite id="humphries2008" />.
+- **<Term id="modularity">Modularity</Term>** $Q$: how well the nodes divide into communities with
+  many edges inside and few between, found by an optimization algorithm such as Louvain
+  <Cite id="blondel2008" />. Different runs can give different partitions.
+
+These are summaries, not mechanisms. "Higher clustering" in a sensor graph means that more of the
+strongest edges join electrodes that share neighbours, which can come from local coupling, from a change
+in the spatial spread of the generators or from a change in their power.
+
+### Random graphs as a yardstick
+
+A metric alone means little: a random graph with 10% of its edges already has $C = 0.1$, and a graph
+with more edges has shorter paths whatever its organization. Metrics are therefore compared with a
+**null model**, random graphs that share some properties with the observed one. The simplest, the
+Erdős–Rényi graph, keeps only the number of nodes and edges. The usual null model keeps each node's
+degree and shuffles the edges by repeatedly swapping the ends of two edges
+<Cite id="maslov2002" />. The choice matters: correlation-based graphs are more clustered than either
+null model even when nothing but the transitivity of correlation is at work (if A correlates with B and
+B with C, A tends to correlate with C), so they are "small-world" by construction
+<Cite id="zalesky2012" />.
+
+## Density drives the metrics
+
+<Demo title="Eyes open vs closed, two ways to threshold" dataset="eegbci" caption="Real data, 20 participants, each participant’s own alpha coherence matrix. Left: one dot per participant and condition; right: the group mean of the metric as a function of density, for eyes open, eyes closed and random graphs with the same number of edges, with the operating points marked. With an absolute threshold of 0.5, closing the eyes nearly doubles the density (0.29 to 0.47, as mean coherence rises from 0.38 to 0.49), and clustering (0.60 to 0.69) and efficiency (0.57 to 0.71) rise with it, all p < 0.001. Every curve also rises with density, random graphs included: a graph with more edges is more clustered and more efficient. Now switch to the same density, 15%: the difference in clustering nearly vanishes and reverses (0.52 open, 0.50 closed, p = 0.049), and efficiency is now lower with the eyes closed (0.44 vs 0.40, p < 0.001). With wPLI the absolute threshold gives the same story, and at 15% density clustering no longer differs (p = 0.45). Which result is ‘the’ effect of closing the eyes on network organization? Neither alone: the robust finding is the increase in alpha connectivity, and the reorganization claim depends on the threshold.">
+  <GMDensity client:visible />
+</Demo>
+
+This is the most common error in graph studies: the number of edges differs between groups or
+conditions, and the graph metrics follow <Cite id="vanwijk2010,fornito2013" />. Equal density removes the
+edge-count difference but not the problem: when one group's connectivity is weaker overall, its graph at a
+given density contains more noise edges, which look random, so its clustering drops and its paths
+shorten. Normalizing by random graphs does not rescue the comparison: van Wijk and colleagues found that
+dividing by random-graph values can even *increase* the dependence on the number of nodes and edges, and
+that no method makes graphs of different size and density fully comparable <Cite id="vanwijk2010" />.
+The minimum spanning tree sidesteps density by fixing the number of edges, at the price of a very sparse
+description <Cite id="tewarie2015" />.
+
+## Volume conduction makes small worlds
+
+Each electrode records a weighted sum of many sources, and neighbouring electrodes have similar weights
+([volume conduction](../connectivity-intro/)). Two electrodes that share a source have high coherence
+even if no two sources interact, and three electrodes that share a source form a triangle. A
+sensor-level coherence graph is therefore clustered for purely geometric reasons, with short paths
+through the shared sources: a small world without any coupling.
+
+<Demo title="Small worlds from independent sources" dataset="fsaverage" caption="Simulated data: independent random sources on the fsaverage cortex, projected to the 64 electrodes through a template head model, with sensor noise; no two sources are coupled. With 100 sources and an amplitude SNR of 3, the strongest 10% of coherence values form a local graph (mean edge length 19% of the head), with clustering 0.48 against 0.11 for degree-preserving random graphs (γ = 4.5) and a path length only 1.4 times theirs: σ = 3.1, a stronger small world than the real eyes-closed alpha graph above (σ = 1.6). With 10 sources, 1000 or all 5124, and with new random sources, σ stays between about 2 and 4. The wPLI graph of the same data avoids neighbours, whose zero-lag mixing it rejects, and its strongest 10% are mostly estimation noise: edges are long (about 55% of the head), clustering is below its random value (here 0.15 against 0.18) and σ stays below 1. A sensor-level coherence graph that is a small world is therefore no evidence of coupling; the real eyes-closed wPLI graph above (γ = 0.45) looks much like this one.">
+  <GMVolume client:visible />
+</Demo>
+
+Peraza and colleagues reached the same conclusion with a spherical head model and independent sources:
+coherence and phase-locking graphs were clustered, grid-like and small-world, and the phase lag index,
+although more robust, still showed small-world properties caused by volume conduction
+<Cite id="peraza2012" />. Measures that reject zero-lag coupling reduce the problem; source
+reconstruction reduces it further, but leakage between nearby sources remains
+<Cite id="brookes2012,palva2018" />.
+
+<ClassicResult cite="watts1998" title="Small worlds: between order and randomness">
+
+#### The question
+
+Many real networks seemed to be neither regular, like a crystal lattice, nor random. Watts and Strogatz
+asked what lies in between, and whether it matters.
+
+#### What they did
+
+They started from a ring lattice, every node joined to its nearest neighbours, and rewired each edge to
+a random node with probability $p$: $p = 0$ is the lattice, $p = 1$ a random graph. For each $p$ they
+measured the clustering coefficient $C(p)$ and the characteristic path length $L(p)$, relative to the
+lattice. They then computed both for three real networks, including the neural network of the nematode
+*C. elegans*, the power grid of the western United States and the collaboration graph of film actors.
+
+#### What they found
+
+A few random shortcuts are enough to shrink the path length to nearly that of a random graph, while
+clustering stays close to that of the lattice: over a wide range of $p$ the graph is both highly
+clustered, like a lattice, and has short paths, like a random graph. They called these graphs **small
+worlds**, and found the three real networks to be small worlds too. Models of dynamical systems coupled
+in this way synchronized and spread signals more readily than lattices.
+
+<Demo title="Rewiring a ring lattice, simulated" caption="Simulated, following the design of the original figure: 1000 nodes, each joined to its 10 nearest neighbours, every edge rewired with probability p; C(p) and L(p) are divided by the lattice values (C(0) = 0.67, L(0) = 50.5) and averaged over up to 5 realizations, computed in your browser. At the starting value, p = 0.007 (fewer than one edge in a hundred rewired), the path length has already fallen to 19% of the lattice’s (from 50 steps to 10) while clustering is 98% of it. At p = 0.12, clustering is still 69% and path length 8%. Only near p = 1 does clustering collapse (1.4% of the lattice’s), to the value of a random graph, whose path length is 3.3 steps.">
+  <GMClassicWS client:visible />
+</Demo>
+
+#### Why it matters for EEG
+
+The paper launched network neuroscience <Cite id="bullmore2009" />. Stam and colleagues computed
+small-world measures from beta-band EEG synchronization in 15 patients with Alzheimer’s disease and 13
+controls, and found longer path lengths in the patients while clustering did not differ significantly
+<Cite id="stam2007" />, an early example of the many EEG and MEG studies that followed. Those studies
+inherit the problems above: sensor graphs are small worlds partly by construction
+<Cite id="peraza2012,zalesky2012" />, and differences in density or in the number of nodes can masquerade
+as differences in organization <Cite id="vanwijk2010" />. A difference in small-worldness between groups
+is a result to test against those explanations, not evidence of reorganized brain networks.
+
+</ClassicResult>
+
+<TheMath>
+For a binary undirected graph with $n$ nodes and adjacency matrix $a_{ij} \in \{0, 1\}$ ($a_{ii} = 0$),
+the **degree** of node $i$ is $k_i = \sum_j a_{ij}$, the number of edges is $m = \tfrac12 \sum_i k_i$
+and the **density** is $D = \dfrac{2m}{n(n-1)}$. With weights $w_{ij}$, the **strength** is
+$s_i = \sum_j w_{ij}$.
+
+**Clustering.** With $t_i = \tfrac12 \sum_{j,h} a_{ij} a_{ih} a_{jh}$ triangles around node $i$,
+
+$$
+C_i = \frac{2\,t_i}{k_i (k_i - 1)}, \qquad C = \frac1n \sum_i C_i ,
+$$
+
+with $C_i = 0$ when $k_i < 2$ (networkx's convention). The weighted version of Onnela and colleagues
+replaces the count of triangles by the sum of the geometric means of their normalized weights,
+$\hat w = w / \max w$: $C_i^w = \dfrac{1}{k_i(k_i-1)} \sum_{j,h} (\hat w_{ij} \hat w_{ih} \hat w_{jh})^{1/3}$
+<Cite id="onnela2005" />.
+
+**Paths.** With $d_{ij}$ the number of edges on the shortest path between $i$ and $j$ (or, in weighted
+graphs, the smallest sum of edge lengths, usually $1/w$),
+
+$$
+L = \frac{1}{n(n-1)} \sum_{i \ne j} d_{ij}, \qquad
+E = \frac{1}{n(n-1)} \sum_{i \ne j} \frac{1}{d_{ij}} ,
+$$
+
+with $1/d_{ij} = 0$ for unreachable pairs, so that $E$ stays finite when $L$ does not.
+
+**Random graphs.** In an Erdős–Rényi graph with mean degree $\bar k$, $C_\text{rand} \approx D = \bar k/(n-1)$
+and $L_\text{rand} \approx \ln n / \ln \bar k$. In practice $C_\text{rand}$ and $L_\text{rand}$ are averaged
+over random graphs generated from the observed one, usually by degree-preserving double edge swaps
+<Cite id="maslov2002" />.
+
+**Small-worldness** <Cite id="humphries2008" />:
+
+$$
+\gamma = \frac{C}{C_\text{rand}}, \qquad \lambda = \frac{L}{L_\text{rand}}, \qquad \sigma = \frac{\gamma}{\lambda}.
+$$
+
+**Modularity** of a partition into communities $c_i$:
+
+$$
+Q = \frac{1}{2m} \sum_{i,j} \left( a_{ij} - \frac{k_i k_j}{2m} \right) \delta(c_i, c_j),
+$$
+
+the fraction of edges within communities minus the fraction expected with the same degrees at random.
+The Louvain algorithm maximizes $Q$ greedily, moving one node at a time to the neighbouring community that
+increases $Q$ most and then merging communities into single nodes <Cite id="blondel2008" />.
+</TheMath>
+
+<Choosing>
+- **Assumes:** nodes are meaningful and comparable units; edges reflect the interaction of interest
+  rather than shared sources; graphs are compared at equal size and density, or density differences are
+  modelled.
+- **Use it when:** you want a compact description of the organization of a connectivity pattern (hubs,
+  modules, local vs global connections), to compare it with null models, or to relate it to behaviour,
+  as a complement to the connectivity values themselves.
+- **It falls short when:**
+  - the graph is built from sensor-level coherence or correlation: clustering and small-worldness then
+    reflect volume conduction <Cite id="peraza2012" />;
+  - overall connectivity differs between groups or conditions: metrics follow density at an absolute
+    threshold, and noise at a proportional one <Cite id="vanwijk2010" />;
+  - the question is about specific connections: test the edges directly (with a correction for the
+    number of pairs, for example the network-based statistic) instead of summarizing them.
+- **Alternatives:** compare the connectivity matrices themselves (edge-wise statistics,
+  [multiple comparisons](../../statistics/multiple-comparisons/)); minimum spanning trees
+  <Cite id="tewarie2015" />; weighted metrics without a threshold.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Nodes** | Sources or atlas regions if a head model is available; otherwise electrodes, with the caveat stated | Electrode graphs are dominated by volume conduction; source graphs depend on the inverse method and the atlas. |
+| **Edges** | A measure insensitive to zero-lag mixing (wPLI, imaginary coherency, orthogonalized envelopes) | Discards true zero-lag coupling; wPLI is biased upwards with few epochs. |
+| **Threshold** | Several proportional densities (e.g. 5–30%), results reported across the range; or the spanning tree | One arbitrary threshold invites a garden of forking paths; a tree has no clustering. |
+| **Null model** | Degree-preserving rewiring, 100+ random graphs per participant | Still too lenient for correlation-based graphs <Cite id="zalesky2012" />. |
+| **Metrics** | Few, chosen in advance (e.g. clustering and efficiency), alongside mean connectivity | Many metrics × densities × bands multiply comparisons. |
+| **Statistics** | Per-participant metrics, compared across participants with the mean connectivity as a covariate or reported next to it | A group difference in a metric may be a difference in mean connectivity. |
+</Decisions>
+
+<Pitfalls>
+- **Comparing graphs with different numbers of edges.** An absolute threshold turns stronger overall
+  connectivity into higher clustering and efficiency. Compare at equal density, report results across
+  densities, and report the difference in mean connectivity.
+- **Assuming equal density solves it.** At equal density, the condition with weaker connectivity has
+  more noise edges and looks more random <Cite id="vanwijk2010" />.
+- **Reading small-worldness as a finding.** Thresholded correlation and coherence graphs are small
+  worlds by construction, and volume conduction makes sensor graphs small worlds without any coupling
+  <Cite id="zalesky2012,peraza2012" />.
+- **Electrodes as brain regions.** Hubs and modules of sensor graphs follow electrode density, reference
+  and spatial spread. The reference changes the graph ([Compare: references](../../preprocessing/compare-references/)).
+- **Comparing studies with different nodes.** Metrics depend on the number of nodes, the atlas and the
+  montage; values from different studies are not comparable <Cite id="vanwijk2010" />.
+- **Ignoring disconnected nodes.** At low density the graph falls apart; path length averaged over
+  connected pairs then looks short. Report the size of the largest component, or use efficiency.
+- **Different epoch counts.** Connectivity estimates are biased by the number of epochs (coherence,
+  PLV and wPLI upwards with few epochs), and the graph inherits the bias: equalize epoch counts or use
+  debiased measures ([Compare: connectivity metrics](../compare-connectivity/)).
+- **Treating one Louvain run as the partition.** Community detection is stochastic and degenerate:
+  report the consensus over many runs.
+</Pitfalls>
+
+## MNE-Python and networkx code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+import networkx as nx
+from mne_connectivity import spectral_connectivity_epochs
+
+# 1. Connectivity matrix: alpha-band wPLI from 2-s epochs of a resting recording
+epochs = mne.make_fixed_length_epochs(raw, duration=2.0, preload=True)
+con = spectral_connectivity_epochs(
+    epochs, method="wpli", mode="multitaper", fmin=8.0, fmax=12.5, faverage=True
+)
+W = con.get_data(output="dense")[:, :, 0]
+W = W + W.T                                           # mne-connectivity fills the lower triangle
+
+# 2. Proportional threshold: keep the strongest 10% of pairs
+def threshold_density(W, density):
+    n = len(W)
+    iu, ju = np.triu_indices(n, 1)
+    k = int(round(density * len(iu)))
+    order = np.argsort(-W[iu, ju], kind="stable")[:k]
+    G = nx.Graph()
+    G.add_nodes_from(range(n))
+    G.add_edges_from(zip(iu[order], ju[order]))
+    return G
+
+for density in (0.05, 0.10, 0.20, 0.30):             # report results across densities
+    G = threshold_density(W, density)
+    C = nx.average_clustering(G)
+    E = nx.global_efficiency(G)
+    # 3. Degree-preserving null model (Maslov & Sneppen)
+    C_rand = []
+    for seed in range(100):
+        R = G.copy()
+        nx.double_edge_swap(R, nswap=10 * R.number_of_edges(), max_tries=10**6, seed=seed)
+        C_rand.append(nx.average_clustering(R))
+    print(f"{density:.0%}: C = {C:.3f}, gamma = {C / np.mean(C_rand):.2f}, E = {E:.3f}")
+
+# Spanning tree instead of a threshold (distances 1/w)
+T = nx.maximum_spanning_tree(nx.from_numpy_array(W))
+leaf_fraction = sum(d == 1 for _, d in T.degree()) / T.number_of_nodes()
+```
+
+</CodeToggle>
+
+Each demo above shows the code that reproduces its numbers, with the same data (EEGBCI runs 1 and 2,
+first 60 s). Random graphs and Louvain partitions depend on random choices, so σ, γ, λ and the
+communities differ slightly between the browser and Python.
+
+<Reporting>
+Report how the connectivity matrix was obtained (measure, frequency band, number of epochs per
+participant and condition, sensor or source level, and for sources the head model, inverse method and
+atlas), what the nodes are and how many, how the graph was built (absolute or proportional threshold, the
+densities or thresholds used and why, binary or weighted, spanning tree), the null model and number of
+random graphs, the software and its version (networkx, Brain Connectivity Toolbox), and the mean
+connectivity of each group or condition next to every graph metric, following the COBIDAS MEEG
+recommendations for connectivity analyses <Cite id="pernet2020" />. State how volume conduction was
+addressed (measure, source level) and its known blind spots.
+
+> *"Alpha-band (8–12.5 Hz) wPLI was computed between all 64 electrodes from 30 two-second epochs per
+> participant and condition (mne-connectivity 0.9, multitaper). Graphs were built by keeping the
+> strongest 5–30% of pairs (in steps of 5%); clustering and global efficiency (networkx 3.7) were divided
+> by their means over 100 degree-preserving random graphs. Conditions were compared with paired t-tests at
+> each density; mean wPLI is reported for each condition."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['watts1998', 'bullmore2009', 'rubinov2010', 'stam2007', 'vanwijk2010', 'zalesky2012', 'peraza2012', 'tewarie2015', 'stam2014', 'humphries2008', 'maslov2002', 'fornito2013', 'blondel2008', 'onnela2005', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    watts1998: 'The classic result above: rewired ring lattices are highly clustered yet have short paths, as do several real networks.',
+    bullmore2009: 'Review that brought graph theory to structural and functional brain networks.',
+    rubinov2010: 'Definitions and interpretations of the common graph metrics, and the Brain Connectivity Toolbox.',
+    stam2007: 'An early EEG application: small-world measures of beta-band synchronization in Alzheimer’s disease.',
+    vanwijk2010: 'Shows that graph metrics depend on the number of nodes and edges, and that normalization does not remove the dependence.',
+    zalesky2012: 'Correlation-based networks are more clustered than random networks by construction; implications for null models.',
+    peraza2012: 'Simulated EEG from independent sources: volume conduction alone produces clustered, small-world sensor graphs.',
+    tewarie2015: 'The minimum spanning tree as a threshold-free, density-independent way to compare brain networks.',
+    stam2014: 'Introduction to the minimum spanning tree for EEG and MEG networks.',
+    humphries2008: 'The small-world index σ and its statistical use.',
+    maslov2002: 'Degree-preserving random rewiring, the standard null model.',
+    fornito2013: 'Review of graph analysis of functional connectivity, its pitfalls and its null models.',
+    blondel2008: 'The Louvain method for maximizing modularity.',
+    onnela2005: 'The weighted clustering coefficient used by networkx.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about connectivity analyses.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demos (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

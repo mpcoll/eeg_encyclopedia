@@ -1,0 +1,228 @@
+---
+description: "Phase synchrony between two EEG signals: the phase-locking value (PLV) and its bias-free version, pairwise phase consistency (PPC); the phase-lag index (PLI), weighted PLI (wPLI) and debiased wPLI², which ignore zero-lag mixing; their sensitivity to small lags, noise and the number of epochs, with simulations and resting EEG."
+updated: 2026-12-10
+status: review
+---
+import PSLag from '../../../components/demos/conn/PSLag.tsx';
+import PSBias from '../../../components/demos/conn/PSBias.tsx';
+import CORestData from '../../../components/demos/conn/CORestData.tsx';
+
+<TLDR>
+Phase-synchrony measures ask whether the **phase difference** between two signals at one frequency is
+consistent across epochs, ignoring amplitude. The **<Term id="phase-locking-value">phase-locking
+value</Term>** (PLV) is the length of the mean phase-difference vector <Cite id="lachaux1999" />; like
+coherence it is inflated by zero-lag mixing (volume conduction, the reference). The
+**<Term id="phase-lag-index">phase-lag index</Term>** (PLI) counts only how consistently one signal leads
+the other <Cite id="stam2007pli" />, and the **weighted PLI** (wPLI) weights each epoch by the size of its
+lag, which makes it less sensitive to noise <Cite id="vinck2011" />; neither responds to zero-lag
+mixing, and both miss true coupling near 0° or 180°. PLV, PLI and wPLI are all **biased upward with few
+epochs**. Their bias-free versions, **<Term id="pairwise-phase-consistency">PPC</Term>** (for PLV²)
+<Cite id="vinck2010" />, unbiased PLI² and **debiased wPLI²** <Cite id="vinck2011" />, should be preferred
+when epoch counts differ or are small.
+</TLDR>
+
+## Phase locking: PLV and PPC
+
+For each epoch, a wavelet, a [Hilbert transform](../hilbert/) of band-passed data or a tapered Fourier
+transform gives each signal's phase at the frequency of interest. The **PLV** treats the phase difference
+of each epoch as a unit vector and measures the length of their mean: 1 if the phase difference is the
+same in every epoch, near 0 if it is random <Cite id="lachaux1999" />. It is the same computation as the
+[inter-trial phase coherence](../itc/), applied to the phase *difference* between two signals rather than
+to the phase of one signal relative to an event, and it inherits the same properties:
+
+- It ignores amplitude, so epochs with almost no power at that frequency, whose phase is mostly noise,
+  count as much as epochs with a strong oscillation. Coherence weights them by amplitude.
+- It is **biased upward with few epochs**: for random phase differences its expected value is about
+  $\sqrt{\pi/(4N)}$ for $N$ epochs, 0.28 for 10 epochs and 0.09 for 100.
+- It cannot tell zero-lag mixing from interaction. Volume conduction keeps the phase difference near 0°
+  or 180° and raises PLV just as it raises coherence.
+
+The **pairwise phase consistency** (PPC) is the mean cosine of the difference between the phase
+differences of every pair of epochs. Its expected value does not depend on the number of epochs: it is an
+unbiased estimate of the squared population PLV <Cite id="vinck2010" />. Compare PPC with PLV², not PLV.
+
+PLV is sometimes computed across time points within one long epoch instead of across epochs. The time
+points are then strongly dependent, the effective number of samples is unclear, and the bias is hard to
+correct; prefer epochs, or test against surrogates.
+
+## Lagged phase synchrony: PLI, wPLI and debiased wPLI²
+
+The imaginary part of the cross-spectrum is zero for a phase difference of 0° or 180° and has the sign of
+the lag otherwise, so zero-lag mixing cannot create it ([coherence](../coherence/)). The **PLI** keeps
+only its sign: it is the absolute mean, over epochs, of +1 when one signal leads and −1 when it lags
+<Cite id="stam2007pli" />. A consistent lead gives 1; mixing at zero lag, which leaves the phase difference
+at 0° or 180°, gives values centred on zero.
+
+The PLI's weakness is that a true phase difference near 0° or 180°, perturbed by noise, flips sign from
+epoch to epoch and looks random. The **wPLI** weights each epoch by the magnitude of the imaginary part,
+so those epochs count little; this makes it less sensitive to uncorrelated noise and gives it more power to
+detect changes in synchrony <Cite id="vinck2011" />. Because the PLI and wPLI (and the absolute imaginary
+coherency) are positively biased with few epochs, Vinck and colleagues also derived an **unbiased PLI²**
+and a **debiased wPLI²** estimator <Cite id="vinck2011" />.
+
+<Demo title="Phase-synchrony measures and the lag" caption="Simulated: two signals at one frequency, with one complex Fourier coefficient per epoch, as on the coherence page. The source of the second signal is correlated with the first (coupling) and lags it by a phase that varies along the horizontal axis; every point uses the same random numbers, so the curves are smooth. At the defaults (coupling 0.5, signal-to-noise ratio 5 dB, 100 epochs, lag 30°), PLV is 0.23 and PPC 0.04, wPLI 0.36, debiased wPLI² 0.11 and PLI only 0.08. The lag-based measures are zero at 0° and 180° and largest at 90° (wPLI 0.61, PLI 0.26); PLV and PPC do not depend on the lag in expectation, and their wobble here is sampling noise in these 100 epochs. Now add zero-lag leakage of 0.3: at 0°, PLV rises from 0.30 to 0.55 with no change in coupling, while PLI, wPLI and debiased wPLI² do not change at all, at any lag, because leakage rescales the imaginary part of every cross-spectrum by the same factor. At 180°, leakage cancels part of the anti-phase relation and PLV falls instead (0.22 to 0.08). At lags of 10–30°, PLI stays near its chance level (0.02 to 0.08) while wPLI already rises (0.13 to 0.36); lower the signal-to-noise ratio and wPLI falls toward chance as well.">
+  <PSLag client:visible />
+</Demo>
+
+## Bias with the number of epochs
+
+<Demo title="Sample-size bias" caption="Simulated: the mean of each measure over 200 simulated data sets, without noise, as a function of the number of epochs (logarithmic axis). For independent signals, PLV averages 0.27 with 10 epochs and 0.04 with 400, PLI 0.24 and 0.04, and wPLI 0.35 and 0.06: all three would suggest synchrony that does not exist, by an amount that depends only on the number of epochs. PPC, unbiased PLI² and debiased wPLI² stay at zero (within ±0.01). With weakly coupled signals (coupling 0.3, 60° lag), PLV falls from 0.35 with 10 epochs toward its true value of 0.24, while PPC stays between 0.05 and 0.06 (0.24 squared is 0.057); wPLI (true value 0.49) and debiased wPLI² (0.24, which is 0.49 squared) change much less with this strong lag. The unbiased measures are noisier from one data set to the next, and can be negative.">
+  <PSBias client:visible />
+</Demo>
+
+The practical rule is the one used for [inter-trial phase coherence](../itc/): when conditions, groups or
+participants differ in the number of epochs, either equalize the counts or use PPC, unbiased PLI² or
+debiased wPLI². Their squared scale makes them look smaller; the square root of a positive value can be
+reported for comparison with the unsquared measures.
+
+## Phase synchrony in resting EEG
+
+<Demo title="Alpha phase synchrony with eyes closed and eyes open" dataset="eegbci" caption="Real data: the same 20 participants and analysis as on the coherence page (37 epochs of 1.6 s per condition, multitaper, 8 to under 13 Hz, average reference over 64 electrodes). With eyes closed, the mean wPLI over the 28 pairs is 0.381, against 0.275 with eyes open (higher for 26 pairs); PLV is 0.579 against 0.475, PLI 0.236 against 0.177, and debiased wPLI² 0.165 against 0.065. Alpha power is about 5.4 times higher with eyes closed, so these differences cannot be read as stronger interaction: a higher signal-to-noise ratio raises every measure. PLV is high even for pairs at opposite ends of the head (F3–O1: 0.70 with eyes closed), mostly from zero-lag mixing; its lag-based counterparts are much lower there.">
+  <CORestData client:visible methods={['plv', 'pli', 'wpli', 'wpli2_debiased']} defaultMethod="wpli" />
+</Demo>
+
+<TheMath>
+With $S_k = X_k \overline{Y_k}$ the cross-spectrum of epoch $k = 1 \dots N$ at one frequency and
+$\Delta\phi_k = \arg S_k$ the phase difference,
+
+$$
+\mathrm{PLV} = \Big| \frac{1}{N} \sum_k e^{i \Delta\phi_k} \Big|, \qquad
+\mathrm{PPC} = \frac{2}{N(N-1)} \sum_{j<k} \cos(\Delta\phi_j - \Delta\phi_k)
+= \frac{N\,\mathrm{PLV}^2 - 1}{N - 1} .
+$$
+
+The lag-based measures use $\operatorname{Im} S_k$:
+
+$$
+\mathrm{PLI} = \Big| \frac{1}{N} \sum_k \operatorname{sign}(\operatorname{Im} S_k) \Big|, \qquad
+\mathrm{wPLI} = \frac{\big| \sum_k \operatorname{Im} S_k \big|}{\sum_k \big|\operatorname{Im} S_k\big|},
+$$
+
+$$
+\mathrm{PLI}^2_{\text{unbiased}} = \frac{N\,\mathrm{PLI}^2 - 1}{N - 1}, \qquad
+\mathrm{wPLI}^2_{\text{debiased}} =
+\frac{\big(\sum_k \operatorname{Im} S_k\big)^2 - \sum_k (\operatorname{Im} S_k)^2}
+{\big(\sum_k |\operatorname{Im} S_k|\big)^2 - \sum_k (\operatorname{Im} S_k)^2} .
+$$
+
+These are mne-connectivity's `plv`, `ppc`, `pli`, `wpli`, `pli2_unbiased` and `wpli2_debiased`; with
+tapers, the sums run over epochs and the cross-spectra are first averaged over tapers. Leakage of one
+signal into the other at zero lag, $y \to (1-m)\,y + m\,x$, multiplies every $\operatorname{Im} S_k$ by
+$1-m$, which cancels in PLI, wPLI and their squared versions. The corrected imaginary PLV
+<Cite id="bruna2018" />, $\mathrm{ciPLV} = |\operatorname{Im} \bar{u}| / \sqrt{1 - (\operatorname{Re}
+\bar{u})^2}$ with $\bar{u}$ the mean unit phasor, applies the same idea as lagged coherence to the PLV
+(mne-connectivity's `ciplv`).
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="lachaux1999" title="Measuring phase synchrony in brain signals">
+Lachaux and colleagues introduced the phase-locking statistic, now called the PLV: at each time point and
+frequency, the consistency across trials of the phase difference between two recordings, independent of
+their amplitudes, with significance assessed against surrogate data. They applied it to intracortical
+recordings and found transient phase locking in the gamma range, and they cautioned that synchrony between
+nearby recording sites was likely due to volume conduction <Cite id="lachaux1999" />. Stam and colleagues
+later proposed the PLI to make phase synchrony insensitive to common sources and to an active reference,
+showing in a model that it was less affected by them than PLV and more sensitive to true synchronization
+than the imaginary coherency <Cite id="stam2007pli" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** narrow-band signals with a meaningful phase (enough power at the frequency of interest);
+  epochs comparable across conditions.
+- **Use PLV or PPC when:** mixing is not a concern (intracranial recordings with a local reference,
+  carefully leakage-corrected sources) or zero-lag coupling is of interest; prefer PPC when epoch counts
+  differ.
+- **Use wPLI or debiased wPLI² when:** analysing scalp EEG, where volume conduction and the reference are
+  unavoidable; debiased wPLI² when epoch counts differ or are small.
+- **It falls short when:** coupling is near zero lag (all lag-based measures miss it); power differs
+  between conditions; you want to know which signal leads (use the signed imaginary coherency or the
+  directed PLI, mne-connectivity's `dpli`, or [directed connectivity](../directed-connectivity/)).
+- **Alternatives:** [coherence and imaginary coherency](../coherence/), which weight epochs by amplitude;
+  ciPLV <Cite id="bruna2018" />; [envelope correlation](../envelope-correlation/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Measure (scalp EEG)** | Debiased wPLI², with PLV or PPC alongside to show how much was zero-lag | Misses zero-lag coupling. |
+| **Measure (no mixing concern)** | PPC (unbiased) rather than PLV | PPC is noisier and can be negative. |
+| **Phase estimate** | Multitaper or wavelets with a few cycles; narrow bands for the Hilbert route | Broad bands give meaningless phase. |
+| **Across epochs or across time** | Across epochs (trials) | Across time within an epoch, samples are dependent and bias is hard to correct. |
+| **Epochs** | Equal counts across conditions, at least tens per condition | Few epochs: biased (PLV, PLI, wPLI) or noisy (PPC, debiased measures). |
+| **Statistics** | Condition contrasts; surrogates by shuffling epochs of one signal; correct over pairs and frequencies | Raw values have no meaningful zero for the biased measures. |
+</Decisions>
+
+<Pitfalls>
+- **Reading PLV at the scalp as interaction.** Volume conduction gives high PLV between electrodes that
+  share sources; see [connectivity and volume conduction](../connectivity-intro/).
+- **Comparing PLV, PLI or wPLI across different epoch counts.** Equalize, or use PPC, unbiased PLI² or
+  debiased wPLI².
+- **Comparing PPC with PLV.** PPC estimates PLV²; debiased wPLI² estimates wPLI².
+- **Concluding no synchrony from a low PLI or wPLI.** True coupling near 0° or 180° is invisible to them.
+- **Ignoring power.** Phase measures ignore amplitude, but their noise does not: more power, more stable
+  phase, more apparent synchrony.
+- **Using broadband signals.** The phase of a wide band is poorly defined; filter narrowly or use
+  wavelets.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import spectral_connectivity_epochs
+
+mne.epochs.equalize_epoch_counts([epochs_a, epochs_b], method="random")
+methods = ["plv", "ppc", "pli", "wpli", "wpli2_debiased"]
+for name, ep in [("a", epochs_a), ("b", epochs_b)]:
+    con = spectral_connectivity_epochs(
+        ep, method=methods, mode="multitaper", mt_bandwidth=2.0,
+        fmin=8.0, fmax=13.0, faverage=True,
+    )
+    for m, c in zip(methods, con):
+        vals = c.get_data("dense")[:, :, 0]
+        tril = np.tril_indices(len(ep.ch_names), -1)
+        print(f"{name} {m}: mean over pairs {vals[tril].mean():.3f}")
+
+# Time-resolved phase synchrony across trials (Lachaux et al., 1999) with Morlet wavelets
+con_t = spectral_connectivity_epochs(
+    epochs_a, method="wpli2_debiased", mode="cwt_morlet",
+    cwt_freqs=np.arange(4.0, 31.0, 2.0), cwt_n_cycles=5,
+)
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the measure exactly (PLV, PPC, PLI, wPLI or debiased wPLI², and the software), how phase was
+estimated (wavelet cycles, taper bandwidth or filter), the frequency band, whether synchrony was computed
+across epochs or across time, the number of epochs per condition and whether counts were equalized, the
+reference, power in the same band and conditions, and the statistical test. Follow the COBIDAS MEEG
+recommendations for connectivity analyses <Cite id="pernet2020" />.
+
+> *"Phase synchrony was quantified with the debiased squared weighted phase-lag index (mne-connectivity
+> 0.9), which is insensitive to zero-lag mixing and unbiased by the number of epochs, from multitaper
+> cross-spectra (2 Hz bandwidth) of 1.6 s epochs (37 per participant and condition), averaged over 8 to
+> &lt;13 Hz, after average referencing. PLV is reported to show the contribution of zero-lag coupling."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['lachaux1999', 'stam2007pli', 'vinck2011', 'vinck2010', 'nolte2004', 'bruna2018', 'bastos2016', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    lachaux1999: 'The classic result above: the phase-locking value across trials, with surrogate statistics, in intracortical recordings.',
+    stam2007pli: 'The phase-lag index, less affected by common sources and an active reference than earlier measures.',
+    vinck2011: 'The weighted phase-lag index, the positive bias of PLI and the absolute imaginary coherency, and the unbiased PLI² and debiased wPLI² estimators.',
+    vinck2010: 'Pairwise phase consistency, an unbiased estimator of the squared PLV.',
+    nolte2004: 'The imaginary part of coherency, from which the lag-based phase measures descend.',
+    bruna2018: 'The corrected imaginary PLV, robust to volume conduction.',
+    bastos2016: 'Tutorial review of phase synchronization and related measures, including the sample-size bias problem.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

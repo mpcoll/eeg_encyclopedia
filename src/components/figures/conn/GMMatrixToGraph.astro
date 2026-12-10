@@ -1,0 +1,96 @@
+---
+/** graph-metrics: a weighted connectivity matrix, the binary adjacency matrix left after keeping its
+ *  strongest edges, and the graph it defines, with one node's neighbourhood (clustering) and one
+ *  shortest path highlighted. Static SVG, 8 schematic nodes. */
+const N = 8;
+const kept: [number, number][] = [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [5, 7], [6, 7], [1, 4]];
+const isKept = (i: number, j: number) => kept.some(([a, b]) => (a === i && b === j) || (a === j && b === i));
+// Deterministic weights: kept edges 0.62-0.92, others 0.08-0.50.
+const w = (i: number, j: number) => {
+  if (i === j) return 1;
+  const a = Math.min(i, j);
+  const b = Math.max(i, j);
+  const h = ((a * 37 + b * 61) % 23) / 22;
+  return isKept(a, b) ? 0.62 + 0.3 * h : 0.08 + 0.42 * h;
+};
+const CELL = 25;
+const M0 = { x: 50, y: 70 };
+const M1 = { x: 370, y: 70 };
+// Graph node positions (panel 3).
+const P: [number, number][] = [
+  [700, 110], [790, 80], [730, 190], [800, 255], [860, 165], [930, 210], [985, 130], [985, 280],
+];
+const path = [3, 4, 5, 7];
+const onPath = (i: number, j: number) =>
+  path.some((v, k) => k < path.length - 1 && ((v === i && path[k + 1] === j) || (v === j && path[k + 1] === i)));
+const cells = Array.from({ length: N * N }, (_, k) => ({ i: Math.floor(k / N), j: k % N }));
+---
+<svg viewBox="0 0 1040 360" role="img"
+  aria-label="Three panels. Left: an 8 by 8 connectivity matrix, darker cells for stronger connectivity between two electrodes. Middle: the same matrix after keeping the 10 strongest of its 28 pairs, a density of 36 percent: kept pairs are black, the rest white. Right: the graph these 10 edges define. Node 2 is highlighted with its three neighbours, 0, 1 and 3; only one of their three possible pairs, 0 and 1, is linked, so the clustering coefficient of node 2 is one third. The shortest path from node 3 to node 7 is also highlighted: it takes three edges, through nodes 4 and 5.">
+  <text x={M0.x + (N * CELL) / 2} y="34" class="t lab mid">1. Connectivity matrix</text>
+  {cells.map(({ i, j }) => (
+    <rect x={M0.x + j * CELL} y={M0.y + i * CELL} width={CELL} height={CELL}
+      class={i === j ? 'diag' : 'cellw'} style={i === j ? undefined : `fill-opacity: ${w(i, j).toFixed(2)}`} />
+  ))}
+  <rect x={M0.x} y={M0.y} width={N * CELL} height={N * CELL} class="frame" />
+  {Array.from({ length: N }, (_, k) => <text x={M0.x - 8} y={M0.y + k * CELL + 17} class="t small end">{k}</text>)}
+  <text x={M0.x + (N * CELL) / 2} y={M0.y + N * CELL + 30} class="t small mid">weights between 0 and 1</text>
+
+  <path d={`M ${M0.x + N * CELL + 20} ${M0.y + 100} L ${M1.x - 22} ${M0.y + 100}`} class="arrow" marker-end="url(#gm-mg-ah)" />
+  <text x={(M0.x + N * CELL + M1.x) / 2} y={M0.y + 86} class="t small mid">keep the 10</text>
+  <text x={(M0.x + N * CELL + M1.x) / 2} y={M0.y + 126} class="t small mid">strongest</text>
+
+  <text x={M1.x + (N * CELL) / 2} y="34" class="t lab mid">2. Adjacency matrix</text>
+  {cells.map(({ i, j }) => (
+    <rect x={M1.x + j * CELL} y={M1.y + i * CELL} width={CELL} height={CELL}
+      class={i === j ? 'diag' : isKept(i, j) ? 'on' : 'off'} />
+  ))}
+  <rect x={M1.x} y={M1.y} width={N * CELL} height={N * CELL} class="frame" />
+  {Array.from({ length: N }, (_, k) => <text x={M1.x - 8} y={M1.y + k * CELL + 17} class="t small end">{k}</text>)}
+  <text x={M1.x + (N * CELL) / 2} y={M1.y + N * CELL + 30} class="t small mid">density 10/28 = 36%</text>
+
+  <path d={`M ${M1.x + N * CELL + 20} ${M0.y + 100} L ${672} ${M0.y + 100}`} class="arrow" marker-end="url(#gm-mg-ah)" />
+
+  <text x="842" y="34" class="t lab mid">3. Graph</text>
+  {kept.map(([a, b]) => (
+    <line x1={P[a][0]} y1={P[a][1]} x2={P[b][0]} y2={P[b][1]}
+      class={onPath(a, b) ? 'edge path' : (a === 0 && b === 1) ? 'edge tri' : 'edge'} />
+  ))}
+  {P.map(([x, y], k) => (
+    <g>
+      <circle cx={x} cy={y} r="15" class={k === 2 ? 'node focus' : [0, 1, 3].includes(k) ? 'node nb' : 'node'} />
+      <text x={x} y={y + 5} class="t small mid">{k}</text>
+    </g>
+  ))}
+  <text x="842" y="322" class="t small mid"><tspan class="acc">Node 2:</tspan> 3 neighbours, 1 of 3 pairs linked, C = 1/3</text>
+  <text x="842" y="344" class="t small mid"><tspan class="pos">Shortest path 3 → 7:</tspan> 3 edges</text>
+  <defs>
+    <marker id="gm-mg-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="ahf" />
+    </marker>
+  </defs>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 19px; font-weight: 600; }
+  .small { font-size: 15px; }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .cellw { fill: var(--fig-ink); stroke: none; }
+  .diag { fill: var(--fig-muted); fill-opacity: 0.35; }
+  .on { fill: var(--fig-ink); }
+  .off { fill: none; }
+  .frame { fill: none; stroke: var(--fig-ink); stroke-width: 1.2; }
+  .arrow { stroke: var(--fig-muted); stroke-width: 2; fill: none; }
+  .ahf { fill: var(--fig-muted); }
+  .edge { stroke: var(--fig-muted); stroke-width: 2.5; }
+  .edge.tri { stroke: var(--fig-accent); stroke-width: 4; stroke-dasharray: 7 5; }
+  .edge.path { stroke: var(--fig-pos); stroke-width: 4.5; }
+  .node { fill: var(--fig-brain-white); stroke: var(--fig-ink); stroke-width: 1.5; }
+  .node.nb { stroke: var(--fig-accent); stroke-width: 3; }
+  .node.focus { fill: var(--fig-accent); fill-opacity: 0.35; stroke: var(--fig-accent); stroke-width: 3; }
+  .acc { fill: var(--fig-accent); font-weight: 600; }
+  .pos { fill: var(--fig-pos); font-weight: 600; }
+</style>

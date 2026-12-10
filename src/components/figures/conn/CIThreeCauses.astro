@@ -1,0 +1,117 @@
+---
+/** connectivity-intro: three ways two electrodes can show coupled activity — one source seen by
+ *  both (volume conduction), a common input to two regions, and a direct interaction — with the
+ *  distribution of their phase differences below each. Static SVG, schematic. */
+const W = 340;
+const panels = [
+  { title: '1. One source, two electrodes', kind: 'one', centre: 0, note1: 'zero lag: coherent,', note2: 'imaginary part ≈ 0' },
+  { title: '2. Common input', kind: 'common', centre: 60, note1: 'lagged: coherent,', note2: 'imaginary part ≠ 0' },
+  { title: '3. Direct interaction', kind: 'direct', centre: 60, note1: 'lagged: coherent,', note2: 'imaginary part ≠ 0' },
+];
+const jitter = [-17, 9, -4, 14, -11, 3, 19, -8, 6, -1, 12, -14];
+const CY = 357;
+const R = 40;
+const pt = (cx: number, deg: number, r = R) => [cx + r * Math.cos((deg * Math.PI) / 180), CY - r * Math.sin((deg * Math.PI) / 180)];
+const cortex = (ox: number) => {
+  let d = `M ${ox + 20} 190`;
+  for (let k = 0; k < 7; k++) d += ` q 10 ${k % 2 ? 12 : -12} 20 0 t 20 0`;
+  return d;
+};
+---
+<svg viewBox="0 0 1020 452" role="img"
+  aria-label="Three panels, each showing two scalp electrodes, E1 and E2, above a strip of cortex, and below them a unit circle with the phase differences between the two electrodes over many epochs. Panel 1: a single source between the electrodes, whose field reaches both; the phase differences cluster at 0 degrees, so the two electrodes are coherent but the imaginary part of their coherency is about zero. Panel 2: a deep region drives two cortical regions, one under each electrode, with different delays; the phase differences cluster at about 60 degrees. Panel 3: the region under E1 drives the region under E2 with a delay; the phase differences again cluster at about 60 degrees. Panels 2 and 3 look identical from the two electrodes alone.">
+  <defs>
+    <marker id="ci-tc-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="ahf" />
+    </marker>
+    <marker id="ci-tc-ahd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="ahd" />
+    </marker>
+  </defs>
+  {panels.map((p, k) => {
+    const ox = k * W;
+    const cx = ox + 170;
+    const e1 = [ox + 95, 92];
+    const e2 = [ox + 245, 92];
+    const A = [ox + 95, 205];
+    const B = [ox + 245, 205];
+    const mean = pt(cx, p.centre, R * 0.85);
+    return (
+      <g>
+        <text x={cx} y="28" class="t lab mid">{p.title}</text>
+        <path d={`M ${ox + 25} 112 Q ${cx} 52 ${ox + 315} 112`} class="scalp" />
+        <path d={cortex(ox + 10)} class="cortex" />
+        <circle cx={e1[0]} cy={e1[1]} r="9" class="elec" />
+        <circle cx={e2[0]} cy={e2[1]} r="9" class="elec" />
+        <text x={e1[0]} y={e1[1] - 16} class="t small mid">E1</text>
+        <text x={e2[0]} y={e2[1] - 16} class="t small mid">E2</text>
+        {p.kind === 'one' && (
+          <g>
+            <path d={`M ${cx} 222 L ${cx} 196`} class="dip" marker-end="url(#ci-tc-ahd)" />
+            <path d={`M ${cx} 196 L ${e1[0] + 6} ${e1[1] + 8}`} class="field" />
+            <path d={`M ${cx} 196 L ${e2[0] - 6} ${e2[1] + 8}`} class="field" />
+            <text x={cx} y="244" class="t small mid">one source</text>
+          </g>
+        )}
+        {p.kind !== 'one' && (
+          <g>
+            <path d={`M ${A[0]} 222 L ${A[0]} 196`} class="dip" marker-end="url(#ci-tc-ahd)" />
+            <path d={`M ${B[0]} 222 L ${B[0]} 196`} class="dip" marker-end="url(#ci-tc-ahd)" />
+            <path d={`M ${A[0]} 194 L ${e1[0]} ${e1[1] + 11}`} class="field" />
+            <path d={`M ${B[0]} 194 L ${e2[0]} ${e2[1] + 11}`} class="field" />
+          </g>
+        )}
+        {p.kind === 'common' && (
+          <g>
+            <circle cx={cx} cy="262" r="8" class="deep" />
+            <path d={`M ${cx - 9} 258 L ${A[0] + 6} 228`} class="drive" marker-end="url(#ci-tc-ah)" />
+            <path d={`M ${cx + 9} 258 L ${B[0] - 6} 228`} class="drive" marker-end="url(#ci-tc-ah)" />
+            <text x={cx - 52} y="262" class="t small mid">τ₁</text>
+            <text x={cx + 52} y="262" class="t small mid">τ₂</text>
+            <text x={cx} y="286" class="t small mid">deep region</text>
+          </g>
+        )}
+        {p.kind === 'direct' && (
+          <g>
+            <path d={`M ${A[0] + 8} 234 Q ${cx} 262 ${B[0] - 8} 234`} class="drive" marker-end="url(#ci-tc-ah)" />
+            <text x={cx} y="270" class="t small mid">delay τ</text>
+          </g>
+        )}
+        <line x1={cx - R - 10} y1={CY} x2={cx + R + 10} y2={CY} class="axis" />
+        <line x1={cx} y1={CY - R - 8} x2={cx} y2={CY + R + 8} class="axis" />
+        <circle cx={cx} cy={CY} r={R} class="unit" />
+        {jitter.map((j) => {
+          const [x, y] = pt(cx, p.centre + j);
+          return <circle cx={x} cy={y} r="3.6" class="dot" />;
+        })}
+        <path d={`M ${cx} ${CY} L ${mean[0]} ${mean[1]}`} class="mean" marker-end="url(#ci-tc-ahd)" />
+        <text x={cx + R + 14} y={CY + 5} class="t tiny">Re</text>
+        <text x={cx + 6} y={CY - R - 10} class="t tiny">Im</text>
+        <text x={cx} y="424" class="t small mid">{p.note1}</text>
+        <text x={cx} y="442" class="t small mid">{p.note2}</text>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 18px; font-weight: 600; }
+  .small { font-size: 14px; }
+  .tiny { font-size: 12px; fill: var(--fig-muted); }
+  .mid { text-anchor: middle; }
+  .scalp { fill: none; stroke: var(--fig-scalp); stroke-width: 5; }
+  .cortex { fill: none; stroke: var(--fig-brain-gray); stroke-width: 6; stroke-linecap: round; }
+  .elec { fill: var(--fig-brain-white); stroke: var(--fig-ink); stroke-width: 2; }
+  .dip { stroke: var(--fig-accent); stroke-width: 3.5; fill: none; }
+  .ahd { fill: var(--fig-accent); }
+  .ahf { fill: var(--fig-ink); }
+  .field { stroke: var(--fig-accent); stroke-width: 1.6; stroke-dasharray: 5 4; fill: none; }
+  .drive { stroke: var(--fig-ink); stroke-width: 2.2; fill: none; }
+  .deep { fill: var(--fig-accent); fill-opacity: 0.35; stroke: var(--fig-accent); stroke-width: 2; }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .unit { fill: none; stroke: var(--fig-ink); stroke-width: 1.4; }
+  .dot { fill: var(--fig-pos); }
+  .mean { stroke: var(--fig-accent); stroke-width: 2.5; }
+</style>

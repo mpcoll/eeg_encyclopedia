@@ -1,0 +1,251 @@
+---
+description: "Six phase-amplitude coupling estimators (mean vector length and its normalized and debiased versions, modulation index, PLV, GLM) run side by side on simulated recordings: detection rates, false positives, and what changes them when the coupling does not."
+status: review
+updated: 2026-12-10
+---
+import CpaArena from '../../../components/demos/cfc/CpaArena.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+With the same filters and enough data, the common phase-amplitude coupling estimators agree: tested
+against surrogates, they detect strong coupling equally well and keep false positives near 5 %. They
+differ in three ways. **Shape:** the mean vector length (MVL), the PLV and the GLM with $\cos\varphi$
+and $\sin\varphi$ look for a single preferred phase and miss coupling with two; the modulation index
+(MI) does not. **Scale:** the raw MVL grows with the amplitude of the fast activity, and every
+estimator, raw or z-scored, grows with the signal-to-noise ratio, so a power difference between
+conditions looks like a coupling difference. **What none of them fixes:** a sawtooth-shaped rhythm
+produces "coupling" in all of them in every recording, and 4 s of data are too few for any. Use the
+MI, or the MI and the MVL together, always against surrogates, with power and waveform shape checked.
+</TLDR>
+
+## The estimators
+
+All six start from the same phase $\varphi(t)$ of the slow band and amplitude envelope $A(t)$ of the
+fast band (definitions and formulas on the [phase-amplitude coupling](../pac/) page).
+
+| Estimator | Looks for | Scales with fast amplitude? | Range | Notes |
+|---|---|---|---|---|
+| **MVL** <Cite id="canolty2006" /> | One preferred phase | Yes | 0 to max A | Simple, sensitive to coupling strength; biased by non-uniform phases. |
+| **MVL, normalized** <Cite id="ozkurt2011" /> | One preferred phase | No | 0 to 1 | Divides by the root mean square amplitude. |
+| **dPAC** <Cite id="vandriel2015" /> | One preferred phase | Yes | 0 to max A | Subtracts the phase-clustering bias. |
+| **MI** <Cite id="tort2010" /> | Any non-uniform shape | No | 0 to 1 | Needs a choice of bins (18 here); small values (10⁻⁴ to 10⁻²). |
+| **PLV** <Cite id="penny2008,cohen2008" /> | One preferred phase, in the envelope’s rhythm | No | 0 to 1 | Needs a third filter (the envelope in the phase band). |
+| **GLM**, $R^2$ <Cite id="penny2008" /> | One preferred phase ($\cos\varphi$, $\sin\varphi$) | No | 0 to 1 | Extends to other shapes with more phase regressors. |
+
+## The arena
+
+Each scenario simulates 25 recordings of 32 s (one of 4 s) at 512 Hz: a 6 Hz rhythm that wanders
+between 5 and 7 Hz, 70–90 Hz activity whose amplitude is multiplied by $1 + c\cos(\varphi - 180°)$
+(coupling strength $c$, largest at the trough), and pink noise. Every estimator is computed at 6 Hz
+phase (5–7 Hz) and 80 Hz amplitude (73–87 Hz, wide enough for the side bands) and tested against 100
+surrogates in which the amplitude is circularly shifted by at least 1 s. Two scenarios compare two
+conditions with the same coupling and different power.
+
+<Demo title="Six estimators, many recordings" caption="Simulated data, computed in your browser. Top: one dot per recording and estimator, the z-score of its value against its own surrogates (dashed line: z = 1.64). Table: mean ± SD of the raw values, and the percentage of recordings with a permutation p &lt; 0.05: power when there is coupling, the false-positive rate when there is none (orange when above 10 %). Two-condition scenarios show both, and the ratio of their mean raw values. Tick the box to fill in an overview of every scenario.">
+  <CpaArena client:visible />
+</Demo>
+
+What to look for in each scenario:
+
+- **No coupling.** Every estimator stays near its nominal 5 % false-positive rate (0–8 % over 25
+  recordings), although the raw values are all positive.
+- **Weak (c = 0.2) and strong (c = 0.5) coupling.** Detection is about the same for all six: roughly
+  half of the recordings at c = 0.2, all of them at c = 0.5. The z-scores of the MI and the GLM are
+  about twice those of the other four (about 13 vs 6 at c = 0.5), but their detection rates are not
+  higher: these two measures grow with the square of the coupling, so their z-scores grow faster than
+  the evidence does, and a z-score is not a common currency. Compare estimators by detection and false
+  positives, or by permutation p-values, not by z.
+- **Biphasic coupling.** With two preferred phases half a cycle apart, the MVL, its variants, the PLV
+  and the GLM cancel to chance: 0 % detected. The MI detects it in about 60 % of the recordings.
+- **Short recording (4 s).** The raw values are as large as with 32 s, or larger (the MI rises from
+  2.1 to 2.9 × 10⁻³, as the noise floor rises), but detection falls to 20–36 %. Raw values from
+  recordings of different lengths cannot be compared.
+- **Sawtooth rhythm, no coupling.** All six estimators find highly significant coupling in every
+  recording. The harmonics of the sharp waveform are locked to its phase, and time-shifted surrogates
+  keep the waveform (see the classic result on the [phase-amplitude coupling](../pac/) page).
+- **Same coupling, more fast power.** Doubling the amplitude of the 70–90 Hz activity multiplies
+  the raw MVL by 2.5 and also raises the normalized MVL (1.6 ×), the MI (2.4 ×), the PLV (1.5 ×)
+  and every z-score, because the coupled activity now stands out more from the background. Detection
+  goes from about 90 % to 100 %.
+- **Same coupling, weaker slow rhythm.** At 30 % of its amplitude, the 6 Hz phase is noisier: all
+  estimators fall, and detection drops from about 90 % to 52–60 %.
+
+## A classic result
+
+<ClassicResult cite="hulsemann2019" title="Four estimators on realistic simulated EEG">
+
+#### The question
+
+The literature used several phase-amplitude coupling measures interchangeably.
+<Cite id="hulsemann2019" narrative /> asked how the three most widely used, the PLV, the MVL and the MI,
+and a GLM-based method (GLM-CFC) compare in sensitivity and specificity, and which properties of the
+data affect them.
+
+#### What was done
+
+They simulated EEG-like data on a Brownian noise background, with theta–low-gamma (5–7 Hz phase,
+33–47 Hz amplitude) and alpha–high-gamma (8–10 Hz, 50–70 Hz) coupling engineered into 30 trials,
+monophasic (amplitude increased around the peaks of the slow rhythm) or biphasic (around the peaks and
+troughs). They varied the coupling strength and width, the epoch length (400, 2500 and 5000 ms), the
+sampling rate and the noise level. Every value was tested against 1000 surrogates built by cutting the
+amplitude time series at a random point and swapping the two parts, which keeps everything but the
+timing relation between phase and amplitude. The GLM-CFC they tested models the amplitude as a smooth
+(spline) function of phase.
+
+#### What was found
+
+All four indices distinguished coupling strength and width when the coupling was monophasic; the MVL
+was the most sensitive to changes in coupling strength and width. Only the MI and the GLM-CFC detected
+biphasic coupling. All indices were influenced by data length, signal-to-noise ratio and sampling rate
+(near the Nyquist frequency), the MI least. With 400 ms epochs, no method detected the coupling, and
+short epochs produced more false positives. Z-scores against surrogates did not follow the standard
+normal distribution, so the authors derived critical values from simulations without coupling. The
+GLM-CFC took two to four orders of magnitude longer to compute than the other methods.
+
+#### Why it matters for the method
+
+They recommended the MI for noisy and short data with an unknown form of coupling, the MVL for long,
+high-quality data with monophasic coupling and a high signal-to-noise ratio, and ideally reporting
+both. They also noted that once permutation testing is applied, the raw and amplitude-normalized MVL
+give essentially the same results. The arena above reproduces the shape result: the GLM there uses
+only $\cos\varphi$ and $\sin\varphi$ and, unlike their spline GLM-CFC, misses biphasic coupling.
+
+#### Related work and limits
+
+<Cite id="tort2010" narrative /> introduced the MI with a review of seven other measures and found it
+attractive on several benchmarks; <Cite id="penny2008" narrative /> found the GLM the best all-round
+measure in their comparison; <Cite id="vandriel2015" narrative /> showed that the MVL is biased when
+phases are not uniformly distributed, and that the MI and PLV are affected too, though they led to
+similar conclusions. None of these simulations can tell an interaction between rhythms from a
+non-sinusoidal waveform: that has to be checked in the data <Cite id="kramer2008,cole2017" />.
+
+</ClassicResult>
+
+## What the literature says
+
+The comparisons agree that the estimator matters less than the analysis around it. With surrogate
+testing, estimators that look for the same shape give the same inferences <Cite id="hulsemann2019" />,
+and differences in raw scale disappear. What changes results is the bandwidth of the filters
+<Cite id="dvorak2014" />, the amount of data <Cite id="tort2010,hulsemann2019" />, the distribution of
+phases <Cite id="vandriel2015" />, the signal-to-noise ratio in both bands, and the waveform
+<Cite id="kramer2008,lozanosoldevilla2016" />. The COBIDAS MEEG recommendations accordingly ask for the
+coupling type, the method and all its parameters, including the filters <Cite id="pernet2020" />.
+
+<TheMath>
+For a modulation $A_t = a\,(1 + c\cos(\varphi_t - \varphi_0))$ with uniformly distributed phases and
+no noise, $\mathrm{MVL} = ac/2$ (linear in the amplitude $a$ and in $c$), the normalized MVL is
+$(c/2)/\sqrt{1 + c^2/2}$ (independent of $a$), the GLM's $R^2$ is $1$ and drops with noise as
+$\frac{a^2c^2/2}{a^2c^2/2 + \sigma^2}$ for amplitude noise of variance $\sigma^2$, and for small $c$ the
+MI is approximately $c^2 / (4 \log K)$ with $K$ bins. Under the null hypothesis, the MVL and PLV
+fluctuate around a floor proportional to $1/\sqrt{N}$, while $R^2$ and the MI fluctuate around a floor
+proportional to $1/N$. A measure linear in $c$ therefore has a z-score that grows like $\sqrt{N}\,c$, and
+a measure quadratic in $c$ one that grows like $N c^2$: for the same data, the second z-score is roughly
+proportional to the square of the first, which is why z-scores cannot be compared across estimators.
+
+For two preferred phases, $A_t = a\,(1 + c\cos 2(\varphi_t - \varphi_0))$, the first circular moment
+vanishes: $\frac{1}{N}\sum_t A_t e^{i\varphi_t} \to 0$, so the MVL, its variants, the PLV and a GLM
+with only $\cos\varphi$ and $\sin\varphi$ are blind to it, while the binned distribution, and hence
+the MI, is not uniform.
+</TheMath>
+
+## Decision guide
+
+<Demo title="Which phase-amplitude coupling estimator?" caption="A starting point, not a rule. Whatever you choose, test against surrogates and check power and waveform shape.">
+  <DecisionGuide
+    client:visible
+    start="shape"
+    nodes={{
+      shape: {
+        q: 'Do you know that the fast activity peaks at a single phase of the slow rhythm?',
+        help: 'For example from previous work in the same preparation; if unsure, answer no.',
+        options: [
+          { label: 'Yes, one preferred phase is expected', to: 'quality' },
+          { label: 'No, or there could be two or more', to: 'r_mi' },
+        ],
+      },
+      quality: {
+        q: 'Are the recordings long (minutes per estimate) with a high signal-to-noise ratio in the fast band?',
+        help: 'Intracranial recordings often are; scalp EEG high gamma rarely is.',
+        options: [
+          { label: 'Yes', to: 'r_mvl' },
+          { label: 'No: short, noisy, or scalp high frequencies', to: 'r_mi' },
+        ],
+      },
+      r_mi: {
+        result: 'Modulation index (Tort), tested against surrogates',
+        href: '../pac/',
+        body: 'The MI detects any non-uniform distribution of amplitude over phase, including two preferred phases, does not scale with the amplitude, and was the most robust to data length and noise in simulations. Use 18 phase bins and circular-shift surrogates of at least one slow cycle.',
+        caveats: [
+          'Small raw values (often 10⁻⁴ to 10⁻²): report surrogate-based z or p, not the raw MI.',
+          'Its value depends on the number of bins: keep it fixed and report it.',
+          'Like every estimator, it is fooled by non-sinusoidal waveforms and power differences.',
+        ],
+        alternatives: [
+          { label: 'MVL as well', why: 'reporting both was recommended by Hülsemann et al. (2019).' },
+          { label: 'GLM with more phase regressors', why: 'if you want a model of the shape with confidence intervals (slower).' },
+        ],
+      },
+      r_mvl: {
+        result: 'Mean vector length, normalized or z-scored',
+        href: '../pac/',
+        body: 'With long, clean recordings and one preferred phase, the MVL is the most sensitive to changes in coupling strength, and its angle gives the preferred phase directly. Never compare raw MVL values between conditions or electrodes: z-score them against surrogates or use the amplitude-normalized version.',
+        caveats: [
+          'Biased when phases are not uniformly distributed (use dPAC or surrogates).',
+          'Blind to coupling at two opposite phases.',
+        ],
+        alternatives: [
+          { label: 'Modulation index', why: 'as a check that does not assume the shape.' },
+          { label: 'GLM (R²)', why: 'equivalent for one preferred phase; extends to other shapes.' },
+        ],
+      },
+    }}
+  />
+</Demo>
+
+<Pitfalls>
+- **Comparing raw values across conditions, electrodes or recordings of different length.** Raw values
+  depend on amplitude, signal-to-noise ratio and data length. Use surrogate-normalized values and
+  equal data lengths.
+- **Comparing estimators by their z-scores.** The MI and the GLM give larger z-scores for the same
+  evidence. Compare detection rates or p-values.
+- **Choosing the estimator after seeing the results.** Decide before analysing; if you report several,
+  report all of them.
+- **Assuming one preferred phase.** The MVL, PLV and the cos/sin GLM miss coupling at two opposite
+  phases. Plot the amplitude distribution over phase.
+- **Trusting any estimator on a non-sinusoidal rhythm.** None of them, and no time-shift surrogate,
+  separates coupling from waveform shape.
+</Pitfalls>
+
+<Reporting>
+Name the estimator and every parameter that defines it (bins for the MI, regressors for the GLM, the
+normalization of the MVL), together with the filters, data length, surrogate method and number, and how
+significance was determined. Report the preferred phase and the amplitude distribution over phase,
+not only a number, and the power in both bands for every condition. The COBIDAS MEEG recommendations
+ask for the coupling type and the method with all its parameters, including filtering
+<Cite id="pernet2020" />.
+
+> *"Coupling between 5–7 Hz phase and 73–87 Hz amplitude was quantified with the modulation index
+> (Tort et al., 2010; 18 phase bins) and, as a check, the mean vector length (Canolty et al., 2006),
+> each z-scored against 500 circularly shifted surrogates. Both indices gave the same pattern of
+> results; the preferred phase was the theta trough in all participants."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['hulsemann2019', 'tort2010', 'penny2008', 'canolty2006', 'ozkurt2011', 'vandriel2015', 'cohen2008', 'dvorak2014', 'kramer2008', 'lozanosoldevilla2016', 'cole2017', 'pernet2020']}
+  notes={{
+    hulsemann2019: 'The classic result above: PLV, MVL, MI and a spline GLM compared on realistic simulations.',
+    tort2010: 'The modulation index, compared with seven other measures.',
+    penny2008: 'The GLM approach, the PLV, and a comparison of coupling measures.',
+    canolty2006: 'The mean vector length, introduced with the discovery of theta–high-gamma coupling in human cortex.',
+    ozkurt2011: 'The amplitude-normalized mean vector length.',
+    vandriel2015: 'The phase-clustering bias and its correction (dPAC).',
+    cohen2008: 'A phase-synchrony approach to transient cross-frequency coupling in EEG data.',
+    dvorak2014: 'Filter bandwidths for phase and amplitude.',
+    kramer2008: 'Sharp edges produce spurious coupling in every estimator.',
+    lozanosoldevilla2016: 'Spurious coupling from the non-sinusoidal alpha rhythm.',
+    cole2017: 'Waveform shape and its consequences for oscillation measures.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report for cross-frequency coupling.',
+  }}
+/>

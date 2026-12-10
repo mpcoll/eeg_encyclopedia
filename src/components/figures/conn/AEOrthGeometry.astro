@@ -1,0 +1,83 @@
+---
+/** envelope-correlation: pairwise orthogonalization at one time point, in the complex plane. The
+ *  analytic value x(t) is split into a part parallel to y(t) (same or opposite phase, which a
+ *  shared zero-lag source would put there) and a part at 90° to it; only the length of the latter
+ *  enters the orthogonalized envelope. Static SVG, schematic. */
+const O = [210, 250];
+const S = 1;
+const y = [190, -70]; // reference signal y(t), screen coordinates relative to O
+const x = [70, -175]; // signal x(t)
+const ny = Math.hypot(y[0], y[1]);
+const u = [y[0] / ny, y[1] / ny];
+const proj = x[0] * u[0] + x[1] * u[1];
+const par = [proj * u[0], proj * u[1]];
+const P = [O[0] + par[0] * S, O[1] + par[1] * S];
+const X = [O[0] + x[0] * S, O[1] + x[1] * S];
+const Y = [O[0] + y[0] * S, O[1] + y[1] * S];
+// right-angle mark at P
+const q = 12;
+const v = [(X[0] - P[0]) / Math.hypot(X[0] - P[0], X[1] - P[1]), (X[1] - P[1]) / Math.hypot(X[0] - P[0], X[1] - P[1])];
+const corner = `M ${P[0] - u[0] * q} ${P[1] - u[1] * q} L ${P[0] - u[0] * q + v[0] * q} ${P[1] - u[1] * q + v[1] * q} L ${P[0] + v[0] * q} ${P[1] + v[1] * q}`;
+---
+<svg viewBox="0 0 760 330" role="img"
+  aria-label="Complex plane at one moment. Two arrows start at the origin: y(t), the analytic value of the other signal, and x(t). The x arrow is split into a component along y, labelled the part of x in phase or in antiphase with y, which is what a shared zero-lag source would add and what orthogonalization removes, and a component at a right angle to y, labelled the orthogonalized x. Its length, the imaginary part of x times the conjugate of y divided by the length of y, is the orthogonalized envelope of x at that moment. On the right, three notes: this is done at every time point; the envelope of the remainder is correlated with the envelope of y; and the roles of x and y are then swapped and the two correlations averaged.">
+  <defs>
+    <marker id="ae-og-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="fa" />
+    </marker>
+    <marker id="ae-og-i" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="fi" />
+    </marker>
+    <marker id="ae-og-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="fp" />
+    </marker>
+    <marker id="ae-og-k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="fk" />
+    </marker>
+  </defs>
+  <line x1="40" y1={O[1]} x2="440" y2={O[1]} class="axis" />
+  <line x1={O[0]} y1="40" x2={O[0]} y2="315" class="axis" />
+  <text x="446" y={O[1] + 5} class="t tiny">Re</text>
+  <text x={O[0] + 6} y="40" class="t tiny">Im</text>
+  <text x="40" y="28" class="t lab">One moment t, in the complex plane</text>
+  <path d={`M ${O[0]} ${O[1]} L ${Y[0]} ${Y[1]}`} class="ref" marker-end="url(#ae-og-i)" />
+  <text x={Y[0] + 8} y={Y[1] + 4} class="t small">y(t)</text>
+  <path d={`M ${O[0]} ${O[1]} L ${X[0]} ${X[1]}`} class="sig" marker-end="url(#ae-og-a)" />
+  <text x={X[0] - 4} y={X[1] - 10} class="t small mid">x(t)</text>
+  <path d={`M ${O[0]} ${O[1]} L ${P[0]} ${P[1]}`} class="par" marker-end="url(#ae-og-p)" />
+  <path d={`M ${P[0]} ${P[1]} L ${X[0]} ${X[1]}`} class="perp" marker-end="url(#ae-og-k)" />
+  <path d={corner} class="corner" />
+  <text x={(O[0] + P[0]) / 2 + 6} y={(O[1] + P[1]) / 2 + 26} class="t small">in phase with y: removed</text>
+  <text x={(P[0] + X[0]) / 2 + 12} y={(P[1] + X[1]) / 2} class="t small">at 90° to y: kept</text>
+  <text x={(P[0] + X[0]) / 2 + 12} y={(P[1] + X[1]) / 2 + 18} class="t tiny">length |Im(x ȳ)| / |y|</text>
+  <g transform="translate(490 70)">
+    <text x="0" y="0" class="t lab">Then</text>
+    <text x="0" y="34" class="t small">1. Repeat at every time point: the kept</text>
+    <text x="18" y="54" class="t small">lengths form the orthogonalized envelope of x.</text>
+    <text x="0" y="88" class="t small">2. Correlate it with the envelope |y(t)|.</text>
+    <text x="0" y="122" class="t small">3. Swap x and y, and average the two</text>
+    <text x="18" y="142" class="t small">correlations (mne-connectivity takes</text>
+    <text x="18" y="162" class="t small">absolute values first).</text>
+    <text x="0" y="204" class="t tiny">A zero-lag copy of y inside x lies entirely</text>
+    <text x="0" y="222" class="t tiny">along y, so it is removed, whether it came</text>
+    <text x="0" y="240" class="t tiny">from volume conduction or from real coupling.</text>
+  </g>
+</svg>
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 18px; font-weight: 600; }
+  .small { font-size: 14px; }
+  .tiny { font-size: 13px; fill: var(--fig-muted); }
+  .mid { text-anchor: middle; }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .ref { stroke: var(--fig-ink); stroke-width: 2.5; fill: none; }
+  .sig { stroke: var(--fig-accent); stroke-width: 2.5; fill: none; }
+  .par { stroke: var(--fig-neg); stroke-width: 2.5; stroke-dasharray: 6 4; fill: none; }
+  .perp { stroke: var(--fig-pos); stroke-width: 3; fill: none; }
+  .corner { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+  .fa { fill: var(--fig-accent); }
+  .fi { fill: var(--fig-ink); }
+  .fp { fill: var(--fig-neg); }
+  .fk { fill: var(--fig-pos); }
+</style>

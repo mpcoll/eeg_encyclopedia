@@ -1,0 +1,272 @@
+---
+description: "Overlap correction by linear deconvolution: a regression on the continuous EEG with one predictor per event type and time lag, which separates responses to stimuli and button presses that overlap in time, why it needs varying intervals, and what it does to baselines and artifact rejection."
+updated: 2026-12-10
+status: review
+---
+import OCSimulated from '../../../components/demos/glm/OCSimulated.tsx';
+import OCRealP3 from '../../../components/demos/glm/OCRealP3.tsx';
+import OCExpansionFig from '../../../components/figures/glm/OCExpansionFig.astro';
+
+<TLDR>
+When events come faster than the brain’s response to them lasts, each epoch contains the tail of
+the previous response and the start of the next, and the average is the true response blurred by
+the distribution of intervals between events <Cite id="woldorff1993" />. **Linear deconvolution**
+models the continuous EEG as the sum of a response to every event, one unknown waveform per event
+type, and estimates all of them at once by least squares
+(<Term id="time-expanded-design">time-expanded regression</Term>)
+<Cite id="smith2015b,ehinger2019" />. It works only if the intervals between events **vary**: with a
+fixed interval, the responses cannot be told apart.
+</TLDR>
+
+## Why averages of overlapping responses are wrong
+
+[Averaging](../erp-averaging/) assumes that each epoch holds one response plus noise unrelated to
+the event. That fails whenever the next event, or the participant’s response, comes before the
+response to the current one is over: in fast stimulus sequences, in reaction-time tasks (the
+button press has its own motor and P3-like activity), and in free viewing, where every fixation
+evokes a response and fixations last a few hundred milliseconds <Cite id="ehinger2019" />. The
+<Term id="erp-overlap">overlap</Term> in the average is the neighbours’ response convolved with
+the distribution of their onsets <Cite id="woldorff1993" />. It is not random noise that averages
+away: it is the same on every trial, and it differs between conditions whenever their timing
+differs, for instance when rare stimuli get slower responses than frequent ones. Randomizing the
+interval ([jitter](../../design-recording/experimental-design/)) smears the overlap but does not
+remove it.
+
+## The model: one response per event type, added up
+
+Instead of cutting the data into epochs, model every sample of the continuous recording. Each
+event of type *s* adds a waveform $b_s(\tau)$, starting at its onset: a sample 300 ms after a
+stimulus and 50 ms before a button press receives $b_\text{stim}(300\ \text{ms}) + b_\text{resp}(-50\ \text{ms})$. In matrix form, every event type gets one column per lag
+(sample of its response window), and every event puts a diagonal line of ones into its block of
+columns. The waveforms are then the coefficients of a single, large regression
+<Cite id="smith2015b" />.
+
+<Figure title="The time-expanded design matrix">
+  <OCExpansionFig />
+  <Fragment slot="caption">
+    Time runs downwards, one row per sample of the continuous EEG. Each stimulus (S, circles) puts a
+    diagonal of ones into the stimulus block, one column per lag from 0 to 800 ms; each response
+    (R, squares) does the same in the response block, from 500 ms before to 500 ms after it. Where
+    the diagonals of a stimulus and a response share rows, the model adds their responses. Because
+    the interval between stimulus and response differs from trial to trial, the diagonals meet at
+    different lags, and least squares can tell which part of the signal belongs to which.
+  </Fragment>
+</Figure>
+
+When no events overlap, the time-expanded regression returns exactly the averages. When they
+overlap, it returns the waveforms whose sum best reproduces the continuous data, and the
+overlap is accounted for rather than averaged in. The same predictors as in a
+[mass-univariate GLM](../mass-univariate-glm/) can be expanded in time: condition codes,
+continuous predictors (each gets a slope waveform), interactions.
+
+<Demo title="Overlapping responses, simulated" caption="Simulated data with a known answer: the same response (dashed grey: P1, N1 and a broad positivity lasting 800 ms) after each of 300 events, at intervals drawn uniformly between 300 and 700 ms (mean SOA 500 ms, jitter range 400 ms), with slow and white noise (2 µV). The strip shows six seconds of the recording: responses to successive events pile up. Below, the average of the epochs (orange) is far from the true response: the previous response fills the baseline window, so the baseline correction shifts the whole waveform down: the N1 is too deep and the positivity too small (RMS error 2.04 µV). The deconvolved response (blue) recovers the true one (RMS error 0.30 µV), at a cost in noise variance of only 7% compared with averaging 300 epochs that do not overlap. Reduce the jitter to 0, a fixed interval: the average gets worse (4.52 µV), and the deconvolution, though still unbiased, becomes very noisy (variance ×152, RMS error 1.38 µV), because only the first and last events of the recording separate one response from the next. Lengthen the mean SOA to 1100 ms: little overlap is left and the two estimates nearly coincide (0.20 and 0.16 µV). Untick the baseline: the deconvolved response does not need one, while the average is now wrong in the other direction, with a positivity that is too large because the next event’s response is added to it (RMS error 1.45 µV).">
+  <OCSimulated client:visible />
+</Demo>
+
+## What makes the responses identifiable
+
+Overlap correction is a regression with correlated predictors: the lag-300 ms column of the
+stimulus block and the lag-0 column of the response block are correlated whenever responses tend
+to come 300 ms after stimuli. Everything said about collinearity in the
+[GLM page](../mass-univariate-glm/) applies <Cite id="smith2015b" />:
+
+- **Identical timing** (the response always exactly 400 ms after the stimulus, or a fixed SOA with a
+  single event type) makes the columns redundant. The design matrix is singular, or nearly so:
+  only the start and end of the recording distinguish the waveforms, and the estimate explodes.
+- **Varying timing** decorrelates them. Response times vary naturally; stimulus intervals must be
+  jittered by design, over a range that is not small compared with the responses themselves
+  (a jitter of a few tens of milliseconds barely separates slow waves that last half a second).
+  The demo’s variance factor reports the cost directly.
+- **Predictors that vary from event to event** (stimulus properties, conditions) are identifiable
+  even with a fixed interval, as long as they are not themselves perfectly correlated between
+  neighbours; the intercept waveform is not <Cite id="smith2015b" />.
+
+The model also assumes that responses **add up linearly** and that the response to an event does
+not depend on how close its neighbours are. Refractoriness at short intervals breaks this; adding
+the interval itself as a predictor relaxes it.
+
+<Demo title="Stimulus and response P3, real data" dataset="erpcore" caption="Real data: ERP CORE active visual oddball, Pz (referenced to the mean of P9 and P10), continuous recording resampled to 128 Hz and high-passed at 0.1 Hz. Three event types are modelled together: rare stimuli, frequent stimuli and button presses (stimulus window −200 to 800 ms, response window −500 to 500 ms). For the group view, each participant’s data were fitted with mne.stats.linear_regression_raw (one-second segments with more than 100 µV peak-to-peak at Pz rejected) and the 34 results averaged. For rare stimuli, the average (orange, baseline −200 to 0 ms) peaks at 16.2 µV around 485 ms; the deconvolved stimulus response (blue) peaks at 13.2 µV at the same latency: about a fifth of the averaged P3 belonged to the button press, which follows rare stimuli after about 420 ms. The frequent average loses a similar share (9.9 to 7.7 µV). Switch to the button presses: the response-locked average starts about 3.5 µV below zero, because it contains the stimulus responses that precede each press by a variable interval, and its positivity peaks at 6.6 µV about 125 ms after the press; the deconvolved response-locked activity stays near zero until about 200 ms before the press and rises to a smaller positivity (3.8 µV) that peaks at the press itself. Pick one participant to fit the model in your browser, change the artifact rejection, and look at the model’s prediction of the continuous signal: the shaded segments are excluded from the fit, not whole epochs.">
+  <OCRealP3 client:visible />
+</Demo>
+
+<TheMath>
+Let $y(t)$ be one channel of the continuous EEG, sampled at $t = 1, \dots, N$, and let event $e$
+of type $s(e)$ occur at sample $t_e$, with predictor value $x_e$ (1 for a plain event, or a
+covariate). With response windows of lags $\tau = \tau_0, \dots, \tau_1$, the model is
+
+$$
+y(t) = \sum_e x_e\, b_{s(e)}(t - t_e) + \varepsilon(t),
+\qquad b_s(\tau) = 0 \ \text{outside} \ [\tau_0, \tau_1].
+$$
+
+Stack the unknown waveforms into $\mathbf{b}$ (one entry per event type and lag) and the
+predictor into a sparse matrix $X$ with $X_{t,(s,\tau)} = \sum_{e:\, s(e)=s,\ t_e+\tau=t} x_e$:
+the diagonals of the figure. Then $\mathbf{y} = X\mathbf{b} + \boldsymbol\varepsilon$ and
+
+$$
+\hat{\mathbf{b}} = (X^\top X)^{-1}X^\top\mathbf{y}.
+$$
+
+Only rows (samples) where some predictor is non-zero enter the fit, and rows marked as artifacts
+are deleted, which is how `mne.stats.linear_regression_raw` handles its `reject` argument.
+
+With a single event type and no overlap, $X^\top X$ is diagonal with the number of events at
+every lag, and $\hat{\mathbf{b}}$ is the average. With overlap, the off-diagonal entries of
+$X^\top X$ count how often lag $\tau$ of one event coincides with lag $\tau'$ of another, a
+histogram of the intervals between events; the estimate *subtracts* the overlap instead of
+averaging it in. The noise variance of $\hat b(\tau)$ is $\sigma^2[(X^\top X)^{-1}]_{\tau\tau}$; the
+demo’s variance factor is the mean of $[(X^\top X)^{-1}]_{\tau\tau}$ over lags, times the number of
+events, which is 1 for non-overlapping events. When all intervals are equal and shorter than the
+window, $X^\top X$ is close to singular and this factor grows without bound; regularization
+(ridge regression) trades that variance for bias <Cite id="ehinger2019" />.
+
+Averaging overlapping epochs instead estimates
+
+$$
+\bar y(\tau) = b(\tau) + \sum_{\tau'} b(\tau')\, p(\tau - \tau'),
+$$
+
+the true response plus the response convolved with the distribution $p$ of the neighbours’ onsets
+relative to the averaged event, which is what Woldorff’s Adjar procedure estimates and subtracts
+iteratively <Cite id="woldorff1993" />.
+</TheMath>
+
+<ClassicResult cite="woldorff1993" title="Overlap distorts averages, and randomization does not fix it">
+Woldorff <Cite id="woldorff1993" /> described the distortion that adjacent responses produce in
+ERP averages at short interstimulus intervals as a convolution: the response to each type of
+neighbouring stimulus, convolved with the distribution in time of those stimuli relative to the
+averaged event. From that model followed the uncomfortable point of the paper, made for selective
+attention experiments: overlap can differ between attended and unattended stimuli even when the
+stimulus order is randomized, so it can create or mask condition differences. It is particularly
+serious when ERPs are sorted by the preceding stimulus (sequence effects). He proposed an
+iterative correction, the Adjacent Response (Adjar) technique, which estimates the overlap from the
+averages and subtracts it.
+
+Two decades later, Smith and Kutas <Cite id="smith2015b" /> showed that the problem is a
+regression with correlated predictors and solved it exactly by time-expanded least squares,
+which needs no iterations and extends to continuous predictors. In simulations with a fixed
+300 ms interval, the averaged waveform could not be recovered, while a predictor that varied
+from item to item could; with intervals of 200–400 ms, both could. Applied to a speeded go/no-go
+task, with stimulus- and response-locked waveforms estimated together, the best account of the
+data included a large response-locked positivity beginning somewhat before the button press,
+much as in the ERP CORE demo above. Ehinger and Dimigen’s Unfold toolbox
+<Cite id="ehinger2019" /> packaged overlap correction with continuous and non-linear
+predictors, with combined EEG and eye-tracking in natural viewing among its intended uses.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** responses to different events add linearly; the response to an event type is the
+  same whatever the interval to its neighbours (unless modelled); event timing is known; the
+  response windows are long enough to contain the whole response.
+- **Use it when:**
+  - stimulus onset asynchronies are shorter than the response (fast sequences, rapid serial
+    presentation, auditory streams);
+  - motor responses follow stimuli within the epoch, and conditions differ in response time;
+  - eye movements or other events occur during the epoch (fixation-related potentials, microsaccades)
+    <Cite id="ehinger2019" />;
+  - you want to compare a condition effect free of differences in the timing of neighbouring events.
+- **It falls short when:**
+  - event timing is fixed or perfectly correlated between event types (not identifiable);
+  - responses interact non-linearly (refractoriness, adaptation at short intervals), unless
+    the interval is modelled;
+  - the stimulus is continuous (speech, video); use a
+    [temporal response function](../temporal-response-functions/), the same model with a continuous
+    predictor.
+- **Alternatives:** design with long enough or well-jittered intervals so that overlap is small and
+  equal across conditions ([experimental design](../../design-recording/experimental-design/));
+  Adjar <Cite id="woldorff1993" />; response-locked averaging as a check
+  ([single-trial models](../single-trial-models/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Event types** | Every event that evokes a response within the window: stimuli of each kind, button presses, (in free viewing) fixations or saccades | A forgotten event type is an omitted variable: its response is absorbed by the others. |
+| **Window** | Long enough for each response to return to zero (e.g. −200 to 800 ms for stimuli, −500 to 500 ms for responses) | Longer windows add parameters and variance; too short ones push the rest of the response into other estimates. |
+| **High-pass filter** | Filter the continuous data (0.1 Hz) before fitting; slow drifts are not modelled | Strong high-pass filters distort slow responses. |
+| **Baseline** | Fit without one, then baseline the estimated waveforms if needed | Baselining epochs before fitting is not defined; with overlap, baseline before and after are not equivalent. |
+| **Artifacts** | Reject (or correct) segments of the continuous data, not epochs | Rejecting whole epochs would leave the overlapping parts of their neighbours unmodelled. |
+| **Regularization** | None if the design is well jittered; ridge if the variance factor is large | Ridge biases the waveforms towards zero. |
+</Decisions>
+
+<Pitfalls>
+- **Fixed intervals.** With a constant SOA, or a response always at the same delay, the responses
+  cannot be separated. Check the variance factor or the condition number of $X^\top X$ before
+  interpreting anything.
+- **Missing event types.** Leaving out the button press (or the fixations, or the feedback) assigns
+  its activity to the events that remain, with a latency set by the typical interval.
+- **Window too short.** If a response has not returned to zero at the end of its window, the
+  remainder is attributed to other lags and event types <Cite id="smith2015b" />.
+- **Baselining the deconvolved waveforms carelessly.** The deconvolved response needs no
+  baseline to remove the previous response; a baseline still removes slow drifts, but if the
+  stimulus is preceded by anticipatory activity, the baseline subtracts it.
+- **Artifacts in continuous data.** Every sample enters the fit. Detect artifacts on the continuous
+  recording (or correct them with [ICA](../../preprocessing/ica/) and
+  [artifact correction](../../preprocessing/artifact-correction/)) and reject segments, not
+  events <Cite id="smith2015b" />.
+- **Interpreting the response-locked estimate as ‘motor’ activity.** It is whatever is time-locked
+  to the response rather than the stimulus, including decision-related activity such as part of
+  the P3.
+- **Nonlinear interactions.** At very short intervals, responses shrink (refractoriness): the model
+  then misattributes the reduction. Add the preceding interval as a predictor.
+</Pitfalls>
+
+## MNE-Python code
+
+Each demo shows the code for its current settings. In general:
+
+<CodeToggle>
+
+```python
+import mne
+from mne.stats import linear_regression_raw
+
+raw = mne.io.read_raw_eeglab("sub-001_task-P3_eeg.set", preload=True)  # continuous data
+raw.filter(l_freq=0.1, h_freq=None)
+events, event_id = mne.events_from_annotations(raw)
+# event_id e.g. {"rare": 1, "frequent": 2, "response": 3}
+
+betas = linear_regression_raw(
+    raw, events, event_id=event_id,
+    tmin={"rare": -0.2, "frequent": -0.2, "response": -0.5},
+    tmax={"rare": 0.8, "frequent": 0.8, "response": 0.5},
+    reject=dict(eeg=100e-6), tstep=1.0,   # rejects 1-s segments of the continuous data
+    picks="eeg",
+)
+rare = betas["rare"].copy().apply_baseline((-0.2, 0.0))   # baseline after fitting, if at all
+response = betas["response"]
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the event types entered in the model and the window of each, any covariates (and their
+coding), the distribution of intervals between events (and between stimulus and response), the
+sampling rate and filters applied to the continuous data before fitting, how artifacts were
+handled (segments rejected, or corrected), whether and how the waveforms were baselined after
+fitting, any regularization, and the software. COBIDAS MEEG asks that every processing step be
+reported in enough detail to reproduce it <Cite id="pernet2020" />.
+
+> *"Overlap between stimulus- and response-related activity was corrected by linear deconvolution
+> (mne.stats.linear_regression_raw, MNE-Python 1.13). The continuous EEG (128 Hz, 0.1 Hz high-pass)
+> was modelled with separate predictors for rare stimuli, frequent stimuli (each −200 to 800 ms)
+> and button presses (−500 to 500 ms); response times ranged from 266 to 570 ms (participant
+> medians). One-second segments exceeding 100 µV peak-to-peak were excluded from the fit (0 to 19%
+> of the data). The estimated stimulus responses were baseline-corrected (−200 to 0 ms) after
+> fitting."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['woldorff1993', 'smith2015b', 'ehinger2019', 'smith2015a', 'dimigen2020', 'pernet2020', 'kappenman2021']}
+  notes={{
+    woldorff1993: 'The classic analysis of overlap as a convolution, its consequences for selective attention and sequence effects, and the Adjar correction.',
+    smith2015b: 'Overlap correction as time-expanded regression, with simulations of when it works, and practical advice on baselining, filtering and artifact rejection.',
+    ehinger2019: 'The Unfold toolbox for overlap correction with condition, continuous and non-linear predictors.',
+    smith2015a: 'The regression ERP framework on which overlap correction builds.',
+    dimigen2020: 'Optimized ICA for ocular artifacts in free viewing, where overlap correction of fixation-related potentials is routine.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+    kappenman2021: 'ERP CORE, the source of the continuous oddball data in the demo (CC BY-SA 4.0).',
+  }}
+/>

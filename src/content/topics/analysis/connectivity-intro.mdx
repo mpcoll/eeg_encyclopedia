@@ -1,0 +1,220 @@
+---
+description: "What sensor-level EEG connectivity measures can and cannot show: functional vs effective connectivity, how volume conduction and the reference create zero-lag coherence between electrodes, why lag-insensitive measures help, and the confounds (common input, signal-to-noise ratio, sample size) that no measure removes."
+updated: 2026-12-10
+status: review
+---
+import CIVolumeConduction from '../../../components/demos/conn/CIVolumeConduction.tsx';
+import CIThreeCauses from '../../../components/figures/conn/CIThreeCauses.astro';
+
+<TLDR>
+EEG **connectivity** measures quantify how the signals at two places co-vary, usually at one frequency.
+At the scalp, every electrode records a weighted sum of many sources, so two electrodes share signal
+even when no two brain regions interact: this is **<Term id="volume-conduction">volume conduction</Term>**,
+and the **reference**, which is subtracted from every channel, adds more shared signal. Both act
+instantaneously, so they add only *zero-lag* coupling: coherence and the phase-locking value rise,
+while measures built on the *imaginary* part of the cross-spectrum (imaginary coherency, PLI, wPLI)
+do not. Those measures pay for it by missing true zero-lag coupling, and none of them removes common
+input, differences in signal-to-noise ratio or sample-size bias. Sensor-level connectivity is
+<Term id="functional-connectivity">functional</Term>, not
+<Term id="effective-connectivity">effective</Term>: it shows statistical dependence, not who drives whom.
+</TLDR>
+
+## What connectivity measures
+
+**Functional connectivity** is a statistical dependence between signals recorded at different places;
+**effective connectivity** is the directed influence of one neural population on another, inferred
+with a model of how the signals are generated <Cite id="friston2011" />. Almost everything computed
+from scalp EEG is functional connectivity, including the "directed" measures such as Granger causality,
+which describe temporal precedence in the recorded signals rather than a causal influence between
+regions <Cite id="bastos2016" />.
+
+The common measures differ in what they compare and in how they treat zero-lag coupling:
+
+| Measure | Compares | Raised by zero-lag mixing? | Directed? | Page |
+|---|---|---|---|---|
+| Coherence | Phase and amplitude at one frequency | Yes | No | [Coherence](../coherence/) |
+| Imaginary coherency, lagged coherence | The lagged part of coherency | No | No (its sign gives the lead) | [Coherence](../coherence/) |
+| Phase-locking value (PLV), PPC | Phase only | Yes | No | [Phase synchrony](../phase-synchrony/) |
+| PLI, wPLI, debiased wPLI² | Sign (and size) of the lagged part | No | No | [Phase synchrony](../phase-synchrony/) |
+| Amplitude-envelope correlation | Slow fluctuations of band power | Yes, unless orthogonalized | No | [Envelope correlation](../envelope-correlation/) |
+| Granger causality, PDC | Prediction of one signal by another's past | Partly | Yes | [Directed connectivity](../directed-connectivity/) |
+
+## Three ways two electrodes become coupled
+
+<Figure title="Volume conduction, common input and interaction" maxWidth="900px">
+  <CIThreeCauses />
+  <Fragment slot="caption">Schematic. (1) The field of one source reaches both electrodes at the same instant: their phase difference stays near 0° (or 180°, on opposite sides of the source), so they are coherent although no two regions interact. (2) A third region drives two cortical regions with different delays. (3) One region drives the other. Seen from the two electrodes, (2) and (3) produce the same lagged phase difference, so no bivariate measure can tell them apart <Cite id="bastos2016" />. Real recordings mix all three: in (2) and (3) each electrode also picks up both cortical sources, adding a zero-lag component to the lagged one.</Fragment>
+</Figure>
+
+The electric field of a source spreads through brain, cerebrospinal fluid, skull and scalp
+essentially instantaneously at EEG frequencies, and the skull smears it over many centimetres. A single
+source therefore appears at many electrodes, with the same time course scaled by a weight that can be
+positive or negative. Two electrodes that see the same source are correlated at zero lag (phase
+difference 0° or 180°), whatever the source is doing. In head-model simulations, volume conduction
+raised EEG coherence at all frequencies for electrodes less than about 10 cm apart, and less so for
+widely separated ones <Cite id="srinivasan2007" />.
+
+<Demo title="One source, many coherent electrodes" caption="Simulated EEG on the fsaverage template with 64 electrodes, average reference. Each epoch gives one complex Fourier coefficient per electrode at the frequency of interest: one source in the left precentral gyrus (20 nA·m), 200 weaker independent sources spread over the cortex (5 nA·m each) and sensor noise. The maps show, for every electrode, its connectivity with the seed electrode (ringed) by three measures. With one source and the default 100 epochs, C3 is coherent with FC3 (0.74), but also with C4 (0.46) and T8 (0.47) on the other side of the head, because the field of a tangential source has two poles and because the average reference subtracts a fraction of every source from every channel. The imaginary coherency (0.01) and the debiased wPLI² (−0.02) with those electrodes stay near zero: all of that coupling is at zero lag. Switch to two coupled sources, with the right precentral source correlated 0.7 with the left one and lagging it by 60°: the imaginary coherency between C3 and C4 rises to 0.17 and the debiased wPLI² to 0.12, while coherence barely changes (0.45), since it was already high. Coherence cannot tell the two scenarios apart; the lag-insensitive measures can, here. Set the lag to 0° and they lose the true interaction too. With fewer epochs, every map gets noisier, and the coherence and imaginary-coherency maps rise everywhere: they are biased upward (see Phase synchrony).">
+  <CIVolumeConduction client:visible />
+</Demo>
+
+### The reference adds shared signal
+
+Every EEG channel is a difference between two electrodes, so whatever the reference records is
+subtracted from every channel and becomes common to all of them. With a mastoid or vertex reference,
+activity under the reference electrode makes all channels coherent with one another, and changing the
+reference changes the coherence between the same two scalp sites <Cite id="nunez1997" />. The average
+reference distributes the problem over all channels rather than removing it; the surface Laplacian
+(current source density) is reference-free and emphasizes local sources, so it reduces volume-conduction
+coherence, but it also measures a different, smaller spatial scale <Cite id="srinivasan2007" />. See
+[comparing references](../../preprocessing/compare-references/) for what each reference does to the data.
+
+### What no measure removes
+
+- **Common input.** A third region driving both (panel 2 above) creates lagged coupling between two
+  regions that do not interact. Bivariate measures cannot detect it; multivariate models that include
+  the third signal can, if it was recorded <Cite id="bastos2016" />.
+- **Signal-to-noise ratio.** Noise that is independent at each electrode lowers every measure. A
+  condition with more power at the frequency of interest therefore shows more connectivity even when the
+  coupling between sources is unchanged. Eyes-closed alpha, with about five times the power of eyes-open
+  alpha, raises coherence and wPLI alike (see the real-data demo on the [coherence](../coherence/) page).
+  Compare conditions with similar power, or show that power does not explain the difference.
+- **Sample-size bias.** Most measures are biased upward with few epochs, by an amount that depends on the
+  number of epochs. Equalize epoch counts, or use the bias-corrected versions (PPC, debiased wPLI²)
+  <Cite id="vinck2010,vinck2011" />; see [phase synchrony](../phase-synchrony/).
+- **Volume conduction of a true interaction.** Lag-insensitive measures remove the zero-lag component, not
+  its effect on which electrodes appear coupled. Mixing spreads a true lagged interaction to neighbouring
+  electrodes, so a significant wPLI between F3 and P4 does not locate the interaction at F3 and P4. Ghost
+  interactions of the same kind occur in source space <Cite id="palva2018" />.
+
+<TheMath>
+With $\mathbf{x}(f) = G\,\mathbf{s}(f) + \mathbf{n}(f)$ the Fourier coefficients of the electrodes at
+frequency $f$, $G$ the real leadfield (after referencing) and $\mathbf{s}$ the sources, the
+cross-spectral matrix of the electrodes is
+
+$$
+S_{xx} = E\big[\mathbf{x}\mathbf{x}^{H}\big] = G\,S_{ss}\,G^{\top} + S_{nn} .
+$$
+
+Because $G$ is real, $\operatorname{Im} S_{xx} = G\,(\operatorname{Im} S_{ss})\,G^{\top}$ (sensor noise
+that is independent across channels has a real, diagonal cross-spectrum). If the sources are
+independent, $S_{ss}$ is real and diagonal, so every off-diagonal element of $S_{xx}$ is real: two
+electrodes can be strongly coherent, but their coherency has no imaginary part. A non-zero imaginary part
+requires two sources whose cross-spectrum is not real, that is, coupled with a lag other than 0° or 180°
+<Cite id="nolte2004" />. The converse does not hold: true interactions at zero lag are invisible to the
+imaginary part.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="nunez1997" title="Coherence depends on the reference and on spatial scale">
+Nunez and colleagues compared EEG coherence computed with different references, with a reference-free
+surface Laplacian and with a "reduced coherency" designed to remove the effects of volume conduction, in
+simulations and in recordings. They showed that the reference and volume conduction can produce large
+erroneous coherence between scalp sites, and that the different references and the Laplacian estimate
+coherence at different spatial scales, so they need not agree. The practical message has not changed:
+raw scalp coherence mixes source coupling with the head's spreading of the field, and a coherence value
+means little without the reference and spatial filter that produced it <Cite id="nunez1997" />. Nolte
+and colleagues proposed the imaginary part of coherency as a measure that zero-lag mixing cannot
+produce <Cite id="nolte2004" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** two signals sampled simultaneously; for spectral measures, enough epochs and power at the
+  frequency of interest to estimate a stable cross-spectrum.
+- **Use sensor-level connectivity when:** you compare conditions or groups on the same montage and
+  reference, with matched epoch counts and similar power; you want a lagged measure as evidence that the
+  effect is not volume conduction alone.
+- **It falls short when:** you want to name the interacting regions (use
+  [source connectivity](../../source/source-connectivity/), which has leakage of its own); you need
+  directionality or causal claims; the effect could be a change in power.
+- **Alternatives:** source-space connectivity with leakage correction; the surface Laplacian before a
+  sensor-level analysis; lag-insensitive measures (imaginary coherency, wPLI) alongside coherence or PLV.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Space** | Source space if you want regions; sensor space for condition contrasts with a lag-insensitive measure | Source estimates reduce but do not remove leakage <Cite id="schoffelen2009,palva2018" />. |
+| **Reference** | Average reference with dense montages, or the surface Laplacian | No reference is neutral; the Laplacian changes the spatial scale. |
+| **Measure** | One lag-insensitive measure (debiased wPLI², imaginary coherency) plus coherence or PLV for comparison | Lag-insensitive measures miss zero-lag coupling. |
+| **Epochs** | Same number and length in every condition | Unequal counts bias the comparison. |
+| **Confounds** | Report power in the same band and conditions | A connectivity difference with a power difference is ambiguous. |
+| **Statistics** | Contrast conditions or test against surrogates (shuffled epochs); correct for the number of pairs | Raw values have no meaningful zero: volume conduction sets the floor. |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting raw coherence between nearby electrodes as interaction.** It is dominated by volume
+  conduction; with the average reference, so can be coherence between distant ones.
+- **Reading a lag-insensitive measure as proof of a direct interaction.** It excludes pure volume
+  conduction, not common input, nor the spreading of a real interaction to other electrodes.
+- **Ignoring power.** More power gives better signal-to-noise ratio and more apparent connectivity.
+- **Comparing different epoch counts.** The condition with fewer epochs looks more connected.
+- **Comparing studies with different references or montages.** The numbers measure different things
+  <Cite id="nunez1997" />.
+- **Thresholding a connectivity matrix and computing graph metrics without considering volume
+  conduction.** Mixing alone creates clustered, small-world-looking graphs (see
+  [graph metrics](../graph-metrics/)).
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import spectral_connectivity_epochs
+
+# epochs: mne.Epochs, same number in each condition (mne.epochs.equalize_epoch_counts)
+epochs.set_eeg_reference("average", projection=False)
+# or a reference-free alternative: epochs = mne.preprocessing.compute_current_source_density(epochs)
+
+con = spectral_connectivity_epochs(
+    epochs, method=["coh", "imcoh", "wpli2_debiased"], mode="multitaper",
+    fmin=8.0, fmax=13.0, faverage=True, mt_bandwidth=2.0,
+)
+coh, imcoh, wpli2 = (c.get_data("dense")[:, :, 0] for c in con)   # lower triangle filled
+a, b = epochs.ch_names.index("C3"), epochs.ch_names.index("C4")
+i, j = max(a, b), min(a, b)                                         # only i > j is filled
+print(f"C3-C4: coh {coh[i, j]:.2f}, |imcoh| {abs(imcoh[i, j]):.2f}, wPLI2 {wpli2[i, j]:.2f}")
+
+# Report the power in the same band too
+psd = epochs.compute_psd(method="multitaper", fmin=8.0, fmax=13.0)
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the reference (or spatial filter), the montage, the frequency band and how spectra were
+estimated (method, taper or wavelet parameters), the number and length of epochs per condition and
+whether they were equalized, the connectivity measure and its software implementation, power in the same
+band and conditions, and how significance was assessed and corrected across pairs. Follow the COBIDAS
+MEEG recommendations for connectivity analyses <Cite id="pernet2020" />, and state explicitly whether the
+analysis was in sensor or source space and what was done about volume conduction.
+
+> *"Connectivity was computed in sensor space after average referencing (64 electrodes), from multitaper
+> cross-spectra (8 to &lt;13 Hz, 2 Hz bandwidth; 60 two-second epochs per condition after random
+> equalization), as the debiased squared weighted phase-lag index (mne-connectivity 0.9), which is
+> insensitive to zero-lag mixing; coherence is reported for comparison. Alpha power did not differ
+> between conditions (paired t-test, p = 0.41)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['nunez1997', 'srinivasan2007', 'nolte2004', 'bastos2016', 'friston2011', 'schoffelen2009', 'palva2018', 'brunner2016', 'vinck2010', 'vinck2011', 'pernet2020']}
+  notes={{
+    nunez1997: 'The classic result above: reference and volume conduction effects on EEG coherence, and the spatial scales of different estimates.',
+    srinivasan2007: 'Head-model simulations and recordings: volume conduction raises EEG coherence, and EEG, Laplacian and MEG coherence emphasize different spatial scales.',
+    nolte2004: 'The imaginary part of coherency, which instantaneous mixing cannot produce.',
+    bastos2016: 'Tutorial review of functional connectivity measures and their pitfalls: common reference, signal-to-noise ratio, volume conduction, common input and sample-size bias, with simulations.',
+    friston2011: 'Review of the distinction between functional and effective connectivity.',
+    schoffelen2009: 'Source connectivity with MEG and EEG and the field-spread problem.',
+    palva2018: 'Ghost interactions: how leakage spreads true interactions to other pairs, even in source space.',
+    brunner2016: 'Volume conduction and scalp-based connectivity estimates.',
+    vinck2010: 'Pairwise phase consistency, unbiased by the number of epochs.',
+    vinck2011: 'The weighted phase-lag index and its debiased square.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about connectivity analyses.',
+  }}
+/>

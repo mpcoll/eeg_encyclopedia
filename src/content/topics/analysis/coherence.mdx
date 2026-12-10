@@ -1,0 +1,210 @@
+---
+description: "Coherence and coherency between two EEG signals: how they are computed from cross-spectra over epochs, why noise lowers and volume conduction raises them, the imaginary part of coherency and lagged coherence as measures that ignore zero-lag mixing, bias with few epochs, and eyes-closed vs eyes-open alpha coherence in real data."
+updated: 2026-12-10
+status: review
+---
+import COCoherency from '../../../components/demos/conn/COCoherency.tsx';
+import CORestData from '../../../components/demos/conn/CORestData.tsx';
+
+<TLDR>
+**<Term id="coherence">Coherence</Term>** measures how consistent the relation between two signals is
+at one frequency, across epochs: it is the magnitude of the **coherency**, the average
+cross-spectrum normalized by the two power spectra, and runs from 0 to 1. It reflects both phase and
+amplitude, and it is **lowered by independent noise and raised by
+<Term id="volume-conduction">volume conduction</Term> and the reference**, which add zero-lag
+correlation. The **imaginary part of coherency** keeps only the lagged part of the relation, which
+instantaneous mixing cannot produce <Cite id="nolte2004" />; **lagged coherence** rescales it so that it
+is not reduced by strong zero-lag mixing <Cite id="pascualmarqui2011" />. All of them are biased upward
+with few epochs and depend on the signal-to-noise ratio, so compare conditions with equal epoch counts
+and similar power.
+</TLDR>
+
+## From cross-spectra to coherency
+
+For each epoch, a Fourier transform (with tapers, as in the [multitaper method](../power-spectra/), or a
+[wavelet](../morlet-wavelets/)) gives one complex number per signal at each frequency: its magnitude is
+the amplitude of that frequency component, its angle the phase. Multiplying the coefficient of one signal
+by the complex conjugate of the other gives the **cross-spectrum** of the epoch, whose magnitude is the
+product of the amplitudes and whose angle is the phase difference. If the phase difference is consistent
+across epochs, the cross-spectra point in the same direction and their average is long; if it is random,
+they cancel.
+
+**Coherency** is that average divided by the square root of the product of the two average power
+spectra, which makes it a complex number inside the unit circle. Its magnitude is the coherence
+(mne-connectivity's `coh`; some software reports its square, the magnitude-squared coherence, so check
+which). Its angle is the mean phase difference: 0° or 180° for zero-lag relations, anything else for a
+lag. Its **imaginary part** (`imcoh`) is the projection on the vertical axis: zero for a zero-lag
+relation, however strong.
+
+<Demo title="Coherency on the unit circle" caption="Simulated: two signals at one frequency, with one complex Fourier coefficient per epoch. The second signal’s source is correlated with the first (coupling) and lags it by the chosen phase; independent noise is added to each signal, and a fraction of the first signal can leak into the second at zero lag. The disk shows the estimated coherency (dot), its expected value with infinitely many epochs (ring), and, shaded, the radius below which 95% of coherence estimates fall for independent signals with the same number of epochs. At the defaults (coupling 0.6, 45° lag, signal-to-noise ratio 0 dB, 50 epochs), noise as strong as the signal halves the expected coherence, to 0.30, and the estimate from these 50 epochs is 0.25, just at the 95% limit for independent signals (0.25): its phase (79°) is far from the true 45°. Raise the signal-to-noise ratio to 20 dB and coherence reaches 0.61. Back at 0 dB, add zero-lag leakage of 0.5: coherence jumps to 0.72 although the coupling has not changed, the imaginary part falls from 0.25 to 0.18 because the leaked signal inflates the second signal’s power, and lagged coherence stays exactly where it was (0.06). Increase the epochs to 400 and the estimates approach their expected values.">
+  <COCoherency client:visible />
+</Demo>
+
+## Why noise lowers and mixing raises coherence
+
+Independent noise adds power to each signal but nothing to their average cross-spectrum, so it shrinks
+coherency toward zero by the factor $1/\sqrt{(1 + 1/\mathrm{SNR}_x)(1 + 1/\mathrm{SNR}_y)}$. With equal
+signal and noise power in both channels, coherence is halved. Any difference in power between conditions,
+at the same coupling, therefore becomes a difference in coherence <Cite id="bastos2016" />.
+
+Volume conduction does the opposite. A source that is recorded at both electrodes adds the same signal,
+at zero lag, to both: the average cross-spectrum gains a real component, and coherence rises, while the
+imaginary part does not change <Cite id="nolte2004" />. Because the leaked signal also adds power, the
+imaginary *coherency*, which is normalized by the total power, actually shrinks a little, as the demo
+shows. Lagged coherence, $\mathrm{Im}(C)^2 / (1 - \mathrm{Re}(C)^2)$, divides by the part of the variance
+that is not explained by the zero-lag component, and is unaffected by zero-lag leakage of one signal into
+the other <Cite id="pascualmarqui2011" />.
+
+## Bias with few epochs
+
+The magnitude of an average of random complex numbers is not zero: for independent signals, coherence
+estimated from $N$ epochs is about $\sqrt{\pi/(4N)}$ on average, like the [inter-trial phase
+coherence](../itc/). In the demo above, 95% of coherence estimates for independent signals fall below
+0.57 with 10 epochs, 0.25 with 50 and 0.14 with 200. The absolute imaginary coherency is biased in the
+same way. Two consequences follow: compare conditions with the same number of epochs, and judge a
+coherence value against its chance level (from the number of epochs, or from surrogates made by shuffling
+epochs of one signal), not against zero. Multitaper estimates average over tapers as well as epochs, which lowers the chance level roughly as if
+there were (epochs × tapers) independent estimates; because neighbouring tapers are not fully independent
+for real spectra, surrogates are the safer way to get it.
+
+<TheMath>
+With $X_k(f)$ and $Y_k(f)$ the (tapered) Fourier coefficients of epoch $k = 1 \dots N$, the
+cross-spectrum and power spectra are averaged over epochs (and tapers),
+
+$$
+S_{xy} = \frac{1}{N} \sum_{k} X_k \overline{Y_k}, \qquad
+S_{xx} = \frac{1}{N} \sum_{k} |X_k|^2, \qquad S_{yy} = \frac{1}{N} \sum_{k} |Y_k|^2 ,
+$$
+
+and the coherency is
+
+$$
+C_{xy} = \frac{S_{xy}}{\sqrt{S_{xx} S_{yy}}}, \qquad
+\mathrm{coh} = |C_{xy}|, \qquad \mathrm{imcoh} = \operatorname{Im} C_{xy}, \qquad
+\mathrm{lagged} = \frac{(\operatorname{Im} C_{xy})^2}{1 - (\operatorname{Re} C_{xy})^2} .
+$$
+
+With mne-connectivity's convention, $\operatorname{Im} C_{xy} > 0$ when $x$ (the seed) leads $y$. If
+$y = (1 - m)\,y_0 + m\,x$ (zero-lag leakage of $x$ into $y$), then
+$S_{xy} = (1-m)\,S_{xy_0} + m\,S_{xx}$: the leakage adds the real number $m S_{xx}$ to the
+cross-spectrum and leaves its imaginary part unchanged, but increases $S_{yy}$.
+</TheMath>
+
+## Coherence in resting EEG
+
+<Demo title="Alpha coherence with eyes closed and eyes open" dataset="eegbci" caption="Real data: 60 s of rest with eyes open and 60 s with eyes closed from each of 20 participants (EEG Motor Movement/Imagery dataset; average reference over 64 electrodes, 8 shown), cut into 37 epochs of 1.6 s; multitaper cross-spectra (2 Hz bandwidth) averaged over 8 to under 13 Hz. Each cell is one electrode pair, averaged over participants. Coherence is higher with eyes closed (0.549 vs 0.430 over the 28 pairs, higher for 25 of 28), but so is alpha power, about 5.4 times. Much of the coherence is zero-lag: F3–O1 has coherence 0.66 with eyes closed, and its mean phase is −178°, opposite polarity at zero lag, the signature of one set of posterior alpha generators seen at both ends of the head through the average reference. The absolute imaginary coherency is much smaller (0.107 vs 0.073, higher with eyes closed for 26 pairs), and wPLI also rises (0.381 vs 0.275). That lagged measures also rise with eyes closed does not show stronger interaction: the higher signal-to-noise ratio of alpha with eyes closed raises every measure. Click a cell to read a pair, and switch to the difference.">
+  <CORestData client:visible />
+</Demo>
+
+## A classic result
+
+<ClassicResult cite="nolte2004" title="The imaginary part of coherency">
+Nolte and colleagues showed that the coherency of non-interacting sources, as seen through any
+instantaneous mixing such as volume conduction, is necessarily real, so its imaginary part can only come
+from an interaction with a time lag. They argued for looking at coherency in Cartesian form (real and
+imaginary parts) rather than as magnitude and phase, and applied the imaginary part to EEG recorded during
+voluntary finger movements. From 5 s before movement onset there was a relatively weak interaction around
+20 Hz between the left and right motor areas, with the contralateral side leading; 2–4 s after the
+movement, a stronger interaction at 20 Hz ran in the opposite direction.
+The measure, its absolute value and its sign (which signal leads) became standard sensor- and
+source-level tools, and the starting point for the phase-lag index and its weighted version
+(see [phase synchrony](../phase-synchrony/)) <Cite id="nolte2004" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** stationarity within epochs; enough epochs (tens at least) for the cross-spectrum to be
+  stable; comparable power in the conditions you compare.
+- **Use coherence when:** you want a measure that uses both phase and amplitude and is easy to relate to
+  power; you analyse sources or Laplacian-filtered signals, where mixing is reduced; you need comparability
+  with older literature.
+- **Use the imaginary part or lagged coherence when:** zero-lag mixing (volume conduction, leakage, a
+  common reference) is a concern, as it almost always is at the scalp.
+- **It falls short when:** coupling is genuinely at zero lag (the imaginary part misses it); power differs
+  between conditions; epochs are few or unequal; the signal is non-stationary (consider time-resolved
+  wavelet coherence).
+- **Alternatives:** phase-only measures (PLV, wPLI) on the [phase synchrony](../phase-synchrony/) page;
+  [envelope correlation](../envelope-correlation/) for slow co-fluctuations of power.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Spectral estimate** | Multitaper on epochs of at least 1–2 s (a few cycles of the lowest frequency) | Longer epochs: finer frequency resolution but fewer epochs. |
+| **Measure** | Absolute imaginary coherency or lagged coherence at the scalp, with coherence for comparison | Lag-insensitive measures miss zero-lag coupling. |
+| **Magnitude or squared** | State which; mne-connectivity's `coh` is the magnitude | Squared coherence values look smaller. |
+| **Epochs** | Equal counts across conditions; report them | Fewer epochs: higher bias and variance. |
+| **Band** | Average coherency over the bins in a predefined band (COBIDAS: alpha 8 to &lt;13 Hz) | Averaging coherence magnitudes rather than complex values gives different numbers; say which. |
+| **Statistics** | Condition contrasts, or surrogates from shuffled epochs | Raw values have a chance level that depends on epoch count. |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting scalp coherence as interaction.** Volume conduction and the reference add zero-lag
+  coherence <Cite id="nunez1997" />; see [connectivity and volume
+  conduction](../connectivity-intro/).
+- **Comparing coherence across conditions with different power.** Signal-to-noise ratio changes coherence
+  without any change in coupling.
+- **Comparing different numbers of epochs.** Fewer epochs, higher coherence.
+- **Taking the absolute value too early.** The sign of the imaginary part says which signal leads; average
+  signed values within participants, then decide.
+- **Confusing coherence with squared coherence**, or coherency averaged over a band with coherence
+  averaged over a band.
+- **Computing coherence on a single long epoch.** With one epoch, coherence is 1 at every frequency;
+  average over epochs or tapers.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne_connectivity import spectral_connectivity_epochs
+
+# epochs: mne.Epochs of at least 1-2 s, equal counts per condition
+con = spectral_connectivity_epochs(
+    epochs, method=["coh", "imcoh", "cohy"], mode="multitaper", mt_bandwidth=2.0,
+    fmin=4.0, fmax=30.0,
+)
+coh, imcoh, cohy = con
+freqs = np.array(coh.freqs)
+alpha = (freqs >= 8) & (freqs < 13)
+coh_alpha = coh.get_data("dense")[:, :, alpha].mean(-1)          # (n_ch, n_ch), lower triangle
+cohy_alpha = cohy.get_data("dense")[:, :, alpha].mean(-1)        # complex coherency
+lagged = cohy_alpha.imag**2 / (1 - cohy_alpha.real**2)           # lagged coherence (Pascual-Marqui)
+
+# Chance level for independent signals (approximate mean coherence with N epochs)
+print("expected coherence by chance:", np.sqrt(np.pi / (4 * len(epochs))))
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the spectral method and its parameters (taper bandwidth or wavelet cycles, epoch length), the
+number of epochs per condition, the reference, whether coherence or squared coherence was used, how the
+band was averaged, the power in the same band and conditions, and how statistical significance was
+assessed. Follow the COBIDAS MEEG recommendations for spectral and connectivity analyses
+<Cite id="pernet2020" />.
+
+> *"Coherency was computed between all pairs of 8 electrodes (average reference over 64) from multitaper
+> cross-spectra (2 Hz bandwidth) of 37 1.6 s epochs per participant and condition, averaged over 8 to
+> &lt;13 Hz (mne-connectivity 0.9). We report coherence (magnitude, not squared) and the absolute imaginary
+> part of coherency; alpha power was 5.4 times higher with eyes closed."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['nolte2004', 'pascualmarqui2011', 'nunez1997', 'srinivasan2007', 'bastos2016', 'vinck2011', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    nolte2004: 'The classic result above: the imaginary part of coherency, which instantaneous mixing cannot produce.',
+    pascualmarqui2011: 'eLORETA, and the decomposition of coherence and phase synchronization into instantaneous and lagged parts (lagged coherence).',
+    nunez1997: 'How the reference and volume conduction distort EEG coherence.',
+    srinivasan2007: 'EEG, Laplacian and MEG coherence and the spatial scales they emphasize.',
+    bastos2016: 'Tutorial on coherence and related measures, with simulations of their pitfalls.',
+    vinck2011: 'Shows that the absolute imaginary coherency is positively biased and introduces the weighted phase-lag index.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>
