@@ -151,7 +151,9 @@ export default function CSRealData() {
             { value: 'hamming', label: 'Hamming' },
           ]}
         />
-        <div style={{ gridColumn: 'span 2' }}>
+      </div>
+      <div className="demo-controls">
+        <div>
           {(Object.keys(NAMES) as Key[]).map((k) => (
             <Checkbox key={k} label={NAMES[k]} checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} />
           ))}

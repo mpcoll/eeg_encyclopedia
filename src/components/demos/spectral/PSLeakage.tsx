@@ -77,6 +77,17 @@ export default function PSLeakage() {
           format={(i) => `${DURS[i]} s`}
           onChange={setDurIdx}
         />
+        <Slider
+          label="Zero-padding"
+          value={padIdx}
+          min={0}
+          max={PADS.length - 1}
+          step={1}
+          format={(i) => `× ${PADS[i]}`}
+          onChange={setPadIdx}
+        />
+      </div>
+      <div className="demo-controls">
         <Segmented<Win>
           label="Window"
           value={win}
@@ -87,15 +98,6 @@ export default function PSLeakage() {
             { value: "hamming", label: "Hamming" },
             { value: "blackman", label: "Blackman" },
           ]}
-        />
-        <Slider
-          label="Zero-padding"
-          value={padIdx}
-          min={0}
-          max={PADS.length - 1}
-          step={1}
-          format={(i) => `× ${PADS[i]}`}
-          onChange={setPadIdx}
         />
       </div>
       <div className="demo-controls">
