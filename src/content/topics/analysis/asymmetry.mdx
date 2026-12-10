@@ -1,7 +1,7 @@
 ---
 description: "Frontal alpha asymmetry: how the ln(right) − ln(left) alpha power score is computed, what the approach/withdrawal model claims, how reference, artefacts and recording length change the score, and what large studies found about depression."
 status: review
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 import ASRealData from '../../../components/demos/spectral/ASRealData.tsx';
 import ASReferenceDemo from '../../../components/demos/spectral/ASReferenceDemo.tsx';
@@ -17,13 +17,15 @@ large literature has tested asymmetry as a marker of depression. The score is ea
 depends on the **reference**, on **artefacts** at single electrodes and on how much data are
 averaged. It is a fairly stable individual difference, but meta-analyses and large samples find a
 weak, inconsistent link with depression. Compute it on artefact-corrected data, average several
-minutes, report eyes-open and eyes-closed separately, and check that conclusions hold under more
-than one reference (current source density is the usual reference-free option).
+minutes, report eyes-open and eyes-closed separately, state and justify the reference, and check
+that conclusions hold under more than one reference (current source density is the usual
+reference-free option).
 </TLDR>
 
 ## Intuition
 
-Alpha oscillations (8–13 Hz, see [Frequency bands and individual alpha frequency](../bands-alpha/))
+Alpha oscillations (8 to &lt;13 Hz in the band definitions of the COBIDAS MEEG report
+<Cite id="pernet2018" />; see [Frequency bands and individual alpha frequency](../bands-alpha/))
 are strongest when a region is idling: when the eyes close, posterior alpha grows. Simultaneous
 EEG–fMRI shows that spontaneous fluctuations of alpha power go with *decreases* of the BOLD signal in
 frontal and parietal cortex <Cite id="laufs2003" />. Asymmetry research builds on this inverse
@@ -68,19 +70,24 @@ logarithm and subtract left from right <Cite id="allen2004,smith2017" />. Each s
 
 - **Electrode pairs.** Mid-frontal F4/F3 and lateral frontal F8/F7 are the most common; F2/F1 and
   anterior temporal pairs also appear. Different pairs give correlated but not identical scores.
-- **Band.** A fixed 8–13 Hz band or an individual band around the individual alpha frequency (IAF).
+- **Band.** A fixed band, 8 to &lt;13 Hz as the COBIDAS MEEG report defines alpha, or an individual
+  band around the individual alpha frequency (IAF). The report asks for the exact band edges to be
+  reported, because band definitions vary between studies <Cite id="pernet2018" />.
 - **Spectral estimate.** Welch's method on 1–2 s segments with a Hann or Hamming window and 50%
   overlap is standard. Total power in the band (area) and mean density give the same score up to a
   constant, which cancels in the difference.
 - **Eyes open, eyes closed.** Alpha is much larger with eyes closed. Many studies average both
-  conditions, which mixes two states with different scores: report them separately as well.
+  conditions, which mixes two states with different scores: report them separately as well. The
+  COBIDAS MEEG report treats this as a minimum for any resting recording: note whether the eyes were
+  open or closed, whether there was a fixation point, the participant's position and the
+  instructions given <Cite id="pernet2018" />.
 - **Reference.** Average reference, Cz, linked mastoids or ears, or current source density (CSD).
   This choice matters most, and is discussed below.
 
 The first demo computes the score on real data for 20 participants with one minute in each
 condition, and lets you vary these choices.
 
-<Demo title="Asymmetry scores of 20 participants" dataset="eegbci" caption="Real data: one minute of eyes-open and one minute of eyes-closed resting EEG from each of 20 participants. Each dot is one participant's ln(right) − ln(left) alpha score; the dashed line marks equal scores. With the defaults (F4 − F3, average reference, 8–13 Hz, Welch with 2 s Hamming segments), scores cluster near zero (eyes closed: mean −0.05, SD 0.23), with a few participants far below it. Eyes-open and eyes-closed scores correlate at r = 0.77, and the two halves of the eyes-closed minute at r = 0.88 (Spearman–Brown reliability 0.94 for the whole minute): within one session the score is consistent. The reference is another matter. Recomputed against Cz, the eyes-closed scores correlate only r = 0.56 with the average-reference scores, and 9 of 20 participants change sign, most of them close to zero. With eyes open, or for F8 − F7, the two references agree better (r = 0.82 to 0.98). The band (fixed or IAF ± 2 Hz) and the segment length change these numbers much less. The middle and right plots use the recording chosen under ‘Recording’. ‘Show MNE-Python code’ reproduces the current settings from the PhysioNet files.">
+<Demo title="Asymmetry scores of 20 participants" dataset="eegbci" caption="Real data: one minute of eyes-open and one minute of eyes-closed resting EEG from each of 20 participants. Each dot is one participant's ln(right) − ln(left) alpha score; the dashed line marks equal scores. With the defaults (F4 − F3, average reference over the 64 electrodes, alpha 8 to below 13 Hz, Welch with 2 s Hamming segments), scores cluster near zero (eyes closed: mean −0.05, SD 0.23), with a few participants far below it. Eyes-open and eyes-closed scores correlate at r = 0.78, and the two halves of the eyes-closed minute at r = 0.87 (Spearman–Brown reliability 0.93 for the whole minute): within one session the score is consistent. The reference is another matter. Recomputed against Cz, the eyes-closed scores correlate only r = 0.54 with the average-reference scores, and 9 of 20 participants change sign, most of them close to zero. With eyes open, or for F8 − F7, the two references agree better (r = 0.82 to 0.97). The band (fixed or IAF ± 2 Hz) and the segment length change these numbers much less. The middle and right plots use the recording chosen under ‘Recording’. ‘Show MNE-Python code’ reproduces the current settings from the PhysioNet files.">
   <ASRealData client:visible />
 </Demo>
 
@@ -101,7 +108,26 @@ density** (the surface Laplacian) is reference-free and emphasizes local sources
 over broad, volume-conducted activity. It needs good electrode positions and enough electrodes
 around each site of interest.
 
-<Demo title="How the reference and one noisy electrode change the score" caption="Simulated: 60 s at 160 Hz. Two independent lateral alpha sources under F4 and F3 have a known asymmetry (dashed line). A midline alpha source reaches Cz fully and F3 and F4 partly, and each electrode has its own pink background noise. With the defaults (true asymmetry 0.20, midline source slightly closer to F4), the reference-free score is 0.31 and the Cz-referenced score −0.09: the two references disagree on the sign. The reference-free signals pick up more of the midline source at F4. Subtracting Cz removes too much of it, and more of what is left (with inverted sign) is at F3. As the midline alpha grows (left plot), the two scores drift away from the true value in opposite directions. Centre the midline source (shift 0): the Cz reference then pulls the score towards zero (0.08, against 0.17 reference-free). Set the true asymmetry to 0 and add contact noise at F4: the reference-free F4 spectrum rises at every frequency, and the score becomes 0.17 although both sides have the same alpha.">
+**What the COBIDAS MEEG report asks.** The report treats the reference as something every EEG study
+must state: the channel(s) or method used for re-referencing must be specified, an unusual choice
+should be justified, and the references used should be taken into account when comparing
+experiments, because amplitudes at single channels and clusters change with the reference
+<Cite id="pernet2018" />. It adds that reporting the referencing scheme is crucial because the
+results of time-frequency analysis depend on it. On the average reference it is cautious: for
+low-density recordings and region-of-interest analyses in sensor space, it sees a serious risk of
+violating the assumptions of the average reference and recommends avoiding it with fewer than 128
+channels, while also citing work suggesting that what matters is mainly head coverage and source
+orientation rather than electrode density. It lists REST (the reference electrode standardization
+technique) and reference-free CSD as alternatives, and asks that the software and parameters of a
+CSD transform be reported.
+
+The real-data demo above uses an average reference over 64 electrodes, below that threshold. It is
+there because the demo compares references rather than recommending one: the comparison with Cz
+shows how much an anterior score depends on the choice. In your own analysis, state the reference,
+justify it, and when the conclusion is about frontal asymmetry, check it with CSD (as in the code at
+the end of this page) or another reference.
+
+<Demo title="How the reference and one noisy electrode change the score" caption="Simulated: 60 s at 160 Hz. Two independent lateral alpha sources under F4 and F3 have a known asymmetry (dashed line). A midline alpha source reaches Cz fully and F3 and F4 partly, and each electrode has its own pink background noise. With the defaults (true asymmetry 0.20, midline source slightly closer to F4), the reference-free score is 0.31 and the Cz-referenced score −0.09: the two references disagree on the sign. The reference-free signals pick up more of the midline source at F4. Subtracting Cz removes too much of it, and more of what is left (with inverted sign) is at F3. As the midline alpha grows (left plot), the two scores drift away from the true value in opposite directions. Centre the midline source (shift 0): the Cz reference then pulls the score towards zero (0.08, against 0.17 reference-free). Then set the true asymmetry to 0 (scores 0.00 reference-free, −0.06 with Cz) and add contact noise at F4: at 2, the reference-free F4 spectrum rises at every frequency and the score becomes 0.16 although both sides have the same alpha.">
   <ASReferenceDemo client:visible />
 </Demo>
 
@@ -240,9 +266,9 @@ $2r/(1+r)$.
 | Decision | Recommended default | Trade-off |
 |---|---|---|
 | **Electrode pairs** | F4/F3 and F8/F7, chosen before looking at the data | More pairs and bands: more chances of a false positive unless corrected. |
-| **Reference** | CSD, with the average reference reported alongside | Cz and linked mastoids add reference-site alpha to both sides. The average reference needs dense coverage. |
+| **Reference** | CSD, with the average reference reported alongside; state and justify the choice, as the COBIDAS MEEG report requires | Cz and linked mastoids add reference-site alpha to both sides. The average reference needs dense coverage: the COBIDAS MEEG report advises against it below 128 channels. |
 | **Recording** | At least 4–8 minutes, eyes open and eyes closed, scored separately | Shorter recordings are noisier. Averaging conditions mixes two states. |
-| **Band** | 8–13 Hz, or IAF ± 2 Hz when alpha frequency differs between groups | A fixed band misplaces alpha for people with slow or fast IAF. |
+| **Band** | 8 to &lt;13 Hz (COBIDAS MEEG), or IAF ± 2 Hz when alpha frequency differs between groups; report the exact edges | A fixed band misplaces alpha for people with slow or fast IAF. |
 | **Spectrum** | Welch, 2 s Hann or Hamming segments, 50% overlap, on artefact-free data | Longer segments: finer resolution, fewer segments to average. |
 | **Artefacts** | ICA for eye movements, rejection of bad segments, inspection of both spectra of every participant | One noisy electrode biases the score directly. |
 | **Transform** | Natural log of power, right minus left | Other conventions (left minus right, normalized difference) flip or rescale results. |
@@ -324,33 +350,47 @@ for run, label in [(1, "eyes open"), (2, "eyes closed")]:
 </CodeToggle>
 
 For participant 1 of this data set, the three references give F4−F3 scores of −0.01 (average),
-+0.02 (Cz) and +0.37 (CSD) with eyes closed: the same minute of EEG can look symmetric or clearly
++0.02 (Cz) and +0.34 (CSD) with eyes closed: the same minute of EEG can look symmetric or clearly
 asymmetric depending on the reference.
 
 <Reporting>
-Report the electrode pairs and the sign convention, the reference (and whether scores were also
-computed with other references), the recording length per condition and whether eyes-open and
-eyes-closed data were analysed separately, the artefact procedure and the amount of data kept per
-participant, the spectral estimator (segment length, window, overlap), the band, and the transform.
-Report the reliability of the scores in your sample, and left and right power, not only the score.
+The COBIDAS MEEG report <Cite id="pernet2018" /> sets the general standard; for asymmetry it means
+reporting:
 
-> *"Resting EEG was recorded for 8 min (4 min eyes open, 4 min eyes closed, alternating 1-min
-> periods). After ICA correction of ocular artefacts and rejection of segments exceeding ±100 µV
-> (mean 92% of data kept), the power spectral density at F3, F4, F7 and F8 was estimated with Welch's
-> method (2 s Hamming windows, 50% overlap; MNE-Python 1.13) and averaged over 8–13 Hz. Asymmetry was
+- **The recording:** whether the eyes were open or closed, whether there was a fixation point, the
+  participant's position (seated or lying), the instructions, and the length of artefact-free data
+  per participant and condition.
+- **The reference:** the channel(s) or method used, why it was chosen, and, for CSD, the software
+  and parameters of the transform. Say whether scores were also computed with other references.
+- **The spectral analysis:** the method and its parameters (segment length, window, overlap,
+  frequency resolution, any zero-padding or smoothing), and the exact band edges (for example 8 to
+  &lt;13 Hz, the report's alpha band), or how individual bands were defined.
+
+Beyond the report, asymmetry needs: the electrode pairs and the sign convention, whether eyes-open
+and eyes-closed data were analysed separately, the artefact procedure, the transform, the
+reliability of the scores in your sample, and left and right power, not only the score.
+
+> *"Resting EEG was recorded for 8 min with participants seated (4 min eyes open with a central
+> fixation cross, 4 min eyes closed, alternating 1-min periods; participants were asked to relax and
+> keep still). After ICA correction of ocular artefacts and rejection of segments exceeding ±100 µV
+> (mean 92% of data kept; at least 3.5 min per condition), the power spectral density at F3, F4, F7
+> and F8 was estimated with Welch's method (2 s Hamming windows, 50% overlap, 0.5 Hz resolution;
+> MNE-Python 1.13) and averaged over 8 to &lt;13 Hz (the COBIDAS MEEG alpha band). Asymmetry was
 > ln(right) − ln(left) power, so that positive values indicate relatively greater left frontal
-> activity, computed after current source density transformation and, for comparison, with an average
+> activity. Scores were computed after current source density transformation (spherical spline,
+> MNE-Python defaults), chosen because it is reference-free, and, for comparison, with an average
 > reference, separately for eyes open and eyes closed. Split-half reliability (odd vs even minutes,
-> Spearman–Brown corrected) was 0.88."*
+> Spearman–Brown corrected) was 0.88."* (Illustrative numbers.)
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['davidson1992', 'henriques1991', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
+  ids={['davidson1992', 'henriques1991', 'pernet2018', 'harmonjones2018', 'coan2004', 'allen2004', 'smith2017', 'hagemann2004', 'hagemann2001', 'stewart2010', 'tomarken1992', 'hagemann2002', 'thibodeau2006', 'vandervinne2017', 'kolodziej2021', 'laufs2003', 'cook1998', 'schalk2004', 'goldberger2000']}
   notes={{
     davidson1992: 'The approach/withdrawal model of anterior asymmetry, with state shifts on top of trait differences.',
     henriques1991: 'The classic result above: relatively more left frontal alpha in depressed participants.',
+    pernet2018: 'Full COBIDAS MEEG report (OHBM): band definitions, reference and resting-state reporting standards used on this page. Summary: Pernet et al. (2020), Nature Neuroscience.',
     harmonjones2018: 'Asymmetry reflects motivational direction rather than valence (anger and approach); updated review.',
     coan2004: 'Review of asymmetry as a moderator and mediator of emotion, including state and trait uses.',
     allen2004: 'Methods guide from raw signals to asymmetry metrics: reference, artefacts, transforms, recording.',
