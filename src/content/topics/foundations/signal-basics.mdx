@@ -1,0 +1,296 @@
+---
+description: How EEG becomes numbers. Sampling, the Nyquist frequency and aliasing, anti-aliasing filters and safe downsampling, and how the converter's bits and input range set the smallest and largest voltages a recording can hold.
+status: review
+---
+import SBAliasing from '../../../components/demos/foundations/SBAliasing.tsx';
+import SBDownsample from '../../../components/demos/foundations/SBDownsample.tsx';
+import SBQuantize from '../../../components/demos/foundations/SBQuantize.tsx';
+import SBReconstruct from '../../../components/demos/foundations/SBReconstruct.tsx';
+
+<TLDR>
+A digital EEG recording is a list of voltages, measured **f<sub>s</sub> times per second** and
+**rounded** to the resolution of the analogue-to-digital converter. Sampling can only represent
+frequencies below the **Nyquist frequency**, f<sub>s</sub>/2. Activity above it is not lost: it
+**aliases**, appearing at a lower frequency, and no processing can separate it afterwards. So the signal
+must be low-pass filtered **before** it is sampled (in the amplifier) and **before** it is downsampled
+(in software). Rounding adds a small, predictable noise, and the converter's input range sets the
+largest voltage it can record: an electrode offset or artifact beyond that range saturates the channel.
+</TLDR>
+
+## Sampling and the Nyquist frequency
+
+The amplifier measures the voltage at each electrode at regular intervals, every 1/f<sub>s</sub>
+seconds, where f<sub>s</sub> is the **sampling rate** (e.g. 500 Hz, one sample every 2 ms). Between the
+samples there is no data. Whether the samples still describe the signal completely depends on how fast
+the signal changes compared with how often it is sampled. The sampling theorem gives the answer: a
+signal that contains no frequencies at or above f<sub>s</sub>/2 is completely determined by its samples
+<Cite id="shannon1949" />. That limit is the <Term id="nyquist">Nyquist frequency</Term>.
+
+What happens above it is the important part. A sinusoid at frequency f and one at
+f<sub>s</sub> − f, or at f plus any multiple of f<sub>s</sub>, pass through exactly the same samples.
+Once the signal is sampled, every frequency above f<sub>s</sub>/2 is indistinguishable from one below
+it: it has been folded back into the range from 0 to f<sub>s</sub>/2. This is
+<Term id="aliasing">aliasing</Term>.
+
+<Demo title="Sampling and aliasing" caption="Left: a sinusoid (grey), its samples (dots) and the lowest-frequency sinusoid that passes through them (dashed). Right: the apparent frequency of every true frequency after sampling. By default a 40 Hz sinusoid is sampled at 50 Hz, 1.25 samples per cycle: its samples are exactly those of a 10 Hz sinusoid with reversed phase, and the dot on the right sits on the folded line at 10 Hz. Set the frequency to 10 Hz (5 samples per cycle): the dashed curve now coincides with the signal. At exactly 25 Hz, the Nyquist frequency, every sample falls on a zero crossing and the sinusoid disappears. At 60 Hz the samples are again those of a 10 Hz sinusoid, this time with the same phase. Raise the sampling rate to 250 Hz and 40 Hz is represented correctly (6.25 samples per cycle).">
+  <SBAliasing client:visible />
+</Demo>
+
+<TheMath>
+Sampling a sinusoid of frequency $f$ at rate $f_s$ gives $x[n] = \cos(2\pi f n / f_s + \varphi)$. Adding
+any whole multiple $k f_s$ to the frequency changes nothing, because $2\pi k n$ is a whole number of turns:
+
+$$
+\cos\!\left(2\pi \frac{(f + k f_s)\,n}{f_s} + \varphi\right) = \cos\!\left(2\pi \frac{f n}{f_s} + 2\pi k n + \varphi\right) = \cos\!\left(2\pi \frac{f n}{f_s} + \varphi\right).
+$$
+
+Since $\cos$ is even, $f$ and $-f$ (with the phase reversed) are also indistinguishable. A sinusoid at $f$
+therefore appears at
+
+$$
+f_{\text{alias}} = \left| f - k f_s \right|, \qquad k = \operatorname{round}(f / f_s),
+$$
+
+a value between $0$ and $f_s/2$. Equivalently, the spectrum of a sampled signal repeats every $f_s$,
+and the copies overlap whenever the original contains power above $f_s/2$.
+</TheMath>
+
+## Anti-aliasing: filter before you sample
+
+Because aliased activity lands on top of genuine activity at the same frequency, it cannot be removed
+afterwards. The only protection is to remove everything above the Nyquist frequency **before**
+sampling. EEG amplifiers therefore apply a low-pass **anti-aliasing filter** to the analogue signal
+before the converter. Its cutoff is in the amplifier's documentation and often in the file header,
+from which MNE fills `raw.info["lowpass"]` (otherwise MNE sets it to the Nyquist frequency).
+
+Real filters do not cut off abruptly: between the frequencies they pass and the ones they block lies a
+transition band <Cite id="widmann2015" />. The cutoff must therefore sit below the Nyquist frequency,
+and the usable bandwidth of a recording is less than f<sub>s</sub>/2. The COBIDAS MEEG recommendations
+put the sampling rate at least 2 to 2.5 times above the intended low-pass cutoff, to allow for the
+filter's roll-off <Cite id="pernet2020" />.
+
+The same rule applies to **downsampling**. Keeping every k-th sample is sampling again at
+f<sub>s</sub>/k, with a new, lower Nyquist frequency, and anything between the new and the old Nyquist
+frequency aliases. The data must be low-pass filtered first. In MNE, `raw.resample()` and
+`epochs.resample()` apply the filter; the `decim` parameter of `mne.Epochs` and `epochs.decimate()` do
+not, and MNE warns when the new sampling rate would be less than three times the low-pass frequency
+stored in `info` <Cite id="gramfort2013" />. The COBIDAS recommendations ask papers to report how data
+were downsampled, because it can alter or remove spectral changes <Cite id="pernet2020" />.
+
+In EEG, the usual culprits are mains noise and its harmonics, which are strong and sit just above the
+frequencies of interest, and muscle activity, whose spectrum extends from near 0 to beyond 200 Hz
+<Cite id="goncharova2003" />.
+
+<Demo title="Downsampling: with and without an anti-aliasing filter" caption="Simulated recording at 1000 Hz: a 1/f background, an alpha rhythm, and 60 Hz mains noise with harmonics at 120 and 180 Hz. By default it is downsampled to 100 Hz (Nyquist 50 Hz) by keeping every 10th sample. The mains fundamental folds to 40 Hz and both harmonics fold to 20 Hz, where the downsampled spectrum is 21.9 and 20.0 dB above the original: a beta ‘peak’ that is mains noise, and beta power (13–30 Hz) 5.9 dB too high. Switch to ‘Low-pass first’: the alias peaks disappear and the spectrum below 50 Hz matches the original. Choose 125 Hz without the filter: the 120 Hz harmonic folds to 5 Hz, a small peak 4.7 dB above the theta-range background, and the 180 Hz harmonic to 55 Hz. Then select 50 Hz mains at 100 Hz and add muscle activity: muscle power between 50 and 250 Hz folds into 0–50 Hz, and beta power rises by 7.3 dB instead of 1.2 dB without it.">
+  <SBDownsample client:visible />
+</Demo>
+
+## Choosing a sampling rate
+
+The sampling rate is set before the first participant arrives and determines the highest frequency
+the recording can contain. Some practical points:
+
+- **Start from the highest frequency of interest**, add room for the anti-aliasing filter's
+  transition band, and take at least 2 to 2.5 times the low-pass cutoff <Cite id="pernet2020" />.
+  ERPs low-passed at 30 Hz need far less than gamma-band or high-frequency activity does.
+- **Timing precision.** Event markers are stored as sample indices, so the sample interval limits how
+  precisely events can be placed: 4 ms at 250 Hz, 1 ms at 1000 Hz (see
+  [triggers and timing](../../design-recording/triggers-timing/)).
+- **Record higher, downsample later.** A higher rate costs only disk space and can be reduced at any
+  time with a proper [resampling](../../preprocessing/resampling/) step; a rate that was too low cannot
+  be undone. Downsampling early in the pipeline speeds up ICA and time-frequency analyses.
+- **A higher sampling rate does not give finer frequency resolution.** The resolution of a spectrum is
+  set by the length of data analysed, about 1/T (see [power spectra](../../analysis/power-spectra/)).
+  More samples per second only extend the range of frequencies represented.
+
+## Quantization and dynamic range
+
+The converter turns each voltage into an integer code. A converter with N bits has 2<sup>N</sup> codes
+spread over its input range, so the smallest step it can resolve, the **least significant bit (LSB)**,
+is the range divided by 2<sup>N</sup>. Every sample is rounded to the nearest step. When the signal
+spans many steps, the rounding error behaves like white noise, spread evenly between −½ and +½ LSB, with
+a root mean square of LSB/√12 <Cite id="bennett1948" />. Each extra bit halves the step and adds about
+6 dB of **dynamic range**, the ratio between the largest and the smallest voltage the converter can
+represent.
+
+The input range is the other half of the trade-off. Scalp EEG is tens of microvolts, but electrodes
+also produce a steady **offset** voltage that can be much larger, and slow drifts. An **AC-coupled**
+amplifier removes these with a high-pass filter before the converter, so a narrow range and a modest
+number of bits suffice, at the cost of slow potentials. A **DC-coupled** amplifier keeps them, so the
+converter must accommodate the offset as well as the EEG. Amplifiers built for dry electrodes, for
+example, are designed to tolerate offsets of several hundred millivolts <Cite id="thanapitak2023" />.
+That requires a wide range and many bits: with 24 bits, a ±500 mV range still has steps of about
+60 nV. DC recordings also depend on electrodes and gels whose offset is stable <Cite id="tallgren2005" />.
+
+If the offset plus the EEG exceeds the input range, the converter **saturates**: the channel sits at its
+largest or smallest code, and whatever happened during that time is lost. Filtering cannot recover it.
+Saturated stretches look like flat lines at a constant value, often on several channels at once after
+movement or a change in electrode contact.
+
+<Demo title="Bits, input range and saturation" caption="One second of simulated EEG (a 10 Hz rhythm in noise, 13 µV RMS) as stored by the converter; the first 300 ms are shown. By default the converter has 10 bits over ±5 mV: the step is 9.77 µV, the stored trace is a visible staircase, and the rounding error (right) stays within ±½ step, 2.78 µV RMS, close to the 2.82 µV that LSB/√12 predicts and only 13 dB below the EEG. With 16 bits the step becomes 153 nV and the error 45 nV RMS, 49 dB below the EEG. Now choose DC coupling with a 20 mV electrode offset: the offset exceeds the ±5 mV range and every sample is saturated. Widen the range to ±50 mV: the EEG is recorded again, but the 16-bit step grows to 1.53 µV. With 24 bits, even a ±500 mV range gives steps of 60 nV.">
+  <SBQuantize client:visible />
+</Demo>
+
+<TheMath>
+A converter with $N$ bits spanning $\pm R$ has a step $\Delta = 2R / 2^N$. If the rounding error is
+uniformly distributed on $[-\Delta/2, \Delta/2]$, its variance is
+
+$$
+\sigma_q^2 = \frac{1}{\Delta}\int_{-\Delta/2}^{\Delta/2} e^2 \, de = \frac{\Delta^2}{12} .
+$$
+
+For a full-scale sinusoid of amplitude $R$ (power $R^2/2$), the signal-to-quantization-noise ratio is
+
+$$
+\mathrm{SQNR} = 10 \log_{10} \frac{R^2/2}{\Delta^2/12} = 10\log_{10}\!\left(\tfrac{3}{2}\, 4^{N}\right) \approx 6.02\,N + 1.76 \ \text{dB}.
+$$
+
+EEG uses only a small part of the range, so its actual ratio is lower by the ratio of the range to the
+EEG's amplitude, expressed in dB.
+</TheMath>
+
+## Units
+
+MNE stores EEG in **volts**, so a 50 µV deflection is `5e-5` in `raw.get_data()`. Request microvolts
+with `raw.get_data(units="uV")`. When you build data yourself with `mne.io.RawArray`, pass volts: an
+array in microvolts is read as values a million times too large, and the plotting scales, rejection
+thresholds and any absolute power values will be wrong.
+
+## A classic result
+
+<ClassicResult cite="shannon1949" title="The sampling theorem">
+
+#### The question
+
+How many numbers per second are needed to describe a signal whose frequencies are limited to a band of
+width W? The question came from communication engineering: how much information can a telephone line
+or a radio channel carry?
+
+#### What was done
+
+In a paper on the theory of communication, <Cite id="shannon1949" narrative /> stated the sampling
+theorem explicitly: a function that contains no frequencies higher than W is completely determined by
+its values at points spaced 1/(2W) seconds apart. He gave the formula that rebuilds the function
+between the samples, a sum of sin(x)/x functions, one centred on each sample, and drew on earlier
+work: <Cite id="nyquist1928" narrative /> had shown in telegraphy that 2W independent values per
+second can be sent through a channel of bandwidth W. Similar results were obtained independently by
+others, including Whittaker and Kotelnikov <Cite id="unser2000" />.
+
+#### What was found
+
+The theorem is a mathematical result rather than an experiment. Its practical content is twofold:
+sampling faster than 2W loses nothing, and sampling slower loses information that cannot be recovered.
+
+<Demo title="Rebuilding a signal from its samples" caption="Simulated: a signal made of six sinusoids, the highest at B = 10 Hz, sampled at 25 Hz, above the Nyquist rate 2B = 20 Hz. The reconstruction from the samples alone (dashed) is indistinguishable from the original (grey): the error is 0.006% RMS and comes only from using a finite stretch of samples. Lower the sampling rate to 20 Hz, exactly 2B: the 10 Hz component is sampled at the same two points of every cycle and the error jumps to 24%. At 15 Hz (error 57%) the components above 7.5 Hz have aliased and the reconstruction is a different signal. Keep 25 Hz and raise B to 14 Hz: the error is 33%.">
+  <SBReconstruct client:visible />
+</Demo>
+
+#### Why it matters for EEG
+
+The theorem holds only for signals that are strictly band-limited and sampled indefinitely. Real EEG
+is neither, which is why anti-aliasing filters are needed and why their cutoff sits well below the
+Nyquist frequency. The theorem also explains what a plotted trace hides: plotting software joins the
+samples with straight lines, but the band-limited signal between them follows the sinc interpolation,
+and a peak can fall between two samples. Resampling methods, including MNE's FFT-based
+`resample()`, rest on the same idea.
+
+#### Later developments
+
+Ideal sinc interpolation is impractical: the sinc function decays slowly, so every reconstructed value
+depends on many distant samples, and real signals are never perfectly band-limited. Modern sampling
+theory treats sampling as an approximation problem, with practical kernels such as splines and with
+the anti-aliasing filter as an explicit part of the design <Cite id="unser2000" />.
+
+</ClassicResult>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Sampling rate | At least 2 to 2.5 times the low-pass cutoff <Cite id="pernet2020" />; 500–1000 Hz leaves room for most analyses | Higher rates cost disk space and computation, never information; too low cannot be fixed |
+| Hardware low-pass | The amplifier's anti-aliasing filter for the chosen rate; report it | A lower cutoff removes more high-frequency artifact, and more high-frequency EEG |
+| Downsampling | `resample()` (low-pass first) to a rate that keeps the frequencies you analyse | `decim` without a prior low-pass aliases everything between the old and new Nyquist frequencies |
+| Coupling and range | DC coupling with a wide range if slow potentials matter; otherwise either | A wide range needs more bits for the same step; a narrow range risks saturation |
+</Decisions>
+
+<Pitfalls>
+- **Decimating without filtering.** Keeping every k-th sample (`decim`) aliases mains harmonics and
+  muscle activity into the EEG bands. Low-pass well below the new Nyquist frequency first, or use
+  `resample()`.
+- **Putting the low-pass cutoff at the Nyquist frequency.** A filter needs a transition band; set the
+  cutoff low enough that it has finished attenuating by f<sub>s</sub>/2.
+- **Interpreting a peak that is an alias.** After downsampling to 125 Hz, a 120 Hz mains harmonic
+  appears at 5 Hz. Check where the line frequency and its harmonics fold for your sampling rate.
+- **Expecting a higher sampling rate to sharpen the spectrum.** Frequency resolution depends on the
+  length of data analysed, not on the sampling rate.
+- **Missing saturated stretches.** Flat lines at a constant value are clipped data, not quiet brain
+  activity. Mark them as bad; they cannot be repaired.
+- **Wrong units.** MNE expects volts. Data passed in microvolts are a million times too large, and
+  rejection thresholds or absolute power values become meaningless.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.datasets import eegbci
+
+# Open and close the fist, from the PhysioNet EEG Motor Movement/Imagery dataset (160 Hz)
+(fname,) = eegbci.load_data(1, [3], update_path=False)
+raw = mne.io.read_raw_edf(fname, preload=True)
+print(raw.info["sfreq"], raw.info["lowpass"])  # sampling rate and stored low-pass (Hz)
+
+# Downsampling with an anti-aliasing filter: low-pass at the new Nyquist frequency, then resample
+raw_100 = raw.copy().resample(100)
+
+# decim= keeps every n-th sample without filtering: low-pass well below the new Nyquist first
+raw.filter(None, 25.0)  # 25 Hz < 80 Hz / 3, so MNE does not warn about aliasing
+events, event_id = mne.events_from_annotations(raw)
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.5, tmax=2.0, decim=2, preload=True)
+print(epochs.info["sfreq"])  # 80 Hz
+
+# Where do the mains frequency and its harmonics fold at a given sampling rate?
+sfreq, line = 125.0, 60.0
+for f in line * np.arange(1, 4):
+    print(f, "Hz ->", abs(f - round(f / sfreq) * sfreq), "Hz")
+
+# MNE stores EEG in volts; ask for microvolts explicitly
+data_uv = raw.get_data(picks="eeg", units="uV")
+```
+
+</CodeToggle>
+
+<Reporting>
+The COBIDAS MEEG recommendations list the acquisition system, the number and layout of sensors, whether
+the recording was continuous or epoched, the sampling rate and the analogue filter bandwidth (high-pass
+and low-pass) among the details that papers often omit; without the filter settings, readers cannot
+tell whether artifacts were aliased or effects filtered out <Cite id="pernet2020" />. Report also how
+data were downsampled (for example decimation or a low-pass filter followed by resampling)
+<Cite id="pernet2020" />. For DC-coupled recordings, the converter's resolution and input range help
+readers judge how slow potentials and offsets were handled.
+
+> *"EEG was recorded continuously from 64 electrodes with a DC-coupled amplifier (… system, 24-bit
+> converter) at 1000 Hz, with a hardware anti-aliasing low-pass filter at … Hz. After filtering, data
+> were downsampled to 250 Hz with MNE-Python's resample function (version 1.13), which low-pass filters
+> the data at the new Nyquist frequency (125 Hz) before resampling."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['shannon1949', 'nyquist1928', 'unser2000', 'bennett1948', 'widmann2015', 'pernet2020', 'goncharova2003', 'tallgren2005', 'thanapitak2023', 'gramfort2013']}
+  notes={{
+    shannon1949: 'The classic result above: the sampling theorem and the sinc reconstruction formula.',
+    nyquist1928: 'The telegraphy paper behind the Nyquist rate: 2W values per second through a channel of bandwidth W.',
+    unser2000: 'A readable review of the history of the sampling theorem and of how practical sampling departs from the ideal.',
+    bennett1948: 'The classic analysis of quantization error, including its LSB²/12 variance.',
+    widmann2015: 'Practical filter design for electrophysiology, including transition bands and cutoffs.',
+    pernet2020: 'The published COBIDAS MEEG recommendations: what to report about acquisition, sampling rate, analogue filters and downsampling.',
+    goncharova2003: 'The spectrum of scalp muscle activity, which extends well above 100 Hz and is a prime candidate for aliasing.',
+    tallgren2005: 'Electrodes and gels for DC-coupled recordings of slow potentials.',
+    thanapitak2023: 'An example of an amplifier designed to tolerate the large electrode offsets of dry electrodes.',
+    gramfort2013: 'MNE-Python, used for the code on this page.',
+  }}
+/>

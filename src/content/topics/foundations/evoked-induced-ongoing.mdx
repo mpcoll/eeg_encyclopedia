@@ -1,0 +1,288 @@
+---
+description: Ongoing, evoked and induced activity, what averaging keeps and removes, the debate about how ERPs are generated, and which analysis fits which kind of activity.
+status: review
+---
+import ThreeKindsDemo from '../../../components/demos/foundations/ThreeKindsDemo.tsx';
+import BaselineShiftDemo from '../../../components/demos/foundations/BaselineShiftDemo.tsx';
+import ClassicPhaseDetection from '../../../components/demos/foundations/ClassicPhaseDetection.tsx';
+
+<TLDR>
+The EEG around an event mixes three kinds of activity. **Ongoing** activity (the aperiodic background
+and rhythms such as alpha) is there whether or not the event occurs, with a phase unrelated to it.
+**Evoked** activity is time-locked and phase-locked to the event: it survives averaging and forms the
+ERP. **Induced** activity is time-locked but not phase-locked, such as a burst of gamma or a decrease
+of alpha: it cancels in the ERP and appears only in power computed on each trial before averaging.
+Each calls for a different analysis, and the boundaries between them are operational, not
+biological.
+</TLDR>
+
+## Three kinds of activity
+
+Record EEG while a stimulus is presented a hundred times, cut an <Term id="epoch">epoch</Term>
+around each presentation, and ask of any feature of the signal two questions: does it happen at the
+same time after the event on every trial (is it **time-locked**), and does it have the same phase on
+every trial (is it **phase-locked**)?
+
+| Kind | Time-locked? | Phase-locked? | Survives averaging? | Typical analysis |
+|---|---|---|---|---|
+| <Term id="ongoing-activity">Ongoing</Term> | No | No | No | Power spectrum of long segments; prestimulus activity on single trials |
+| <Term id="evoked-activity">Evoked</Term> | Yes | Yes | Yes | <Term id="erp">ERP</Term>; evoked power; <Term id="itc">ITC</Term> |
+| <Term id="induced-activity">Induced</Term> | Yes | No | No | Time-frequency power computed on each trial, then averaged |
+
+Averaging is the dividing line. Activity with the same waveform on every trial adds up; activity
+whose phase varies from trial to trial adds up with random signs and shrinks towards zero. The ERP is
+therefore a filter that keeps evoked activity and removes the rest, while power computed on each trial
+keeps everything, whatever its phase.
+
+<Demo title="Three kinds of activity in the same trials" caption="Simulated: 50 trials of pink noise plus an 8–12 Hz alpha rhythm (ongoing), a P1–N1–P2-like response identical on every trial (evoked), and a 40 Hz burst around 0.4 s with a random phase on every trial (induced). In one trial the evoked response (dashed) is hard to see; in the average of 50 trials it is clear, and the alpha rhythm and the 40 Hz burst have vanished. The power panel and the table say the same. At 5 Hz, during the response, the power of the average (evoked, 10 dB) is close to the average of single-trial power (total, 10.5 dB). At 40 Hz, total power rises by 10.2 dB during the burst while evoked power stays at −10.4 dB. At 10 Hz, after the response, evoked power is 16.6 dB below total (−15.4 vs +1.2 dB), close to the 17 dB expected from averaging 50 random-phase trials. Increase the number of trials to 200: the ERP gets cleaner and the gap at 10 Hz grows to 21 dB (23 dB expected), but the burst never appears in the average. Set the evoked response to 0: the ERP becomes flat although the burst is still in every trial.">
+  <ThreeKindsDemo client:visible />
+</Demo>
+
+<TheMath>
+Write trial $k$ as an evoked response $s(t)$, identical on every trial, plus activity $n_k(t)$ whose
+phase is unrelated to the event (ongoing or induced), with power $\sigma^2(t)$. The average of $K$
+trials is
+
+$$
+\bar x(t) = s(t) + \frac{1}{K}\sum_{k=1}^{K} n_k(t),
+\qquad
+\mathbb{E}\,|\bar x(t)|^2 = |s(t)|^2 + \frac{\sigma^2(t)}{K},
+$$
+
+whereas the average of single-trial power is $|s(t)|^2 + \sigma^2(t)$. Random-phase activity is
+divided by $K$ in power, by $\sqrt K$ in amplitude: with 50 trials, its power in the ERP is
+$10\log_{10} 50 \approx 17$ dB below its power in single trials. The evoked response is unchanged.
+This is why the signal-to-noise ratio of an ERP grows with $\sqrt K$, and why ongoing and induced
+activity are invisible in it. The [evoked and induced power](../../analysis/evoked-induced/) page
+uses the same decomposition at every time and frequency.
+</TheMath>
+
+## Ongoing activity is not noise
+
+From the point of view of an ERP analysis, ongoing activity is noise: it is what averaging removes.
+It is nonetheless most of the EEG. Its power spectrum has an **aperiodic** component, power falling
+smoothly with frequency roughly as $1/f^\chi$, and **periodic** components, peaks such as the alpha
+rhythm <Cite id="he2014,donoghue2020" /> (see [power spectra](../../analysis/power-spectra/) and
+[periodic vs aperiodic activity](../../analysis/aperiodic/)).
+
+Ongoing activity changes with the state of the brain. The first property of the EEG ever described
+was of this kind: the alpha rhythm is largest with the eyes closed and is blocked by opening the
+eyes or by visual attention <Cite id="berger1929,adrian1934" />. It also shapes the response to the
+next stimulus. In cat visual cortex, <Cite id="arieli1996" narrative /> found that the large
+trial-to-trial variability of evoked responses came from the ongoing activity: single responses
+were predicted by adding a fixed evoked response to the ongoing activity that preceded it. In human
+MEG, visual discrimination was worse on trials with more prestimulus alpha power
+<Cite id="vandijk2008" />, and the classic result below links detection to the phase of ongoing
+rhythms. Such effects are invisible in the average of all trials; they appear only when single trials
+are sorted by what happened before or after the stimulus.
+
+## Evoked and induced: what averaging keeps
+
+**Evoked** activity is what the ERP measures: deflections assumed to have the same latency and
+polarity on every trial, which averaging extracts from the rest (see
+[averaging and SNR](../../analysis/erp-averaging/), planned).
+
+**Induced** activity is a change that the event causes but whose phase varies across trials: an
+increase of gamma power after a visual stimulus <Cite id="tallonbaudry1999" />, or a decrease of
+alpha and beta power during a movement, the event-related desynchronization
+<Cite id="pfurtscheller1999" />. Induced activity is often a modulation of ongoing rhythms, so the
+line between the two is a matter of timing: an alpha decrease after a stimulus is induced; alpha
+before it is ongoing. Averaging trials removes induced activity, so it must be measured as power on
+single trials, then averaged (see [why time-frequency?](../../analysis/tf-introduction/)).
+
+The split depends on how reliably the response repeats. An evoked response whose latency varies
+from trial to trial is phase-locked on each trial but not across trials: part of it moves into
+"induced" power <Cite id="truccolo2002" />, and neural models show that evoked and induced power do
+not map cleanly onto distinct mechanisms <Cite id="david2006" />. Phase-locking is also a matter of
+degree, measured by inter-trial phase coherence from 0 (random) to 1 (identical) (see
+[ITC](../../analysis/itc/)).
+
+## Where does the ERP come from?
+
+The table above suggests that an ERP is an evoked response added to unchanged ongoing activity. This
+**additive model** has two competitors, and the question is still open.
+
+- **Phase resetting.** The event may reset the phase of ongoing rhythms so that they align across
+  trials and survive averaging, without any added activity. <Cite id="makeig2002" narrative />
+  concluded that visual ERPs were mainly generated this way. Later work showed that the main evidence,
+  an increase of phase coherence without a matching increase of power, is also produced by added
+  evoked responses in realistic noise <Cite id="yeung2004" />; reviews weighed the evidence for both
+  models <Cite id="sauseng2007" />, and intracortical recordings in monkeys supported a predominant
+  role for added, stimulus-evoked activity in sensory ERPs <Cite id="shah2004" />. The
+  [ITC page](../../analysis/itc/) simulates both models side by side.
+- **Asymmetric amplitude modulation.** If the peaks and troughs of an ongoing rhythm are not
+  symmetric, the rhythm has a non-zero mean that changes with its amplitude. When a stimulus
+  decreases alpha amplitude, the average of many trials then shows a slow shift, although the phase
+  of the rhythm is random on every trial and nothing is added. <Cite id="nikulin2007" narrative />
+  showed in MEG that alpha amplitude at rest is associated with changes of the signal's mean value
+  (baseline shifts), and <Cite id="mazaheri2008" narrative /> that asymmetric amplitude modulations of
+  alpha explain the generation of slow event-related fields.
+
+<Demo title="A slow ERP from an ongoing rhythm" caption="Simulated: 200 trials of a 9–11 Hz rhythm of 10 µV with a random phase on every trial, plus pink noise. After the stimulus the rhythm’s amplitude decreases; nothing is added. With the defaults, troughs change less than peaks (asymmetry 0.6) and alpha amplitude drops by 34% between 0.4 and 0.8 s. The rhythm cancels in the average but its mean does not: the smoothed ERP shows a slow negative shift of −0.89 µV, close to the −0.94 µV expected. Set the asymmetry to 0: alpha drops by 49% and the ERP stays flat (0.05 µV). Set it to 1: the shift reaches −1.51 µV. Set the alpha decrease to 0: there is no shift, whatever the asymmetry. An ERP analysis alone would report a slow component; only alpha amplitude, measured on single trials, shows where it comes from.">
+  <BaselineShiftDemo client:visible />
+</Demo>
+
+The three mechanisms are not exclusive, and each may contribute to different components. What
+matters for analysis is that the ERP alone cannot tell them apart: the same average can come from
+added responses, realigned phases or modulated amplitudes. Distinguishing them needs single-trial
+measures (power, phase and their relation to the ERP), and each of these has its own confounds.
+
+## Matching the analysis to the activity
+
+| Question | Activity it targets | Analysis | Page |
+|---|---|---|---|
+| What is the average response waveform, and does it differ between conditions? | Evoked | ERP: average, then measure amplitude or latency | [Averaging and SNR](../../analysis/erp-averaging/) (planned) |
+| Does power at some frequency change after the event? | Induced and evoked | Time-frequency power on each trial, then average (total power) | [Why time-frequency?](../../analysis/tf-introduction/) |
+| Is that change phase-locked? | Evoked vs induced | Evoked and induced power; inter-trial phase coherence | [Evoked and induced power](../../analysis/evoked-induced/), [ITC](../../analysis/itc/) |
+| What does the brain do at rest, or over a whole condition? | Ongoing | Power spectrum, aperiodic fit, band power | [Power spectra](../../analysis/power-spectra/), [aperiodic](../../analysis/aperiodic/), [bands](../../analysis/bands-alpha/) |
+| Does the state before the event predict the response? | Ongoing (prestimulus) | Single-trial prestimulus power or phase, sorted by outcome | The classic result below |
+
+## A classic result
+
+<ClassicResult cite="busch2009" title="The phase of ongoing EEG predicts what we see">
+
+#### The study
+
+<Cite id="busch2009" narrative /> presented brief flashes of light at each participant's luminance
+threshold while recording EEG. The stimulus was identical on every trial, yet participants detected
+about half of the flashes (hits) and missed the others (misses). They compared the distribution of
+phases across trials between hits and misses, at every time and frequency, using a *phase
+bifurcation index*: high when hits and misses are each phase-concentrated but at different angles. A
+later reanalysis of the same data describes twelve observers and the effect at electrode Fz
+<Cite id="vanrullen2016" />.
+
+#### What they found
+
+Shortly before stimulus onset, the phases of hits and of misses were each concentrated, but at
+different angles. The effect was strongest in the theta and alpha bands; in the reanalysis, at 7 Hz,
+peaking 120 ms before stimulus onset <Cite id="vanrullen2016" />. Phase accounted for at least 16% of
+the variability in detection and allowed performance to be predicted on single trials
+<Cite id="busch2009" />.
+
+<Demo title="Prestimulus phase and detection, simulated" caption="Simulated data, not the original recordings: 400 trials of pink noise plus a 5–9 Hz rhythm with a random phase on every trial. The stimulus is the same on every trial and is detected with a probability that depends on the rhythm’s phase at 0 s, from 30% at the trough to 70% at the peak. The average of all trials (dashed) shows no oscillation, but the averages of hits and of misses show 7 Hz oscillations of opposite phase around stimulus onset. Inter-trial phase coherence at 0 s is 0.28 for hits and 0.21 for misses, against 0.05 for all trials; the mean phases of hits and misses are 161° apart, and the detection rate varies by 44 percentage points across phase bins. Set the phase dependence to 50–50%: the coherence of hits and misses falls to 0.10 and 0.09, below the p < 0.05 threshold for about 200 trials (0.12), and the remaining 20-point range across phase bins is chance.">
+  <ClassicPhaseDetection client:visible />
+</Demo>
+
+#### Why it matters
+
+Ongoing activity, which averaging treats as noise, carried information about how the next stimulus
+would be processed. The effect is invisible in the average of all trials, because ongoing phases are
+random; it appears only when trials are sorted by outcome. The same logic applies to prestimulus power
+<Cite id="vandijk2008" />, and to any analysis that relates single-trial ongoing activity to behaviour.
+
+#### Later critique
+
+<Cite id="vanrullen2016" narrative /> compared seven measures of phase opposition on the original data
+and on simulations. All found the 2009 effect, but in the simulations the phase bifurcation index was
+never the best measure, and he recommended using the phase opposition sum together with a parametric
+circular test (Watson–Williams) instead. The simulations also showed that post-stimulus responses can
+contaminate time-frequency estimates around stimulus onset, through the temporal smearing of
+wavelets, which matters when hits and misses have different post-stimulus responses. <Cite id="ruzzoli2019" narrative /> designed and powered a study on the basis of
+earlier positive reports and found evidence that prestimulus alpha amplitude, but not phase, was
+related to perception. The size and generality of phase effects remain debated; the point that
+ongoing activity matters for the response is not.
+
+</ClassicResult>
+
+## Common misconceptions
+
+<Pitfalls>
+- **"No ERP effect means no response."** Induced changes cancel in the average. A condition can
+  change alpha or gamma power on every trial and leave the ERP flat; compute single-trial power before
+  concluding that nothing happened.
+- **"Evoked and induced are two brain mechanisms."** They are defined by an analysis: whether
+  activity survives averaging. Latency jitter moves evoked activity into induced power
+  <Cite id="truccolo2002" />, and the mapping onto mechanisms is not one-to-one <Cite id="david2006" />.
+- **Reading an increase of ITC as evidence of phase resetting.** An added evoked response increases
+  ITC too <Cite id="yeung2004" />.
+- **Interpreting a slow ERP effect without looking at alpha.** If two conditions differ in alpha
+  amplitude, a peak–trough asymmetry can produce a slow ERP difference
+  <Cite id="mazaheri2008,nikulin2007" />. Check alpha power in the same trials.
+- **Treating the prestimulus baseline as empty.** The baseline contains ongoing activity, and
+  conditions can differ in it (for example in anticipation). Baseline correction subtracts that
+  difference from the whole epoch, moving it into the post-stimulus period (see
+  [baseline normalization](../../analysis/baseline-normalization/)).
+- **Prestimulus analyses that reach past the stimulus.** A wavelet centred at −100 ms with a duration
+  of several hundred milliseconds includes post-stimulus data. When trial groups differ in their
+  responses, the difference can appear before 0 s <Cite id="vanrullen2016" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+# epochs: mne.Epochs around your events; raw: a continuous resting recording
+pick = "Cz"
+freqs = np.geomspace(4, 60, 25)
+n_cycles = freqs / 2  # 2 cycles at 4 Hz ... 30 cycles at 60 Hz; adjust to your question
+
+# Evoked activity: the ERP
+erp = epochs.average(picks=pick)
+
+# Total power (all activity) and inter-trial phase coherence: transform each trial, then average
+total, itc = epochs.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks=pick,
+                                average=True, return_itc=True)
+
+# Induced power: remove the ERP from every trial first
+induced = epochs.copy().subtract_evoked().compute_tfr(
+    "morlet", freqs=freqs, n_cycles=n_cycles, picks=pick, average=True
+)
+
+# Ongoing activity: the power spectrum of a resting recording (2 s Welch segments)
+spectrum = raw.compute_psd(method="welch", picks=pick, fmin=1.0, fmax=40.0, n_fft=int(2 * raw.info["sfreq"]))
+
+# Prestimulus ongoing activity on single trials, e.g. alpha power before the stimulus
+alpha = epochs.compute_tfr("morlet", freqs=np.arange(8.0, 13.0), n_cycles=5.0, picks=pick, average=False)
+# 5 cycles at 8 Hz: the wavelet's SD is ~0.1 s, so values within ~0.2 s of 0 include post-stimulus data
+pre = alpha.copy().crop(tmin=-0.8, tmax=-0.2).get_data().mean(axis=(1, 2, 3))  # one value per trial
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+Say which kind of activity each analysis targets and how it was isolated: the number of trials
+averaged per condition for ERPs; for time-frequency results, whether power is total, evoked or
+induced and how induced power was obtained (see [evoked and induced power](../../analysis/evoked-induced/));
+for analyses of prestimulus activity, the time-frequency window and whether the transform reached
+past stimulus onset. The COBIDAS MEEG recommendations ask authors to report the recording
+conditions, including instructions and whether the eyes were open or closed, which shape ongoing
+activity, and the baseline method <Cite id="pernet2020" />.
+
+> *"Prestimulus alpha power (8–12 Hz, Morlet wavelets, 5 cycles; MNE-Python 1.13) was averaged from
+> −0.8 to −0.2 s, so that the wavelets did not extend past stimulus onset, and compared between
+> detected and missed trials, equalized in number (K = 120 per condition)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['busch2009', 'vanrullen2016', 'ruzzoli2019', 'arieli1996', 'vandijk2008', 'makeig2002', 'yeung2004', 'sauseng2007', 'shah2004', 'nikulin2007', 'mazaheri2008', 'tallonbaudry1999', 'pfurtscheller1999', 'truccolo2002', 'david2006', 'he2014', 'donoghue2020', 'berger1929', 'adrian1934', 'pernet2020']}
+  notes={{
+    busch2009: 'The classic result above: the phase of ongoing theta and alpha predicts detection of identical stimuli.',
+    vanrullen2016: 'How to test phase differences between trial groups, and how post-stimulus responses contaminate them.',
+    ruzzoli2019: 'A study designed and powered on earlier positive reports, which found prestimulus alpha amplitude, not phase, related to perception.',
+    arieli1996: 'Ongoing activity explains the trial-to-trial variability of evoked responses.',
+    vandijk2008: 'Prestimulus alpha power predicts visual discrimination.',
+    makeig2002: 'The phase-reset account of ERP generation (the ITC page’s classic result).',
+    yeung2004: 'Why the evidence for phase resetting is also produced by added evoked responses.',
+    sauseng2007: 'A critical review of phase-reset and evoked models of the ERP.',
+    shah2004: 'Intracortical tests of the two models in monkeys, favouring evoked activity.',
+    nikulin2007: 'Baseline shifts: a third mechanism by which alpha amplitude changes generate evoked responses.',
+    mazaheri2008: 'Asymmetric amplitude modulations of alpha generate slow evoked fields.',
+    tallonbaudry1999: 'Evoked and induced gamma activity and their interpretation.',
+    pfurtscheller1999: 'Event-related desynchronization and synchronization: induced changes of ongoing rhythms.',
+    truccolo2002: 'Trial-to-trial variability of the evoked response contaminates induced measures.',
+    david2006: 'Evoked and induced power do not map one-to-one onto mechanisms.',
+    he2014: 'Review of the aperiodic (scale-free) part of ongoing activity.',
+    donoghue2020: 'Separating periodic peaks from the aperiodic background.',
+    berger1929: 'The first report of the human EEG, and of the alpha rhythm’s dependence on state.',
+    adrian1934: 'Confirmation of the alpha rhythm and its blocking by visual attention.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Tables 1 and 2: recording conditions and baseline).',
+  }}
+/>

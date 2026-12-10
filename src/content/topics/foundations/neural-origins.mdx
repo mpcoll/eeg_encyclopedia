@@ -1,0 +1,266 @@
+---
+description: Where scalp EEG comes from. Synaptic currents in pyramidal neurons, the current dipole, why only synchronous activity over square centimetres of cortex reaches the scalp, how the skull smears it, and why every voltage depends on the reference.
+status: review
+---
+import NODipoleMap from '../../../components/demos/foundations/NODipoleMap.tsx';
+import NOSynchrony from '../../../components/demos/foundations/NOSynchrony.tsx';
+import NOClassicPatch from '../../../components/demos/foundations/NOClassicPatch.tsx';
+
+<TLDR>
+Scalp EEG mostly reflects the **synaptic currents of cortical pyramidal neurons**. Their long, parallel
+dendrites make an active patch of cortex behave like a <Term id="current-dipole">current dipole</Term>.
+A patch is visible at the scalp only when **many neurons are active together, with the same orientation**:
+tens of thousands of cells for a small deflection, and several square centimetres of cortex for a clear
+one. Each source spreads over centimetres of scalp, every electrode records a mixture of sources, and
+every voltage is measured against a <Term id="eeg-reference">reference</Term>.
+</TLDR>
+
+## From synapses to a current dipole
+
+When a neurotransmitter opens channels on a dendrite, current flows into the cell there (a current
+**sink** in the extracellular space), runs along the inside of the dendrite and leaks out further along
+the membrane (a **source**). The loop is closed by currents through the extracellular fluid, and these
+currents create the potentials that electrodes record. Synaptic currents are the main contributor to
+the extracellular field, although spikes and other membrane currents also shape it
+<Cite id="buzsaki2012" />.
+
+Two properties make **pyramidal neurons** the main generators of the EEG <Cite id="buzsaki2012" />:
+
+- **Geometry.** A pyramidal cell has a long apical dendrite, perpendicular to the cortical surface,
+  and neighbouring cells are aligned in parallel. Their sinks and sources are separated by hundreds of
+  micrometres along the same axis, so their fields add up: an **open field**. Cells whose dendrites
+  spread equally in all directions, such as thalamocortical cells, can produce a **closed field**, whose
+  contributions largely cancel at a distance <Cite id="buzsaki2012" />. In simulations, cortical
+  stellate cells produce smaller dipoles than pyramidal cells, and in a population they may add up to
+  less than the sum of their parts <Cite id="murakami2006" />.
+- **Duration.** Synaptic currents are slow compared with action potentials, so the currents of many
+  cells overlap in time and add up <Cite id="buzsaki2012" />. Action potentials also produce dipoles,
+  sometimes strong ones <Cite id="murakami2006" />, but their strongest fields last less than 2 ms and
+  nearby neurons rarely fire within such short windows, so spikes contribute mainly when they are
+  synchronized, and then mostly to high frequencies <Cite id="buzsaki2012" />.
+
+Seen from the scalp, centimetres away, a patch of active cortex looks like a **current dipole**: a
+source and a sink very close together. Its strength is the dipole moment $Q$, in nanoampere-metres
+(nA·m), and it grows with the active area. Divided by the area, the moment is remarkably constant:
+0.16 to 0.77 nA·m per mm² in human neocortex, with a maximum of about 1 to 2 nA·m/mm² across brain
+structures and species <Cite id="murakami2015" />. At these densities, a source of 10 nA·m, the size
+used in the demos below, corresponds to 13 to 60 mm² of active cortex: a fraction of a square
+centimetre.
+
+## Synchrony: why EEG sees populations
+
+The contributions of single neurons are tiny. The scalp signal is large enough to measure only because
+many of them add up, and how they add up depends on their timing. Signals that are in phase add their
+amplitudes: $N$ sources give $N$ times the signal of one. Signals with random phases partly cancel and
+add like a random walk: on average, $N$ sources give only $\sqrt{N}$.
+
+<Demo title="In phase or not: how neural signals add up" caption="Simulated. Each source contributes a signal of amplitude 1 at the electrode. With 1 million sources of which 1% are in phase (a shared 10 Hz rhythm), the 10,000 synchronous sources give an amplitude of 10,000, while the 990,000 others, with random phases and frequencies, give about √990,000 = 995: the electrode sees the rhythm of the minority. On the right, the in-phase part grows in proportion to N and the rest only as √N, so with 1% in phase the synchronous part is larger as soon as N exceeds 9,900. Set the fraction to 0.1%: at 1 million sources the two parts are now about equal (1,000 and 999). Set it to 0%: what remains is the irregular sum of random activity, of amplitude about 1,000.">
+  <NOSynchrony client:visible />
+</Demo>
+
+Two consequences follow. First, a small synchronous minority can dominate the scalp signal of a much
+larger population. Modelling single neurons, Murakami and Okada estimated that the burst discharges of
+pyramidal cells become detectable with EEG and MEG when 10,000 to 50,000 cells are synchronously active
+<Cite id="murakami2006" />. Second, **EEG amplitude measures synchrony as much as activity**. A decrease
+of alpha power after a stimulus is called event-related *desynchronization* for this reason
+<Cite id="pfurtscheller1999" />: the neurons need not be less active, only less synchronized (see
+[Why time-frequency?](../../analysis/tf-introduction/)).
+
+## Position and orientation: radial and tangential sources
+
+The cortex is folded. On the crown of a gyrus, pyramidal cells point towards the scalp and form a
+**radial** dipole; on the walls of a sulcus they lie parallel to the scalp and form a **tangential**
+one; the two walls of a sulcus face each other, so their activity partly cancels. The orientation
+decides what the scalp map looks like: a radial source produces a single extreme above it, while a
+tangential source produces a positive and a negative extreme on either side of it, and almost nothing
+directly above it <Cite id="nunez2006" />. MEG has the opposite sensitivity: in a spherical head,
+radial sources produce no magnetic field outside the head <Cite id="hamalainen1993" /> (see
+[What EEG can and cannot see](../what-eeg-sees/)).
+
+<Demo title="One dipole, one scalp map" caption="Model: a 10 nA·m dipole in MNE’s four-shell sphere, recorded by 64 electrodes. By default, a radial dipole on the crown of a gyrus, 1.5 cm below the scalp and 35° left of the vertex, gives one positive maximum at C3 (+2.87 µV) and a weak negative region far away (TP10, −0.33 µV). Choose ‘No skull’: the same dipole gives +6.3 µV and a more focal map. Click ‘Wall of a sulcus’: a tangential dipole pointing forward gives a positive extreme in front of it (FC1, +1.42 µV), a negative one behind it (CP3, −1.39 µV) and almost nothing directly above it. Click ‘Deep source’ (5 cm below the vertex): the map is broad and the maximum drops to 1.4 µV. Finally, change the reference with the gyral dipole: C3 reads +2.18 µV against Cz, +3.09 µV against the left mastoid and +2.77 µV against the average, but the range across electrodes stays 3.2 µV, because the reference shifts every value by the same amount.">
+  <NODipoleMap client:visible />
+</Demo>
+
+## Volume conduction and the skull
+
+The currents that a source drives through the head reach every electrode at once. This
+<Term id="volume-conduction">volume conduction</Term> is instantaneous and linear: each electrode
+records a weighted sum of all active sources, with weights that depend on the head's geometry and
+conductivities (the <Term id="leadfield">leadfield</Term>). The skull conducts far less well than the
+brain and scalp, so currents spread sideways before they reach the scalp, and each source is smeared
+over several centimetres <Cite id="nunez2006" />. Toggle the head model in the demo above: without a
+skull, the same dipole gives a stronger and more focal map.
+
+Three practical consequences follow:
+
+- **Neighbouring electrodes are highly correlated**, even when only one source is active. A
+  correlation or coherence between two electrodes is not evidence that two brain regions interact (see
+  [Connectivity and volume conduction](../../analysis/connectivity-intro/)).
+- **The scalp map is a blurred, mixed image of the sources.** Recovering the sources is an inverse
+  problem without a unique solution (see [The inverse problem](../../source/inverse-problem/));
+  spatial filters such as the surface Laplacian sharpen the map (see
+  [Re-referencing](../../preprocessing/referencing/)).
+- **Head models matter.** Spheres, as in the demos, capture the main effects; realistic models use the
+  individual anatomy (see [Head models](../../source/head-models/)).
+
+## A voltage is a difference
+
+An electrode does not measure the potential at one point: an amplifier measures the **difference**
+between two points. Every channel is the potential at its electrode minus the potential at the
+reference. No place on the body is electrically silent, so the reference is never neutral: the mastoid,
+for example, picks up activity from the nearby temporal cortex <Cite id="nunez2006" />. In the demo above, change the reference:
+the map's shape is fixed by the source, but every value shifts by the potential at the reference, so
+waveforms near the reference shrink and the sign of a channel can flip. The average reference subtracts
+the mean of all electrodes; it approaches a reference at infinity only with dense coverage of the whole
+head <Cite id="nunez2006" />. The choice is discussed on [Re-referencing](../../preprocessing/referencing/).
+
+<TheMath>
+In an infinite homogeneous conductor of conductivity $\sigma$, a current dipole of moment $\mathbf{Q}$ at
+$\mathbf{r}_q$ produces the potential
+
+$$
+V(\mathbf{r}) = \frac{1}{4\pi\sigma}\, \frac{\mathbf{Q} \cdot (\mathbf{r} - \mathbf{r}_q)}{\lVert \mathbf{r} - \mathbf{r}_q \rVert^{3}},
+$$
+
+positive in the direction of $\mathbf{Q}$ and falling off with the square of the distance. In a real
+head the boundaries between tissues change the numbers, but not the two properties that matter most:
+the potential is **linear** in the source strength, and contributions from different sources **add**.
+Stacking the electrodes in a vector $\mathbf{v}$ and the source moments in $\mathbf{q}$,
+
+$$
+\mathbf{v} = \mathbf{L}\,\mathbf{q}, \qquad v_i^{\text{measured}} = v_i - v_{\text{ref}},
+$$
+
+where $\mathbf{L}$ is the leadfield. For a patch of area $A$ with dipole moment density $q_A$,
+$Q = q_A A$. The demos compute $\mathbf{L}$ for concentric spheres exactly as MNE-Python does, with the
+approximation of Berg and Scherg <Cite id="berg1994" />.
+
+For synchrony, add $N$ unit sinusoids of the same frequency with phases $\varphi_k$. The amplitude of
+their sum is $\lvert \sum_k e^{i\varphi_k} \rvert$: $N$ if all phases are equal and, for independent
+uniform phases, a random variable with $\mathbb{E}\,\lvert \sum_k e^{i\varphi_k} \rvert^2 = N$, that is an
+amplitude of about $\sqrt{N}$. With a fraction $p$ in phase, the synchronous part ($pN$) exceeds the
+rest ($\sqrt{(1-p)N}$) once $N > (1-p)/p^2$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="tao2005" title="A scalp spike needs about 10 cm² of synchronous cortex">
+#### The study
+Tao and colleagues recorded scalp EEG (26 channels, with subtemporal electrodes) at the same time as
+46 to 98 intracranial channels in 16 surgery candidates with temporal lobe epilepsy. They reviewed
+about 600 interictal spikes in the intracranial recordings and estimated the area of cortex involved in
+each from the number of contacts that showed the discharge at the same time.
+
+#### What they found
+Only a few of the cortical spikes had a recognizable counterpart in the scalp EEG. Ninety percent of
+the spikes involving more than 10 cm² of cortex produced a scalp spike, against 10% of those involving
+less; spikes involving less than 6 cm² never did. Synchronous, or at least overlapping, activation of 10
+to 20 cm² of gyral cortex was common.
+
+#### Why it matters for EEG
+The scalp sees large, synchronous patches of cortex and little else. Activity that is strong but
+confined to a few square centimetres can be invisible, so the absence of a scalp effect does not mean
+the absence of cortical activity. The area of the active cortex matters as much as its strength.
+
+#### Caveats
+The source areas were estimated from the electrodes that happened to be implanted, so they depend on
+their coverage and spacing. Interictal spikes are pathological discharges, larger and more synchronous
+than most cognitive activity; the principle, not the exact threshold, carries over.
+</ClassicResult>
+
+<Demo title="Area of synchronous cortex and the scalp signal" caption="Simulated, not the original recordings: a patch of gyral cortex 1.1 cm below the scalp with a dipole moment density of 0.5 nA·m/mm², within the range measured in human neocortex. The dashed lines mark the 6 and 10 cm² limits reported by Tao and colleagues. With 10 cm², the scalp potential above the patch reaches 199 µV; with 2 cm² it is 53 µV, and with 1 cm² 28 µV. The scalp signal grows almost in proportion to the area, while the width of the scalp peak hardly changes (a full width at half maximum of 4.3 cm for 1 cm², 6.0 cm for 10 cm²): a small patch gives the same blurred bump, only smaller. Doubling the density doubles every value (399 µV for 10 cm²) without changing the shape of the curve, so the area needed to stand out from the background depends on the density and on the background; the principle does not.">
+  <NOClassicPatch client:visible />
+</Demo>
+
+## Common misconceptions
+
+<Pitfalls>
+- **‘An electrode records the brain under it.’** Each electrode records a weighted mixture of
+  sources, and a tangential source has its extremes on either side of it, not above it. Topographic
+  maxima do not localize sources.
+- **‘EEG measures neural firing.’** It mostly reflects synaptic currents in pyramidal neurons, and
+  only the part of them that is synchronous and aligned <Cite id="buzsaki2012" />. Much of what neurons
+  do, including activity in deep structures and in cells with closed fields, contributes little.
+- **‘More amplitude means more activity.’** Amplitude also depends on synchrony, on the area and
+  folding of the active cortex, and on the distance and conductivity between source and electrode.
+  Within a person, comparisons between conditions keep most of these constant; comparisons of raw
+  amplitude between people or groups do not.
+- **‘Negative means inhibition’ (or excitation).** The polarity at an electrode depends on where on the
+  dendrite the synaptic currents enter, on the orientation of the cortex relative to the electrode and
+  on the reference. The same activity can look positive at one electrode and negative at another
+  <Cite id="nunez2006" />.
+- **‘The reference is silent.’** Every reference picks up brain activity, so every waveform is a
+  difference between two sites. Results depend on the reference, which is why it must be reported.
+- **‘Correlated electrodes mean connected regions.’** One source reaches many electrodes at once;
+  volume conduction alone makes neighbouring channels correlated.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import matplotlib.pyplot as plt
+import numpy as np
+import mne
+
+# 64 electrodes of a 10-10 cap (BioSemi 64 layout) plus TP9/TP10, projected onto a 9 cm sphere
+names = mne.channels.make_standard_montage("biosemi64").ch_names + ["TP9", "TP10"]
+std = mne.channels.make_standard_montage("standard_1005").get_positions()["ch_pos"]
+pts = np.array([std[ch] for ch in names])
+A = np.c_[2 * pts, np.ones(len(pts))]
+centre = np.linalg.lstsq(A, (pts**2).sum(1), rcond=None)[0][:3]  # best-fitting sphere
+u = (pts - centre) / np.linalg.norm(pts - centre, axis=1, keepdims=True)
+info = mne.create_info(names, sfreq=1000.0, ch_types="eeg")
+info.set_montage(mne.channels.make_dig_montage(dict(zip(names, 0.09 * u)), coord_frame="head"))
+
+# Brain, CSF, skull and scalp as concentric spheres (MNE's default conductivities)
+sphere = mne.make_sphere_model(r0=(0.0, 0.0, 0.0), head_radius=0.09)
+
+# Two 10 nA.m dipoles under C3, 1.5 cm below the scalp: radial (crown of a gyrus)
+# and tangential, pointing forward (wall of the central sulcus)
+a = np.deg2rad(-35)
+pos = 0.075 * np.array([np.sin(a), 0.0, np.cos(a)])
+oris = {"radial": [np.sin(a), 0.0, np.cos(a)], "tangential": [0.0, 1.0, 0.0]}
+
+fig, axes = plt.subplots(2, 2, figsize=(7, 7))
+for row, (label, ori) in enumerate(oris.items()):
+    dip = mne.Dipole(times=[0.0], pos=[pos], amplitude=[10e-9], ori=[ori], gof=[100.0])
+    fwd, stc = mne.make_forward_dipole(dip, sphere, info)
+    evoked = mne.apply_forward(fwd, stc, info)  # potentials relative to infinity
+    for col, ref in enumerate(["average", ["TP9"]]):
+        ev = evoked.copy().set_eeg_reference(ref)
+        ev.plot_topomap(times=0.0, axes=axes[row, col], colorbar=False, show=False,
+                        sphere=(0.0, 0.0, 0.0, 0.09), time_format="")
+        axes[row, col].set_title(f"{label}, reference: {ref if isinstance(ref, str) else ref[0]}")
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the locations of the recording reference and ground electrodes, and how the data were
+re-referenced afterwards, as the COBIDAS MEEG recommendations require <Cite id="pernet2020" />. If you
+model sources, report the head model and the conductivities it assumes.
+
+> *"EEG was recorded from 64 Ag/AgCl electrodes (10-10 layout) referenced online to FCz, with the ground
+> at AFz, and re-referenced offline to the average of all electrodes."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['buzsaki2012', 'nunez2006', 'lopesdasilva2013', 'cohen2017', 'murakami2006', 'murakami2015', 'tao2005', 'hamalainen1993', 'berg1994', 'pfurtscheller1999', 'pernet2020']}
+  notes={{
+    buzsaki2012: 'How synaptic and other membrane currents create extracellular fields, from spikes to the EEG.',
+    nunez2006: 'The reference text on the physics of EEG: dipoles, volume conduction, head models and the reference.',
+    lopesdasilva2013: 'Review of the foundations of EEG and MEG and of what they reveal about brain oscillations and cognition.',
+    cohen2017: 'A short, critical review of how little is known about what generates EEG signals.',
+    murakami2006: 'Single-neuron models: the dipole of each cell type, and the 10,000 to 50,000 synchronous cells needed for a detectable signal.',
+    murakami2015: 'The dipole moment per square millimetre of active cortex, across structures and species.',
+    tao2005: 'The classic result above: scalp spikes need about 10 cm² of synchronously active cortex.',
+    hamalainen1993: 'The classic review of MEG, including why radial sources are invisible to it in a spherical head.',
+    berg1994: 'The fast multi-shell sphere approximation that MNE-Python, and the demos on this page, use.',
+    pfurtscheller1999: 'Event-related desynchronization: why a drop in amplitude can mean less synchrony.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about reference and ground.',
+  }}
+/>

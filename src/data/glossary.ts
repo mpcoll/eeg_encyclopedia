@@ -25,6 +25,21 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'Half the sampling rate: the highest frequency a sampled signal can represent without aliasing.',
     see: 'foundations/signal-basics',
   },
+  aliasing: {
+    term: 'Aliasing',
+    definition: 'After sampling, activity above the Nyquist frequency appears at a lower frequency (folded back from it) and cannot be told apart from genuine activity there. Prevented by low-pass filtering before sampling or downsampling.',
+    see: 'foundations/signal-basics',
+  },
+  'fourier-transform': {
+    term: 'Fourier transform',
+    definition: 'Describes a signal as a sum of sinusoids: for each frequency, the amplitude and phase of the sinusoid it contains. The discrete version (DFT, computed with the FFT) gives one value every 1/T Hz for T seconds of data.',
+    see: 'foundations/fourier',
+  },
+  harmonic: {
+    term: 'Harmonic',
+    definition: 'A component at an integer multiple of a fundamental frequency. A periodic but non-sinusoidal waveform at f Hz has power at f, 2f, 3f… Hz, so a peak at 2f is not by itself evidence of a second rhythm.',
+    see: 'foundations/fourier',
+  },
   wavelet: {
     term: 'Morlet wavelet',
     definition: 'A complex sinusoid tapered by a Gaussian window. Convolving EEG with it estimates power and phase at one frequency over time.',
@@ -40,6 +55,21 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'The width of a peak measured at half its height. For a wavelet, the temporal and spectral FWHM describe how much the time-frequency map is smoothed in time and frequency.',
     see: 'analysis/morlet-wavelets',
   },
+  'ongoing-activity': {
+    term: 'Ongoing activity',
+    definition: 'Spontaneous EEG that is present whether or not an event occurs: the aperiodic 1/f background and rhythms such as alpha. Its phase is unrelated to the event, so it cancels in the average of many trials.',
+    see: 'foundations/evoked-induced-ongoing',
+  },
+  'evoked-activity': {
+    term: 'Evoked activity',
+    definition: 'Activity that is time-locked and phase-locked to an event: it has the same waveform on every trial, so it survives averaging and forms the ERP.',
+    see: 'foundations/evoked-induced-ongoing',
+  },
+  'induced-activity': {
+    term: 'Induced activity',
+    definition: 'A change in activity that is time-locked to an event but not phase-locked, such as an increase of gamma or a decrease of alpha power. It cancels in the ERP; it is measured as power computed on each trial before averaging.',
+    see: 'foundations/evoked-induced-ongoing',
+  },
   itc: {
     term: 'Inter-trial phase coherence (ITC)',
     definition: 'How consistent the phase at a given time and frequency is across trials, from 0 (random) to 1 (identical). Biased upward with few trials.',
@@ -50,6 +80,16 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'The instantaneous spread of electrical fields through the head, so that one source is recorded at many electrodes.',
     see: 'analysis/connectivity-intro',
   },
+  'current-dipole': {
+    term: 'Current dipole',
+    definition: 'An idealized source made of a current source and sink very close together. A patch of cortex in which pyramidal neurons are synchronously active is well described by one, with a moment (in nA·m) proportional to the active area.',
+    see: 'foundations/neural-origins',
+  },
+  'eeg-reference': {
+    term: 'Reference (EEG)',
+    definition: 'The electrode or combination of electrodes against which every channel is measured. A voltage is always a difference between two points, so changing the reference changes every waveform and topography.',
+    see: 'preprocessing/referencing',
+  },
   leadfield: {
     term: 'Leadfield (gain matrix)',
     definition: 'The forward model: how a unit source at each brain location projects to each electrode.',
@@ -59,5 +99,10 @@ export const glossary: Record<string, GlossaryEntry> = {
     term: 'Inverse problem',
     definition: 'Estimating brain sources from scalp recordings. It has no unique solution, so every method adds assumptions.',
     see: 'source/inverse-problem',
+  },
+  bold: {
+    term: 'BOLD signal',
+    definition: 'The blood-oxygenation-level-dependent signal measured by fMRI. It follows neural activity through a haemodynamic response that peaks several seconds after a brief event and lasts many seconds.',
+    see: 'foundations/what-eeg-sees',
   },
 };

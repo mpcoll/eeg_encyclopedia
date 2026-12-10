@@ -1,0 +1,316 @@
+---
+description: Every signal is a sum of sinusoids. How the Fourier transform finds their amplitudes and phases by template matching, what the amplitude and phase spectra contain, and why a spectral peak does not imply a sinusoidal rhythm.
+status: review
+---
+import FourierSynthesis from '../../../components/demos/foundations/FourierSynthesis.tsx';
+import FourierTemplate from '../../../components/demos/foundations/FourierTemplate.tsx';
+import FourierWaveform from '../../../components/demos/foundations/FourierWaveform.tsx';
+import FourierClassicDietsch from '../../../components/demos/foundations/FourierClassicDietsch.tsx';
+
+<TLDR>
+Any stretch of signal can be written as a sum of sinusoids, each with a frequency, an amplitude and
+a phase. The <Term id="fourier-transform">Fourier transform</Term> finds them by **template
+matching**: it multiplies the signal by a cosine and a sine at each frequency and averages. The two
+averages form one complex number per frequency, whose length is the amplitude and whose angle is the
+phase. Power spectra keep only the amplitudes; the shape of the waveform lives in the phases. And a
+peak in a spectrum does not mean the brain produced a sinusoid: a non-sinusoidal rhythm also has
+power at multiples of its frequency.
+</TLDR>
+
+## Signals as sums of sinusoids
+
+A sinusoid is described by three numbers: its **frequency** $f$ (cycles per second, Hz), its
+**amplitude** $A$ (half the peak-to-trough height) and its **phase** $\varphi$ (where in its cycle it
+is at time zero):
+
+$$
+x(t) = A \cos(2\pi f t + \varphi)
+$$
+
+Adding sinusoids together produces waveforms of any shape. The reverse is the central fact of
+Fourier analysis: any stretch of sampled signal, $T$ seconds long, can be written *exactly* as a sum
+of sinusoids at the frequencies $0, 1/T, 2/T, 3/T, \dots$ up to half the sampling rate (the
+<Term id="nyquist">Nyquist frequency</Term>; see [digital signal basics](../signal-basics/)). The
+transform is **linear**: the transform of a sum is the sum of the transforms, which is why the
+components of the signal below can be read back, one by one, from the transform of their sum
+<Cite id="cohen2014" />.
+
+<Demo title="Building a signal from sinusoids" caption="Simulated: three sinusoids (dashed) and their sum (black), 1 s at 200 Hz. The spectra are computed from the sum alone, and they recover each component: by default 6 Hz with amplitude 0.80 and phase 0°, 10 Hz with amplitude 1.00 and phase 90°, and 23 Hz with amplitude 0.40 and phase 0°. Move the phase of component 2: the waveform of the sum changes, the amplitude spectrum does not. Set component 2 to 6 Hz: the two 6 Hz sinusoids merge into one, with amplitude 1.28 and phase 51°, because two sinusoids of the same frequency always add up to a single sinusoid. Choose the square-wave terms: three odd harmonics (5, 15 and 25 Hz, amplitudes 1, 1/3 and 1/5) already approach a square wave. Then set all three phases to 0°: the same amplitude spectrum now gives a spiky waveform.">
+  <FourierSynthesis client:visible />
+</Demo>
+
+## The Fourier transform as template matching
+
+How much of a given frequency does a signal contain? Multiply the signal, sample by sample, by a
+cosine at that frequency and average the products. Where the signal contains a cosine at that
+frequency, the two rise and fall together, the products are mostly positive and the average is
+large. A component at a different frequency drifts in and out of step with the template, and its
+products average to zero, *exactly* zero when both complete a whole number of cycles in the window.
+
+A cosine alone would miss a component shifted by a quarter cycle (a sine), so the transform uses
+both a cosine and a sine. The two averages are the real and imaginary parts of a **complex number**,
+the Fourier coefficient at that frequency. Drawn as a point on the plane, its distance from the
+origin gives the amplitude of the matching sinusoid and its angle gives the phase. Repeating this at
+every frequency gives the spectrum.
+
+The discrete Fourier transform (DFT) does this at the frequencies $k/T$, the **frequency bins**,
+where every template completes a whole number of cycles in the window, so that each bin picks up its
+own frequency and nothing from the other bins. The fast Fourier transform (FFT) computes all the bins
+at once in about $N \log N$ operations instead of $N^2$ <Cite id="cooley1965" />; it is what every
+toolbox calls.
+
+<Demo title="Template matching at one frequency" caption="Simulated: a 10 Hz cosine (amplitude 1, phase 45°), a 23 Hz cosine (amplitude 0.5) and Gaussian noise, 1 s at 200 Hz. At the default test frequency of 10 Hz, the products of signal and cosine and of signal and sine both have clearly non-zero means, and the coefficient has amplitude 1.05 and phase 45°: the 10 Hz component, slightly perturbed by the noise. Move the test frequency to 23 Hz: amplitude 0.51. At 15 Hz, where there is no component, it falls to 0.03, the noise’s share of that bin. Back at 10 Hz, turn the phase of the 10 Hz component: the point rotates around the circle while its distance from the origin, the amplitude, stays between 0.95 and 1.05 (exactly 1.00 with the noise at 0). Try 10.5 Hz, between two bins: the template no longer completes a whole number of cycles in the window and picks up part of the 10 Hz component (amplitude 0.69). This is spectral leakage, covered on the power spectra page.">
+  <FourierTemplate client:visible />
+</Demo>
+
+## Amplitude, power and frequency bins
+
+The transform of $N$ samples returns one coefficient per bin, every $1/T$ Hz from 0 Hz up to the
+Nyquist frequency. Three ways of summarizing the coefficients are common, and they are easy to mix
+up:
+
+- **Amplitude**, the length of the coefficient, in the units of the signal (µV). With the usual
+  scaling, a sinusoid of amplitude $A$ that falls on a bin reads $A$.
+- **Power**, the squared amplitude (µV²). Power adds up: summed over all bins, it equals the
+  variance of the signal (Parseval’s theorem), so a power spectrum partitions the variance of the
+  signal among frequencies.
+- **Power spectral density**, power per hertz (µV²/Hz), which does not depend on the bin width and
+  is what MNE returns. How it is estimated, and why a single transform of a long recording is a poor
+  estimate, is the subject of [power spectra](../../analysis/power-spectra/), along with
+  frequency resolution, windows and zero-padding.
+
+Power is often shown in decibels, $10 \log_{10}$ of a ratio of powers (equivalently $20 \log_{10}$
+of a ratio of amplitudes), so that a factor of 10 in power is 10 dB and a factor of 2 in amplitude is
+about 6 dB.
+
+<TheMath>
+For $N$ samples $x_n$ taken at $f_s$ Hz ($T = N/f_s$), the DFT is
+
+$$
+X_k = \sum_{n=0}^{N-1} x_n\, e^{-i 2\pi k n / N}
+    = \sum_{n=0}^{N-1} x_n \cos\!\left(\frac{2\pi k n}{N}\right)
+      - i \sum_{n=0}^{N-1} x_n \sin\!\left(\frac{2\pi k n}{N}\right),
+$$
+
+the correlation of the signal with a cosine (real part) and a sine (imaginary part) at the frequency
+$f_k = k/T$. For a real signal, $X_{N-k}$ is the complex conjugate of $X_k$, so only the bins up to
+$N/2$ carry information. If $x_n = A\cos(2\pi f_k t_n + \varphi)$ with $0 < k < N/2$, then
+$X_k = \tfrac{N A}{2} e^{i\varphi}$, so the one-sided amplitude and phase are
+
+$$
+A_k = \frac{2\,|X_k|}{N}, \qquad \varphi_k = \operatorname{atan2}\!\big(\operatorname{Im} X_k,\ \operatorname{Re} X_k\big).
+$$
+
+The inverse transform rebuilds the signal exactly from the coefficients,
+
+$$
+x_n = \frac{1}{N} \sum_{k=0}^{N-1} X_k\, e^{\,i 2\pi k n / N},
+$$
+
+and Parseval’s theorem states that the transform preserves energy:
+$\sum_n |x_n|^2 = \tfrac{1}{N} \sum_k |X_k|^2$. Templates at two different bins are orthogonal,
+$\sum_n e^{i 2\pi (k - l) n / N} = 0$ for $k \neq l$, which is why each bin picks up only its own
+frequency. Shifting the signal in time by $\Delta t$ multiplies $X_k$ by $e^{-i 2\pi f_k \Delta t}$: the
+amplitudes are unchanged and every phase rotates in proportion to its frequency.
+</TheMath>
+
+## Phase: what the power spectrum throws away
+
+A power spectrum keeps the amplitude at each frequency and discards the phase. But the phase is
+not a detail: it is where the shape of the waveform lives. Sharp edges, narrow peaks and the timing
+of events all depend on how the phases of many components line up. Two signals with identical power
+spectra can look nothing alike, as the square-wave terms in the first demo already showed.
+
+This is exploited in **phase-randomized surrogates**: transform the signal, replace the phases with
+random values, keep the amplitudes and transform back. The surrogate has the same power spectrum,
+and therefore the same autocorrelation, as the original, but any structure that depends on the
+phases is destroyed. Comparing a statistic on the data with its distribution across surrogates tests
+whether the data contain more than their spectrum implies, for example nonlinear structure
+<Cite id="theiler1992" />.
+
+The phase is also relative: it is measured from the start of the analysis window, so shifting the
+window rotates every phase. Phase becomes meaningful when it is compared across trials at a fixed
+latency, as in [inter-trial phase coherence](../../analysis/itc/), or across channels, as in phase
+synchrony measures.
+
+## Non-sinusoidal rhythms and harmonics
+
+A rhythm that repeats at $f$ Hz but is not shaped like a sinusoid is still made of sinusoids: one
+at $f$ (the fundamental) and others at $2f, 3f, 4f, \dots$, its <Term id="harmonic">harmonics</Term>.
+The less sinusoidal the waveform, the more power its harmonics carry. Many brain rhythms are
+not sinusoidal: the sensorimotor mu rhythm has a characteristic arch shape, and other rhythms have
+sharp peaks or troughs, or rise faster than they decay <Cite id="cole2017" />.
+
+Two consequences follow. First, a spectral peak at $2f$ next to a rhythm at $f$ is not, by itself,
+evidence for a second rhythm: it can be the harmonic of the first. Before interpreting it, look at
+the raw waveform and check whether the second peak sits at exactly twice the frequency of the first
+and changes with it. Second, a brief, sharp event has power at many frequencies at once. Evoked
+potentials, sharp waves and artifacts therefore appear as broadband increases, which can be mistaken
+for high-frequency activity: miniature saccades produce a spike potential that shows up as a
+transient increase of gamma-band power in scalp EEG <Cite id="yuvalgreenberg2008" />.
+
+<Demo title="Waveform shape, harmonics and phase" caption="Simulated: a 10 Hz rhythm built from a cosine and its harmonics, 1 s at 400 Hz. By default the arch-shaped waveform (sharp peaks, rounded troughs) has a 2nd harmonic at 20 Hz 14 dB below the fundamental, a 3rd at 30 Hz 21 dB below, and 4.9% of its power outside 10 Hz. A sawtooth (slow rise, fast fall) has much stronger harmonics (−6 and −9.5 dB, 37% of the power); a square wave has only odd harmonics (17% of the power). Lower the non-sinusoidality to 0: the harmonics disappear and the waveform becomes a sinusoid. Choose randomized phases: the amplitude spectrum is unchanged but the waveform no longer looks like the original. Choose the fundamental only: removing the harmonics, which is what a narrow band-pass filter around 10 Hz does, leaves a sinusoid whatever the original shape.">
+  <FourierWaveform client:visible />
+</Demo>
+
+## Filtering, and what a spectrum assumes
+
+Because the transform is linear and invertible, a signal can be changed in the frequency domain and
+transformed back. Setting some coefficients to zero and inverting is a filter, if a crude one: the
+‘fundamental only’ setting in the last demo is a very narrow band-pass. More generally, **convolution
+in time is multiplication in frequency**: filtering a signal multiplies its spectrum by the
+frequency response of the filter. This is why filters are designed and described by their frequency
+response (see [filtering](../../preprocessing/filtering/)), and why
+[wavelet convolution](../../analysis/morlet-wavelets/) is usually computed with FFTs.
+
+The transform describes the whole window with sinusoids that last the whole window. A burst of
+activity lasting 200 ms in a 2 s window appears in the spectrum as a component spread over the whole
+window, with a lower amplitude, and the spectrum does not say when it happened. When activity
+changes over time, as it does after an event, analyse time and frequency together
+([why time-frequency?](../../analysis/tf-introduction/)).
+
+## A classic result
+
+<ClassicResult cite="dietsch1932" title="Harmonic analysis of the human EEG">
+
+#### The question
+
+<Cite id="berger1929" narrative /> had described the human EEG by measuring the waves on his
+records by eye: a regular rhythm of about 10 waves per second and smaller, faster waves. Gerhard
+Dietsch, working in Jena like Berger, asked what a mathematical frequency analysis of the same kind
+of records would show <Cite id="dietsch1932" />.
+
+#### What was done
+
+He applied harmonic analysis, the Fourier series, to EEG records from healthy people and from
+patients. A harmonic analysis treats a stretch of record as one period of a periodic signal and
+writes it as the sum of a fundamental and its harmonics, which is what the DFT does with the bins
+$k/T$. Without computers each analysis was laborious, and the paper reports only a few.
+
+#### What was found
+
+As his summary reports, the records contained substantially different frequencies from those
+assumed until then. Components up to the 7th harmonic could be detected in the normal records, and
+up to the 11th in the pathological ones, where the ratio of the harmonics’ amplitudes to the
+fundamental differed between diseases. The frequency fluctuated strongly in the pathological records
+but little in the normal ones, and there were no simple relations between the phase angles. He also
+found tube amplifiers far superior to the coil galvanometers used for the earliest recordings.
+
+<Demo title="Harmonic analysis of modern data" dataset="eegbci" caption="Real data, not Dietsch’s records, analysed in the same spirit: a short stretch of eyes-closed EEG at O1 (participant 1), treated as one period and written as a Fourier series. With the default stretch of 0.5 s starting at 10 s, the fundamental is 1/T = 2 Hz, so the harmonics fall at 2, 4, 6… Hz. The largest is the 5th, at 10 Hz (the alpha rhythm), and the mean plus the first 7 harmonics (up to 14 Hz) explain 96% of the variance of the stretch. Make the stretch 1 s long: the harmonics are now 1 Hz apart and 7 of them reach only 7 Hz, so they explain only 37%; keep 11 and the alpha rhythm comes back as the 11th harmonic, at 11 Hz (65%). With 0.25 s, the harmonics are 4 Hz apart and the alpha rhythm is shared between the 8 and 12 Hz harmonics. Move the start of a 0.5 s stretch: the amplitudes change from one stretch to the next, and at 30 s the largest harmonic is the fundamental (2 Hz).">
+  <FourierClassicDietsch client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+In a harmonic analysis the frequencies are multiples of $1/T$, fixed by the length of the stretch
+that the analyst chose, not by the brain: the ‘7th harmonic’ of a 0.5 s stretch is 14 Hz, that of a
+1 s stretch is 7 Hz. The same holds for every DFT, which is why the bin spacing of a spectrum is a
+property of the analysis (see [power spectra](../../analysis/power-spectra/)). Computing transforms
+by hand limited the analysis to a few short stretches; analysers and computers gradually removed that
+limit (<Cite id="grass1938" narrative /> computed Fourier transforms of EEG records), and the FFT made
+transforms of long recordings fast enough to be routine <Cite id="cooley1965" />.
+
+#### Later critiques
+
+The transform of a single short stretch is a noisy estimate: as the demo shows, the amplitudes
+change from one stretch to the next even when the rhythm does not. Modern spectral estimates average
+the transforms of many segments or tapers to reduce this variance
+([Welch and multitaper](../../analysis/power-spectra/)). Dietsch’s own comparison of amplifiers is a
+reminder that the recording chain shapes the spectrum too, and harmonics found by a Fourier analysis
+can belong to the analysis window, to the waveform of one rhythm or to separate rhythms: the
+transform alone cannot tell which.
+
+</ClassicResult>
+
+<Pitfalls>
+- **Reading a spectral peak as a sinusoidal oscillator.** A peak shows that power is concentrated
+  near a frequency, not that the generator is sinusoidal. A non-sinusoidal rhythm also produces peaks
+  at its harmonics; check the raw waveform before reporting a second rhythm at twice the frequency
+  of the first <Cite id="cole2017" />.
+- **Forgetting the phase.** Identical power spectra do not mean identical signals. Waveform shape,
+  sharp transients and the timing of events are in the phases, which a power spectrum discards.
+- **Assuming a component lasted the whole window.** Every Fourier component spans the analysis
+  window. A spectrum cannot tell a weak continuous rhythm from a strong brief burst; use
+  time-frequency analysis when timing matters.
+- **Mixing up amplitude, power and density.** Amplitude (µV), power (µV²) and power spectral density
+  (µV²/Hz) differ by a square and by the bin width, and software differs in how it scales one-sided
+  spectra and windows. Compare values only when they were computed the same way, and state the units.
+- **Interpreting the phase of a single window.** Phase is measured from the start of the window and
+  rotates when the window moves. Interpret it relative to a fixed event or to another channel.
+- **Taking broadband power for fast activity.** Sharp transients such as artifacts, spikes or
+  evoked potentials spread power across many frequencies, including the gamma band
+  <Cite id="yuvalgreenberg2008" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+sfreq = 200.0
+t = np.arange(int(sfreq * 2.0)) / sfreq            # 2 s: bins every 0.5 Hz
+x = 1.0 * np.cos(2 * np.pi * 10 * t + np.pi / 4) + 0.4 * np.cos(2 * np.pi * 20 * t)
+
+# Amplitude and phase spectra (np.fft.rfft: bins 0 ... sfreq / 2)
+X = np.fft.rfft(x)
+freqs = np.fft.rfftfreq(len(x), d=1 / sfreq)
+amp = np.abs(X) / len(x)
+amp[1:-1] *= 2                                     # one-sided amplitude (even length)
+phase = np.angle(X)                                # radians, relative to a cosine at t = 0
+k10 = np.argmin(np.abs(freqs - 10))
+print(f"10 Hz: amplitude {amp[k10]:.2f}, phase {np.rad2deg(phase[k10]):.0f} deg")
+
+# Parseval: the transform preserves energy (sum of squares)
+print(np.isclose(np.sum(np.abs(np.fft.fft(x)) ** 2) / len(x), np.sum(x**2)))
+
+# Phase-randomized surrogate: same amplitude spectrum, random phases
+rng = np.random.default_rng(0)
+X_s = np.abs(X) * np.exp(1j * rng.uniform(-np.pi, np.pi, X.size))
+X_s[0], X_s[-1] = X[0], X[-1]                      # keep 0 Hz and Nyquist real
+surrogate = np.fft.irfft(X_s, n=len(x))
+
+# The same spectrum with MNE, as power spectral density (V²/Hz)
+raw = mne.io.RawArray(np.vstack([x, surrogate]) * 1e-6, mne.create_info(["signal", "surrogate"], sfreq, "eeg"))
+# One Welch segment covering the whole signal, rectangular window: the periodogram
+spectrum = raw.compute_psd(method="welch", n_fft=len(x), n_per_seg=len(x), window="boxcar", fmax=40.0)
+psd = spectrum.get_data()                          # identical rows: the surrogate keeps the spectrum
+print(np.allclose(psd[0], psd[1]))
+
+# Filtering in the frequency domain: keep 8-12 Hz only (a crude brick-wall filter)
+X_f = X.copy()
+X_f[(freqs < 8) | (freqs > 12)] = 0
+alpha_only = np.fft.irfft(X_f, n=len(x))           # the 10 Hz component alone
+```
+
+</CodeToggle>
+
+<Reporting>
+When a result rests on a Fourier transform, report what is needed to reproduce it, as the COBIDAS
+MEEG recommendations ask for the spectral transformation: the algorithm and its parameters and the
+frequency resolution <Cite id="pernet2020" />. In practice: the software and function, the length of
+the transformed window (which sets the bin spacing), the window or taper, any zero-padding, whether
+values are amplitude, power or power spectral density, and their units. The
+[power spectra](../../analysis/power-spectra/) page gives worked wording.
+</Reporting>
+
+## Key references
+
+<References
+  ids={['dietsch1932', 'berger1929', 'grass1938', 'cooley1965', 'cole2017', 'theiler1992', 'yuvalgreenberg2008', 'cohen2014', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    dietsch1932: 'The classic result above: harmonic analysis of human EEG records, three years after Berger’s first report.',
+    berger1929: 'The first report of the human EEG, whose rhythms were described by eye.',
+    grass1938: 'An early Fourier transform of the EEG.',
+    cooley1965: 'The fast Fourier transform algorithm that made spectral analysis routine.',
+    cole2017: 'Why brain rhythms are often not sinusoidal, and what that means for power, phase and harmonics.',
+    theiler1992: 'Phase-randomized surrogate data: same spectrum, random phases.',
+    yuvalgreenberg2008: 'A sharp transient (the saccadic spike potential) that appears as broadband gamma power.',
+    cohen2014: 'Textbook introduction to the Fourier transform for neural time series, with code.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2: what to report about the spectral transformation).',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>
