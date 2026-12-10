@@ -17,6 +17,11 @@ export const DATASETS = {
     url: 'https://osf.io/thsqg/',
     cite: ['kappenman2021'],
   },
+  fsaverage: {
+    name: 'fsaverage template brain from FreeSurfer, via MNE-Python (FreeSurfer Software License; modified)',
+    url: 'https://surfer.nmr.mgh.harvard.edu/fswiki/FsAverage',
+    cite: ['fischl1999'],
+  },
 } satisfies Record<string, Dataset>;
 
 export type DatasetId = keyof typeof DATASETS;

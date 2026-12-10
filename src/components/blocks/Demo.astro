@@ -1,11 +1,13 @@
 ---
 /** Frame for an interactive demo. Put a hydrated React component inside.
- *  dataset: id from src/data/datasets.ts, for demos on real data (adds a linked source line). */
+ *  dataset: id from src/data/datasets.ts, or several (e.g. ['erpcore', 'fsaverage']), for demos on
+ *  real data (adds one linked source line per dataset). */
 import { DATASETS, type DatasetId } from '../../data/datasets';
 import Cite from './Cite.astro';
-interface Props { title: string; caption?: string; dataset?: DatasetId; datasetLabel?: string }
+interface Props { title: string; caption?: string; dataset?: DatasetId | DatasetId[]; datasetLabel?: string }
 const { title, caption, dataset, datasetLabel = 'Data' } = Astro.props;
-const ds = dataset ? DATASETS[dataset] : undefined;
+const dsList = (dataset === undefined ? [] : Array.isArray(dataset) ? dataset : [dataset]).map((d) => DATASETS[d]);
+const ds = dsList.length > 0;
 ---
 <figure class="demo">
   <div class="demo-head"><span class="demo-tag">Interactive</span> {title}</div>
@@ -13,11 +15,11 @@ const ds = dataset ? DATASETS[dataset] : undefined;
   {(caption || ds) && (
     <figcaption>
       {caption}
-      {ds && (
+      {dsList.map((d, i) => (
         <span class="demo-source">
-          {datasetLabel}: <a href={ds.url} target="_blank" rel="noopener">{ds.name}</a> <Cite id={ds.cite.join(',')} />.
+          {d === DATASETS.fsaverage ? 'Template anatomy' : i === 0 ? datasetLabel : 'Data'}: <a href={d.url} target="_blank" rel="noopener">{d.name}</a> <Cite id={d.cite.join(',')} />.
         </span>
-      )}
+      ))}
     </figcaption>
   )}
 </figure>

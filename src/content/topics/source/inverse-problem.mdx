@@ -1,0 +1,333 @@
+---
+description: Why infinitely many source configurations explain the same EEG, why noise makes the problem unstable, and how every inverse method is a choice of prior (weakest currents, smoothness, sparsity, a few dipoles, uncorrelated sources). With interactive demos of the null space, of four priors fitting the same data, and of regularization.
+status: review
+---
+import IPNullSpace from '../../../components/demos/source/IPNullSpace.tsx';
+import IPPriors from '../../../components/demos/source/IPPriors.tsx';
+import IPRegularization from '../../../components/demos/source/IPRegularization.tsx';
+import IPClassicLoreta from '../../../components/demos/source/IPClassicLoreta.tsx';
+
+<TLDR>
+The scalp EEG does not determine its sources: some source patterns produce no signal at any electrode,
+so adding them to any solution leaves the data unchanged, and others are so weak at the scalp that
+noise swamps them. Every inverse method therefore picks one answer by adding an assumption, a
+<Term id="source-prior">prior</Term>: the weakest currents (minimum norm), the smoothest (LORETA),
+the fewest active sources (sparse methods), a few dipoles (dipole fitting) or uncorrelated sources
+(beamformers). With the same data these priors give different answers, and the data cannot tell you
+which is right. Choose the prior that matches what you expect of the sources, and report it.
+</TLDR>
+
+## Forward is unique, inverse is not
+
+Given the sources and a model of the head, the potential at every electrode follows uniquely: this is
+the **forward problem**, covered in the [Forward modelling](../head-models/) pages. The
+<Term id="inverse-problem">inverse problem</Term> runs the other way, from the scalp map to the
+sources, and it has no unique answer: <Cite id="helmholtz1853" narrative /> showed that the currents
+inside a conductor cannot be recovered from measurements on its surface. The page
+[What EEG can and cannot see](../../foundations/what-eeg-sees/#the-inverse-problem) shows the
+physical version of this: one deep dipole and a layer of superficial dipoles that produce identical
+scalp maps.
+
+In Hadamard’s terms, a problem is well posed when a solution exists, is unique and depends stably
+on the data; otherwise it is <Term id="ill-posed">ill-posed</Term>. The EEG inverse problem fails
+twice <Cite id="grech2008" />
+<Cite id="baillet2001" />:
+
+- **Not unique.** A source model of the cortex has thousands of unknowns (one or three per source
+  location), and a cap has tens to a few hundred electrodes. Even with a perfect head model and no
+  noise, a whole space of source patterns, the <Term id="null-space">null space</Term> of the
+  leadfield, is invisible at the electrodes. Part of it is physical rather than a matter of electrode
+  count: a closed layer of radial dipoles produces no potential outside it however many electrodes
+  are used.
+- **Not stable.** Among the patterns that do reach the electrodes, many do so only very weakly. An
+  estimate that fits the data exactly has to amplify them, and with them the noise.
+
+<Demo title="Patterns the electrodes cannot see" caption="Simulated toy head: MNE’s four-shell spherical model, 61 radial sources on an arc of cortex 2 cm below the scalp (3 mm apart), and electrodes on the scalp above them (average reference). At the default, the true source is one 10 nA·m dipole, and an invisible pattern with the same peak is added to it: the part of a narrow Gaussian bump (0.4 cm s.d.) centred 2 cm left of the vertex that lies in the null space of the leadfield. The sources change completely; the electrode data change by less than 10⁻¹² µV, rounding error. With 16 electrodes, 46 of the 61 dimensions of the sources are invisible, and so is 33.6% of the bump. Try 8 electrodes (54 invisible dimensions, 72.1% of the bump) and 32 (30 dimensions, 8.2%): more electrodes shrink the null space but never empty it, because there are always more sources than electrodes. Widen the bump to 1 cm: a smooth pattern is mostly visible (only 7.0% of it is invisible with 16 electrodes), and what remains is a ripple at the edges of the arc, which the electrodes sample poorly. Fine detail is what the electrodes miss.">
+  <IPNullSpace client:visible />
+</Demo>
+
+The null space is exact: no amount of signal-to-noise ratio or averaging recovers what lies in it.
+Shrinking it needs more electrodes or another measurement (MEG, which sees a partly different null
+space), and even then the patterns that remain visible are not all equally visible, which is the
+second problem.
+
+## Every inverse method is a prior
+
+Since infinitely many source patterns fit the data, an inverse method must choose one. The choice is
+an assumption about the sources, and in a Bayesian formulation it is literally a prior distribution
+on them; the methods in this section differ mainly in that prior <Cite id="wipf2009" />
+<Cite id="baillet2001" />:
+
+| Method | Prior: among the patterns that fit, prefer… | Typical failure when the prior is wrong |
+|---|---|---|
+| [Minimum norm](../minimum-norm/) <Cite id="hamalainen1994" /> | the weakest currents (smallest sum of squares) | blurred estimates, pulled towards the electrodes (superficial sources) |
+| Smoothness, e.g. LORETA <Cite id="pascualmarqui1994" /> | the smoothest distribution | blur; nearby sources merged into one |
+| [Sparse methods](../sparse-bayesian/) <Cite id="uutela1999" /> | as few active sources as possible | extended patches broken into a few spikes |
+| [Dipole fitting](../dipole-fitting/) | a small, fixed number of point sources | wrong number of dipoles, extended sources |
+| [Beamformers](../beamformers/) | sources whose time courses are uncorrelated | correlated sources cancelled or merged |
+
+None of these assumptions comes from the data. The data only say which patterns are compatible with
+the recording; the prior picks among them. The demo below gives four priors the same noisy data.
+
+<Demo title="Same data, four priors" caption="Simulated toy head (as above): two sources, 10 and 7 nA·m, recorded at 16 electrodes with noise (signal-to-noise ratio 10, RMS). Each method is tuned so that its residual equals the noise, 0.132 µV RMS: all four explain the data as well as the true sources do. Minimum norm and the smoothness prior spread both sources over several centimetres, with peaks of only 1.2 nA·m; on a single layer of sources at one depth the two are almost identical, because the minimum-norm estimate is already smooth (they differ mainly in depth: see the classic result below). The sparse (L1) estimate and the few-dipole fit recover two point sources near the right places (8.9 and 9.4 nA·m at the larger one). Now choose ‘Extended patch’: the true source is a broad patch of cortex with a peak of 3 nA·m, and the sparse estimate turns it into two spikes of up to 19 nA·m, the dipole fit into one dipole of 22 nA·m. Each prior is right when the sources match it, and confidently wrong when they don’t.">
+  <IPPriors client:visible />
+</Demo>
+
+This is why source estimates from different methods disagree on the same recording, and why
+<Cite id="mahjoory2017" narrative /> recommended checking results with more than one method (see the
+critique of the classic result below). It is also why a source estimate should be described as
+“the minimum-norm estimate” or “the sLORETA estimate”, not as “the source”.
+
+## Noise, instability and regularization
+
+Even the part of the sources that is visible at the electrodes is not equally visible. Write the
+leadfield in terms of its singular values: each singular value says how strongly one source pattern
+reaches the electrodes. In the toy head with 32 electrodes they fall from 3.9 to 0.00017 µV per
+nA·m, a factor of more than 20 000. An estimate that reproduces the data exactly must divide each
+data component by its singular value, so the noise in the weakest components is multiplied by
+thousands. The estimate then fits the noise rather than the brain.
+
+The remedy is <Term id="regularization">regularization</Term>: give up a perfect fit in exchange for
+a stable estimate. For minimum norm, a parameter $\lambda$ sets the balance between fitting the data
+and keeping the currents weak. Small $\lambda$ fits the noise; large $\lambda$ shrinks and blurs the
+estimate. Two common ways to choose it are the **L-curve**, the corner of the plot of solution size
+against residual <Cite id="hansen1992" />, and the **discrepancy principle**, the $\lambda$ at which
+the residual equals the expected noise. MNE-Python sets it from an assumed signal-to-noise ratio,
+$\lambda^2 = 1/\mathrm{SNR}^2$ on noise-whitened data, with SNR = 3 by default for evoked responses
+(see [Minimum-norm family](../minimum-norm/) and [Noise covariance](../noise-covariance/)).
+
+<Demo title="Too little and too much regularization" caption="Simulated toy head with 32 electrodes and one 10 nA·m source, signal-to-noise ratio 20 (RMS). At the default, λ = 10⁻⁶ times the largest eigenvalue of LLᵀ: the residual (0.024 µV) is smaller than the noise (0.059 µV), so the estimate is fitting noise; it oscillates, peaks at 6.7 nA·m 13 mm from the source, and differs from the true pattern by twice its size. Tick λ = 0: the estimate fits the data exactly and explodes to 135 nA·m. Press ‘Fit to the noise level’ (λ = 10⁻³): the residual equals the noise, the estimate is stable and peaks at the right place, but it is blurred and weak (1.6 nA·m): regularization trades variance for bias. On the L-curve, the discrepancy point sits near the corner. Lower the SNR to 5 and the noise explodes faster (542 nA·m at λ = 0), and the right λ grows.">
+  <IPRegularization client:visible />
+</Demo>
+
+Regularization is a prior too. In the Bayesian view, the regularized minimum-norm estimate is the
+most probable source pattern if the sources are assumed independent, Gaussian and of equal variance,
+and $\lambda$ is the ratio of the noise variance to that source variance <Cite id="wipf2009" />. A
+λ chosen “by eye” to make a map look nice is an undeclared assumption about the SNR.
+
+<TheMath>
+For $M$ electrodes and $N$ source amplitudes, with the leadfield $\mathbf{L}$ ($M \times N$,
+average-referenced) and noise $\mathbf{n}$,
+
+$$
+\mathbf{d} = \mathbf{L}\,\mathbf{j} + \mathbf{n}.
+$$
+
+**Null space.** With the singular value decomposition
+$\mathbf{L} = \mathbf{U}\,\mathbf{S}\,\mathbf{V}^\top$ and rank $r \le M - 1$ (the average reference
+removes one dimension), the last $N - r$ columns of $\mathbf{V}$ span the null space: for any
+$\mathbf{j}_0 = \mathbf{V}_{\text{null}}\,\mathbf{c}$, $\mathbf{L}(\mathbf{j} + \mathbf{j}_0) =
+\mathbf{L}\,\mathbf{j}$. The first demo projects a bump $\mathbf{b}$ onto it:
+$\mathbf{j}_0 = \mathbf{b} - \mathbf{V}_r \mathbf{V}_r^\top \mathbf{b}$.
+
+**Gaussian priors.** If $\mathbf{j} \sim \mathcal{N}(\mathbf{0}, \mathbf{C})$ and
+$\mathbf{n} \sim \mathcal{N}(\mathbf{0}, \lambda\mathbf{I})$, the posterior mean is
+
+$$
+\hat{\mathbf{j}} = \mathbf{C}\,\mathbf{L}^\top \left(\mathbf{L}\,\mathbf{C}\,\mathbf{L}^\top + \lambda\,\mathbf{I}\right)^{-1} \mathbf{d},
+$$
+
+which also minimizes $\lVert \mathbf{d} - \mathbf{L}\mathbf{j} \rVert^2 + \lambda\,\mathbf{j}^\top
+\mathbf{C}^{-1} \mathbf{j}$. $\mathbf{C} = \mathbf{I}$ gives the minimum-norm estimate
+<Cite id="hamalainen1994" />; a diagonal $\mathbf{C}$ with larger variances for weaker leadfield
+columns gives depth-weighted minimum norm <Cite id="lin2006" />; LORETA uses
+$\mathbf{C}^{-1} = \boldsymbol{\Omega}\,\mathbf{B}^\top\mathbf{B}\,\boldsymbol{\Omega}$, with
+$\mathbf{B}$ a discrete Laplacian and $\boldsymbol{\Omega}$ the diagonal of leadfield column norms
+<Cite id="pascualmarqui1994" />. A noise covariance other than $\lambda\mathbf{I}$ is handled by
+whitening the data first.
+
+**Instability.** For $\mathbf{C} = \mathbf{I}$, in the singular basis,
+
+$$
+\hat{\mathbf{j}} = \sum_{k=1}^{r} \frac{s_k}{s_k^2 + \lambda}\,(\mathbf{u}_k^\top \mathbf{d})\,\mathbf{v}_k .
+$$
+
+At $\lambda = 0$ each data component is divided by $s_k$, so noise in components with tiny $s_k$ is
+amplified by $1/s_k$; $\lambda$ damps the components with $s_k^2 \ll \lambda$ (filter factors
+$s_k^2/(s_k^2+\lambda)$). The L-curve plots $\log\lVert\hat{\mathbf{j}}\rVert$ against
+$\log\lVert\mathbf{d} - \mathbf{L}\hat{\mathbf{j}}\rVert$ as $\lambda$ varies <Cite id="hansen1992" />.
+
+**Other priors.** A Laplace (sparsity) prior gives the L1 problem
+$\min_{\mathbf{j}} \tfrac{1}{2}\lVert \mathbf{d} - \mathbf{L}\mathbf{j} \rVert^2 + \alpha
+\lVert\mathbf{j}\rVert_1$, solved here with FISTA <Cite id="beck2009" />; a dipole model restricts
+$\mathbf{j}$ to $k$ nonzero sources and fits their positions by least squares; beamformers assume
+that the source time courses are uncorrelated, which enters through the data covariance rather than
+through $\mathbf{C}$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="pascualmarqui1994" title="LORETA: choosing the smoothest solution">
+
+#### The question
+
+Distributed source models place a source at every location in the brain, which makes the inverse
+problem hugely underdetermined. The unweighted minimum-norm estimate, the obvious choice, favours
+sources close to the electrodes <Cite id="lin2006" />. Dipole models avoid the problem only by
+assuming a small number of point sources. <Cite id="pascualmarqui1994" narrative /> proposed a
+different prior.
+
+#### What was done
+
+They assumed that neighbouring neurons are active simultaneously and synchronously, and therefore
+chose, among all current distributions throughout the brain volume that explain the scalp data, the
+smoothest one (in its usual formulation, the one minimizing a discrete Laplacian of the currents,
+after weighting each location by the strength of its leadfield). They called the method low resolution electromagnetic tomography
+(LORETA), and applied it to visual P100 responses to stimulation of different parts of the visual
+field, the auditory N100, the CNV and the P300, comparing it with fits of one and two dipoles.
+
+#### What was found
+
+LORETA produced three-dimensional images in which localization was preserved with a certain amount
+of dispersion, that is, at low spatial resolution. The authors reported that its results were
+physiologically meaningful, while dipole solutions failed in many situations.
+
+<Demo title="Minimum norm and LORETA on a slice of the head" caption="Simulated, not the original data or model: a 2D slice of the toy head, 339 radial sources on a 5 mm grid inside the brain, 32 electrodes, no noise. At the default, one source 4.7 cm deep: the minimum-norm estimate peaks 29 mm away, only 1.8 cm below the scalp, and does so at every depth (try 7 cm: 1.9–2.0 cm deep, up to 86 mm away). LORETA puts the peak at the source (within 5 mm at every depth and angle) but spreads it over several centimetres. Choose two sources 3 cm deep: at 3 cm apart or more LORETA peaks at one of them, but bring them to 1–2 cm and it merges them into one blob whose peak lies between and below them, 4.5–5.5 cm deep: a single deep source that does not exist.">
+  <IPClassicLoreta client:visible />
+</Demo>
+
+#### Why it matters
+
+LORETA made explicit what every distributed inverse method does: it picks one solution out of
+infinitely many with an assumption about the brain, here spatial smoothness, and the name says what
+that costs. Weighting each location by the strength of its leadfield, to counteract the superficial
+bias of minimum norm, is also the idea behind depth-weighted minimum norm <Cite id="lin2006" />.
+
+#### Later critique
+
+Correct localization of single point sources does not imply correct images of several sources, as
+the merging in the demo shows. Its developer later wrote that, despite all previous efforts,
+linear solutions had at best produced images with systematic nonzero localization errors, and
+proposed sLORETA, a standardized minimum-norm estimate whose images of single point sources have
+zero localization error <Cite id="pascualmarqui2002" /> (see
+[Minimum-norm family](../minimum-norm/) and [Resolution analysis](../resolution-analysis/)). More
+broadly, <Cite id="mahjoory2017" narrative /> compared source localization of resting-state EEG from
+65 participants across two anatomical templates, three head models, three inverse methods (weighted
+minimum norm, eLORETA and an LCMV beamformer) and three software packages: the head model mattered
+relatively little, but the inverse method and the software package induced considerable variability,
+especially between the beamformer and the two distributed solutions. They encouraged verifying
+results with more than one source imaging procedure.
+
+</ClassicResult>
+
+<Pitfalls>
+- **Treating a source estimate as a measurement.** A source map is the data seen through a prior.
+  Name the method and its parameters (prior, λ or SNR, depth weighting), and interpret the map as
+  that method’s estimate.
+- **Reading the peak as the source and the extent as its size.** Minimum norm and LORETA blur a
+  point source over centimetres; sparse methods shrink an extended patch to points. Neither extent
+  is a measurement of the active area.
+- **Trusting a good fit.** Every method in the demos fits the data to the noise level, including
+  those that are wrong. A small residual says the estimate is compatible with the data, not that it
+  is correct; only a mismatch (as when the few-dipole fit needs more dipoles) is informative.
+- **Tuning λ until the map looks nice.** λ encodes an assumed SNR. Choose it with a principled rule
+  (assumed SNR, discrepancy principle, L-curve) before looking at the result, and report it.
+- **Testing a method on data simulated with the same model.** Simulating and inverting with the same
+  leadfield and the same prior (the “inverse crime”) flatters every method; real heads differ from
+  the model.
+- **Assuming more electrodes remove the problem.** They shrink the null space but cannot empty it,
+  and what lies in it (fine detail, closed fields, some deep and radial configurations) stays
+  invisible.
+</Pitfalls>
+
+## MNE-Python code
+
+The demos above have their own NumPy code under each one. With a realistic head (the fsaverage
+template), the same simulated data give different answers depending on the inverse method:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.datasets import fetch_fsaverage
+
+mne.set_log_level("error")
+fs_dir = fetch_fsaverage()                        # template anatomy (FreeSurfer's fsaverage)
+src = mne.read_source_spaces(fs_dir / "bem" / "fsaverage-ico-5-src.fif")
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+
+# 64 electrodes of a standard 10-10 cap, already aligned with fsaverage
+montage = mne.channels.make_standard_montage("biosemi64")
+info = mne.create_info(montage.ch_names, 1000.0, "eeg")
+info.set_montage(montage)
+info = mne.EvokedArray(np.zeros((64, 1)), info).set_eeg_reference(projection=True).info  # average reference
+fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+fwd = mne.convert_forward_solution(fwd, surf_ori=True)
+fwd_fixed = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)  # normal to the cortex
+
+# One 20 nA.m source, active for 10 ms, in the left insula
+# (the source-space vertex closest to x, y, z = -38, -5, 5 mm in fsaverage's MRI coordinates)
+lh = fwd["src"][0]
+vertno = lh["vertno"][[np.argmin(np.linalg.norm(lh["rr"][lh["vertno"]] - [-0.038, -0.005, 0.005], axis=1))]]
+stc_true = mne.SourceEstimate(np.full((1, 10), 20e-9), [vertno, np.array([], int)], tmin=0.0, tstep=1e-3,
+                              subject="fsaverage")
+cov = mne.make_ad_hoc_cov(info)                   # 0.2 uV noise per electrode
+evoked = mne.simulation.simulate_evoked(fwd_fixed, stc_true, info, cov, nave=50,
+                                        random_state=0, use_cps=True)
+true_pos = fwd["src"][0]["rr"][vertno[0]]
+
+# The same data, five inverse methods (lambda2 = 1 / SNR**2 with MNE's default SNR of 3)
+inv = mne.minimum_norm.make_inverse_operator(evoked.info, fwd, cov, loose=0.0, depth=None, fixed=True)
+inv_depth = mne.minimum_norm.make_inverse_operator(evoked.info, fwd, cov, loose=0.0, depth=0.8, fixed=True)
+results = {}
+for name, op, method in [("minimum norm", inv, "MNE"), ("depth-weighted MNE", inv_depth, "MNE"),
+                         ("sLORETA", inv, "sLORETA"), ("eLORETA", inv, "eLORETA")]:
+    results[name] = mne.minimum_norm.apply_inverse(evoked, op, lambda2=1 / 3**2, method=method)
+results["sparse (MxNE)"] = mne.inverse_sparse.mixed_norm(evoked, fwd, cov, alpha=50, loose=0.0, depth=0.8)
+
+for name, stc in results.items():
+    i = np.abs(stc.data).mean(axis=1).argmax()   # strongest source
+    hemi = int(i >= len(stc.vertices[0]))
+    peak = np.concatenate(stc.vertices)[i]
+    dist = 1000 * np.linalg.norm(fwd["src"][hemi]["rr"][peak] - true_pos)
+    print(f"{name:20s} peak {dist:5.1f} mm from the true source")
+
+# minimum norm         peak  27.7 mm from the true source
+# depth-weighted MNE   peak  35.7 mm from the true source
+# sLORETA              peak   0.0 mm from the true source
+# eLORETA              peak   0.0 mm from the true source
+# sparse (MxNE)        peak  31.4 mm from the true source
+```
+
+</CodeToggle>
+
+This simulation commits the inverse crime (the same forward model generates and inverts the data),
+so it flatters every method; the point is only that the methods disagree. Which one to use is the
+subject of [Choosing an inverse method](../choosing-inverse/).
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask that a source analysis report the forward model (head model,
+numerical method and conductivities), the source model (distributed or focal, with the source space
+and orientation constraints), the inverse method with its parameters, including the regularization
+parameter, and the software and its version; reconstructions from fewer than 128 channels should be
+justified and interpreted with caution <Cite id="pernet2020" />. For the prior specifically: name the
+method, give λ (or the assumed SNR) and how it was chosen, and state any depth weighting or
+orientation constraint.
+
+> *"Sources were estimated with dSPM (MNE-Python 1.13) on a cortical source space with orientations
+> fixed normal to the surface, depth weighting of 0.8 and a regularization of λ² = 1/9 (assumed SNR
+> of 3), chosen before the analysis. Because distributed estimates blur focal sources over several
+> centimetres, we report the location of peaks, not the extent of activity."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['helmholtz1853', 'grech2008', 'baillet2001', 'wipf2009', 'hamalainen1994', 'pascualmarqui1994', 'pascualmarqui2002', 'lin2006', 'hansen1992', 'mahjoory2017', 'pernet2020']}
+  notes={{
+    helmholtz1853: 'The proof that the sources inside a conductor cannot be recovered uniquely from its surface.',
+    grech2008: 'Review of EEG inverse methods and their assumptions.',
+    baillet2001: 'Tutorial review of forward and inverse modelling for EEG and MEG.',
+    wipf2009: 'Shows how minimum norm, sparse methods and beamformers are all special cases of one Bayesian model with different priors.',
+    hamalainen1994: 'The minimum-norm estimate.',
+    pascualmarqui1994: 'The classic result above: LORETA, the smoothest solution.',
+    pascualmarqui2002: 'sLORETA, a standardized minimum-norm estimate that localizes single point sources without error.',
+    lin2006: 'The superficial bias of minimum norm and how depth weighting reduces it.',
+    hansen1992: 'The L-curve for choosing a regularization parameter.',
+    mahjoory2017: 'How much source estimates of the same data vary across head models, inverse methods and software.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about source modelling.',
+  }}
+/>

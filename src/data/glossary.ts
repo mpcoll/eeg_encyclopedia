@@ -172,6 +172,26 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'Estimating brain sources from scalp recordings. It has no unique solution, so every method adds assumptions.',
     see: 'source/inverse-problem',
   },
+  'null-space': {
+    term: 'Null space (of the leadfield)',
+    definition: 'The source patterns that produce no signal at any electrode. Adding any of them to a solution leaves the data unchanged, which is why the inverse problem has no unique solution.',
+    see: 'source/inverse-problem',
+  },
+  'ill-posed': {
+    term: 'Ill-posed problem',
+    definition: 'A problem whose solution is not unique, or does not depend stably on the data, so that small amounts of noise produce large changes in the answer. The EEG inverse problem is both.',
+    see: 'source/inverse-problem',
+  },
+  regularization: {
+    term: 'Regularization',
+    definition: 'Trading a perfect fit to the data for a stable, plausible solution, by adding a penalty (e.g. on the source strength) weighted by a parameter λ. Too little lets noise explode; too much blurs and shrinks the estimate.',
+    see: 'source/inverse-problem',
+  },
+  'source-prior': {
+    term: 'Prior (source model)',
+    definition: 'The assumption an inverse method uses to pick one solution among all those that fit the data: weakest currents (minimum norm), smoothness (LORETA), sparsity, a few dipoles, or uncorrelated sources (beamformers).',
+    see: 'source/inverse-problem',
+  },
   bold: {
     term: 'BOLD signal',
     definition: 'The blood-oxygenation-level-dependent signal measured by fMRI. It follows neural activity through a haemodynamic response that peaks several seconds after a brief event and lasts many seconds.',
