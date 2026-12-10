@@ -119,7 +119,7 @@ export default function ACRegression() {
             channels={[...SHOW, 'VEOG', 'HEOG']}
             t0={t0}
             sfreq={sf}
-            spacing={110}
+            spacing={140}
             scaleUv={100}
             layers={[
               {
@@ -130,7 +130,7 @@ export default function ACRegression() {
               { label: 'After', color: 'var(--accent)', rows: idx.map((c) => res.clean[c].subarray(i0, i1)) },
             ]}
           />
-          <div className="demo-pair">
+          <div>
             <div>
               <table className="demo-table">
                 <thead>

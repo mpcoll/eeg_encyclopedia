@@ -36,7 +36,7 @@ Order starts to matter in two situations:
    interpolation and average referencing make channels linear combinations of each other, which lowers
    the rank of the data that ICA can decompose.
 
-<Demo title="Swap two steps" dataset="erpcore" caption="CAPTION_PAIRS">
+<Demo title="Swap two steps" dataset="erpcore" caption="Real data: ERP CORE recordings. Each swap runs the same two steps in both orders. At the default (high-pass ↔ epoching, 0.1 Hz) on the P3 oddball excerpt, the rare − frequent difference at Pz from 300 to 600 ms is 3.24 µV when the continuous data are filtered first and 2.20 µV when the 1 s epochs are filtered; the two waves differ by up to 1.88 µV. Choose 1 Hz: 1.71 vs 1.17 µV. Choose bad channels ↔ average reference with line noise on F3 and C4: the 55–65 Hz RMS at Cz is 1.22 µV when the bad channels stay in the average and 0.67 µV when they are removed first (1.25 µV with the P9/P10 reference); the median over the 28 good channels is 1.42 vs 1.10 µV. Choose PO3 losing contact: the SD at Oz is 4443.69 µV with PO3 in the average and 60.99 µV with it removed first. Choose low-pass ↔ averaging: the two orders differ by 1.9e-14 µV, rounding error, because both steps are linear.">
   <POOrderPairs client:visible />
 </Demo>
 
@@ -150,7 +150,7 @@ depends on that draw, or choosing the pipeline on data quality before looking at
 against picking the pipeline that happens to work. The demo below builds a small multiverse on the
 ERP CORE averages.
 
-<Demo title="A small multiverse on real data" dataset="erpcore" caption="CAPTION_MULTIVERSE">
+<Demo title="A small multiverse on real data" dataset="erpcore" caption="Real data: ERP CORE averages of all participants. Top: one dot per pipeline, sorted by effect size, red where p ≥ .05; the black circle is the authors’ pipeline. Bottom: which option of each step (low-pass, reference, baseline, electrode, window, measure) each pipeline used. At the default (ERN, dz) the authors’ pipeline gives −9.26 µV (dz −1.57) and the 576 pipelines range from dz −2.34 to −0.52, all with p < .05. Pick ‘largest’: dz −2.34 but only −7.55 µV, so the largest standardized effect is not the largest amplitude; ‘smallest’ gives −3.18 µV, dz −0.52. Switch to LRP: dz from −4.14 to 0.26, 560 of 576 significant. The sign-flip test asks what happens with no true effect: at least one ERN pipeline reaches p < .05 in 21% of 300 datasets, against 5% for one pipeline fixed in advance.">
   <POMultiverse client:visible />
 </Demo>
 

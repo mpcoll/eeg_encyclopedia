@@ -171,7 +171,8 @@ export default function CARealData() {
               <LinePlot
                 key={key}
                 x={times}
-                height={230}
+                height={270}
+                width={420}
                 title={key === 'fp' ? 'Rare trials, FP1' : 'Rare trials, Pz'}
                 xLabel="Time (ms)"
                 yLabel="µV"

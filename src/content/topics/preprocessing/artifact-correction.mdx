@@ -60,7 +60,7 @@ exceeds a threshold. The common rules are:
 In continuous data, the same tests can mark segments with annotations whose description starts with
 `BAD_`; epochs that overlap them are then dropped (`reject_by_annotation=True`, the default).
 
-<Demo title="Rejection thresholds on a real recording" dataset="erpcore" caption="Real data: ERP CORE participant 13, P3 oddball task, 150 s (17 rare and 64 frequent trials), P9/P10 reference, 0.1 Hz high-pass. Each dot is one trial’s largest statistic over the tested channels. With the default peak-to-peak test at 100 µV on the scalp and EOG channels, XXX of 17 rare and XXX of 64 frequent trials survive: this participant blinks often, and many blinks fall inside the 1 s epochs. The P3 at Pz is XXX µV with all trials and XXX µV with the kept ones, while its standardized measurement error grows from XXX to XXX µV. Try: test the 30 scalp channels only (XXX rare and XXX frequent trials kept); raise the threshold to 200 µV; switch to the step function (default 50 µV), which ignores slow changes; tick the blink option, which removes trials with a blink within 200 ms of the stimulus whatever the threshold.">
+<Demo title="Rejection thresholds on a real recording" dataset="erpcore" caption="Real data: ERP CORE participant 13, P3 oddball task, 150 s (17 rare and 64 frequent trials), P9/P10 reference, 0.1 Hz high-pass. Each dot is one trial’s largest statistic over the tested channels. With the default peak-to-peak test at 100 µV on the scalp and EOG channels, only 6 of 17 rare and 28 of 64 frequent trials survive: this participant blinks often, and many blinks fall inside the 1 s epochs. The P3 at Pz (rare − frequent) is 3.12 µV with all trials and 6.04 µV with the kept ones, while the standardized measurement error of the rare mean grows from 2.07 to 3.51 µV. Try: test the 30 scalp channels only (7 rare and 35 frequent trials kept); switch to the step function at its default 50 µV, which ignores slow changes (7 and 37 kept, P3 4.13 µV); raise the threshold to 200 µV and tick the blink option, which removes trials with a blink within 200 ms of the stimulus whatever their amplitude.">
   <ACThreshold client:visible />
 </Demo>
 
@@ -97,13 +97,14 @@ sliding over the eye) and vertical saccades (rotation of the eye’s corneo-reti
 differently over the scalp <Cite id="plochl2012" />. MNE implements the method as
 `mne.preprocessing.EOGRegression`.
 
-<Demo title="EOG regression on a real recording" dataset="erpcore" caption="Real data: the same recording. Factors are fitted on the whole 150 s excerpt (all channels demeaned, least squares), as MNE’s EOGRegression does. With the bipolar VEOG (VEOG_lower − FP2) and HEOG, the VEOG factor is XXX at FP1, XXX at Fz and XXX at Pz (negative because a blink makes the bipolar VEOG negative), and the blink-locked average at FP1 falls from XXX to XXX µV. Switch to VEOG_lower against P9/P10: the lower electrode sees the blink less well than the bipolar derivation, and XXX µV of the blink stays at FP1. Untick HEOG and select the saccade window (a break between blocks) to see the horizontal saccades left at F7 and F8.">
+<Demo title="EOG regression on a real recording" dataset="erpcore" caption="Real data: the same recording. Factors are fitted on the whole 150 s excerpt (all channels demeaned, least squares), as MNE’s EOGRegression does. With the bipolar VEOG (VEOG_lower − FP2) and HEOG, the VEOG factor is −0.60 at FP1, −0.29 at Fz and −0.10 at Pz (negative because a blink makes the bipolar VEOG negative), and the blink-locked average at FP1 falls from 115.6 to 12.2 µV. Switch to VEOG_lower against P9/P10: the lower electrode alone follows the blink much less closely than the bipolar derivation, and 77.6 µV of the blink stays at FP1. Untick HEOG and select the saccade window (a break between blocks) to see the horizontal saccades left at F7 and F8.">
   <ACRegression client:visible />
 </Demo>
 
 The bipolar VEOG used here contains the EEG at FP2 with a negative sign. Regressing FP1 on it
-therefore also removes part of the brain activity shared by FP1 and FP2, which is one reason the
-correlation between FP1 and the VEOG drops almost to zero after correction. With real data, the
+therefore also removes part of the brain activity shared by FP1 and FP2. The correlation between FP1
+and the VEOG is zero after correction by construction, so it cannot tell artifact removal from
+brain-signal removal. With real data, the
 ground truth is unknown; the simulation in the classic result below shows how large the effect can
 be.
 
@@ -126,7 +127,7 @@ it on real data and recommended k between 20 and 30: lower values removed more b
 values left more artifacts. Implementations differ (in the shaping filter, the calibration
 statistics, the window lengths), so the same k does not do the same thing everywhere.
 
-<Demo title="ASR and its cutoff, simulated" caption="Simulated: 120 s, 19 channels, with blinks (12 per minute plus some after stimuli), vertical and horizontal saccades and muscle bursts at T7 and T8; the true brain signal (dashed) is known. The browser version is a simplified ASR (calibration on the 1 s windows in which no channel is unusually large, 0.5 s windows updated every 0.25 s). At the default k = 5, ASR modifies XXX% of the update points, leaves XXX µV RMS of artifact (XXX µV without cleaning) and changes the artifact-free signal by XXX µV. The lower plot shows the trade-off: small k removes more artifact and more brain signal; from k = 20 this simplified version leaves the data almost untouched. Try the blink and saccade windows: blinks and saccades are reduced less completely than muscle bursts, and at small k the reconstruction distorts the frontal channels.">
+<Demo title="ASR and its cutoff, simulated" caption="Simulated: 120 s, 19 channels, with blinks (12 per minute plus some after stimuli), vertical and horizontal saccades and muscle bursts at T7 and T8; the true brain signal (dashed) is known. The browser version is a simplified ASR (calibration on the 1 s windows in which no channel is unusually large, 0.5 s windows updated every 0.25 s). At the default k = 5, ASR modifies 40.7% of the update points, leaves 4.57 µV RMS of artifact (17.06 µV without cleaning) and changes the artifact-free signal by 1.4 µV. The lower plot shows the trade-off: small k removes more artifact and more brain signal; from k = 20 this simplified version changes almost nothing. Try k = 10 in each window: the blinks are still largely removed, but the saccades and the muscle burst are only reduced; at k = 2, look at how far the cleaned frontal channels stray from the dashed truth between artifacts.">
   <ACAsr client:visible />
 </Demo>
 
@@ -187,7 +188,7 @@ or under-correct eye movements.
 Both ideas address the limits of regression described above: brain activity in the EOG inflates the
 factors, and different ocular sources have different factors. The demo shows what each step buys.
 
-<Demo title="Three ways to estimate the factors, simulated" caption="Simulated: 80 trials with a frontal N2 and a parietal P3; the true factors and the true ERP are known. By default 50% of the frontal-pole brain signal reaches the VEOG, blinks are rare (2 per minute, plus 10% of trials with a blink after the stimulus) and vertical saccades frequent (6 per minute). One factor from the raw trials (A) is XXX at Fz, between the true blink (XXX) and saccade (XXX) factors and inflated by the brain signal in the VEOG. Removing the average ERP first (B) changes it only to XXX: the stimulus-locked part of the brain signal in the VEOG is small compared with the rest. Separate factors (C) come close to the truth (XXX and XXX), and the ERP error at Fz falls from XXX to XXX µV. Try: set the brain signal in the VEOG to 0 (all three factors move towards the truth); raise the blinks after a stimulus to 50%; set the spontaneous blinks to 20 per minute, so that blinks dominate the single factor.">
+<Demo title="Three ways to estimate the factors, simulated" caption="Simulated: 80 trials with a frontal N2 and a parietal P3; the true factors and the true ERP are known. By default 50% of the frontal-pole brain signal reaches the VEOG, blinks are rare (2 per minute, plus 10% of trials with a blink after the stimulus) and vertical saccades frequent (6 per minute). One factor from the raw trials (A) is 0.37 at Fz, between the true blink (0.30) and saccade (0.56) factors. Removing the average ERP first (B) changes it only to 0.38: the stimulus-locked part of the brain signal in the VEOG is small compared with the rest. Separate factors (C) come close to the truth (0.31 and 0.51), and the ERP error at Fz falls from 0.85 to 0.72 µV (1.22 µV uncorrected). Try: set the brain signal in the VEOG to 0; raise the blinks after a stimulus to 50%; set the spontaneous blinks to 20 per minute, so that blinks dominate the single factor.">
   <ACClassicGratton client:visible />
 </Demo>
 

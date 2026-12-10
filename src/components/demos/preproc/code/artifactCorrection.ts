@@ -102,7 +102,7 @@ for key in ["muscleL", "muscleR"]:
         dur = int((0.5 + 0.7 * rng.random()) * sfreq)
         j = np.arange(dur)
         burst = sum((0.5 + rng.random()) * np.sin(2 * np.pi * (20 + 40 * rng.random()) * j / sfreq + 2 * np.pi * rng.random()) for _ in range(12))
-        src[key][b : b + dur] += (25 + 15 * rng.random()) * np.sin(np.pi * j / dur) ** 2 * burst / 3
+        src[key][b : b + dur] += (50 + 30 * rng.random()) * np.sin(np.pi * j / dur) ** 2 * burst / 3
 
 
 artifacts = sum(np.outer(pat[k], src[k]) for k in pat)

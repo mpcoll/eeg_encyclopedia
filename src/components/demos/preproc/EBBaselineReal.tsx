@@ -32,7 +32,7 @@ const NAMES: Record<ErpcoreParadigm, [string, string]> = {
 };
 
 const signed = (v: number, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
-const num = (v: number, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const num = (v: number, d = 2) => (Number.isFinite(v) ? (v < 0 ? '−' : '') + Math.abs(v).toFixed(d) : 'undefined (no variance)');
 const ms = (v: number) => (v < 0 ? '−' : '') + Math.abs(v);
 const pStr = (p: number) => (p < 0.001 ? '< .001' : `= ${p.toFixed(3).replace(/^0/, '')}`);
 

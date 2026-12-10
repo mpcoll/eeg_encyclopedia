@@ -81,8 +81,8 @@ export default function CAClassicPlochl() {
       const b = s.artifacts.blink[t];
       const v = s.artifacts.vsac[t];
       const y = s.eeg[c][t] - s.truth[c][t];
-      if (Math.abs(b) > 20 && Math.abs(v) < 1 && rand() < 0.15) blinkDots.push({ x: s.eog[0][t], y });
-      else if (Math.abs(v) > 20 && Math.abs(b) < 1 && rand() < 0.1) saccDots.push({ x: s.eog[0][t], y });
+      if (Math.abs(b) > 20 && Math.abs(v) < 1 && rand() < 0.05) blinkDots.push({ x: s.eog[0][t], y });
+      else if (Math.abs(v) > 20 && Math.abs(b) < 1 && rand() < 0.5) saccDots.push({ x: s.eog[0][t], y });
     }
     return {
       coef: coef[c][0],
@@ -102,7 +102,7 @@ export default function CAClassicPlochl() {
   );
 
   const xs = [-80, 200];
-  const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(100 * v)}%`;
+  const pct = (v: number) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${Math.round(100 * v)}%` : '—');
 
   return (
     <div>

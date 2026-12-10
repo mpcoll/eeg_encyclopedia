@@ -185,7 +185,7 @@ export function simulate(o: SimOptions): Sim {
   const addMuscle = (x: Float64Array, at: number) => {
     const dur = Math.round((0.5 + 0.7 * rand()) * sfreq);
     const comps = Array.from({ length: 12 }, () => ({ f: 20 + 40 * rand(), ph: 2 * Math.PI * rand(), a: 0.5 + rand() }));
-    const amp = 25 + 15 * rand();
+    const amp = 50 + 30 * rand();
     for (let j = 0; j < dur && at + j < n; j++) {
       const env = Math.sin((Math.PI * j) / dur) ** 2;
       let v = 0;

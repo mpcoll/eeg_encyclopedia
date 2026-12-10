@@ -151,7 +151,8 @@ export default function ACThreshold() {
           <div className="demo-pair">
             <LinePlot
               x={times}
-              height={210}
+              height={260}
+              width={420}
               title="FP1 (frontal pole)"
               xLabel="Time (ms)"
               yLabel="µV"
@@ -163,7 +164,8 @@ export default function ACThreshold() {
             />
             <LinePlot
               x={times}
-              height={210}
+              height={260}
+              width={420}
               title="Pz"
               xLabel="Time (ms)"
               yLabel="µV"

@@ -211,6 +211,7 @@ export default function POMultiverse() {
 
   const controls = (
     <div className="demo-controls">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem 1.5rem' }}>
       <div>
         <div className="demo-sub">Component (ERP CORE)</div>
         <select className="demo-button" value={paradigm} onChange={(e) => setParadigm(e.target.value as ErpcoreParadigm)} aria-label="Component">
@@ -228,6 +229,7 @@ export default function POMultiverse() {
         value={metric}
         onChange={setMetric}
       />
+      </div>
       <Segmented<Pick>
         label="Pipeline drawn below"
         options={[
