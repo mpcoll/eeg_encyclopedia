@@ -58,7 +58,18 @@ oversampling.
   <PSZeroPad client:visible />
 </Demo>
 
-The window determines the shape of that curve. A rectangular window (no tapering) has the narrowest
+Zero-padding is still useful, for other purposes. It samples the curve finely enough to read the
+position and height of a single, clear peak: without padding, a 10.3 Hz rhythm in 1 s of data is
+reported at the 10 Hz bin, with its amplitude underestimated (the scalloping loss of the window)
+<Cite id="harris1978" />. Padding segments of different lengths to a common FFT length puts their
+spectra on the same frequencies, so they can be averaged bin by bin. And when the FFT is used for
+convolution, as in [wavelet transforms](../morlet-wavelets/) and fast FIR filtering, padding to at
+least the signal length plus the kernel length minus one stops the end of the signal from wrapping
+around onto its start. Padded bins are interpolated, so neighbouring values are strongly correlated:
+do not treat them as independent observations, and report the FFT length together with the
+resolution.
+
+The window determines the shape of the underlying curve. A rectangular window (no tapering) has the narrowest
 main peak but high side lobes that fall off slowly, so a strong rhythm can bury a weak one several
 hertz away. Hann, Hamming and Blackman windows trade a wider main peak for much lower side lobes
 <Cite id="harris1978" />.
