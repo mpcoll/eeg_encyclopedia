@@ -187,6 +187,11 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'Trading a perfect fit to the data for a stable, plausible solution, by adding a penalty (e.g. on the source strength) weighted by a parameter λ. Too little lets noise explode; too much blurs and shrinks the estimate.',
     see: 'source/inverse-problem',
   },
+  'source-leakage': {
+    term: 'Source leakage',
+    definition: 'The spread of a source estimate onto other locations, because an inverse solution cannot fully unmix the sources: activity at one place appears, weaker, at its neighbours (and sometimes farther), which creates spurious correlations between source estimates.',
+    see: 'source/why-source',
+  },
   'source-prior': {
     term: 'Prior (source model)',
     definition: 'The assumption an inverse method uses to pick one solution among all those that fit the data: weakest currents (minimum norm), smoothness (LORETA), sparsity, a few dipoles, or uncorrelated sources (beamformers).',
@@ -258,4 +263,77 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'preprocessing/artifact-correction',
   },
   /* end preprocessing/artifact-correction */
+  /* source/source-space + head-models */
+  'source-space': {
+    term: 'Source space',
+    definition: 'The set of candidate source locations an inverse method may use: points on the cortical surface (a surface source space, typically 4,000 to 20,000) or on a 3D grid through the brain (a volume source space), each carrying one dipole of fixed orientation or three of free orientation.',
+    see: 'source/source-space',
+  },
+  'forward-model': {
+    term: 'Forward model',
+    definition: 'The computation of the scalp potentials produced by a known source, from a head model, a source space and the electrode positions. Its result for every source is the leadfield.',
+    see: 'source/head-models',
+  },
+  'head-model': {
+    term: 'Head model (volume conductor)',
+    definition: 'A description of the shape and electrical conductivity of the tissues of the head (scalp, skull, cerebrospinal fluid, brain), from nested spheres to compartments taken from an MRI, used to compute how currents in the brain reach the electrodes.',
+    see: 'source/head-models',
+  },
+  bem: {
+    term: 'Boundary element method (BEM)',
+    definition: 'A numerical method for the forward model that treats the head as nested compartments of uniform conductivity (typically brain, skull and scalp) and solves only on the surfaces between them. The standard realistic head model for EEG.',
+    see: 'source/head-models',
+  },
+  fem: {
+    term: 'Finite element method (FEM)',
+    definition: 'A numerical method for the forward model that divides the whole head volume into small elements, so that every element can have its own, even direction-dependent, conductivity (CSF, grey and white matter, compact and spongy skull).',
+    see: 'source/head-models',
+  },
+  'fixed-orientation': {
+    term: 'Fixed orientation (orientation constraint)',
+    definition: 'The assumption that the dipole at each cortical source points perpendicular to the cortical surface, as the pyramidal cells do. It leaves one unknown per location instead of three; loose constraints allow some tilt away from the normal.',
+    see: 'source/source-space',
+  },
+  fsaverage: {
+    term: 'fsaverage',
+    definition: 'FreeSurfer’s template brain, an average of 40 cortical surfaces aligned on their folding patterns, used as a common space for group analyses and, without an individual MRI, as a template anatomy for source modelling.',
+    see: 'source/source-space',
+  },
+  coregistration: {
+    term: 'Coregistration',
+    definition: 'Aligning the electrode positions with the anatomy of the head model (MRI or template), usually by matching fiducials (nasion, preauricular points) and digitized head-shape points. Errors move every source estimate.',
+    see: 'source/head-models',
+  },
+  'skull-conductivity': {
+    term: 'Brain-to-skull conductivity ratio',
+    definition: 'How many times better the brain conducts than the skull. Classic models assumed about 80; in vivo estimates are lower, about 15 to 50 and varying between people, and the value assumed changes both the strength and the spread of the modelled scalp maps.',
+    see: 'source/head-models',
+  },
+  /* end source/source-space + head-models */
+  'resolution-matrix': {
+    term: 'Resolution matrix',
+    definition: 'For a linear inverse method with kernel K and leadfield G, the matrix R = K·G that maps true source activity to estimated activity. Its columns are point-spread functions and its rows cross-talk functions; the identity would be perfect resolution.',
+    see: 'source/resolution-analysis',
+  },
+  'point-spread-function': {
+    term: 'Point-spread function (PSF)',
+    definition: 'The estimate a linear inverse method returns for a single active point source (a column of the resolution matrix): how that source is blurred and where its peak ends up.',
+    see: 'source/resolution-analysis',
+  },
+  'cross-talk-function': {
+    term: 'Cross-talk function (CTF)',
+    definition: 'How much every source contributes to the estimate at one location (a row of the resolution matrix): the sensitivity map of that location’s spatial filter, and so the leakage into an ROI time course.',
+    see: 'source/resolution-analysis',
+  },
+  'peak-localization-error': {
+    term: 'Peak localization error (PLE)',
+    definition: 'The distance between a source and the peak of its point-spread function (or between a location and the peak of its cross-talk function). Zero for every single noiseless source with sLORETA and eLORETA, which says nothing about blur or about several sources.',
+    see: 'source/resolution-analysis',
+  },
+  'spatial-dispersion': {
+    term: 'Spatial dispersion (SD)',
+    definition: 'The spread of a point-spread or cross-talk function around its source: the root-mean-square distance from the source, weighted by the squared values of the function (Molins et al., 2008).',
+    see: 'source/resolution-analysis',
+  },
+  /* end source/resolution-analysis */
 };

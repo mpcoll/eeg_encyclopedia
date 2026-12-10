@@ -1,0 +1,322 @@
+---
+description: What source localization adds to scalp EEG (unmixing overlapping fields, anatomical claims, a common space with MRI, fMRI and intracranial data, connectivity between regions rather than electrodes), what it costs, and when sensor-space analysis is enough or better. With interactive demos of source mixing and of electrode density on a template head.
+status: review
+---
+import WYMixing from '../../../components/demos/source/WYMixing.tsx';
+import WYClassicDensity from '../../../components/demos/source/WYClassicDensity.tsx';
+
+<TLDR>
+Every electrode records a mixture of many sources, so scalp maps of different generators overlap and
+neighbouring channels are correlated even when the brain areas behind them are not. Source analysis
+inverts a head model to estimate the cortical currents: it can partly unmix overlapping fields, it
+lets you make claims about anatomy, and it puts EEG in the same space as MRI, fMRI and intracranial
+recordings. It does this by adding assumptions (a head model, electrode positions, a prior), it
+cannot add information that the electrodes did not record, and the unmixing is never complete. Go to
+source space when the question is about *where* or about interactions between regions, and when you
+have enough electrodes (64 or more), known positions and ideally the participant's MRI. When the
+question is *when*, *whether* or *how much*, sensor space is enough and makes fewer assumptions.
+</TLDR>
+
+## The problem: every electrode sees a mixture
+
+Currents from a patch of cortex spread through the brain, skull and scalp before they reach the
+electrodes (<Term id="volume-conduction">volume conduction</Term>; see
+[What EEG can and cannot see](../../foundations/what-eeg-sees/)). Each source therefore produces a
+broad scalp map, and each electrode records the sum of the maps of all active sources. Two
+consequences follow for analyses at the electrodes:
+
+- **Location is blurred.** The electrode where an effect is largest is not necessarily above its
+  generator: a tangential source produces its extremes on either side of it, and the reference
+  shifts the whole map.
+- **Channels are correlated by construction.** Two electrodes that see the same source are correlated
+  even if nothing in the brain is coupled, and two coupled sources can be hidden by the mixture. This
+  field spread severely limits connectivity measures computed directly between electrodes
+  <Cite id="schoffelen2009" /> <Cite id="brunner2016" />.
+
+Source analysis estimates the currents on the cortex that explain the scalp data, using a model of
+how each source projects to the electrodes (the <Term id="leadfield">leadfield</Term>) and, because
+that inversion has no unique answer, a prior (see [The inverse problem](../inverse-problem/)).
+
+## What source analysis adds
+
+**Partial unmixing.** An inverse operator is a set of spatial filters, one per cortical location,
+designed from the head model. Where two sources have scalp maps that differ enough, the filters can
+separate them even though no single electrode does. The demo below shows how far this goes, and
+where it stops.
+
+<Demo title="Two sources, mixed at the scalp and unmixed in source space" caption="Simulated on the fsaverage template: two sources of 10 nA·m RMS with orientations normal to the cortex, average-referenced white noise, dSPM inverse (fixed orientation, depth weighting 0.8, λ² = 1/9). Correlations are the exact expected values. At the default, two independent sources in the left frontal and temporal cortex, 3.9 cm apart, recorded with 64 electrodes: their scalp maps correlate at 0.78, and T7 and TP7, the electrodes where each is largest, correlate at 0.95 although nothing couples the sources. The two dSPM estimates correlate at 0.08 (0.04 with 86 electrodes, but 0.49 with 32 and 0.54 with 19). Set the true correlation to 0.5: the electrodes hardly change (0.97) while the estimates give 0.53. Now the limits. Left motor and parietal sources 3.5 cm apart have maps that correlate at −0.81; their estimates still correlate at −0.69 when the sources are independent, and at −0.32 when the true correlation is +0.5: the wrong sign. With 19 electrodes, both occipital sources are largest at O1 and their estimates correlate at 1.00: that cap cannot separate them. Left and right auditory cortex, 10.7 cm apart, have nearly unrelated maps (−0.16), yet TP7 and C6 correlate at −0.46 when the sources are independent and at only 0.02 when the true correlation is 0.5; the estimates give 0.11 and 0.56. The signal-to-noise ratio barely matters between 3 and 20: the mixing is spatial." dataset="fsaverage">
+  <WYMixing client:visible />
+</Demo>
+
+What remains after the inverse is <Term id="source-leakage">source leakage</Term>: each estimate
+still contains a fraction of the activity of other sources, most of all its neighbours, and how much
+depends on the pair, the number of electrodes and the method. It is described for every source by
+its point-spread and cross-talk functions ([Resolution analysis](../resolution-analysis/)).
+
+**Anatomy.** Sensor-space results can only say that an effect is “frontocentral” or “over the left
+temporal electrodes”. A source estimate gives coordinates and labels in an atlas, which lets you
+test hypotheses about specific regions, compare with lesion or intracranial findings, and plan
+surgery. In presurgical epilepsy evaluation, source imaging of interictal discharges is a clinical
+tool for exactly this reason (see the classic result below) <Cite id="michel2004" />.
+
+**A common space with other modalities.** Source estimates live on the same cortical surface or
+volume as structural MRI, fMRI activation maps, PET and intracranial electrodes, so they can be
+compared region by region, constrained by them, or combined with MEG recorded in the same session.
+Group analyses can then be done on a template brain after morphing each participant's estimate
+([Group analysis in source space](../source-group-stats/)).
+
+**Connectivity between regions rather than electrodes.** Because field spread makes connectivity
+between electrodes hard to interpret, interactions between brain areas are best studied on the
+reconstructed sources <Cite id="schoffelen2009" /> <Cite id="brunner2016" />. But field spread can
+never be completely abolished in source space <Cite id="schoffelen2009" />, and leakage around a true
+interaction creates spurious “ghost” connections even with measures that ignore zero-lag
+correlations <Cite id="palva2018" />. See [Source-space connectivity](../source-connectivity/).
+
+## What it cannot do, and when sensor space is enough
+
+**It adds no information.** A linear inverse such as minimum norm, dSPM or a beamformer is a fixed
+linear transform of the channels: thousands of source time courses computed from $n$ electrodes
+still span at most $n$ dimensions ($n - 1$ after an average reference). Whatever a classifier, a
+mass-univariate test or a spectral analysis can find in source space is already present at the
+electrodes. Source space can make an effect easier to interpret, and a spatial filter can raise the
+signal-to-noise ratio of one region, but it does not create new signal.
+
+**It adds assumptions.** Every source estimate depends on a head model (tissue shapes and
+conductivities), electrode positions, a source space and an inverse prior. Errors in any of them move
+or distort the result, and different inverse methods give different answers from the same data
+([The inverse problem](../inverse-problem/)). These choices must be justified and reported.
+
+Sensor space is therefore enough, and often better, when:
+
+- **The question is about timing, amplitude or condition differences.** ERP latencies and amplitudes,
+  spectral power, decoding accuracy and their differences between conditions or groups are fully
+  answered at the electrodes, with fewer assumptions and established statistics
+  ([Cluster-based permutation](../../statistics/cluster-permutation/)).
+- **You have few electrodes.** With 19 to 32 channels the leadfield cannot separate nearby sources
+  (as in the demo above), and the COBIDAS MEEG recommendations ask that reconstructions from fewer
+  than 128 channels be justified and interpreted with caution <Cite id="pernet2020" />
+  ([Low-density EEG](../low-density/)).
+- **You have neither positions nor anatomy.** Template electrode positions and a template head add
+  errors of their own; in the study below, localization with a template head was clearly worse than
+  with each patient's MRI.
+- **Coverage is uneven.** Caps that do not reach the lower part of the head (temporal poles, the base
+  of the occipital lobe) leave the sources there poorly constrained.
+- **The audience needs a location only as a description.** Saying that an effect is posterior, and
+  showing its topography, is honest; a source map from a sparse cap can suggest a precision it does
+  not have.
+
+<Choosing title="Source or sensor space?">
+- **Assumes:** a source analysis assumes a head model, electrode positions, a source space and a prior
+  that are good enough for the question. Sensor space assumes only that the effect is visible at the
+  electrodes, which it must be for either analysis.
+- **Use source space:** when the question is about where (anatomical hypotheses, clinical
+  localization), about interactions between regions, or about combining EEG with MRI, fMRI, MEG or
+  intracranial data; with 64 or more electrodes, measured positions and ideally an individual MRI.
+- **It fails when:** nearby sources have similar scalp maps (they stay mixed), electrodes are few or
+  unevenly spread, the head model or positions are wrong (children, lesions, skull defects with a
+  template), or the estimate is read as a measurement rather than a model.
+- **Alternatives:** sensor-space analysis with topographies; spatial filters learned from the data
+  (ICA, decoding patterns); the current source density to sharpen scalp maps without a head model
+  ([Referencing](../../preprocessing/referencing/)); ROI analysis of a few regions with checked
+  leakage instead of whole-brain maps.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Does an effect exist, when, how large? | Sensor space (ERPs, spectra, decoding, mass-univariate statistics) | Location only as a scalp description |
+| Where is it generated? | Source space, with 64+ electrodes and measured positions; an individual MRI if available | Results depend on the head model and the inverse method <Cite id="mahjoory2017" /> |
+| Do two regions interact? | Source space, leakage-insensitive measures and checked cross-talk between the regions | Ghost connections near true ones remain <Cite id="palva2018" /> |
+| Clinical localization (epilepsy) | High-density EEG (128+) with the patient's MRI <Cite id="brodbeck2011" /> | Equipment, time and an MRI for each patient |
+| 19–32 electrodes | Sensor space; at most lobe-level source statements, justified as such <Cite id="pernet2020" /> | Neighbouring regions cannot be told apart |
+| No MRI | Template head (fsaverage) with template or digitized positions | Larger errors, worse for atypical heads |
+</Decisions>
+
+## A classic result
+
+<ClassicResult cite="brodbeck2011" title="Source imaging of epileptic foci: dense arrays and individual anatomy">
+
+#### The question
+
+Source imaging of interictal epileptic discharges was proposed as a tool for presurgical evaluation,
+but its clinical value had been shown mostly in small retrospective series. How often does it point
+to the region that is later resected in patients who become seizure-free, and how much does that
+depend on the number of electrodes and on the head model?
+
+#### What was done
+
+<Cite id="brodbeck2011" narrative /> studied 152 patients operated for focal epilepsy and followed for
+more than one year (on average almost 5 years). All had standard clinical EEG with 19 to 29
+electrodes; 55 also had high-density EEG (128 or 256 electrodes in 54 of them). Interictal discharges
+were averaged, the map at half of the rising phase of the discharge was localized with a distributed
+inverse solution (LAURA) on a realistic head model built from either the patient's MRI or a template
+brain, and the source maximum was compared with the resected area. Sensitivity was computed in
+patients with a good outcome (Engel class I or II, 133 patients) and specificity in those without
+(class III or IV, 19 patients).
+
+#### What was found
+
+With high-density EEG and the patient's own MRI, the source maximum lay in the resected zone with a
+sensitivity of 84% and a specificity of 88%. With low-density EEG and a template head, both fell
+to 56–59%. High-density with a template (sensitivity 76%) and low-density with the individual MRI
+(66%) fell in between; both the number of electrodes and the individual head model mattered. For
+comparison, structural MRI, PET and SPECT reached sensitivities of 76%, 69% and 58%, all with
+lower specificities. Most failures were attributed to discharges that had already propagated away
+from their origin.
+
+<Demo title="Localization error and number of electrodes" caption="Simulated, not the original data or method: 588 single cortical sources spread over the fsaverage template (every second ico-3 source location off the medial wall), each recorded once at a signal-to-noise ratio of 3 (RMS) and localized with sLORETA (λ² = 1/SNR²). The error is the distance from the true source to the peak of the estimate. With 19 electrodes the median error is 15 mm and 37% of the peaks fall within 1 cm of the source (64% within 2 cm); with 32, 8 mm and 54% (76%); with 64, 4 mm and 68% (86%); with 86, 0 mm and 70% (90%). At SNR 5 the 19-electrode cap reaches 62% within 1 cm, and at SNR 2 it drops to 20%. This simulation uses the same head model to simulate and to invert, exact electrode positions and a method that localizes noise-free point sources perfectly, so it shows only the effect of noise and electrode count: real errors, with an imperfect head model and real anatomy, are larger." dataset="fsaverage">
+  <WYClassicDensity client:visible />
+</Demo>
+
+#### Why it matters
+
+It was a large prospective validation of EEG source imaging against surgical outcome, and it gave
+the field its practical rules: use many electrodes and the patient's anatomy. In the same patients,
+high-density source imaging was at least as sensitive as structural MRI and more specific than MRI, PET or
+SPECT, which supported its place in presurgical evaluation, and the result agrees with earlier evidence that localization accuracy improves when the same
+discharges are analysed with more electrodes <Cite id="lantz2003" />.
+
+#### Later critique
+
+The specificity of the best configuration rests on only 8 patients without a good outcome, and the
+high-density and individual-MRI comparisons were made in subsets of the 152 patients. All patients
+were operated, a selected group in whom the focus was considered resectable, and “within the resected
+zone” is a coarse criterion, since resections span several centimetres. The comparison is also
+between whole pipelines (number of electrodes and head model, in different subsets) on interictal
+discharges, a focal and high-amplitude signal; it does not show that cognitive EEG with few
+electrodes can be localized with the same accuracy. The simulation above isolates electrode count,
+and even there 19 electrodes leave a third of single sources more than 2 cm away at a modest
+signal-to-noise ratio.
+
+</ClassicResult>
+
+<Pitfalls>
+- **Reading the generator from the topography.** The electrode with the largest effect is not
+  necessarily above the source; tangential sources produce their extremes on either side, and the
+  reference shifts the map. If the location matters, model it; if not, describe the topography.
+- **Treating source estimates as independent.** Neighbouring source or ROI estimates share leakage,
+  so they correlate even when the underlying activity does not, and a true correlation can appear
+  with the wrong sign (as in the demo). Check the cross-talk between the regions you compare.
+- **Assuming source space removes field spread.** It reduces it; spurious connections around true
+  interactions remain, even with measures insensitive to zero-lag coupling <Cite id="palva2018" />.
+- **Source maps from a sparse cap.** A source image from 19 or 32 electrodes looks as precise as one
+  from 256. Its resolution is not; state the limits and keep claims to the scale the montage supports.
+- **Expecting more statistical power.** Thousands of source estimates computed from 64 channels
+  contain no more information than the channels, and testing each source multiplies comparisons.
+  Restrict the analysis to hypothesis-driven regions or use cluster-based statistics.
+- **Using a template head for atypical anatomy.** Children, older adults and patients with lesions or
+  skull defects differ from the template; the errors land in the source estimate.
+- **Going to source space after seeing the sensor results, to “explain” them.** Decide on the space,
+  the head model and the inverse method before the analysis, and report them.
+</Pitfalls>
+
+## MNE-Python code
+
+The demos above have their own code under each one. Before planning a source-space comparison or
+connectivity analysis between regions, you can check how much they leak into each other with your
+montage, from the resolution matrix of the inverse operator (here on the fsaverage template, with a
+64-electrode cap and its 19-electrode 10-20 subset):
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.minimum_norm import make_inverse_operator, make_inverse_resolution_matrix, get_cross_talk
+
+mne.set_log_level("error")
+fs_dir = mne.datasets.fetch_fsaverage()          # template anatomy (FreeSurfer's fsaverage)
+subjects_dir = fs_dir.parent
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+src = mne.setup_source_space("fsaverage", spacing="ico4", subjects_dir=subjects_dir, add_dist=False)
+# Six Desikan-Killiany regions, with short names for printing
+regions = {"superiortemporal-lh": "STG-L", "supramarginal-lh": "SMG-L", "parsopercularis-lh": "IFG-L",
+           "precentral-lh": "PreC-L", "superiortemporal-rh": "STG-R", "lateraloccipital-lh": "LO-L"}
+aparc = {lab.name: lab for lab in mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)}
+labels = [aparc[name] for name in regions]
+
+# A 64-channel 10-10 cap and the 19-channel 10-20 subset of it
+cap64 = mne.channels.make_standard_montage("biosemi64")
+cap19 = ["Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8", "T7", "C3", "Cz", "C4", "T8",
+         "P7", "P3", "Pz", "P4", "P8", "O1", "O2"]
+for ch_names in (cap19, cap64.ch_names):
+    info = mne.create_info(ch_names, 1000.0, "eeg").set_montage(cap64)
+    info = mne.EvokedArray(np.zeros((len(ch_names), 1)), info).set_eeg_reference(projection=True).info
+    fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+    fwd = mne.convert_forward_solution(fwd, surf_ori=True)
+    inv = make_inverse_operator(info, fwd, mne.make_ad_hoc_cov(info), fixed=True)  # normal to the cortex
+    fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)
+    # Resolution matrix R = K G: column j = point-spread of source j, row i = cross-talk into i
+    R = make_inverse_resolution_matrix(fwd, inv, method="dSPM", lambda2=1 / 9)
+    # Cross-talk function of each label (mean over its vertices): how every source leaks into it
+    ctf = np.array([stc.data[:, 0] for stc in get_cross_talk(R, fwd["src"], labels, mode="mean", norm=True)])
+    # If every source is independent and equally active, the correlation between two label
+    # estimates (label means) is, up to noise, the cosine similarity of their cross-talk functions.
+    ctf /= np.linalg.norm(ctf, axis=1, keepdims=True)
+    leak = ctf @ ctf.T
+    print(f"\n{len(ch_names)} electrodes: correlation expected between independent labels")
+    print("       " + "".join(f"{n:>7s}" for n in regions.values()))
+    for n, row in zip(regions.values(), leak):
+        print(f"{n:7s}" + "".join(f"{v:7.2f}" for v in row))
+
+# 19 electrodes: correlation expected between independent labels
+#          STG-L  SMG-L  IFG-L PreC-L  STG-R   LO-L
+# STG-L     1.00   0.50   0.04   0.53   0.26  -0.69
+# SMG-L     0.50   1.00   0.23   0.83   0.04  -0.29
+# IFG-L     0.04   0.23   1.00   0.06  -0.16   0.03
+# PreC-L    0.53   0.83   0.06   1.00  -0.08  -0.21
+# STG-R     0.26   0.04  -0.16  -0.08   1.00  -0.04
+# LO-L     -0.69  -0.29   0.03  -0.21  -0.04   1.00
+#
+# 64 electrodes: correlation expected between independent labels
+#          STG-L  SMG-L  IFG-L PreC-L  STG-R   LO-L
+# STG-L     1.00   0.46   0.03   0.32   0.19  -0.51
+# SMG-L     0.46   1.00   0.22   0.61   0.02  -0.31
+# IFG-L     0.03   0.22   1.00   0.03  -0.13   0.01
+# PreC-L    0.32   0.61   0.03   1.00  -0.05  -0.10
+# STG-R     0.19   0.02  -0.13  -0.05   1.00   0.01
+# LO-L     -0.51  -0.31   0.01  -0.10   0.01   1.00
+```
+
+</CodeToggle>
+
+Even with 64 electrodes, the left superior temporal and supramarginal estimates would correlate at
+about 0.46, and the left precentral and supramarginal at 0.61, with no coupling at all in the brain.
+Any connectivity between those pairs must be judged against these values, or measured with methods
+that discount them ([Source-space connectivity](../source-connectivity/)). Label means of signed
+estimates partly cancel across sulci, so other ways of extracting a region's time course give other
+values ([ROIs and parcellations](../roi-extraction/)).
+
+## How to report it
+
+<Reporting>
+State why the analysis was done in source space (or why not), and what the source analysis is meant
+to show. The COBIDAS MEEG recommendations ask for the forward model (head model, numerical method,
+conductivities, individual or template anatomy), how electrode positions were obtained and
+coregistered, the source space and orientation constraints, the inverse method and its parameters,
+and the software and version; reconstructions from fewer than 128 channels should be justified and
+interpreted with caution <Cite id="pernet2020" />. For analyses between regions, also report how
+region time courses were extracted and how leakage was handled.
+
+> *"Because our hypothesis concerned the left superior temporal cortex, we estimated sources from the
+> 64-channel recordings on the fsaverage template (3-layer BEM, standard electrode positions, no
+> individual MRI), using dSPM (MNE-Python 1.13; fixed orientations, depth weighting 0.8, λ² = 1/9).
+> Given the template anatomy and the electrode count, we interpret the result at the level of the
+> region, not of its subdivisions; condition effects were first established in sensor space."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['michel2004', 'schoffelen2009', 'brunner2016', 'palva2018', 'brodbeck2011', 'lantz2003', 'mahjoory2017', 'pernet2020']}
+  notes={{
+    michel2004: 'Review of EEG source imaging: head models, inverse solutions and applications, including epilepsy.',
+    schoffelen2009: 'Why connectivity should be computed between sources rather than sensors, and why field spread never disappears.',
+    brunner2016: 'Why connectivity estimated between scalp electrodes cannot be read as connectivity between brain areas.',
+    palva2018: 'Spurious ghost connections around true interactions in source space, even with leakage-insensitive measures.',
+    brodbeck2011: 'The classic result above: source imaging against surgical outcome in 152 patients, by electrode count and head model.',
+    lantz2003: 'Localization of the same epileptic discharges with 123, 63 and 31 electrodes.',
+    mahjoory2017: 'How much source estimates of the same data vary across head models, inverse methods and software.',
+    pernet2020: 'The published COBIDAS MEEG recommendations, including what to report about source modelling.',
+  }}
+/>

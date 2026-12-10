@@ -1,0 +1,136 @@
+---
+/** coregistration: digitized points, the head coordinate frame they define, and their alignment to
+ *  the MRI scalp (fiducials first, then the head-shape points). Static SVG, heads seen from above. */
+const W = 320;
+const HX = 160; // head centre in a panel
+const HY = 175;
+const RX = 100;
+const RY = 122;
+
+/** Electrode positions of a simplified 10-20 cap seen from above (relative to the head centre). */
+const ring = (f: number, n: number, off = 0) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = off + (2 * Math.PI * i) / n;
+    return [Math.sin(a) * RX * f, -Math.cos(a) * RY * f] as const;
+  });
+const electrodes: (readonly [number, number])[] = [[0, 0], ...ring(0.42, 6, Math.PI / 6), ...ring(0.8, 10)];
+// Extra head-shape points (forehead, temples, back of the head), digitized with the electrodes.
+const shape: (readonly [number, number])[] = [
+  [-38, -112], [-15, -119], [15, -119], [38, -112], [-70, -88], [70, -88],
+  [-96, -30], [96, -30], [-96, 30], [96, 30], [-70, 92], [70, 92], [-30, 118], [30, 118],
+];
+const NAS = [0, -RY - 8] as const;
+const LPA = [-RX - 8, 0] as const;
+const RPA = [RX + 8, 0] as const;
+
+/** Rotate a point by `deg` and shift it (for the 'before alignment' panel). */
+const mis = (p: readonly [number, number], deg: number, dx: number, dy: number) => {
+  const t = (deg * Math.PI) / 180;
+  return [p[0] * Math.cos(t) - p[1] * Math.sin(t) + dx, p[0] * Math.sin(t) + p[1] * Math.cos(t) + dy] as const;
+};
+const headPath = `M ${HX - RX} ${HY} a ${RX} ${RY} 0 1 0 ${2 * RX} 0 a ${RX} ${RY} 0 1 0 ${-2 * RX} 0`;
+const nose = (cx: number, cy: number) => `M ${cx - 16} ${cy - RY + 4} L ${cx} ${cy - RY - 22} L ${cx + 16} ${cy - RY + 4}`;
+const before = { deg: 14, dx: 34, dy: -22 };
+---
+<svg viewBox="0 0 640 640" role="img"
+  aria-label="Three steps, heads seen from above. 1: the digitizer records the nasion and the two preauricular points (fiducials), every electrode, and extra points on the scalp. 2: the fiducials define the head coordinate frame: x from the left to the right preauricular point, y toward the nasion, z up. 3: the digitized points are first rotated and shifted so that their fiducials match the fiducials marked on the MRI, then the fit is refined by moving the head-shape points onto the MRI scalp (iterative closest point).">
+  <defs>
+    <marker id="cr-cs-ax" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="ink-fill" />
+    </marker>
+    <marker id="cr-cs-mv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="accent-fill" />
+    </marker>
+  </defs>
+
+  <!-- 1. Measure -->
+  <g>
+    <text x={W / 2} y="30" class="head">1. Digitize</text>
+    <path d={headPath} class="scalp" />
+    <path d={nose(HX, HY)} class="outline" />
+    <ellipse cx={HX - RX - 6} cy={HY} rx="8" ry="20" class="outline" />
+    <ellipse cx={HX + RX + 6} cy={HY} rx="8" ry="20" class="outline" />
+    {electrodes.map(([x, y]) => <circle cx={HX + x} cy={HY + y} r="7" class="elec" />)}
+    {shape.map(([x, y]) => <path d={`M ${HX + x - 5} ${HY + y - 5} l 10 10 m 0 -10 l -10 10`} class="shape" />)}
+    {[NAS, LPA, RPA].map(([x, y]) => <path d={`M ${HX + x} ${HY + y - 10} l 10 10 l -10 10 l -10 -10 z`} class="fid" />)}
+    <text x={HX} y={HY + NAS[1] - 18} class="lab mid">nasion</text>
+    <text x={HX + LPA[0] + 2} y={HY + 44} class="lab mid">LPA</text>
+    <text x={HX + RPA[0] - 2} y={HY + 44} class="lab mid">RPA</text>
+    <g transform="translate(12 330)">
+      <path d="M 6 0 l 10 10 l -10 10 l -10 -10 z" class="fid" />
+      <text x="22" y="16" class="key">fiducials</text>
+      <circle cx="106" cy="10" r="7" class="elec" />
+      <text x="118" y="16" class="key">electrodes</text>
+      <path d="M 202 5 l 10 10 m 0 -10 l -10 10" class="shape" />
+      <text x="218" y="16" class="key">head shape</text>
+    </g>
+  </g>
+
+  <!-- 2. Head coordinates -->
+  <g transform={`translate(${W} 0)`}>
+    <text x={W / 2} y="30" class="head">2. Head coordinates</text>
+    <path d={headPath} class="scalp" />
+    <path d={nose(HX, HY)} class="outline" />
+    {[NAS, LPA, RPA].map(([x, y]) => <path d={`M ${HX + x} ${HY + y - 10} l 10 10 l -10 10 l -10 -10 z`} class="fid" />)}
+    <line x1={HX + LPA[0]} y1={HY} x2={HX + RPA[0]} y2={HY} class="dash" />
+    <line x1={HX} y1={HY} x2={HX + 92} y2={HY} class="axis" marker-end="url(#cr-cs-ax)" />
+    <line x1={HX} y1={HY} x2={HX} y2={HY - 104} class="axis" marker-end="url(#cr-cs-ax)" />
+    <circle cx={HX} cy={HY} r="11" class="zring" />
+    <circle cx={HX} cy={HY} r="3.5" class="ink-fill" />
+    <text x={HX + 74} y={HY - 12} class="lab mid">x</text>
+    <text x={HX - 14} y={HY - 84} class="lab mid">y</text>
+    <text x={HX - 20} y={HY + 32} class="lab mid">z</text>
+    <text x={W / 2} y="336" class="note mid">x: LPA → RPA; y: toward the nasion;</text>
+    <text x={W / 2} y="362" class="note mid">z: up (out of the page)</text>
+  </g>
+
+  <line x1="0" y1="384" x2="640" y2="384" class="sep" />
+  <line x1="320" y1="44" x2="320" y2="370" class="sep" />
+
+  <!-- 3. Align to the MRI -->
+  <g transform="translate(0 380)">
+    <text x="320" y="34" class="head">3. Align to the MRI scalp</text>
+    {[0, 1].map((k) => {
+      const ox = k * W;
+      const cy = 140;
+      const tr = (p: readonly [number, number]) => (k === 0 ? mis(p, before.deg, before.dx, before.dy) : p);
+      const sc = 0.78;
+      const P = (p: readonly [number, number]) => [ox + HX + tr(p)[0] * sc, cy + tr(p)[1] * sc] as const;
+      return (
+        <g>
+          <ellipse cx={ox + HX} cy={cy} rx={RX * sc} ry={RY * sc} class="mri" />
+          <path d={`M ${ox + HX - 13} ${cy - RY * sc + 3} L ${ox + HX} ${cy - RY * sc - 17} L ${ox + HX + 13} ${cy - RY * sc + 3}`} class="mri-line" />
+          {electrodes.map((p) => <circle cx={P(p)[0]} cy={P(p)[1]} r="5" class="elec" />)}
+          {shape.map((p) => <path d={`M ${P(p)[0] - 4} ${P(p)[1] - 4} l 8 8 m 0 -8 l -8 8`} class="shape" />)}
+          {[NAS, LPA, RPA].map((p) => <path d={`M ${P(p)[0]} ${P(p)[1] - 8} l 8 8 l -8 8 l -8 -8 z`} class="fid" />)}
+          <text x={ox + HX} y="268" class="note mid">{k === 0 ? 'Digitizer coordinates' : 'Fiducials matched, then the'}</text>
+          <text x={ox + HX} y="292" class="note mid">{k === 0 ? 'on the MRI scalp (grey)' : 'head shape fitted (ICP)'}</text>
+        </g>
+      );
+    })}
+    <line x1="268" y1="140" x2="372" y2="140" class="move" marker-end="url(#cr-cs-mv)" />
+    <text x="320" y="128" class="lab mid">rigid fit</text>
+  </g>
+</svg>
+
+<style>
+  .scalp { fill: var(--fig-scalp); stroke: var(--fig-muted); stroke-width: 1.5; }
+  .mri { fill: var(--fig-skull); stroke: var(--fig-muted); stroke-width: 2; }
+  .mri-line { fill: none; stroke: var(--fig-muted); stroke-width: 2; }
+  .outline { fill: none; stroke: var(--fig-muted); stroke-width: 2; }
+  .elec { fill: var(--fig-ink); }
+  .shape { fill: none; stroke: var(--fig-neg); stroke-width: 2.4; }
+  .fid { fill: var(--fig-pos); }
+  .ink-fill { fill: var(--fig-ink); }
+  .accent-fill { fill: var(--fig-accent); }
+  .axis { stroke: var(--fig-ink); stroke-width: 3; }
+  .dash { stroke: var(--fig-muted); stroke-width: 2; stroke-dasharray: 6 5; }
+  .zring { fill: none; stroke: var(--fig-ink); stroke-width: 2.4; }
+  .move { stroke: var(--fig-accent); stroke-width: 4; }
+  .sep { stroke: var(--fig-muted); stroke-width: 1; opacity: 0.5; }
+  .head { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
+  .lab { fill: var(--fig-ink); font: 500 22px var(--font-sans); }
+  .note { fill: var(--fig-ink); font: 400 21px var(--font-sans); }
+  .key { fill: var(--fig-ink); font: 400 17px var(--font-sans); }
+  .mid { text-anchor: middle; }
+</style>

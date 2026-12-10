@@ -233,7 +233,7 @@ export default function BrainView(props: BrainViewProps) {
     const atlasRgb = props.atlas ? mesh.labelColors.map((c) => cssColor(c)) : null;
     for (let v = 0; v < n; v++) {
       const s = mesh.sulc[v];
-      const g = su + (gy - su) * (0.5 - 0.5 * Math.tanh(s / 2.5));
+      const g = su + (gy - su) * (0.5 - 0.5 * Math.tanh(s / 0.6));
       let rgb: [number, number, number] = [g, g, g];
       if (atlasRgb) {
         const l = mesh.label[v];

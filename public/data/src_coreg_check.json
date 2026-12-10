@@ -1,0 +1,360 @@
+{
+ "about": "Localization error caused by misplaced electrodes, fsaverage template, 64 electrodes, noise-free single sources at the 1284 ico-3 vertices; see data/scripts/make_coregistration_data.py",
+ "montage": "64",
+ "lambda2": 0.1111111111111111,
+ "depth": 0.8,
+ "conditions": [
+  {
+   "key": "backward_5",
+   "kind": "backward",
+   "d_mm": 5,
+   "mean_electrode_error_mm": 3.8
+  },
+  {
+   "key": "backward_10",
+   "kind": "backward",
+   "d_mm": 10,
+   "mean_electrode_error_mm": 7.61
+  },
+  {
+   "key": "backward_20",
+   "kind": "backward",
+   "d_mm": 20,
+   "mean_electrode_error_mm": 15.21
+  },
+  {
+   "key": "right_5",
+   "kind": "right",
+   "d_mm": 5,
+   "mean_electrode_error_mm": 3.73
+  },
+  {
+   "key": "right_10",
+   "kind": "right",
+   "d_mm": 10,
+   "mean_electrode_error_mm": 7.47
+  },
+  {
+   "key": "right_20",
+   "kind": "right",
+   "d_mm": 20,
+   "mean_electrode_error_mm": 14.93
+  },
+  {
+   "key": "twist_5",
+   "kind": "twist",
+   "d_mm": 5,
+   "mean_electrode_error_mm": 4.18
+  },
+  {
+   "key": "twist_10",
+   "kind": "twist",
+   "d_mm": 10,
+   "mean_electrode_error_mm": 8.36
+  },
+  {
+   "key": "twist_20",
+   "kind": "twist",
+   "d_mm": 20,
+   "mean_electrode_error_mm": 16.71
+  },
+  {
+   "key": "jitter_5",
+   "kind": "jitter",
+   "d_mm": 5,
+   "mean_electrode_error_mm": 6.34
+  },
+  {
+   "key": "jitter_10",
+   "kind": "jitter",
+   "d_mm": 10,
+   "mean_electrode_error_mm": 12.59
+  }
+ ],
+ "sphere": {
+  "sLORETA": {
+   "ple0_mean_mm": 0.0,
+   "ple0_median_mm": 0.0,
+   "backward_5": {
+    "moved_pct": 2.6,
+    "shift_mean_mm": 0.14,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.14
+   },
+   "backward_10": {
+    "moved_pct": 28.0,
+    "shift_mean_mm": 2.18,
+    "shift_p90_mm": 8.36,
+    "ple_mean_mm": 2.18
+   },
+   "backward_20": {
+    "moved_pct": 75.9,
+    "shift_mean_mm": 9.03,
+    "shift_p90_mm": 19.08,
+    "ple_mean_mm": 9.03
+   },
+   "right_5": {
+    "moved_pct": 3.2,
+    "shift_mean_mm": 0.16,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.16
+   },
+   "right_10": {
+    "moved_pct": 28.9,
+    "shift_mean_mm": 2.05,
+    "shift_p90_mm": 7.41,
+    "ple_mean_mm": 2.05
+   },
+   "right_20": {
+    "moved_pct": 74.8,
+    "shift_mean_mm": 8.66,
+    "shift_p90_mm": 18.36,
+    "ple_mean_mm": 8.66
+   },
+   "twist_5": {
+    "moved_pct": 4.8,
+    "shift_mean_mm": 0.26,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.26
+   },
+   "twist_10": {
+    "moved_pct": 35.6,
+    "shift_mean_mm": 2.89,
+    "shift_p90_mm": 9.83,
+    "ple_mean_mm": 2.89
+   },
+   "twist_20": {
+    "moved_pct": 82.9,
+    "shift_mean_mm": 10.25,
+    "shift_p90_mm": 19.73,
+    "ple_mean_mm": 10.25
+   },
+   "jitter_5": {
+    "moved_pct": 24.5,
+    "shift_mean_mm": 2.32,
+    "shift_p90_mm": 8.7,
+    "ple_mean_mm": 2.32
+   },
+   "jitter_10": {
+    "moved_pct": 65.6,
+    "shift_mean_mm": 9.87,
+    "shift_p90_mm": 24.16,
+    "ple_mean_mm": 9.87
+   }
+  },
+  "dSPM": {
+   "ple0_mean_mm": 36.67,
+   "ple0_median_mm": 37.77,
+   "backward_5": {
+    "moved_pct": 18.1,
+    "shift_mean_mm": 2.32,
+    "shift_p90_mm": 8.05,
+    "ple_mean_mm": 36.74
+   },
+   "backward_10": {
+    "moved_pct": 32.9,
+    "shift_mean_mm": 4.09,
+    "shift_p90_mm": 14.15,
+    "ple_mean_mm": 36.76
+   },
+   "backward_20": {
+    "moved_pct": 56.1,
+    "shift_mean_mm": 7.39,
+    "shift_p90_mm": 20.59,
+    "ple_mean_mm": 37.04
+   },
+   "right_5": {
+    "moved_pct": 16.3,
+    "shift_mean_mm": 2.11,
+    "shift_p90_mm": 7.53,
+    "ple_mean_mm": 36.67
+   },
+   "right_10": {
+    "moved_pct": 32.7,
+    "shift_mean_mm": 4.22,
+    "shift_p90_mm": 14.2,
+    "ple_mean_mm": 36.66
+   },
+   "right_20": {
+    "moved_pct": 54.5,
+    "shift_mean_mm": 7.29,
+    "shift_p90_mm": 20.67,
+    "ple_mean_mm": 36.97
+   },
+   "twist_5": {
+    "moved_pct": 19.0,
+    "shift_mean_mm": 2.56,
+    "shift_p90_mm": 10.45,
+    "ple_mean_mm": 36.61
+   },
+   "twist_10": {
+    "moved_pct": 34.7,
+    "shift_mean_mm": 4.84,
+    "shift_p90_mm": 16.62,
+    "ple_mean_mm": 36.85
+   },
+   "twist_20": {
+    "moved_pct": 56.0,
+    "shift_mean_mm": 7.91,
+    "shift_p90_mm": 22.34,
+    "ple_mean_mm": 37.43
+   },
+   "jitter_5": {
+    "moved_pct": 20.0,
+    "shift_mean_mm": 2.96,
+    "shift_p90_mm": 11.16,
+    "ple_mean_mm": 36.8
+   },
+   "jitter_10": {
+    "moved_pct": 34.1,
+    "shift_mean_mm": 4.99,
+    "shift_p90_mm": 17.53,
+    "ple_mean_mm": 37.28
+   }
+  }
+ },
+ "bem": {
+  "sLORETA": {
+   "ple0_mean_mm": 0.0,
+   "ple0_median_mm": 0.0,
+   "backward_5": {
+    "moved_pct": 2.5,
+    "shift_mean_mm": 0.14,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.14
+   },
+   "backward_10": {
+    "moved_pct": 26.7,
+    "shift_mean_mm": 2.14,
+    "shift_p90_mm": 8.29,
+    "ple_mean_mm": 2.14
+   },
+   "backward_20": {
+    "moved_pct": 74.8,
+    "shift_mean_mm": 9.05,
+    "shift_p90_mm": 19.63,
+    "ple_mean_mm": 9.05
+   },
+   "right_5": {
+    "moved_pct": 4.1,
+    "shift_mean_mm": 0.21,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.21
+   },
+   "right_10": {
+    "moved_pct": 31.2,
+    "shift_mean_mm": 2.35,
+    "shift_p90_mm": 8.34,
+    "ple_mean_mm": 2.35
+   },
+   "right_20": {
+    "moved_pct": 76.0,
+    "shift_mean_mm": 9.18,
+    "shift_p90_mm": 19.88,
+    "ple_mean_mm": 9.18
+   },
+   "twist_5": {
+    "moved_pct": 6.8,
+    "shift_mean_mm": 0.38,
+    "shift_p90_mm": 0.0,
+    "ple_mean_mm": 0.38
+   },
+   "twist_10": {
+    "moved_pct": 38.2,
+    "shift_mean_mm": 3.11,
+    "shift_p90_mm": 9.89,
+    "ple_mean_mm": 3.11
+   },
+   "twist_20": {
+    "moved_pct": 83.7,
+    "shift_mean_mm": 10.6,
+    "shift_p90_mm": 20.11,
+    "ple_mean_mm": 10.6
+   },
+   "jitter_5": {
+    "moved_pct": 24.7,
+    "shift_mean_mm": 2.26,
+    "shift_p90_mm": 8.62,
+    "ple_mean_mm": 2.26
+   },
+   "jitter_10": {
+    "moved_pct": 65.4,
+    "shift_mean_mm": 9.91,
+    "shift_p90_mm": 23.91,
+    "ple_mean_mm": 9.91
+   }
+  },
+  "dSPM": {
+   "ple0_mean_mm": 36.98,
+   "ple0_median_mm": 37.79,
+   "backward_5": {
+    "moved_pct": 15.3,
+    "shift_mean_mm": 1.81,
+    "shift_p90_mm": 6.92,
+    "ple_mean_mm": 36.95
+   },
+   "backward_10": {
+    "moved_pct": 30.8,
+    "shift_mean_mm": 3.65,
+    "shift_p90_mm": 13.04,
+    "ple_mean_mm": 36.94
+   },
+   "backward_20": {
+    "moved_pct": 54.5,
+    "shift_mean_mm": 6.69,
+    "shift_p90_mm": 18.36,
+    "ple_mean_mm": 37.17
+   },
+   "right_5": {
+    "moved_pct": 16.1,
+    "shift_mean_mm": 2.13,
+    "shift_p90_mm": 7.53,
+    "ple_mean_mm": 37.01
+   },
+   "right_10": {
+    "moved_pct": 29.4,
+    "shift_mean_mm": 3.88,
+    "shift_p90_mm": 14.16,
+    "ple_mean_mm": 37.06
+   },
+   "right_20": {
+    "moved_pct": 53.2,
+    "shift_mean_mm": 6.95,
+    "shift_p90_mm": 20.23,
+    "ple_mean_mm": 37.64
+   },
+   "twist_5": {
+    "moved_pct": 17.3,
+    "shift_mean_mm": 2.22,
+    "shift_p90_mm": 9.32,
+    "ple_mean_mm": 37.1
+   },
+   "twist_10": {
+    "moved_pct": 32.5,
+    "shift_mean_mm": 4.26,
+    "shift_p90_mm": 14.98,
+    "ple_mean_mm": 37.44
+   },
+   "twist_20": {
+    "moved_pct": 56.8,
+    "shift_mean_mm": 7.78,
+    "shift_p90_mm": 21.37,
+    "ple_mean_mm": 37.65
+   },
+   "jitter_5": {
+    "moved_pct": 15.6,
+    "shift_mean_mm": 2.33,
+    "shift_p90_mm": 8.56,
+    "ple_mean_mm": 37.26
+   },
+   "jitter_10": {
+    "moved_pct": 32.6,
+    "shift_mean_mm": 4.89,
+    "shift_p90_mm": 17.61,
+    "ple_mean_mm": 37.59
+   }
+  }
+ },
+ "licence": "Derived from FreeSurfer's fsaverage (Fischl et al., 1999) under the FreeSurfer Software License. See LICENSE-FreeSurfer.txt.",
+ "mne_version": "1.13.2"
+}

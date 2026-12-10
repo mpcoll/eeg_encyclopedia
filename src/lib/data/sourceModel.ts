@@ -269,7 +269,10 @@ export function electrodeUnitVectors(mesh: SourceMesh, names: string[]): [number
 }
 
 /** Vertex neighbours of the ico-4 mesh (from the triangles). */
+const nbCache = new WeakMap<SourceMesh, number[][]>();
 export function vertexNeighbors(mesh: SourceMesh): number[][] {
+  const hit = nbCache.get(mesh);
+  if (hit) return hit;
   const nb: Set<number>[] = Array.from({ length: mesh.nVertices }, () => new Set<number>());
   const t = mesh.tris;
   for (let i = 0; i < t.length; i += 3) {
@@ -280,7 +283,9 @@ export function vertexNeighbors(mesh: SourceMesh): number[][] {
     nb[b].add(a).add(c);
     nb[c].add(a).add(b);
   }
-  return nb.map((s) => [...s]);
+  const out = nb.map((s) => [...s]);
+  nbCache.set(mesh, out);
+  return out;
 }
 
 const upCache = new WeakMap<SourceMesh, { parents: Int32Array }>();
@@ -468,4 +473,144 @@ export function covariance(data: ArrayLike<number>[]): Float64Array {
       C[j * n + i] = C[i * n + j];
     }
   return C;
+}
+
+const PRETTY: Record<string, string> = {
+  bankssts: 'banks of the superior temporal sulcus',
+  caudalanteriorcingulate: 'caudal anterior cingulate',
+  caudalmiddlefrontal: 'caudal middle frontal',
+  cuneus: 'cuneus',
+  entorhinal: 'entorhinal',
+  frontalpole: 'frontal pole',
+  fusiform: 'fusiform',
+  inferiorparietal: 'inferior parietal',
+  inferiortemporal: 'inferior temporal',
+  insula: 'insula',
+  isthmuscingulate: 'isthmus of the cingulate',
+  lateraloccipital: 'lateral occipital',
+  lateralorbitofrontal: 'lateral orbitofrontal',
+  lingual: 'lingual',
+  medialorbitofrontal: 'medial orbitofrontal',
+  middletemporal: 'middle temporal',
+  paracentral: 'paracentral',
+  parahippocampal: 'parahippocampal',
+  parsopercularis: 'pars opercularis',
+  parsorbitalis: 'pars orbitalis',
+  parstriangularis: 'pars triangularis',
+  pericalcarine: 'pericalcarine',
+  postcentral: 'postcentral',
+  posteriorcingulate: 'posterior cingulate',
+  precentral: 'precentral',
+  precuneus: 'precuneus',
+  rostralanteriorcingulate: 'rostral anterior cingulate',
+  rostralmiddlefrontal: 'rostral middle frontal',
+  superiorfrontal: 'superior frontal',
+  superiorparietal: 'superior parietal',
+  superiortemporal: 'superior temporal',
+  supramarginal: 'supramarginal',
+  temporalpole: 'temporal pole',
+  transversetemporal: 'transverse temporal (Heschl)',
+};
+
+/** Readable Desikan–Killiany name, e.g. 'superiorparietal' → 'superior parietal'. */
+export function prettyLabel(name: string): string {
+  return PRETTY[name] ?? name;
+}
+
+/** "left superior parietal" for a vertex ('medial wall' when unlabelled). */
+export function vertexPlace(mesh: SourceMesh, v: number): string {
+  const side = mesh.hemi[v] === 0 ? 'left' : 'right';
+  const l = mesh.label[v];
+  return `${side} ${l >= 0 ? prettyLabel(mesh.labelNames[l]) : 'medial wall'}`;
+}
+
+/** Cosine between a source's orientation (cortical normal) and the radial direction from the
+ * centre of the sphere fitted to the electrodes: ±1 = radial, 0 = tangential. */
+export function radialCosine(mesh: SourceMesh, v: number): number {
+  const c = mesh.meta.electrodes.sphere_centre;
+  const dx = mesh.pos[3 * v] - c[0];
+  const dy = mesh.pos[3 * v + 1] - c[1];
+  const dz = mesh.pos[3 * v + 2] - c[2];
+  const l = Math.hypot(dx, dy, dz) || 1;
+  return (mesh.normals[3 * v] * dx + mesh.normals[3 * v + 1] * dy + mesh.normals[3 * v + 2] * dz) / l;
+}
+
+/** Distance (metres) from a source to the nearest of the given electrodes. */
+export function nearestElectrodeDistance(mesh: SourceMesh, v: number, names: string[]): number {
+  let best = Infinity;
+  for (const e of electrodeIndices(mesh, names)) {
+    const d = Math.hypot(mesh.pos[3 * v] - mesh.electrodes.pos[3 * e], mesh.pos[3 * v + 1] - mesh.electrodes.pos[3 * e + 1], mesh.pos[3 * v + 2] - mesh.electrodes.pos[3 * e + 2]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** Cortical area (m²) represented by each ico-4 vertex: one third of the areas of its triangles on
+ * the white surface (the coarse triangles underestimate the folded area; use for relative weights). */
+export function vertexAreas(mesh: SourceMesh): Float64Array {
+  const a = new Float64Array(mesh.nVertices);
+  const P = mesh.pos;
+  const t = mesh.tris;
+  for (let i = 0; i < t.length; i += 3) {
+    const [p, q, r] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3];
+    const ux = P[q] - P[p], uy = P[q + 1] - P[p + 1], uz = P[q + 2] - P[p + 2];
+    const vx = P[r] - P[p], vy = P[r + 1] - P[p + 1], vz = P[r + 2] - P[p + 2];
+    const ar = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    a[t[i]] += ar / 3;
+    a[t[i + 1]] += ar / 3;
+    a[t[i + 2]] += ar / 3;
+  }
+  return a;
+}
+
+/** Geodesic distances (metres, along mesh edges of the white surface) from a vertex, up to maxDist
+ * (Infinity beyond). Dijkstra on the ico-4 graph; stays within the hemisphere. */
+export function geodesicDistances(mesh: SourceMesh, from: number, maxDist = Infinity): Float64Array {
+  const nb = vertexNeighbors(mesh);
+  const P = mesh.pos;
+  const dist = new Float64Array(mesh.nVertices).fill(Infinity);
+  dist[from] = 0;
+  // binary heap of [d, v]
+  const heap: [number, number][] = [[0, from]];
+  const push = (x: [number, number]) => {
+    heap.push(x);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const [d, v] = pop();
+    if (d > dist[v]) continue;
+    for (const u of nb[v]) {
+      const nd = d + Math.hypot(P[3 * u] - P[3 * v], P[3 * u + 1] - P[3 * v + 1], P[3 * u + 2] - P[3 * v + 2]);
+      if (nd < dist[u] && nd <= maxDist) {
+        dist[u] = nd;
+        push([nd, u]);
+      }
+    }
+  }
+  return dist;
 }

@@ -1,0 +1,76 @@
+---
+/** Schematic: a surface source space (points on the white-matter surface, one dipole each,
+ *  normal to the cortex) vs a volume source space (a regular grid through the brain, three
+ *  orthogonal dipoles at each point). Not to scale. */
+const W = 300;
+// Left panel: grey-white boundary as a folded curve y(x); the pial surface lies 14 px above it.
+const fold = (x: number) => 150 + 46 * Math.sin((2 * Math.PI * (x - 10)) / 140) + 10 * Math.sin((2 * Math.PI * x) / 47);
+const dfold = (x: number) => 46 * ((2 * Math.PI) / 140) * Math.cos((2 * Math.PI * (x - 10)) / 140) + 10 * ((2 * Math.PI) / 47) * Math.cos((2 * Math.PI * x) / 47);
+const xs = Array.from({ length: 141 }, (_, i) => 10 + (i * (W - 20)) / 140);
+const white = xs.map((x, i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${fold(x).toFixed(1)}`).join(' ');
+const pial = xs.map((x, i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${(fold(x) - 16).toFixed(1)}`).join(' ');
+const ribbon = `${pial} L${xs[xs.length - 1]},${fold(xs[xs.length - 1]).toFixed(1)} ${[...xs].reverse().map((x) => `L${x.toFixed(1)},${fold(x).toFixed(1)}`).join(' ')} Z`;
+const srcLeft = Array.from({ length: 13 }, (_, i) => 22 + i * 21.3).map((x) => {
+  const d = dfold(x);
+  const l = Math.hypot(1, d);
+  // outward normal (towards the pial surface, i.e. up): (d, -1)/l
+  return { x, y: fold(x), nx: d / l, ny: -1 / l };
+});
+// Right panel: a grid inside an outline of the brain.
+const cx = 470, cy = 165, rx = 125, ry = 95;
+const grid: { x: number; y: number }[] = [];
+for (let y = cy - ry + 22; y < cy + ry; y += 30)
+  for (let x = cx - rx + 18; x < cx + rx; x += 30) if (((x - cx) / (rx - 12)) ** 2 + ((y - cy) / (ry - 12)) ** 2 < 1) grid.push({ x, y });
+const A = 22;
+---
+<svg viewBox="0 0 620 300" role="img"
+  aria-label="Left: a surface source space. Points sit on the boundary between grey and white matter of the folded cortex, each with one arrow perpendicular to the cortical surface. Right: a volume source space. Points form a regular grid filling the brain, each with three perpendicular arrows (left-right, up-down and in-out of the page).">
+  <defs>
+    <marker id="ss-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ah" />
+    </marker>
+  </defs>
+  <!-- surface source space -->
+  <text x="150" y="24" class="t lab mid">Surface source space</text>
+  <path d={`${white} L${W - 10},280 L10,280 Z`} class="whitem" />
+  <path d={ribbon} class="grey" />
+  <path d={white} class="wline" />
+  {srcLeft.map((s) => (
+    <g>
+      <line x1={s.x} y1={s.y} x2={s.x + A * s.nx} y2={s.y + A * s.ny} class="arrow" marker-end="url(#ss-ah)" />
+      <circle cx={s.x} cy={s.y} r="3.4" class="pt" />
+    </g>
+  ))}
+  <text x="150" y="252" class="t small mid">points on the cortex (white surface)</text>
+  <text x="150" y="274" class="t small mid">1 dipole each, normal to the surface</text>
+
+  <!-- volume source space -->
+  <text x={cx} y="24" class="t lab mid">Volume source space</text>
+  <ellipse cx={cx} cy={cy} rx={rx} ry={ry} class="brain" />
+  {grid.map((g) => (
+    <g>
+      <line x1={g.x} y1={g.y} x2={g.x + 13} y2={g.y} class="arrow thin" marker-end="url(#ss-ah)" />
+      <line x1={g.x} y1={g.y} x2={g.x} y2={g.y - 13} class="arrow thin" marker-end="url(#ss-ah)" />
+      <circle cx={g.x} cy={g.y} r="3.4" class="pt" />
+      <circle cx={g.x} cy={g.y} r="6" class="ring" />
+    </g>
+  ))}
+  <text x={cx} y="285" class="t small mid">a grid through the brain, 3 dipoles each</text>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .lab { font-size: 17px; font-weight: 600; }
+  .small { font-size: 14px; }
+  .mid { text-anchor: middle; }
+  .grey { fill: var(--fig-brain-gray); stroke: var(--fig-muted); stroke-width: 1; }
+  .whitem { fill: var(--fig-brain-white); }
+  .wline { fill: none; stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
+  .brain { fill: var(--fig-brain-gray); stroke: var(--fig-muted); stroke-width: 1.2; }
+  .pt { fill: var(--fig-ink); }
+  .ring { fill: none; stroke: var(--fig-pos); stroke-width: 1.6; }
+  .arrow { stroke: var(--fig-pos); stroke-width: 2.4; }
+  .arrow.thin { stroke-width: 1.8; }
+  .ah { fill: var(--fig-pos); }
+</style>
