@@ -207,7 +207,8 @@ not as a substitute for cleaning, and do not compare median-based and mean-based
   depends on the sampling rate (1.6 s segments at 160 Hz, 0.25 s at 1000 Hz). Set `n_fft`,
   `n_per_seg`, `n_overlap` and `window` explicitly.
 - **Zero-padding is not resolution.** Padding (`n_fft > n_per_seg`) interpolates the spectrum on a
-  finer grid; it neither separates close peaks nor reduces variance. Report it, and report the
+  finer grid; it neither separates close peaks nor reduces variance (see the
+  [zero-padding demo](../power-spectra/#resolution-zero-padding-and-leakage)). Report it, and report the
   resolution, not the bin spacing.
 </Pitfalls>
 

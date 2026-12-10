@@ -122,6 +122,36 @@ print("frequency resolution 1/T:", 1 / (len(t) / sfreq), "Hz; bin spacing:", fre
 `;
 }
 
+export function zeroPadCode(p: { dur: number; k: number; f2: number }, sfreq: number, f1: number, phase2: number): string {
+  return `import numpy as np
+from scipy.signal import find_peaks
+from mne.time_frequency import psd_array_welch
+
+sfreq = ${num(sfreq, 1)}
+T, k = ${num(p.dur, 2)}, ${p.k}  # recorded data (s), padding / lengthening factor
+n = int(T * sfreq)
+
+
+def two_sines(n_samples):
+    t = np.arange(n_samples) / sfreq
+    return np.sin(2 * np.pi * ${num(f1, 2)} * t) + np.sin(2 * np.pi * ${num(p.f2, 2)} * t + ${num(phase2, 2)})
+
+
+def spectrum_db(x, n_fft):
+    # One Hann-windowed segment covering the data; n_fft > len(x) zero-pads it
+    psd, freqs = psd_array_welch(x, sfreq, fmin=6, fmax=15, n_fft=n_fft, n_per_seg=len(x),
+                                 n_overlap=0, window="hann", verbose=False)
+    return freqs, 10 * np.log10(psd / psd.max())
+
+
+for label, x in [("zero-padded", two_sines(n)), ("recorded longer", two_sines(n * k))]:
+    freqs, db = spectrum_db(x, n_fft=n * k)  # same number of bins in both cases
+    peaks, _ = find_peaks(db, height=-20)
+    print(f"{label:>16}: bin spacing {freqs[1] - freqs[0]:.3f} Hz, "
+          f"resolution ~{1 / (len(x) / sfreq):.3f} Hz, peaks at {np.round(freqs[peaks], 3)} Hz")
+`;
+}
+
 export function bergerCode(p: { subject: number; channel: string }): string {
   return `${REST_LOADER}
 alpha_ratio = {}

@@ -3,6 +3,7 @@ description: "Power spectra of EEG: what the power spectral density is, how the 
 status: review
 updated: 2026-12-09
 ---
+import PSZeroPad from '../../../components/demos/spectral/PSZeroPad.tsx';
 import PSLeakage from '../../../components/demos/spectral/PSLeakage.tsx';
 import PSExplorer from '../../../components/demos/spectral/PSExplorer.tsx';
 import PSClassicBerger from '../../../components/demos/spectral/PSClassicBerger.tsx';
@@ -52,6 +53,10 @@ The COBIDAS MEEG recommendations define the frequency resolution the same way, a
 interval at which two oscillatory components can be dissociated <Cite id="pernet2020" />. Do not
 confuse it with the spacing at which values are reported, for example after zero-padding or
 oversampling.
+
+<Demo title="Zero-padding vs recording longer" caption="Simulated: two sinusoids of equal amplitude at 10 and 10.6 Hz, Hann window, 200 Hz. Left: 1 s of data padded with 3 s of zeros. Right: 4 s of data. Both FFTs have 800 points, so both spectra have bins every 0.25 Hz, but only the right one shows two peaks (at 10 and 10.5 Hz, the nearest bins). On the left, the grey dots are the bins without padding, every 1 Hz: padding draws a smooth curve through them, a single hump at 10.25 Hz. Pad ×8 instead: the left curve gets smoother but still has one peak, while 8 s of data put the second peak at 10.63 Hz. Set the phase of the second sinusoid to 60°: the short spectrum now shows two peaks, at 9.5 and 11.25 Hz, neither at a true frequency. When the data are too short to resolve two components, the shape of their merged peak depends on their relative phase. Doubling the data to 2 s is still not enough with a Hann window (about 2/T, here 1 Hz, is needed); widening the gap to 2 Hz separates the peaks in both panels.">
+  <PSZeroPad client:visible />
+</Demo>
 
 The window determines the shape of that curve. A rectangular window (no tapering) has the narrowest
 main peak but high side lobes that fall off slowly, so a strong rhythm can bury a weak one several
@@ -218,7 +223,7 @@ is weak, intermittent or mixed with other activity.
 
 <Pitfalls>
 - **Mistaking zero-padding for resolution.** Padding gives more bins, not the ability to separate
-  close frequencies. Only longer windows do.
+  close frequencies. Only longer windows do (see the zero-padding demo above).
 - **The raw periodogram of a long recording.** Its fine detail is noise. Average segments, tapers or
   epochs.
 - **MNE's multitaper units.** In MNE 1.13, `compute_psd(method="multitaper")` defaults to
