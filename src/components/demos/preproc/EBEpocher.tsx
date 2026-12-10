@@ -24,7 +24,7 @@ export function epochRaw(raw: ErpcoreRaw, signal: ArrayLike<number>, o: { tmin: 
   const fs = raw.meta.sfreq;
   const d = shift ? Math.round(LCD_DELAY_S * fs) : 0;
   const stim = raw.meta.events.filter((e) => e.type === 'rare' || e.type === 'frequent');
-  const out = { rare: [] as Float64Array[], frequent: [] as Float64Array[], times: new Float64Array(0), dropped: 0, overlap: 0 };
+  const out = { rare: [] as Float64Array[], frequent: [] as Float64Array[], times: new Float64Array(0) as Float64Array<ArrayBufferLike>, dropped: 0, overlap: 0 };
   const cut = cutEpochs(signal, fs, stim.map((e) => e.sample + d), tmin, tmax);
   out.times = cut.times;
   out.dropped = stim.length - cut.kept.length;

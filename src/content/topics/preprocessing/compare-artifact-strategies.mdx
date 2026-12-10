@@ -1,0 +1,286 @@
+---
+description: "Compare: artifact strategies. Trial rejection, EOG regression, ICA and artifact subspace reconstruction (ASR) on the same simulated data with a known brain signal and on the same ERP CORE recording: trials kept, artifact left, brain signal changed, ERP error, SME and residual EOG correlation, and how to choose."
+status: review
+updated: 2026-12-10
+---
+import CAArena from '../../../components/demos/preproc/CAArena.tsx';
+import CARealData from '../../../components/demos/preproc/CARealData.tsx';
+import CAClassicPlochl from '../../../components/demos/preproc/CAClassicPlochl.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+No strategy wins on every count. **Rejection** leaves the kept data untouched but discards trials,
+and a fixed threshold cannot tell a blink from a large brain response. **EOG regression** is
+simple and keeps every trial; it works well when the EOG channels measure the artifact cleanly,
+but it subtracts any brain activity that reaches them and cannot fit blinks and saccades with one
+factor. **ICA** handles several ocular sources at once and needs no EOG channel to correct (only to
+identify components), but it depends on a good decomposition and on choosing the right
+components. **ASR** cleans one-off, high-variance events such as muscle bursts without EOG channels,
+at a cost in brain signal that grows as the cutoff shrinks. In practice: reject trials with a blink
+at stimulus onset, correct stereotyped ocular artifacts with ICA (or regression with good EOG
+channels), use ASR or rejection for the rest, and check the ERP before and after.
+</TLDR>
+
+## What differs
+
+| | Rejection | EOG regression | ICA | ASR |
+|---|---|---|---|---|
+| What it removes | Whole trials or segments | $b \times$ EOG from every channel | Selected components | High-variance components in short windows |
+| Needs | A threshold | EOG channels | Enough data and channels; a component-selection rule | Clean calibration data; a cutoff k |
+| Trials kept | Fewer | All | All | All |
+| Brain signal changed | No (in the kept trials) | Brain activity in the EOG is subtracted | What the removed components carry | Increases as k decreases |
+| Several ocular sources | — | One factor per EOG channel | One component each, if separated | Yes, if large |
+| Muscle, pops, movement | Yes | No | Partly (stationary muscle) | Yes |
+| Details | [Artifact correction](../artifact-correction/) | [Artifact correction](../artifact-correction/) | [ICA](../ica/) | [Artifact correction](../artifact-correction/) |
+
+The methods are not exclusive. Common pipelines combine them: ASR or rejection of gross artifacts
+before fitting ICA <Cite id="chang2020" />, ICA or regression for ocular artifacts, then rejection of
+the trials that remain contaminated or in which the participant blinked at stimulus onset.
+
+## The arena
+
+With simulated data, the true brain signal is known, so every strategy can be scored on the same
+recording: how many trials it keeps, how close the ERP comes to the true ERP, how much artifact is
+left, and how much the artifact-free brain signal was changed.
+
+<Demo title="Four strategies, known truth" caption="Simulated: 120 s, 19 channels, 80 trials with a frontal N2 (−1.2 µV at Fp1 in the 200–300 ms window) and a parietal P3; blinks (12 per minute, plus 30% of trials with a blink after the stimulus), vertical and horizontal saccades and muscle bursts; 30% of the frontal brain signal reaches the EOG channels. Without cleaning, the Fp1 N2 measures XXX µV. Rejection at 100 µV keeps XXX of 80 trials and still leaves blinks in them (N2 XXX µV). Regression keeps all trials and gets closest here (ERP error at Fp1 XXX µV) because the simulated EOG measures the ocular sources almost perfectly, but it changes the brain signal by XXX µV through the brain activity in the EOG. ICA removes XXX components (blink, vertical and horizontal saccades) and leaves XXX µV of artifact, mostly the muscle bursts. ASR at k = 5 reaches a similar ERP (error XXX µV at Fp1) but changes the artifact-free signal the most (XXX µV). Try: set the brain signal in the EOG to 0 (regression becomes almost perfect) and then to 100%; raise the ICA threshold to 0.3 (the vertical-saccade component is no longer removed); set the blinks to 30 per minute; set k = 20.">
+  <CAArena client:visible />
+</Demo>
+
+The arena favours regression in one respect that real data do not: the simulated EOG channels see
+each ocular source exactly, with no noise of their own other than the brain activity you add. With
+real EOG electrodes, which sit on the face and pick up frontal EEG, the balance shifts, as the
+next two sections show.
+
+## On a real recording
+
+Without ground truth, the scores are indirect: trials kept per condition, the P3 and its
+<Term id="sme">standardized measurement error</Term> <Cite id="luck2021" />, and how strongly the
+frontal channel still follows the VEOG. A strong correlation means ocular artifact is left; a
+correlation pushed to zero may mean that brain activity shared with the EOG was removed too.
+
+<Demo title="Four strategies on the same ERP CORE recording" dataset="erpcore" caption="Real data: ERP CORE participant 13, P3 task, 150 s, P9/P10 reference, 0.1 Hz high-pass. Without cleaning, FP1 correlates XXX with the bipolar VEOG over the epochs and the rare-trial average at FP1 shows the blinks that followed the stimuli. Rejection at 100 µV keeps XXX of 17 rare and XXX of 64 frequent trials, and the SME of the rare P3 rises from XXX to XXX µV. Regression on the bipolar VEOG and HEOG drives the correlation to XXX; ICA (MNE FastICA on a 1 Hz high-passed copy; find_bads_eog marked one component, the blink) leaves XXX. Both keep every trial and change the P3 at Pz little (XXX and XXX µV, against XXX µV uncorrected). The simplified ASR at k = 20 modifies XXX% of the update points and leaves the correlation at XXX: this participant blinks every few seconds, so blinks are part of what the calibration counts as normal. Try k = 5. ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
+  <CARealData client:visible />
+</Demo>
+
+## A classic result
+
+<ClassicResult cite="plochl2012" title="Regression cannot correct blinks and eye movements at once">
+#### The study
+<Cite id="plochl2012" narrative /> recorded 64-channel EEG together with eye tracking while
+participants made guided eye movements and blinks. This let them characterize the eye artifacts
+(corneo-retinal dipole changes, saccadic spike potentials and eyelid artifacts) and compare two
+correction approaches, linear regression and ICA, on the same data. They also proposed selecting ICA
+components by comparing their variance during saccades and during fixations, as defined by the eye
+tracker.
+
+#### What they found
+The artifacts arose from different, independent sources whose contributions depended on electrode
+site, gaze direction and reference. Because of this independence, they concluded, regression-based
+methods "inevitably over- or under-correct individual artifact components, while ICA is in principle
+suited to address such mixtures". Removing the components identified with their eye-tracker
+criterion removed or substantially suppressed the ocular artifacts while leaving the neural signal
+unaffected; both regression models they tested corrected suboptimally.
+
+#### Why it matters for choosing
+When the EOG mixes several sources with different scalp patterns, one regression factor per EOG
+channel is a weighted compromise between them. ICA can give each source its own component, but only
+if the decomposition separates them and the selection rule finds them.
+
+<Demo title="Blinks and saccades share the VEOG, simulated" caption="Simulated, in the spirit of Plöchl et al. (2012) (not their data): blinks fall off steeply from the eyes, vertical saccades spread further. The scatter plot shows, for samples dominated by one source, the artifact at Fz against the VEOG: blinks lie along a line of slope XXX, saccades along a slope of XXX. Regression fits one slope, XXX, so it over-corrects blinks (XXX of the artifact left, a negative share meaning that too much was subtracted) and leaves XXX of the saccade artifact. ICA removes XXX components and leaves XXX of the blink and XXX of the saccade artifact. Try: raise the ICA threshold above 0.25: the vertical-saccade component (correlation XXX with the VEOG, because blinks dominate the VEOG) is no longer removed, the same problem of component selection that Plöchl et al. solved with an eye tracker; set the blinks to 0 (regression then fits the saccades); switch to Cz.">
+  <CAClassicPlochl client:visible />
+</Demo>
+
+#### Later critique
+Regression has defenders. <Cite id="wallstrom2004" narrative /> compared regression, PCA and ICA
+corrections on real and simulated data and found that ICA correction appeared to distort power between
+5 and 20 Hz, while an automated PCA method reduced ocular artifacts with minimal spectral distortion;
+their results supported regression- and PCA-based correction and called for more study of spectral
+distortion by ICA. Plöchl et al. themselves noted that their ICA selection would also remove brain
+activity time-locked to eye movements.
+</ClassicResult>
+
+<Pitfalls>
+- **Comparing on artifact removal only.** A method that removes more artifact may also remove more
+  brain signal. Look at both, and at posterior sites where the artifact is small.
+- **Reading a zero correlation as success.** After regression, the EEG is uncorrelated with the EOG by
+  construction, including the brain activity they share.
+- **Different trial numbers across strategies.** Rejection changes the SME through the number of
+  trials as well as through the noise; compare SME, not only amplitudes.
+- **Forgetting behavioural rejection.** None of the correction methods restores a trial in which the
+  stimulus was missed because of a blink.
+- **Tuning on the effect.** Choose thresholds, components and cutoffs before looking at condition
+  differences, or on data collapsed across conditions.
+- **Assuming one setting fits all participants.** The real-data demo is one participant; another with
+  fewer blinks would lose few trials to rejection and give ASR a cleaner calibration.
+</Pitfalls>
+
+## What the literature says
+
+<Cite id="gratton1983" narrative /> introduced regression with factors computed after removing the
+ERP, separately for blinks and eye movements. <Cite id="croft2000" narrative /> reviewed correction
+methods and the problem of brain activity in the EOG. <Cite id="jung2000" narrative /> showed that ICA
+could remove a wide range of artifacts and compared it with regression and PCA. <Cite id="wallstrom2004" narrative />
+found that ICA correction appeared to distort spectral power between 5 and 20 Hz and supported
+regression- and PCA-based methods; <Cite id="plochl2012" narrative /> argued the opposite case for
+eye movements on the grounds that ocular artifacts have several independent sources.
+<Cite id="jas2017" narrative /> automated rejection with per-channel thresholds and interpolation.
+<Cite id="chang2020" narrative /> evaluated ASR and recommended a cutoff between 20 and 30, noting
+that ASR removed eye and muscle components more than brain components and improved a subsequent ICA
+decomposition. The details of each method are on [Artifact correction](../artifact-correction/) and
+[ICA](../ica/).
+
+## Decision guide
+
+<Demo title="Which artifact strategy?" caption="A starting point, not a rule. Whatever you choose, report what was removed and check the ERP or spectrum before and after.">
+  <DecisionGuide
+    client:visible
+    start="onset"
+    nodes={{
+      onset: {
+        q: 'Did the artifact happen while the stimulus was on screen or a response was made?',
+        help: 'For example, a blink within about 200 ms of stimulus onset.',
+        options: [
+          { label: 'Yes', to: 'r_behav' },
+          { label: 'No, or I am cleaning continuous data', to: 'kind' },
+        ],
+      },
+      kind: {
+        q: 'What kind of artifact is it?',
+        options: [
+          { label: 'Blinks and eye movements, frequent and stereotyped', to: 'ocular' },
+          { label: 'Muscle bursts, movement, pops: one-off and large', to: 'oneoff' },
+          { label: 'A whole channel is bad', to: 'r_badch' },
+        ],
+      },
+      ocular: {
+        q: 'How many channels do you have, and how much data?',
+        options: [
+          { label: 'Enough for ICA (typically 20 or more channels, several minutes)', to: 'r_ica' },
+          { label: 'Few channels or short recordings, but good EOG channels', to: 'r_regress' },
+          { label: 'Few artifacts and plenty of trials', to: 'r_reject' },
+        ],
+      },
+      oneoff: {
+        q: 'Do you need to keep the time course (continuous or mobile data), or only epochs?',
+        options: [
+          { label: 'Continuous or mobile data', to: 'r_asr' },
+          { label: 'Epochs, with enough trials', to: 'r_reject' },
+        ],
+      },
+      r_behav: {
+        result: 'Reject the trial',
+        href: '../artifact-correction/',
+        body: 'The participant did not see (or saw differently) the stimulus; correcting the EEG does not fix that. Detect blinks and saccades in the EOG or with an eye tracker.',
+        caveats: ['Report how many trials were rejected per condition.'],
+      },
+      r_ica: {
+        result: 'ICA',
+        href: '../ica/',
+        body: 'Fit on a 1 Hz high-passed copy, identify the ocular components (map, time course, EOG correlation, ICLabel), remove them from the analysed data.',
+        caveats: ['Each ocular source needs its own component: check that saccades as well as blinks were found.', 'Removing a component removes the brain activity it carries.'],
+        alternatives: [{ label: 'EOG regression', href: '../artifact-correction/', why: 'when ICA does not separate the sources or data are short.' }],
+      },
+      r_regress: {
+        result: 'EOG regression',
+        href: '../artifact-correction/',
+        body: 'Fit propagation factors for VEOG and HEOG on the whole recording (MNE EOGRegression) and subtract them.',
+        caveats: ['Brain activity in the EOG channels is subtracted too.', 'One factor per channel cannot fit blinks and saccades at once; consider separate factors.'],
+      },
+      r_reject: {
+        result: 'Rejection',
+        href: '../artifact-correction/',
+        body: 'Reject epochs by peak-to-peak or step-function thresholds, set per participant or learned per channel (Autoreject).',
+        caveats: ['Check the trials kept per condition and participant.'],
+      },
+      r_asr: {
+        result: 'ASR',
+        href: '../artifact-correction/',
+        body: 'Calibrate on clean data and clean with a cutoff around 20–30, often before ICA.',
+        caveats: ['Check the fraction of data modified and the ERP or spectrum before and after.', 'The effect of k depends on the implementation.'],
+      },
+      r_badch: {
+        result: 'Mark the channel bad and interpolate it',
+        href: '../bad-channels/',
+        body: 'Channel-wide problems are handled before artifact correction.',
+      },
+    }}
+  />
+</Demo>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+from mne.preprocessing import ICA, EOGRegression
+from meegkit.asr import ASR  # pip install meegkit
+
+# raw: continuous data with EEG and EOG ("VEOG", "HEOG") channels, filtered and referenced;
+# events, event_id: stimulus events
+def epochs_of(r, reject=None):
+    return mne.Epochs(r, events, event_id, tmin=-0.2, tmax=0.8, baseline=(None, 0),
+                      reject=reject, preload=True, verbose=False)
+
+cleaned = {
+    "none": epochs_of(raw),
+    "reject": epochs_of(raw, reject=dict(eeg=100e-6, eog=100e-6)),
+    "regress": epochs_of(EOGRegression(picks="eeg", picks_artifact=["VEOG", "HEOG"], proj=False).fit(raw).apply(raw)),
+}
+ica = ICA(n_components=None, method="picard", fit_params=dict(ortho=False, extended=True), rng=42)
+ica.fit(raw.copy().filter(1.0, None), picks="eeg")
+ica.exclude, _ = ica.find_bads_eog(raw)
+cleaned["ica"] = epochs_of(ica.apply(raw.copy()))
+asr = ASR(sfreq=raw.info["sfreq"], cutoff=20)
+X = raw.get_data(picks="eeg") * 1e6
+asr.fit(X)
+raw_asr = raw.copy()
+raw_asr._data[mne.pick_types(raw.info, eeg=True)] = asr.transform(X) * 1e-6
+cleaned["asr"] = epochs_of(raw_asr)
+
+for name, ep in cleaned.items():  # trials kept and the SME of a mean amplitude at Pz
+    sl = slice(*np.searchsorted(ep.times, [0.3, 0.6]))
+    s = ep.get_data(picks="Pz")[:, 0, sl].mean(axis=1) * 1e6
+    print(f"{name:8s} {len(ep):3d} trials, mean {s.mean():5.2f} µV, SME {s.std(ddof=1) / np.sqrt(len(s)):.2f} µV")
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+Report the strategy and every parameter that changes what is removed, as the COBIDAS MEEG
+recommendations ask: the "method used and the range of parameters", and, for spatial filtering
+methods such as ICA, "the algorithm and parameters used", "the number of ICs that were obtained, how
+non-brain ICs were identified and how back-projection was performed" <Cite id="pernet2020" />. When
+methods are combined, report them in the order applied, and report the trials kept per condition and
+participant after all steps. If you compared strategies before choosing one, say so and say on which
+data (e.g. collapsed across conditions).
+
+> *Example: Trials with a blink within 200 ms of stimulus onset were rejected. Ocular artifacts were
+> removed with ICA (MNE-Python 1.13, Picard, extended Infomax settings, fitted on a 1 Hz high-passed
+> copy; components correlated with the EOG were inspected and removed, [mean] per participant, range
+> [min]–[max]), and epochs with a remaining peak-to-peak amplitude above 100 µV were rejected,
+> leaving [mean] rare and [mean] frequent trials per participant.*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['plochl2012', 'gratton1983', 'croft2000', 'wallstrom2004', 'jung2000', 'jas2017', 'chang2020', 'luck2021', 'kappenman2021', 'pernet2020', 'gramfort2013']}
+  notes={{
+    plochl2012: 'The classic result above: independent ocular sources, and why regression over- or under-corrects them.',
+    gratton1983: 'Regression with propagation factors computed without the ERP, for blinks and eye movements separately.',
+    croft2000: 'Review of ocular artifact correction methods.',
+    wallstrom2004: 'Regression, PCA and ICA compared on spectral distortion; a counterpoint in favour of regression.',
+    jung2000: 'ICA for artifact removal, compared with regression and PCA.',
+    jas2017: 'Autoreject: automated rejection with per-channel thresholds.',
+    chang2020: 'Evaluation of ASR and its cutoff.',
+    luck2021: 'The standardized measurement error used to compare strategies on real data.',
+    kappenman2021: 'ERP CORE, the source of the real recording.',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+    gramfort2013: 'MNE-Python.',
+  }}
+/>
