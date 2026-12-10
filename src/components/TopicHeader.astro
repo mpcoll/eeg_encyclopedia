@@ -13,13 +13,13 @@ const statusLabel = status ? { planned: 'Planned', draft: 'Draft', review: 'In r
 ---
 
 <header class="topic-header" style={`--sc: var(--s-${topic.section.id})`}>
-  <div class="crumbs">
+  <div class="crumbs" data-pagefind-ignore="all">
     <a href={url(topic.section.id)}>{topic.section.title}</a>
     {topic.section.groups.length > 1 && <span> / {topic.group.title}</span>}
   </div>
   <h1>{title}</h1>
   <p class="summary">{topic.summary}</p>
-  <div class="badges">
+  <div class="badges" data-pagefind-ignore="all">
     <span class={`badge badge-${kind}`}>{kindLabels[kind]}</span>
     {statusLabel && <span class={`badge badge-${status}`}>{statusLabel}</span>}
   </div>

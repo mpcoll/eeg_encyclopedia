@@ -13,6 +13,23 @@ npm run build    # static site in dist/
 Pushing to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
 Pull requests are built but not deployed.
 
+### Site search
+
+Search uses [Pagefind](https://pagefind.app/). `npm run build` runs `astro build` and then
+`pagefind --site dist`, which writes a static index to `dist/pagefind/` (CI uses the same script).
+The index does not exist under `npm run dev`, so the search dialog only shows a notice there; to try
+search locally, run `npm run build && npm run preview`.
+
+What gets indexed:
+
+- Only content inside `data-pagefind-body`, which `DocLayout` puts on the article of written topic
+  pages, the glossary and learning paths. Planned placeholders and section lists pass
+  `searchable={false}`; the home page and 404 are not indexed.
+- Elements marked `data-pagefind-ignore` are skipped: demo controls (`Demo`), code panels
+  (`CodeToggle`), reference lists (`References`), breadcrumbs, badges and prev/next links.
+  Add `data-pagefind-ignore="all"` to any new component whose text would only add noise.
+- The page's `<h1>` becomes the result title; `h2`/`h3` headings with ids become sub-results.
+
 ## Where things live
 
 | Path | What |

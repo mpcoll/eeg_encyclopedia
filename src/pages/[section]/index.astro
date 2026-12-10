@@ -12,7 +12,7 @@ const { section } = Astro.props as { section: Section };
 const written = await getWrittenIds();
 ---
 
-<DocLayout title={section.title} description={section.description} currentSection={section.id}>
+<DocLayout title={section.title} description={section.description} currentSection={section.id} searchable={false}>
   <header class="sec-header" style={`--sc: var(--s-${section.id})`}>
     <div class="eyebrow">Section</div>
     <h1>{section.title}</h1>

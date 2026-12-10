@@ -10,7 +10,7 @@ const { variant, title, icon } = Astro.props;
 
 <section class={`block block-${variant}`}>
   <div class="block-title">
-    {icon && <span class="block-icon" aria-hidden="true">{icon}</span>}
+    {icon && <span class="block-icon" aria-hidden="true" data-pagefind-ignore>{icon}</span>}
     {title}
   </div>
   <div class="block-body"><slot /></div>

@@ -6,7 +6,7 @@
 interface Props { label?: string }
 const { label = 'MNE-Python code' } = Astro.props;
 ---
-<details class="code-section">
+<details class="code-section" data-pagefind-ignore="all">
   <summary class="code-toggle">
     <span class="code-toggle-icon" aria-hidden="true"></span>
     <span class="when-closed">Show {label}</span><span class="when-open">Hide {label}</span>

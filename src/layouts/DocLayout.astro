@@ -10,8 +10,10 @@ interface Props {
   currentId?: string;
   currentSection?: string;
   headings?: MarkdownHeading[];
+  /** Index this page for site search (Pagefind). Off for planned placeholders and section lists. */
+  searchable?: boolean;
 }
-const { title, description, currentId, currentSection, headings = [] } = Astro.props;
+const { title, description, currentId, currentSection, headings = [], searchable = true } = Astro.props;
 ---
 
 <BaseLayout title={title} description={description}>
@@ -20,7 +22,7 @@ const { title, description, currentId, currentSection, headings = [] } = Astro.p
       <Sidebar currentId={currentId} currentSection={currentSection} />
     </aside>
     <main id="main" class="doc-main">
-      <article class="doc-content">
+      <article class="doc-content" data-pagefind-body={searchable ? '' : undefined}>
         <slot />
       </article>
     </main>

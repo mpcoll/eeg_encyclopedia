@@ -9,7 +9,7 @@ const ds = dataset ? DATASETS[dataset] : undefined;
 ---
 <figure class="demo">
   <div class="demo-head"><span class="demo-tag">Interactive</span> {title}</div>
-  <div class="demo-body"><slot /></div>
+  <div class="demo-body" data-pagefind-ignore="all"><slot /></div>
   {(caption || ds) && (
     <figcaption>
       {caption}

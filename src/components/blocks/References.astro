@@ -18,7 +18,7 @@ const t = (title: string) => (/[?.!]$/.test(title) ? title : `${title}.`);
 let list: [string, Reference][] = (all ? Object.keys(references) : ids).map((id) => [id, getReference(id)]);
 if (sort) list = list.sort((a, b) => a[1].authors.localeCompare(b[1].authors) || a[1].year - b[1].year);
 ---
-<ol class="refs">
+<ol class="refs" data-pagefind-ignore="all">
   {
     list.map(([id, r]) => (
       <li id={`ref-${id}`}>

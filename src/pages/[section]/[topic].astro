@@ -29,6 +29,7 @@ const siblings = topic.group.topics.filter((t) => t.slug !== topic.slug);
   description={entry?.data.description ?? topic.summary}
   currentId={topic.id}
   headings={rendered?.headings}
+  searchable={!!rendered}
 >
   <TopicHeader topic={topic} title={title} status={status} />
   {

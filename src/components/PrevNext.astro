@@ -8,7 +8,7 @@ interface Props {
 const { prev, next } = Astro.props;
 ---
 
-<nav class="prevnext" aria-label="Previous and next step">
+<nav class="prevnext" aria-label="Previous and next step" data-pagefind-ignore="all">
   {
     prev ? (
       <a class="pn prev" href={url(prev.id)}>
