@@ -54,11 +54,11 @@ export default function SCSeedMap() {
   const markers = useMemo(() => {
     if (!sites) return [];
     const m = [
-      { vertex: sites.A, color: 'var(--fig-accent)', label: 'A' },
-      { vertex: sites.B, color: 'var(--fig-accent)', label: 'B' },
-      { vertex: sites.C, color: 'var(--fig-ink)', label: 'C' },
+      { vertex: sites.A, color: 'var(--fig-accent)', label: 'A', ghost: false },
+      { vertex: sites.B, color: 'var(--fig-accent)', label: 'B', ghost: false },
+      { vertex: sites.C, color: 'var(--fig-ink)', label: 'C', ghost: false },
     ];
-    if (seed !== sites.A) m.push({ vertex: seed, color: 'var(--c-pitfall)', label: 'seed' });
+    if (seed !== sites.A) m.push({ vertex: seed, color: 'var(--c-pitfall)', label: 'seed', ghost: false });
     return m;
   }, [sites, seed]);
 

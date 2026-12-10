@@ -72,9 +72,9 @@ export default function SCClassicHipp() {
     () =>
       base
         ? [
-            { vertex: seed, color: 'var(--c-pitfall)', label: 'seed' },
-            ...(seed !== base.sites.A ? [{ vertex: base.sites.A, color: 'var(--fig-accent)', label: 'A' }] : []),
-            { vertex: base.sites.B, color: 'var(--fig-accent)', label: 'B' },
+            { vertex: seed, color: 'var(--c-pitfall)', label: 'seed', ghost: false },
+            ...(seed !== base.sites.A ? [{ vertex: base.sites.A, color: 'var(--fig-accent)', label: 'A', ghost: false }] : []),
+            { vertex: base.sites.B, color: 'var(--fig-accent)', label: 'B', ghost: false },
           ]
         : [],
     [base, seed],
@@ -106,7 +106,7 @@ export default function SCClassicHipp() {
         columns={2}
         markers={markers}
         onPick={setSeed}
-        colorbar={{ label: show === 'plain' ? 'correlation of log power envelopes with the seed' : 'orthogonalized correlation with the seed' }}
+        colorbar={{ label: show === 'plain' ? 'envelope correlation' : 'orthogonalized' }}
         ariaLabel="Envelope correlation between the seed and every source, plain or orthogonalized"
       />
       {res && base && mesh ? (
@@ -120,6 +120,7 @@ export default function SCClassicHipp() {
             xLabel="distance from the seed (cm)"
             yLabel="mean correlation"
             yDomain={[-0.05, 0.6]}
+            xDomain={[0, 14]}
             height={200}
           />
           <div className="demo-legend">

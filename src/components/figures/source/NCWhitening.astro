@@ -46,9 +46,9 @@ const sigWLen = Math.hypot(...sigW);
       <line x1={c.cx} y1={c.cy - 105} x2={c.cx} y2={c.cy + 105} class="axis" />
     </g>
   ))}
-  <text x={L.cx + 108} y={L.cy + 18} class="t small end">channel 1</text>
+  <text x={L.cx + 108} y={L.cy - 8} class="t small end">channel 1</text>
   <text x={L.cx + 6} y={L.cy - 96} class="t small">channel 2</text>
-  <text x={R.cx + 108} y={R.cy + 18} class="t small end">whitened 1</text>
+  <text x={R.cx + 108} y={R.cy - 8} class="t small end">whitened 1</text>
   <text x={R.cx + 6} y={R.cy - 96} class="t small">whitened 2</text>
 
   <ellipse cx={L.cx} cy={L.cy} rx={ellipseRx} ry={ellipseRy} transform={`rotate(-45 ${L.cx} ${L.cy})`} class="contour" />

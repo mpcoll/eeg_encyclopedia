@@ -116,6 +116,7 @@ export default function GSRealN170() {
             </span>
           </div>
           {view.rows.length > 0 && (
+            <div style={{ overflowX: 'auto' }}>
             <table className="demo-table" style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
               <thead>
                 <tr>
@@ -138,6 +139,7 @@ export default function GSRealN170() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
           <p className="demo-note">
             Real data: ERP CORE N170, 37 participants, 28 electrodes on the fsaverage template, dSPM (noise covariance of the averages’ baselines), mean over 110–150 ms,

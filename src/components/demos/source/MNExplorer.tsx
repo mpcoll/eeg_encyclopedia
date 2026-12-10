@@ -114,7 +114,7 @@ export default function MNExplorer() {
           views={views}
           markers={markers}
           onPick={onPick}
-          colorbar={{ label: `|${method}|`, unit: METHOD_UNIT[method], format: (v) => fmtSig(v, 2) }}
+          colorbar={{ label: METHOD_UNIT[method] === 'nA·m' ? `|${method}|, nA·m` : `|${method}|`, format: (v) => fmtSig(v, 2) }}
           ariaLabel="Estimated source activity on the template cortex, with the true source and the estimated peak marked"
         />
       )}

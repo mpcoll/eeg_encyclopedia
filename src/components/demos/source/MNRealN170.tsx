@@ -85,7 +85,7 @@ export default function MNRealN170() {
           views={['posterior', 'ventral', 'lateral-left', 'lateral-right']}
           columns={2}
           markers={markers}
-          colorbar={{ label: `|${method}|`, unit: METHOD_UNIT[method], format: (v) => fmtSig(v, 2) }}
+          colorbar={{ label: METHOD_UNIT[method] === 'nA·m' ? `|${method}|, nA·m` : `|${method}|`, format: (v) => fmtSig(v, 2) }}
           ariaLabel="Source estimate of the N170 grand average on the template cortex"
         />
       )}

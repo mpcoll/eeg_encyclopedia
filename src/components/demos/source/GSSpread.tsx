@@ -65,7 +65,7 @@ export default function GSSpread() {
     for (let k = 0; k < test.t.length; k++) if (Math.abs(test.t[k]) > Math.abs(test.t[pk])) pk = k;
     return { values, nSig: sig.length, nPos: sig.filter((x) => x.c.stat > 0).length, nVert: verts.length, maxD, nLab: labs.size, hit, tmax, peakD: vertexDistance(mesh, mesh.ico3[pk], source), thr };
   }, [mesh, base, n170, source, nS, amp, jitter]);
-  const markers = useMemo(() => (source !== null ? [{ vertex: source, color: 'var(--fig-accent)', label: 'true source' }] : []), [source]);
+  const markers = useMemo(() => (source !== null ? [{ vertex: source, color: 'var(--fig-accent)', label: 'true source', ghost: false }] : []), [source]);
   const views = useMemo(() => (GSP_SOURCES[src].hemi ? ['lateral-right', 'medial-right', 'ventral', 'lateral-left'] : ['lateral-left', 'medial-left', 'ventral', 'lateral-right']) as ('lateral-left' | 'lateral-right' | 'medial-left' | 'medial-right' | 'ventral')[], [src]);
 
   return (
@@ -116,7 +116,7 @@ export default function GSSpread() {
             </span>
           </div>
           <p className="demo-note">
-            Simulated: one source current along the cortical normal in every participant (amplitude {amp} nA·m ± 30%), displaced by up to {jitter} mm, plus noise drawn from the
+            Simulated: one source current along the cortical normal in every participant (amplitude {amp} nA·m ± 30%), {jitter === '0' ? 'at the same place' : `displaced by up to ${jitter} mm`}, plus noise drawn from the
             real ERP CORE noise covariance of an average; dSPM on the 28 ERP CORE electrodes; clusters at p &lt; {GSP_P} (|t| &gt; {res.thr.toFixed(2)}), {GSP_PERM} sign
             flips, significant at p &lt; .05.
           </p>
