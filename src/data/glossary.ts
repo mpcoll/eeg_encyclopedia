@@ -620,7 +620,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   },
   pdc: {
     term: 'Partial directed coherence (PDC)',
-    definition: 'A frequency-domain measure of direct directed influence from an MVAR model (Baccalá & Sameshima, 2001), normalized by all the outflow of the source, so that it reflects direct connections only.',
+    definition: 'A frequency-domain measure of directed influence built from the coefficients of an MVAR model (Baccalá & Sameshima, 2001), so that it reflects direct connections only; it is normalized by all the outflow of the source.',
     see: 'analysis/directed-connectivity',
   },
   dtf: {
