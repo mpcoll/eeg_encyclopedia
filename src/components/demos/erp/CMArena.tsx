@@ -157,7 +157,7 @@ export default function CMArena() {
             xLabel="Time (ms)"
             yLabel="µV"
             yDomain={[-12, 24]}
-            spans={[{ x0: 1000 * result.w.t0, x1: 1000 * result.w.t1, label: 'window' }]}
+            spans={[{ x0: 1000 * result.w.t0, x1: 1000 * result.w.t1 }]}
             series={[
               ...result.examples.map((y) => ({ y: Array.from(y), color: 'var(--border)' })),
               { y: Array.from(result.expected), color: 'var(--text)', dashed: true },
@@ -166,7 +166,7 @@ export default function CMArena() {
           />
           <p className="demo-note">
             Dashed: the noise-free average (true P3: 10 µV at 400 ms{params.jitter > 0 ? ', smeared by the jitter' : ''}
-            {params.slow !== 0 ? ', plus the slow wave' : ''}). Grey: three simulated participants, each an average of {nTrials} trials.
+            {params.slow !== 0 ? ', plus the slow wave' : ''}). Grey: three simulated participants, each an average of {nTrials} trials. Shaded: the measurement window.
           </p>
           <div style={{ overflowX: 'auto' }}>
             <table className="demo-table">

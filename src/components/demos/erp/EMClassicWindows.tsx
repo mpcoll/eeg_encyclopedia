@@ -14,9 +14,10 @@ import { windowsCode } from './code/erpMeasurement';
 function Bars(props: { rates: Record<Strategy, number>; n: number }) {
   const W = 400;
   const H = 200;
-  const m = { top: 14, right: 14, bottom: 30, left: 150 };
+  const m = { top: 18, right: 52, bottom: 30, left: 150 };
   const keys = Object.keys(props.rates) as Strategy[];
-  const max = Math.max(0.1, ...keys.map((k) => props.rates[k] + 0.05));
+  const ciOf = (r: number) => 1.96 * Math.sqrt((r * (1 - r)) / props.n);
+  const max = Math.max(0.1, ...keys.map((k) => props.rates[k] + ciOf(props.rates[k]) + 0.02));
   const sx = (v: number) => m.left + (v / max) * (W - m.left - m.right);
   const bh = (H - m.top - m.bottom) / keys.length;
   const ticks = [0, 0.05, ...[0.2, 0.4, 0.6, 0.8, 1].filter((v) => v <= max)];
@@ -24,13 +25,17 @@ function Bars(props: { rates: Record<Strategy, number>; n: number }) {
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="false-positive rate per strategy">
       {ticks.map((v) => (
         <g key={v}>
-          <line x1={sx(v)} x2={sx(v)} y1={m.top} y2={H - m.bottom} className="grid" strokeDasharray={v === 0.05 ? '4 3' : undefined} />
-          <text x={sx(v)} y={H - m.bottom + 14} className="tick" textAnchor="middle">{Math.round(v * 100)}%</text>
+          {v === 0.05 ? (
+            <line x1={sx(v)} x2={sx(v)} y1={m.top} y2={H - m.bottom} stroke="var(--text-muted)" strokeDasharray="4 3" />
+          ) : (
+            <line x1={sx(v)} x2={sx(v)} y1={m.top} y2={H - m.bottom} className="grid" />
+          )}
+          <text x={sx(v)} y={v === 0.05 ? m.top - 5 : H - m.bottom + 14} className="tick" textAnchor="middle">{Math.round(v * 100)}%</text>
         </g>
       ))}
       {keys.map((k, j) => {
         const r = props.rates[k];
-        const ci = 1.96 * Math.sqrt((r * (1 - r)) / props.n);
+        const ci = ciOf(r);
         const y = m.top + j * bh + bh * 0.2;
         return (
           <g key={k}>

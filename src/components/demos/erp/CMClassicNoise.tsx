@@ -61,8 +61,8 @@ export default function CMClassicNoise() {
 
   const plot = (ids: MeasureId[], key: 'bias' | 'sd', title: string, yLabel: string, base: [number, number]) => {
     if (!res) return null;
-    // widen the fixed axis if a curve leaves it (wide window), in steps of 10
-    const top = Math.max(base[1], Math.ceil(Math.max(...ids.flatMap((id) => res.out[id][key])) / 10) * 10);
+    // widen the fixed axis if a curve leaves it (e.g. the wide window), in steps of 5
+    const top = Math.max(base[1], Math.ceil(Math.max(...ids.flatMap((id) => res.out[id][key])) / 5) * 5);
     const yDomain: [number, number] = [base[0], top];
     return (
       <LinePlot

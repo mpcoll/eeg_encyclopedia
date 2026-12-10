@@ -293,8 +293,13 @@ for s in SUBJECTS:
     print(s, "${p.conditions[0]} {:.3f}  ${p.conditions[1]} {:.3f}  difference {:.3f}".format(*rows[-1]))
 
 d = np.array(rows)[:, 2]
-res = stats.ttest_1samp(d, 0)
+${
+    p.measure === 'fal'
+      ? `d = d[np.isfinite(d)]  # latency of the difference wave (ms); NaN if it has no area of that polarity
+print(f"difference wave: {d.mean():.1f} ± {d.std(ddof=1):.1f} ms (mean ± SD, {len(d)} participants)")`
+      : `res = stats.ttest_1samp(d, 0)  # paired test of the condition difference
 print(f"difference: mean {d.mean():.3f}, t({len(d) - 1}) = {res.statistic:.3f}, "
-      f"p = {res.pvalue:.3f}, dz = {d.mean() / d.std(ddof=1):.2f}")
+      f"p = {res.pvalue:.3f}, dz = {d.mean() / d.std(ddof=1):.2f}")`
+  }
 `;
 }

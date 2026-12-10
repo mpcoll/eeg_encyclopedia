@@ -13,10 +13,11 @@ import EMStrip from './emStrip';
 import { realDataCode } from './code/erpMeasurement';
 import type { ErpcorePythonParadigm } from './code/erpcore';
 
-type Para = Extract<ErpcoreParadigm, 'p3' | 'n400' | 'mmn' | 'ern'>;
+type Para = Extract<ErpcoreParadigm, 'p3' | 'n170' | 'n400' | 'mmn' | 'ern'>;
 type Measure = 'mean' | 'peak' | 'fal';
 const PARAS: { value: Para; label: string }[] = [
   { value: 'p3', label: 'P3' },
+  { value: 'n170', label: 'N170' },
   { value: 'n400', label: 'N400' },
   { value: 'mmn', label: 'MMN' },
   { value: 'ern', label: 'ERN' },

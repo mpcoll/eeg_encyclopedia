@@ -37,7 +37,7 @@ A condition difference in the baseline period, for example anticipatory activity
 previous trial's response, shifts every amplitude measure, so look at the baseline before measuring
 <Cite id="luck2014" />.
 
-<Demo title="Measuring one ERP" caption="Simulated average of 40 trials (noise SD 15 µV per trial) at a parietal site: an N1, a P2 and a P3. Grey dashed: the noise-free waveform. With the default P3 window (300–600 ms), this average gives a peak of PEAK µV at PEAKLAT ms against a true 8.0 µV at 400 ms, a mean amplitude of MEAN µV (true MEANT), and a 50% area latency of FAL ms (true FALT). Press New noise sample a few times: the peak latency jumps around, the area latency moves much less. The lower plot averages 400 simulated averages for each number of trials: with 5 trials the peak amplitude is on average BIAS5 µV too large, with 320 trials BIAS320 µV; the mean amplitude stays at its true value whatever the number of trials. Move the window: the mean amplitude changes a lot, the peak much less. Then switch to the N1, where peak amplitude is biased towards more negative values.">
+<Demo title="Measuring one ERP" caption="Simulated average of 40 trials (noise SD 15 µV per trial) at a parietal site: an N1, a P2 and a P3. Grey dashed: the noise-free waveform. With the default P3 window (300–600 ms), this average gives a peak of 8.53 µV at 460 ms against a true 8.0 µV at 448 ms, a mean amplitude of 3.89 µV (true 4.97) and a 50% area latency of 434 ms (true 450). Press New noise sample six times: the peak latency ranges from 376 to 504 ms, the area latency only from 431 to 469 ms. The lower plot averages 400 simulated averages for each number of trials: the peak amplitude is on average 9.78 µV too large with 5 trials, 2.73 µV with 40 and 0.58 µV with 320, while the mean amplitude stays within 0.04 µV of its true value at all three. Move the window end to 700 ms: the true mean amplitude drops to 3.85 µV, the peak does not change. Then switch to the N1, where the peak is biased towards more negative values (−1.23 µV at 40 trials).">
   <EMExplorer client:visible />
 </Demo>
 
@@ -106,7 +106,7 @@ $(n - 1)^2$) corrects it, for any design with within- and between-participant fa
 back into estimates of each participant's latency, which can then go into any ordinary analysis
 without correction (see the math below).
 
-<Demo title="Jackknife vs single-participant scoring" caption="Simulated: 16 participants, each with their own P3 latency (SD 30 ms) and amplitude, 40 trials per condition; in condition B the P3 is 20 ms later. Latencies are measured at 50% of the peak (onset). In this experiment the single-participant onsets give a mean difference of SINGLEMEAN ms, t(15) = SINGLET, while the jackknife finds JKDIFF ms on the grand averages, corrected t(15) = JKT. Over 300 simulated experiments, single-participant scoring finds the difference in SIG1% of them and the jackknife in SIGJ%. Switch to 50% area latency: single-participant scoring improves (SIG1FAL%), because the area measure is less noisy, and the jackknife still does at least as well (SIGJFAL%). Set the true shift to 0: both methods find a difference in about 5% of experiments, so the correction keeps the false-positive rate where it should be. The right panel shows the single-participant differences and the estimates retrieved from the jackknife scores with Smulders’ transform.">
+<Demo title="Jackknife vs single-participant scoring" caption="Simulated: 16 participants, each with their own P3 latency (SD 30 ms) and amplitude, 30 trials per condition (noise SD 20 µV per trial); in condition B the P3 is 30 ms later. Latency is the 50% area latency in a 250–750 ms window. In this experiment, single-participant scoring gives a mean difference of 17.4 ms, t(15) = 2.117, p = .051, while the jackknife finds 24.11 ms on the grand averages, corrected t(15) = 2.692, p = .017 (uncorrected, t would be 40.38). Over 300 simulated experiments, single-participant scoring finds the difference in 36% and the jackknife in 45%. Set the true shift to 0: 3% and 4% of experiments are significant, so the corrected test adds no false positives here. Switch to 50% peak latency (onset): power drops to 15% and 21%, and in 71 of the 300 experiments at least one participant has no measurable onset, so the single-participant test cannot be run; the jackknife still can, because it measures grand averages. The right panel shows the single-participant differences and the estimates retrieved from the jackknife scores with Smulders’ transform.">
   <EMJackknife client:visible />
 </Demo>
 
@@ -152,7 +152,7 @@ applied to every participant and every condition, which gives one score per part
 and a paired test of the condition difference. The lower plot slides a window of the same width along
 the epoch and recomputes the test.
 
-<Demo title="Measuring ERP CORE components" dataset="erpcore" caption="REALCAP">
+<Demo title="Measuring ERP CORE components" dataset="erpcore" caption="Real data: ERP CORE participant averages (P3: 34 participants, rare vs frequent letters at Pz), with no low-pass filter. In the ERP CORE window (300–600 ms), the mean amplitude of the rare-minus-frequent difference is 6.29 ± 3.39 µV (mean ± SD across participants), t(33) = 10.83, dz = 1.86, and every participant’s score matches the authors’ published value to within 0.0005 µV. Switch to peak amplitude: the difference grows to 10.82 µV and t to 14.31, partly because the most extreme sample of a noisy waveform is pushed away from zero (the authors measure peaks after a 20 Hz low-pass, so their peak values differ). Move the window: 200–300 ms gives 1.59 µV (t = 3.98), 600–800 ms gives 0.85 µV (t = 1.62, p = .115). The lower plot repeats the test for every position of a window of the current width. For the P3, the largest |t| (10.89, window centred on 435 ms) lies close to the ERP CORE window. For the ERN it lands on the positive deflection that follows, at 252 ms (t = 10.51), not on the ERN itself (t = −9.42 in the ERP CORE window, 0–100 ms).">
   <EMRealData client:visible />
 </Demo>
 
@@ -228,7 +228,7 @@ ANOVAs give an experimentwise false-positive rate of about 50% even with a prior
 each tests seven effects. In an informal survey of the ERP papers published in *Psychophysiology* in
 the first half of 2015, 4 of 14 gave no or only a vague justification for their windows and sites.
 
-<Demo title="Choosing the window after looking, simulated" caption="Simulated null experiments in the spirit of the study, not its data: 12 participants whose trials are split at random into 512 and 128 trials, 10 electrodes with a P2 at 200 ms, and a paired t-test on the mean amplitude in a 100 ms window. The three strategies differ only in how the window and electrode are chosen. With the window and electrode fixed a priori (electrode 1, 150–250 ms), APRIORI% of 500 null experiments are significant; with the collapsed localizer, COLLAPSED%; with the window and electrode where the grand-average difference is largest, DIFFERENCE%. Set the electrodes to 1: choosing the window from the difference still gives ONEELEC%. More participants or less noise do not help: the false-positive rate is a property of the choice, not of the data quality.">
+<Demo title="Choosing the window after looking, simulated" caption="Simulated null experiments in the spirit of the study, not its data: 12 participants whose trials are split at random into 512 and 128 trials, 10 electrodes with a P2 at 200 ms, and a paired t-test on the mean amplitude in a 100 ms window. The three strategies differ only in how the window and electrode are chosen. With the window and electrode fixed a priori (electrode 1, 150–250 ms), 6.4% of 500 null experiments are significant; with the collapsed localizer, 5.8%; with the window and electrode where the grand-average difference is largest, 43.8%. Set the electrodes to 1: choosing only the window from the difference still gives 21.2%. More participants do not help (40 participants: 53.8%), and the noise level does not change the a priori or the difference rate at all: the false-positive rate comes from the choice, not from the quality of the data.">
   <EMClassicWindows client:visible />
 </Demo>
 
@@ -381,8 +381,9 @@ choices in time and space a priori <Cite id="pernet2020" />. For each measure, r
 > 0 ms baseline, using the window and site recommended by ERP CORE (Kappenman et al., 2021). P3
 > latency was measured as the 50% fractional area latency of the positive area in the same window,
 > scored on leave-one-out grand averages (jackknife; Miller et al., 1998); t-values were divided by
-> n − 1 (Ulrich & Miller, 2001). After artefact rejection, participants contributed on average 154
-> rare (range 120–160) and 620 frequent trials (range 560–640)."*
+> n − 1 (Ulrich & Miller, 2001). After artefact rejection, participants contributed on average 33.6
+> rare (range 26–40) and 147.5 frequent trials (range 123–160)."* (Trial counts from the ERP CORE P3
+> data used in the demo above.)
 </Reporting>
 
 ## Key references

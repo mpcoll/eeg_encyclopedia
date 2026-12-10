@@ -171,7 +171,7 @@ export default function CMRealData() {
         />
         <p className="demo-note">
           Grand averages at Pz over 34 participants, from {nUsed(result.nUsed.rare)} rare and {nUsed(result.nUsed.frequent)} frequent trials per
-          participant{lowpass ? ', low-passed at 20 Hz' : ''}.
+          participant{lowpass ? ', low-passed at 20 Hz' : ''}. Red: rare; grey: frequent; blue: rare − frequent.
         </p>
         <div style={{ overflowX: 'auto' }}>
           <table className="demo-table">
