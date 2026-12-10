@@ -11,6 +11,10 @@ export default defineConfig({
   base: '/eeg_encyclopedia',
   trailingSlash: 'always',
   integrations: [mdx(), react()],
+  // Pages that moved; static redirect pages keep old links working.
+  redirects: {
+    '/analysis/asymmetry/': '/eeg_encyclopedia/statistics/small-studies/',
+  },
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

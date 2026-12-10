@@ -69,7 +69,7 @@ reporting, with a strong focus on **analysis** and on **choosing between methods
   difference waves; lateralized components (LRP, N2pc, CDA)
   — **Compare:** ERP measurement methods
 - **3b. Spectral** — periodogram, Welch, multitaper; bands and individual alpha frequency;
-  periodic vs aperiodic (specparam/FOOOF); frontal asymmetry
+  periodic vs aperiodic (specparam/FOOOF) (frontal asymmetry moved to drafts/small-studies, for a future Statistics page on small studies)
   — **Compare:** spectral estimators
 - **3c. Time-frequency** — Morlet wavelets and the cycles trade-off, STFT, Hilbert,
   multitaper TF; baseline normalization (dB, %, z); evoked vs induced power; inter-trial coherence
