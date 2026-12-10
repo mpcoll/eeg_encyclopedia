@@ -28,8 +28,8 @@ info = mne.create_info(CHANNELS, ${sfreq.toFixed(1)}, "eeg")
 info.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
 fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
 fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)  # normal to the cortex
+fwd["sol"]["data"] -= fwd["sol"]["data"].mean(axis=0)  # average reference (also for the depth prior)
 G = fwd["sol"]["data"] * 1e-3  # V/(A.m) -> uV per nA.m, channels x 5124 sources (lh first)
-G = G - G.mean(axis=0)         # average reference
 labels = {lab.name: lab for lab in mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)}
 n_lh = len(src[0]["vertno"])
 pos = np.concatenate([s["rr"][s["vertno"]] for s in src])  # source positions (m, MRI coordinates)

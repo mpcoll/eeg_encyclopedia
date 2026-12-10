@@ -33,7 +33,7 @@ correlated at zero lag even if nothing connects the cortex underneath. The size 
 the source’s strength relative to everything else: a strong rhythm appears coherent with a wide
 neighbourhood, and a weak region next to a strong one is ‘connected’ to it.
 
-<Demo title="Coherence of one seed with the whole cortex" dataset="fsaverage" caption="Simulated: narrow-band sources in the left (A) and right (B) postcentral gyri, coherence 0.6 at a 90° lag; an uncoupled stronger rhythm in the right lateral occipital cortex (C); 300 weak background rhythms; 64 electrodes, the exact cross-spectrum, MNE. From seed A, |coherency| exceeds 0.5 at 567 of 5124 sources, all around the seed, and is 0.32 at a source 2 cm away, more than at the truly coupled B (0.24, against a true 0.6). Switch to imaginary coherency: the neighbourhood of the seed vanishes and B stands out (0.21). Set the lag to 0°: the imaginary part is exactly zero everywhere, the real coupling included. Choose the seed 2 cm from A: its imaginary coherency with B is GHOSTB, although that seed is coupled to nothing (a ghost interaction). Click the cortex to use any other seed.">
+<Demo title="Coherence of one seed with the whole cortex" dataset="fsaverage" caption="Simulated: narrow-band sources in the left (A) and right (B) postcentral gyri, coherence 0.6 at a 90° lag; an uncoupled stronger rhythm in the right lateral occipital cortex (C); 300 weak background rhythms; 64 electrodes, the exact cross-spectrum, MNE. From seed A, |coherency| exceeds 0.5 at 567 of 5124 sources, all around the seed, and is 0.32 at a source 2 cm away, more than at the truly coupled B (0.24, against a true 0.6). Switch to imaginary coherency: the neighbourhood of the seed vanishes and B stands out (0.21). Set the lag to 0°: the imaginary part is exactly zero everywhere, the real coupling included. Choose the seed 2 cm from A: its imaginary coherency with B is 0.04 (against 0.21 from A), although that seed is coupled to nothing (a ghost interaction). Click the cortex to use any other seed.">
   <SCSeedMap client:visible />
 </Demo>
 
@@ -80,7 +80,7 @@ neighbours therefore share a lagged interaction too. <Cite id="palva2018" narrat
 **ghost interactions**: they appear around every true connection, for imaginary coherence and
 orthogonalized amplitude correlation alike, and in their simulations they produced large numbers of
 false-positive connections. In the first demo, choose the seed 2 cm from A: its imaginary coherency
-with B is GHOSTB, although that seed is not coupled to anything.
+with B is 0.04 (against 0.21 from A), although that seed is not coupled to anything.
 
 Ghosts cannot be removed pairwise. They are reduced by working with fewer, larger regions (so that a true
 connection and its ghosts fall in the same pair of regions), by multivariate approaches, and by

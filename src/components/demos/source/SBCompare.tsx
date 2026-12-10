@@ -97,7 +97,7 @@ export default function SBCompare() {
 
   const markers = useMemo(() => {
     if (!model || !sim) return [];
-    const m = sim.truth.centres.map((c, i) => ({ vertex: model.mesh.ico3[c], color: 'var(--fig-accent)', ghost: true }));
+    const m = sim.truth.centres.map((c) => ({ vertex: model.mesh.ico3[c], color: 'var(--fig-accent)', ghost: true }));
     if (est && method !== 'dspm') {
       const top = [...est.active].sort((a, b) => est.rms[b] - est.rms[a]).slice(0, 8);
       for (const a of top) m.push({ vertex: model.mesh.ico3[a], color: 'var(--fig-neg)', ghost: true });
@@ -185,7 +185,7 @@ export default function SBCompare() {
           {method !== 'dspm' && est.active.length > 0 && (
             <LinePlot
               x={SB_TIMES_MS}
-              series={sim.truth.centres.flatMap((c, i) => {
+              series={sim.truth.centres.flatMap((_c, i) => {
                 const near = est.near[i];
                 const k = est.active.indexOf(near.idx);
                 const trueTc = scenario === 'patch' ? sim.truth.sources.reduce((acc, s) => acc.map((v, t) => v + s.tc[t] * sim.scale), new Float64Array(SB_TIMES_MS.length)) : sim.truth.sources[i].tc.map((v) => v * sim.scale);

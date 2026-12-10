@@ -84,7 +84,7 @@ for method in ("MNE", "dSPM", "sLORETA", "eLORETA"):
                                                  depth=None if method == "eLORETA" else depth, rank=rank)
     stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2, method)
     maps[method] = np.sqrt((stc.data**2).mean(axis=1))  # RMS over time
-data_cov = mne.Covariance(S, ch_names, bads=[], projs=[], nfree=T)
+data_cov = mne.Covariance(S, ch_names, bads=[], projs=info["projs"], nfree=T)
 filters = mne.beamformer.make_lcmv(info, fwd, data_cov, reg=0.05, noise_cov=noise_cov,
                                    weight_norm="unit-noise-gain", rank=rank)
 maps["LCMV"] = np.sqrt(mne.beamformer.apply_lcmv_cov(data_cov, filters).data[:, 0])  # RMS = sqrt(power)

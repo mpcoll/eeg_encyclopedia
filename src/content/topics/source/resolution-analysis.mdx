@@ -69,12 +69,13 @@ A PSF or CTF is a whole map, and comparing thousands of them by eye is impossibl
   cortex. Low values mark sources that come out weak whatever their true strength, so that stronger
   estimates elsewhere can hide them when both are active.
 
-<Demo title="Resolution across the cortex" dataset="fsaverage" caption="Simulated, from the template forward model, one value per ico-3 source (1284). With 64 electrodes, dSPM’s PSFs have a median peak error of 25 mm (90th percentile 36 mm). sLORETA and eLORETA have zero error at every source; switch the metric to spatial dispersion and their PSFs spread like the others. Switch to CTF: MNE, dSPM and sLORETA give the same peak errors and dispersions (they differ only in amplitude), the error is largest in the insula, the medial and the orbitofrontal cortex, and with 19 electrodes MNE’s CTFs have a median peak error of 33 mm. LCMV has zero PSF peak error at 57% of the sources with this data covariance. Computing 1284 functions takes a second or two per setting.">
+<Demo title="Resolution across the cortex" dataset="fsaverage" caption="Simulated, from the template forward model, one value per ico-3 source (1284). With 64 electrodes, dSPM’s PSFs have a median peak error of 25 mm (90th percentile 36 mm). sLORETA and eLORETA have zero error at every source; switch the metric to spatial dispersion and their PSFs spread like the others. Switch to CTF: MNE, dSPM and sLORETA give the same peak errors and dispersions (they differ only in amplitude), the error is largest on the medial surface and under the frontal lobe (medial orbitofrontal cortex), far from the electrodes, and with 19 electrodes MNE’s CTFs have a median peak error of 33 mm. LCMV has zero PSF peak error at 57% of the sources with this data covariance. Computing 1284 functions takes a second or two per setting.">
   <RAMetricMaps client:visible />
 </Demo>
 
-Three patterns are worth remembering. First, every metric is worse in deep and sulcal sources: the
-insula, the medial wall, the orbitofrontal and medial temporal cortex. Second, fewer electrodes mean
+Three patterns are worth remembering. First, cross-talk is worst for sources far from the electrodes:
+the medial surface, the orbitofrontal and medial temporal cortex, and the insula (with 64 electrodes, the
+MNE CTF of the insula source above peaks 30 mm away, against a median of 22 mm over the cortex). Second, fewer electrodes mean
 broader functions for every method. Third, the methods trade one metric against another: depth weighting
 and noise normalization bring PSF peaks closer to deep sources but spread them, and none of them improves
 the CTFs much <Cite id="hauk2011,hauk2022" />.

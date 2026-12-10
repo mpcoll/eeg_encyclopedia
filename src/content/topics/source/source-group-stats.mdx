@@ -64,15 +64,15 @@ about 1 cm apart, as here), uncorrected p-values guarantee false positives (see
 - **TFCE** avoids choosing a cluster-forming threshold by integrating cluster extent over all thresholds
   <Cite id="smith2009" /> (see [TFCE](../../statistics/tfce/)).
 
-<Demo title="Real data: where is the N170 face effect significant?" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, 37 participants, 28 electrodes on the template head, dSPM, mean of faces − cars over 110–150 ms at 1284 sources, two-sided cluster permutation test with 1000 sign flips. With a cluster-forming threshold of p < .01 (|t| > 2.72), 17 clusters of both signs are significant, spread over superior temporal, posterior cingulate, parahippocampal and insular cortex as well as the ventral temporal lobe. At p < .001, a negative cluster of 25 sources in the left fusiform gyrus remains. Switch to |faces| − |cars|: almost nothing survives (one cluster of 13 sources at p = .016). Same data, same test: what counts as the effect depends on choices the test does not see.">
+<Demo title="Real data: where is the N170 face effect significant?" dataset={['erpcore', 'fsaverage']} caption="Real data: ERP CORE N170, 37 participants, 28 electrodes on the template head, dSPM, mean of faces − cars over 110–150 ms at 1284 sources, two-sided cluster permutation test with 1000 sign flips. With a cluster-forming threshold of p < .01 (|t| > 2.72), 17 clusters of both signs are significant, spread over superior temporal, posterior cingulate, parahippocampal and insular cortex as well as the ventral temporal lobe. At p < .001 they break up into 31 smaller significant clusters, among them 25 sources in the left fusiform gyrus. Switch to |faces| − |cars|: a single small cluster survives. Same data, same test: what counts as the effect depends on choices the test does not see.">
   <GSRealN170 client:visible />
 </Demo>
 
 Two things in this demo are not specific to the N170. First, signed fixed-orientation estimates of one
 underlying effect produce clusters of both signs: the inverse of a single focal source has positive and
 negative lobes, on opposite walls of sulci and on the far side of the head. Second, the cluster-forming
-threshold changes the answer, from many large clusters to a few small ones; it must be chosen before
-the analysis <Cite id="maris2007" />.
+threshold changes the answer, from fewer, larger clusters to many smaller ones; it must be chosen
+before the analysis <Cite id="maris2007" />.
 
 ## What a significant source cluster means
 
@@ -163,7 +163,7 @@ declare large, spread-out clusters around a focal effect, as the demos show. Clu
 depend on a cluster-forming threshold, which TFCE avoids <Cite id="smith2009" />.
 </ClassicResult>
 
-<Demo title="False positives under the null, in the spirit of Pantazis et al. (2005)" dataset="fsaverage" caption="Simulated: 100 experiments of 16 participants with no source at all, noise from the real ERP CORE noise covariance, dSPM on 28 electrodes, 1284 sources, 200 sign flips per permutation test. Uncorrected tests find something in every experiment. Bonferroni (|t| > 5.74) is wrong in about 2%, the maximum-|t| permutation test (mean threshold about 5.3, lower than Bonferroni’s because sources are correlated) and the cluster test in about 3 to 5%. With 200 experiments: 3%, 4.5% and 5%. The experiments run in small batches; changing the number restarts them.">
+<Demo title="False positives under the null, in the spirit of Pantazis et al. (2005)" dataset="fsaverage" caption="Simulated: 100 experiments of 16 participants with no source at all, noise from the real ERP CORE noise covariance, dSPM on 28 electrodes, 1284 sources, 200 sign flips per permutation test. Uncorrected tests find something in every experiment. Bonferroni (|t| > 5.74) and the maximum-|t| permutation test (mean threshold 5.30, lower than Bonferroni’s because sources are correlated) are wrong in 2 of 100 experiments, the cluster test in 3. With 200 experiments: 3%, 4.5% and 5%, all consistent with the nominal 5% (Bonferroni slightly below it). The experiments run in small batches; changing the number restarts them.">
   <GSClassicFwer client:visible />
 </Demo>
 

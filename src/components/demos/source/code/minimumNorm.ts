@@ -44,10 +44,11 @@ function depthArg(depth: number, method: MinNormMethod): string {
 }
 
 export function explorerCode(o: { channels: string[]; vertex: number; vertexName: string; method: MinNormMethod; depth: number; snr: number; noise: Float64Array | null; noiseSd: number }): string {
-  const noise = o.noise
+  const nv = o.noise;
+  const noise = nv
     ? `# the white noise the browser drew (${o.noiseSd} µV per channel, then average-referenced), in µV
 noise = np.array([
-${Array.from({ length: Math.ceil(o.noise.length / 8) }, (_, r) => '    ' + Array.from(o.noise.slice(r * 8, r * 8 + 8), (v) => v.toFixed(5)).join(', ') + ',').join('\n')}
+${Array.from({ length: Math.ceil(nv.length / 8) }, (_, r) => '    ' + Array.from(nv.slice(r * 8, r * 8 + 8), (v) => v.toFixed(5)).join(', ') + ',').join('\n')}
 ])
 x += noise * 1e-6
 `
