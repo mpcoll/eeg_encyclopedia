@@ -31,6 +31,10 @@ by pooch in the same folder as the code panels' loader):
 
 Output: public/data/ii_delorme_erpcore.json
 
+With --events, the script instead writes public/data/ii_events_erpcore.json: the event list of every
+raw P3 recording (sample index at 1024 Hz and code, as recorded, without the 26 ms shift), for the
+demo that checks event counts and timing.
+
 Licence of the underlying data: CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"
 (doi:10.18115/D5JW4R).
 """
@@ -123,14 +127,44 @@ def percent_significant(a, b, rng):
     return float(100 * (p < 0.05).mean())
 
 
+def export_events(files, subjects, out):
+    """Every event of each raw recording: sample index (1024 Hz) and numeric code, as recorded."""
+    rows = []
+    for subject in subjects:
+        raw = load_erpcore_raw(subject, files)
+        events, event_id = mne.events_from_annotations(raw, verbose="error")
+        code_of = {v: int(k) for k, v in event_id.items() if k.isdigit()}
+        keep = [(int(s), code_of[e]) for s, _, e in events if e in code_of]
+        rows.append(dict(subject=subject, n_times=int(raw.n_times), sample=[k[0] for k in keep], code=[k[1] for k in keep]))
+        print(f"participant {subject}: {len(keep)} events", flush=True)
+    meta = dict(
+        dataset="ERP CORE (Kappenman et al., 2021)",
+        paradigm="P3 (active visual oddball)",
+        licence="CC BY-SA 4.0 (License.txt shipped with the ERP CORE data)",
+        attribution="ERP CORE by Emily S. Kappenman and Steven J. Luck, doi:10.18115/D5JW4R (Kappenman et al., 2021, NeuroImage 225:117465). Event lists of the raw P3 recordings.",
+        sfreq=1024.0,
+        codes="P3_Event_Code_Scheme.xlsx: stimulus codes 11-55, tens digit = target letter of the block (A-E = 1-5), ones digit = letter shown; 201 = correct response, 202 = incorrect response",
+        timing="as recorded; the ERP CORE scripts shift stimulus codes 26 ms later for the LCD monitor delay measured with a photosensor (README_P3.txt)",
+        layout="subjects[i].sample[k], subjects[i].code[k]",
+        subjects=rows,
+    )
+    out = Path(out) / "ii_events_erpcore.json"
+    out.write_text(json.dumps(meta, allow_nan=False, separators=(",", ":")))
+    print("wrote", out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="public/data")
     ap.add_argument("--subjects", default="1-40")
+    ap.add_argument("--events", action="store_true", help="write the event lists instead")
     args = ap.parse_args()
     lo, hi = (int(v) for v in args.subjects.split("-"))
     files = osf_files()
     mne.set_log_level("error")
+    if args.events:
+        export_events(files, range(lo, hi + 1), args.out)
+        return
 
     per_subject = []
     for subject in range(lo, hi + 1):

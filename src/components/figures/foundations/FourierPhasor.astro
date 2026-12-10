@@ -1,0 +1,85 @@
+---
+/** A sinusoid as a rotating arrow (phasor): length A, angle φ at t = 0, f turns per second.
+ *  Its projections on the two axes are A cos(2πft + φ) and A sin(2πft + φ). */
+import { curve } from './fourierFigUtil';
+
+const PHI = (50 * Math.PI) / 180;
+const CX = 108, CY = 132, R = 78;
+const tipX = CX + R * Math.cos(PHI), tipY = CY - R * Math.sin(PHI);
+const arcR = 30;
+const arc = `M${CX + arcR},${CY} A${arcR},${arcR} 0 0 0 ${(CX + arcR * Math.cos(PHI)).toFixed(2)},${(CY - arcR * Math.sin(PHI)).toFixed(2)}`;
+// rotation arrow outside the circle (lower left), from 200° to 250°
+const rr = R + 16, a0 = (200 * Math.PI) / 180, a1 = (250 * Math.PI) / 180;
+const rot = `M${(CX + rr * Math.cos(a0)).toFixed(2)},${(CY - rr * Math.sin(a0)).toFixed(2)} A${rr},${rr} 0 0 0 ${(CX + rr * Math.cos(a1)).toFixed(2)},${(CY - rr * Math.sin(a1)).toFixed(2)}`;
+const headX = CX + rr * Math.cos(a1), headY = CY - rr * Math.sin(a1);
+// tangent direction (counterclockwise) at a1
+const tx = -Math.sin(a1), ty = -Math.cos(a1);
+const nx = Math.cos(a1), ny = -Math.sin(a1);
+const head = `M${(headX + 9 * tx).toFixed(2)},${(headY + 9 * ty).toFixed(2)} L${(headX - 5 * nx).toFixed(2)},${(headY - 5 * ny).toFixed(2)} L${(headX + 5 * nx).toFixed(2)},${(headY + 5 * ny).toFixed(2)} Z`;
+
+// right: the two projections over 1.5 cycles
+const X0 = 244, X1 = 450, AMP = 34, Y_RE = 92, Y_IM = 204;
+const cyc = 1.5;
+const re = curve((t) => Math.cos(2 * Math.PI * t + PHI), 0, cyc, X0, X1, Y_RE, AMP, 400);
+const im = curve((t) => Math.sin(2 * Math.PI * t + PHI), 0, cyc, X0, X1, Y_IM, AMP, 400);
+const xPer = X0 + (X1 - X0) / cyc; // one period later
+---
+<svg viewBox="0 0 460 262" role="img" aria-label="Left: a circle with an arrow of length A at angle phi, rotating counterclockwise f times per second. Its shadow on the horizontal axis is A cos phi and on the vertical axis A sin phi. Right: as the arrow turns, the two shadows trace a cosine and a sine wave over time." class="fig-phasor">
+  <style>
+    .fig-phasor text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 18px; }
+    .fig-phasor .small { font-size: 17px; fill: var(--fig-muted); }
+    .fig-phasor .re { fill: var(--fig-pos); }
+    .fig-phasor .im { fill: var(--fig-neg); }
+    .fig-phasor .axis { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+    .fig-phasor .circle { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; }
+    .fig-phasor .vec { stroke: var(--fig-ink); stroke-width: 2.6; fill: none; }
+    .fig-phasor .vechead { fill: var(--fig-ink); }
+    .fig-phasor .proj-re { stroke: var(--fig-pos); stroke-width: 3; }
+    .fig-phasor .proj-im { stroke: var(--fig-neg); stroke-width: 3; }
+    .fig-phasor .guide { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+    .fig-phasor .trace-re { stroke: var(--fig-pos); stroke-width: 2.2; fill: none; }
+    .fig-phasor .trace-im { stroke: var(--fig-neg); stroke-width: 2.2; fill: none; }
+    .fig-phasor .dot-re { fill: var(--fig-pos); }
+    .fig-phasor .dot-im { fill: var(--fig-neg); }
+    .fig-phasor .rot { stroke: var(--fig-accent); stroke-width: 1.8; fill: none; }
+    .fig-phasor .rothead { fill: var(--fig-accent); }
+  </style>
+
+  <!-- complex plane -->
+  <line class="axis" x1={CX - R - 14} x2={CX + R + 18} y1={CY} y2={CY} />
+  <line class="axis" x1={CX} x2={CX} y1={CY + R + 12} y2={CY - R - 16} />
+  <text class="small" x={CX + R + 4} y={CY - 8}>Re</text>
+  <text class="small" x={CX + 6} y={CY - R - 4}>Im</text>
+  <circle class="circle" cx={CX} cy={CY} r={R} />
+  <line class="proj-re" x1={CX} y1={CY} x2={tipX} y2={CY} />
+  <line class="proj-im" x1={CX} y1={CY} x2={CX} y2={tipY} />
+  <line class="guide" x1={tipX} y1={tipY} x2={tipX} y2={CY} />
+  <line class="guide" x1={tipX} y1={tipY} x2={CX} y2={tipY} />
+  <path class="axis" d={arc} />
+  <text x={CX + arcR + 5} y={CY - 8}>φ</text>
+  <line class="vec" x1={CX} y1={CY} x2={tipX - 8 * Math.cos(PHI)} y2={tipY + 8 * Math.sin(PHI)} />
+  <path class="vechead" d={`M${tipX},${tipY} l${(-13 * Math.cos(PHI) + 5 * Math.sin(PHI)).toFixed(2)},${(13 * Math.sin(PHI) + 5 * Math.cos(PHI)).toFixed(2)} l${(-10 * Math.sin(PHI)).toFixed(2)},${(-10 * Math.cos(PHI)).toFixed(2)} z`} />
+  <text x={(CX + tipX) / 2 - 22} y={(CY + tipY) / 2 - 4}>A</text>
+  <path class="rot" d={rot} />
+  <path class="rothead" d={head} />
+  <text class="small" x="4" y="256">turns f times per second</text>
+  <text class="re" x={tipX - 30} y={CY + 26}>A cos φ</text>
+  <text class="im" x={CX - 92} y={tipY + 6}>A sin φ</text>
+
+  <!-- time traces -->
+  <text class="re" x={X0} y={Y_RE - AMP - 14}>A cos(2πft + φ)</text>
+  <line class="guide" x1={X0} x2={X1} y1={Y_RE} y2={Y_RE} />
+  <path class="trace-re" d={re} />
+  <circle class="dot-re" cx={X0} cy={Y_RE - AMP * Math.cos(PHI)} r="4.5" />
+
+  <text class="im" x={X0} y={Y_IM - AMP - 14}>A sin(2πft + φ)</text>
+  <line class="guide" x1={X0} x2={X1} y1={Y_IM} y2={Y_IM} />
+  <path class="trace-im" d={im} />
+  <circle class="dot-im" cx={X0} cy={Y_IM - AMP * Math.sin(PHI)} r="4.5" />
+
+  <line class="axis" x1={X0} x2={X1} y1="250" y2="250" />
+  <line class="axis" x1={X0} x2={X0} y1="245" y2="255" />
+  <line class="axis" x1={xPer} x2={xPer} y1="245" y2="255" />
+  <text class="small" x={X0 + 4} y="244">t = 0</text>
+  <text class="small" x={xPer + 4} y="244">1/f</text>
+</svg>

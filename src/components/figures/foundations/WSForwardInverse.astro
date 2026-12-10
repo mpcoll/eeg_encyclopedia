@@ -1,0 +1,91 @@
+---
+/** what-eeg-sees: forward problem (unique) vs inverse problem (not unique). Static SVG.
+ *  The three source distributions are those of the 'One scalp map, many sources' demo. */
+const icons = [
+  { y: 74, label: 'a', kind: 'deep' },
+  { y: 214, label: 'b', kind: 'layer' },
+  { y: 354, label: 'c', kind: 'layer+uniform' },
+] as const;
+const IX = 92; // icon centre x
+const RB = 48; // brain radius in an icon
+/** Radial arrows on the brain surface at angles (degrees from vertical). */
+const radial = (y: number, angles: number[], r0: number, len: number) =>
+  angles.map((a) => {
+    const t = (a * Math.PI) / 180;
+    return { x1: IX + r0 * Math.sin(t), y1: y - r0 * Math.cos(t), x2: IX + (r0 + len) * Math.sin(t), y2: y - (r0 + len) * Math.cos(t) };
+  });
+const patch = [-45, -30, -15, 0, 15, 30, 45];
+const uniform = Array.from({ length: 12 }, (_, i) => i * 30);
+const MX = 505; // map centre
+const MY = 214;
+---
+<svg viewBox="0 0 640 440" role="img"
+  aria-label="Three different source distributions, a deep dipole, an equivalent superficial layer, and the same layer plus a uniform layer over the whole cortex, all lead through the forward model to the same scalp map; going back from the map, the inverse problem cannot tell them apart.">
+  <defs>
+    <marker id="ws-fi-dip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="neuron-fill" />
+    </marker>
+    <marker id="ws-fi-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="ink-fill" />
+    </marker>
+    <radialGradient id="ws-fi-map" cx="50%" cy="38%" r="62%">
+      <stop offset="0" class="stop-pos" />
+      <stop offset="0.45" class="stop-mid" />
+      <stop offset="1" class="stop-neg" />
+    </radialGradient>
+  </defs>
+
+  {icons.map((ic) => (
+    <g>
+      <circle cx={IX} cy={ic.y} r={RB + 12} class="scalp" />
+      <circle cx={IX} cy={ic.y} r={RB + 6} class="skull" />
+      <circle cx={IX} cy={ic.y} r={RB} class="brain" />
+      {ic.kind === 'deep' && (
+        <line x1={IX} y1={ic.y + 16} x2={IX} y2={ic.y - 16} class="dip big" marker-end="url(#ws-fi-dip)" />
+      )}
+      {ic.kind === 'layer+uniform' &&
+        radial(ic.y, uniform, RB - 16, 12).map((l) => <line {...l} class="dip thin" marker-end="url(#ws-fi-dip)" />)}
+      {ic.kind !== 'deep' &&
+        radial(ic.y, patch, RB - 16, 12).map((l) => <line {...l} class="dip" marker-end="url(#ws-fi-dip)" />)}
+      <text x={IX - 82} y={ic.y + 9} class="letter">{ic.label}</text>
+    </g>
+  ))}
+
+  <!-- forward: all three converge on one map -->
+  {icons.map((ic) => (
+    <line x1={IX + 66} y1={ic.y} x2={MX - 112} y2={MY + (ic.y - MY) * 0.12} class="fwd" marker-end="url(#ws-fi-arr)" />
+  ))}
+  <text x="268" y="80" class="lab">Forward</text>
+  <text x="268" y="106" class="lab sub">one map each</text>
+
+  <!-- the scalp map -->
+  <circle cx={MX} cy={MY} r="98" class="map" />
+  <path d={`M ${MX - 12} ${MY - 96} L ${MX} ${MY - 116} L ${MX + 12} ${MY - 96}`} class="outline" />
+  <circle cx={MX} cy={MY} r="98" class="outline" />
+
+  <!-- inverse: back from the map, no unique answer -->
+  <path d={`M ${MX - 40} ${MY + 112} C ${MX - 90} 425, 250 425, 186 404`} class="inv" marker-end="url(#ws-fi-arr)" />
+  <text x="300" y="352" class="lab">Inverse</text>
+  <text x="300" y="378" class="lab sub">which one?</text>
+</svg>
+
+<style>
+  .scalp { fill: var(--fig-scalp); }
+  .skull { fill: var(--fig-skull); }
+  .brain { fill: var(--fig-brain-white); stroke: var(--fig-brain-gray); stroke-width: 5; }
+  .dip { stroke: var(--fig-neuron); stroke-width: 3; }
+  .big { stroke-width: 5; }
+  .thin { stroke-width: 2; }
+  .neuron-fill { fill: var(--fig-neuron); }
+  .ink-fill { fill: var(--fig-ink); }
+  .fwd { stroke: var(--fig-ink); stroke-width: 2.5; }
+  .inv { fill: none; stroke: var(--fig-ink); stroke-width: 2.5; stroke-dasharray: 8 6; }
+  .map { fill: url(#ws-fi-map); }
+  .stop-pos { stop-color: var(--fig-pos); }
+  .stop-mid { stop-color: var(--bg-elev); }
+  .stop-neg { stop-color: var(--fig-neg); stop-opacity: 0.55; }
+  .outline { fill: none; stroke: var(--fig-ink); stroke-width: 2.5; }
+  .lab { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
+  .sub { font-weight: 400; font-size: 22px; }
+  .letter { fill: var(--fig-ink); font: 700 24px var(--font-sans); }
+</style>

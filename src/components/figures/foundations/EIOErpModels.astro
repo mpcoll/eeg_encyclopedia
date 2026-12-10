@@ -1,0 +1,89 @@
+---
+/** Schematic: three accounts of how an average ERP can arise. Added evoked response on unchanged
+ *  ongoing alpha; phase resetting of ongoing alpha; amplitude decrease of an asymmetric alpha rhythm.
+ *  Signals are simulated at build time (fixed seed); averages over 200 trials, baseline-corrected. */
+import { N, times, makeRand, evoked, path, xAt, mean } from './eioSignals';
+
+const K = 200;
+const rand = makeRand(11);
+const noise = () => {
+  const w = Array.from({ length: N + 6 }, () => rand() - 0.5);
+  return Array.from({ length: N }, (_, i) => (w.slice(i, i + 7).reduce((a, b) => a + b, 0) / 7) * 0.35);
+};
+const sig = (x: number) => 1 / (1 + Math.exp(-x));
+type Model = 'add' | 'reset' | 'asym';
+function trial(m: Model): number[] {
+  const bg = noise();
+  const phi = rand() * 2 * Math.PI;
+  const f = 7.5 + 5 * rand();
+  return times.map((t, i) => {
+    const w = 2 * Math.PI * f * t;
+    if (m === 'add') return 0.7 * Math.cos(w + phi) + 0.9 * evoked(t) + bg[i];
+    if (m === 'reset') {
+      const mix = sig(t / 0.006); // phase jumps to a common value at 0 s
+      const ph = (1 - mix) * phi + mix * (Math.PI / 2);
+      return 0.8 * Math.cos(w + ph) + bg[i];
+    }
+    const amp = 0.95 * (1 - 0.7 * sig((t - 0.18) / 0.03));
+    const c = Math.cos(w + phi);
+    return amp * (c > 0 ? 1.6 * c : 0.4 * c) + bg[i];
+  });
+}
+const models: { m: Model; label: string[]; cls: string }[] = [
+  { m: 'add', label: ['Added', 'response'], cls: 'c-ev' },
+  { m: 'reset', label: ['Phase', 'reset'], cls: 'c-in' },
+  { m: 'asym', label: ['Asymmetric', 'rhythm'], cls: 'c-on' },
+];
+const LABEL_W = 92, COL_W = 133, GAP = 10, TR_SCALE = 21, AVG_SCALE = 30;
+const trialY = [100, 158, 216];
+const AVG_Y = 308;
+const cols = models.map((k, c) => {
+  const trials = Array.from({ length: K }, () => trial(k.m));
+  let avg = mean(trials);
+  const pre = avg.filter((_, i) => times[i] < 0);
+  const base = pre.reduce((a, b) => a + b, 0) / pre.length;
+  avg = avg.map((v) => v - base);
+  return { ...k, x0: LABEL_W + c * (COL_W + GAP), trials: trials.slice(0, 3), avg };
+});
+const rows = [
+  { y: trialY[0], text: 'Trial 1' },
+  { y: trialY[1], text: 'Trial 2' },
+  { y: trialY[2], text: 'Trial 3' },
+  { y: AVG_Y, text: 'Average' },
+];
+---
+<svg viewBox="0 0 522 384" role="img" aria-label="Schematic: three ways an average ERP can arise. Left: an evoked response added on every trial to ongoing alpha of random phase; the average shows the response. Middle: no added activity, but the stimulus resets the phase of the ongoing rhythm so that it aligns across trials; the average shows a damped oscillation. Right: an alpha rhythm whose peaks are larger than its troughs decreases in amplitude after the stimulus; the average shows a slow negative shift.">
+  {rows.map((r) => <text class="lab" x="0" y={r.y + 7}>{r.text}</text>)}
+  <line class="sep" x1="0" x2="522" y1="256" y2="256" />
+  {cols.map((c) => {
+    const x0 = c.x0;
+    const xs = xAt(0, x0, COL_W);
+    return (
+      <g>
+        <text class={`head ${c.cls}`} x={x0 + COL_W / 2} y="24" text-anchor="middle"><tspan x={x0 + COL_W / 2} dy="0">{c.label[0]}</tspan><tspan x={x0 + COL_W / 2} dy="24">{c.label[1]}</tspan></text>
+        <line class="stim" x1={xs} x2={xs} y1="64" y2={AVG_Y + 44} />
+        {c.trials.map((tr, i) => <path class="trial" d={path(tr, x0, COL_W, trialY[i], TR_SCALE)} />)}
+        <line class="zero" x1={x0} x2={x0 + COL_W} y1={AVG_Y} y2={AVG_Y} />
+        <path class={`avg ${c.cls}`} d={path(c.avg, x0, COL_W, AVG_Y, AVG_SCALE)} />
+        <text class="tick" x={xs} y={AVG_Y + 68} text-anchor="middle">0</text>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  .lab { fill: var(--fig-ink); font-size: 21px; }
+  .head { font-size: 22px; font-weight: 600; }
+  .tick { fill: var(--fig-muted); font-size: 20px; }
+  .sep { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 2 4; }
+  .stim { stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .zero { stroke: var(--fig-muted); stroke-width: 1; opacity: 0.7; }
+  .trial { fill: none; stroke: var(--fig-ink); stroke-width: 1.2; opacity: 0.7; }
+  .avg { fill: none; stroke-width: 2.4; }
+  text.c-ev { fill: var(--fig-pos); }
+  text.c-in { fill: var(--fig-accent); }
+  text.c-on { fill: var(--fig-neg); }
+  path.c-ev { stroke: var(--fig-pos); }
+  path.c-in { stroke: var(--fig-accent); }
+  path.c-on { stroke: var(--fig-neg); }
+</style>

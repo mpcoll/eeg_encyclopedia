@@ -1,0 +1,80 @@
+---
+/** Convolution in time is multiplication in frequency. A 3 Hz + 25 Hz signal (with a little noise),
+ *  a 10 Hz low-pass FIR (windowed sinc, Hamming, 65 taps, zero-phase) and the output.
+ *  1 s at 256 Hz; circular convolution, so DFT(output) = DFT(signal) × DFT(filter) exactly. */
+import { samplesPath, rng, gauss, dft, amplitude } from './fourierFigUtil';
+
+const N = 256, FS = 256, FC = 10, L = 65, HALF = (L - 1) / 2;
+const u = rng(3);
+const x = Array.from({ length: N }, (_, n) => {
+  const t = n / FS;
+  return Math.sin(2 * Math.PI * 3 * t) + 0.6 * Math.sin(2 * Math.PI * 25 * t) + 0.08 * gauss(u);
+});
+const taps = Array.from({ length: L }, (_, i) => {
+  const m = i - HALF;
+  const sinc = m === 0 ? (2 * FC) / FS : Math.sin((2 * Math.PI * FC * m) / FS) / (Math.PI * m);
+  return sinc * (0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (L - 1)));
+});
+const g = taps.reduce((a, b) => a + b, 0);
+const h = taps.map((v) => v / g); // unit DC gain
+// circular, zero-phase convolution
+const y = x.map((_, n) => h.reduce((s, hv, i) => s + hv * x[(n - (i - HALF) + N) % N], 0));
+// zero-phase kernel laid out on the circle, for its DFT
+const hc = new Array(N).fill(0);
+h.forEach((v, i) => { hc[(i - HALF + N) % N] = v; });
+const X = amplitude(...Object.values(dft(x)) as [number[], number[]]);
+const Hd = dft(hc);
+const H = Hd.re.slice(0, N / 2 + 1).map((r, k) => Math.hypot(r, Hd.im[k]));
+const Y = amplitude(...Object.values(dft(y)) as [number[], number[]]);
+// check the theorem numerically (amplitudes): |Y| = |X|·|H|
+const err = Math.max(...Y.map((v, k) => Math.abs(v - X[k] * H[k])));
+if (err > 1e-9) throw new Error('convolution theorem check failed');
+
+const P = [ [12, 132], [170, 290], [328, 448] ];
+const YT = 82, ST = 22; // time row
+const YF = 222, SF = 70, FMAX = 40; // frequency row
+const tPath = (v: number[], p: number[], s: number) => samplesPath(v, p[0], p[1], YT, s);
+const hShow = h.map((v) => v / Math.max(...h)); // shape only
+const fPath = (v: number[], p: number[], norm: number) =>
+  v.slice(0, FMAX + 1).map((a, k) => `${k ? 'L' : 'M'}${(p[0] + ((p[1] - p[0]) * k) / FMAX).toFixed(2)},${(YF - (SF * a) / norm).toFixed(2)}`).join('');
+const xMax = Math.max(...X.slice(1, FMAX + 1));
+const cutX = P[1][0] + ((P[1][1] - P[1][0]) * FC) / FMAX;
+---
+<svg viewBox="0 0 460 268" role="img" aria-label="Top row, time domain: a signal with a slow and a fast rhythm, convolved with the impulse response of a low-pass filter, gives an output with only the slow rhythm. Bottom row, frequency domain: the signal's spectrum, with peaks at 3 and 25 hertz, multiplied by the filter's frequency response, which passes frequencies below 10 hertz, gives the output spectrum with only the 3 hertz peak." class="fig-conv">
+  <style>
+    .fig-conv text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 18px; }
+    .fig-conv .small { font-size: 17px; fill: var(--fig-muted); }
+    .fig-conv .op { font-size: 26px; fill: var(--fig-muted); }
+    .fig-conv .axis { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+    .fig-conv .zero { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 3 4; }
+    .fig-conv .sig { stroke: var(--fig-ink); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
+    .fig-conv .flt { stroke: var(--fig-pos); stroke-width: 2; fill: none; stroke-linejoin: round; }
+    .fig-conv .out { stroke: var(--fig-neg); stroke-width: 1.8; fill: none; stroke-linejoin: round; }
+    .fig-conv .guide { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  </style>
+
+  <text x={P[0][0]} y="22">signal</text>
+  <text x={P[1][0]} y="22">filter</text>
+  <text x={P[2][0]} y="22">output</text>
+
+  {P.map((p) => <line class="zero" x1={p[0]} x2={p[1]} y1={YT} y2={YT} />)}
+  <path class="sig" d={tPath(x, P[0], ST)} />
+  <path class="flt" d={tPath(hShow, P[1], 34)} />
+  <path class="out" d={tPath(y, P[2], ST)} />
+  <text class="op" x="143" y={YT + 9}>∗</text>
+  <text class="op" x="300" y={YT + 9}>=</text>
+
+  {P.map((p) => <line class="axis" x1={p[0]} x2={p[1]} y1={YF} y2={YF} />)}
+  <path class="sig" d={fPath(X, P[0], xMax)} />
+  <path class="flt" d={fPath(H, P[1], 1)} />
+  <path class="out" d={fPath(Y, P[2], xMax)} />
+  <line class="guide" x1={cutX} x2={cutX} y1={YF} y2={YF - SF - 6} />
+  <text class="op" x="142" y={YF - 22}>×</text>
+  <text class="op" x="300" y={YF - 22}>=</text>
+  {P.map((p) => (
+    <>
+      <text class="small" x={p[0]} y={YF + 22} text-anchor="start">0</text>
+      <text class="small" x={p[1]} y={YF + 22} text-anchor="end">40 Hz</text>
+    </>
+  ))}
+</svg>

@@ -1,0 +1,72 @@
+---
+/** Same amplitude spectrum, different phases: a brief sharp transient and its phase-randomized
+ *  surrogate (amplitudes kept, phases replaced by random values). 1 s at 256 Hz, fixed seed. */
+import { samplesPath, rng, gauss, dft, idftReal, amplitude } from './fourierFigUtil';
+
+const N = 256;
+const u = rng(7);
+const x = Array.from({ length: N }, (_, n) => {
+  const t = n / N;
+  return -3 * Math.exp(-(((t - 0.35) / 0.012) ** 2)) + 1.4 * Math.exp(-(((t - 0.4) / 0.035) ** 2)) + 0.12 * gauss(u);
+});
+const { re, im } = dft(x);
+const ur = rng(11);
+const re2 = re.slice(), im2 = im.slice();
+for (let k = 1; k < N / 2; k++) {
+  const m = Math.hypot(re[k], im[k]);
+  const th = 2 * Math.PI * ur();
+  re2[k] = m * Math.cos(th); im2[k] = m * Math.sin(th);
+  re2[N - k] = re2[k]; im2[N - k] = -im2[k];
+}
+const y = idftReal(re2, im2);
+const amp = amplitude(re, im);
+const amp2 = amplitude(re2, im2);
+const maxDiff = Math.max(...amp.map((a, k) => Math.abs(a - amp2[k])));
+if (maxDiff > 1e-9) throw new Error('surrogate amplitudes differ');
+
+const X0 = 14, X1 = 280, S = 13;
+const Y1 = 84, Y2 = 214;
+const pOrig = samplesPath(x, X0, X1, Y1, S);
+const pSur = samplesPath(y, X0, X1, Y2, S);
+
+const FMAX = 60;
+const SX0 = 316, SX1 = 450, SB = 214, SH = 120;
+const amax = Math.max(...amp.slice(1, FMAX + 1));
+const spec = amp
+  .slice(1, FMAX + 1)
+  .map((a, i) => `${i ? 'L' : 'M'}${(SX0 + ((SX1 - SX0) * (i + 1)) / FMAX).toFixed(2)},${(SB - (SH * a) / amax).toFixed(2)}`)
+  .join('');
+---
+<svg viewBox="0 0 460 262" role="img" aria-label="Top left: a signal containing one brief, sharp transient. Bottom left: the same signal after its phases were replaced by random values; it looks like noise, with no transient. Right: the amplitude spectrum, identical for both." class="fig-surr">
+  <style>
+    .fig-surr text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 18px; }
+    .fig-surr .small { font-size: 17px; fill: var(--fig-muted); }
+    .fig-surr .axis { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+    .fig-surr .zero { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 3 4; }
+    .fig-surr .orig { stroke: var(--fig-ink); stroke-width: 1.8; fill: none; stroke-linejoin: round; }
+    .fig-surr .sur { stroke: var(--fig-neg); stroke-width: 1.8; fill: none; stroke-linejoin: round; }
+    .fig-surr .spec { stroke: var(--fig-accent); stroke-width: 2.2; fill: none; stroke-linejoin: round; }
+  </style>
+
+  <text x={X0} y="24">original</text>
+  <line class="zero" x1={X0} x2={X1} y1={Y1} y2={Y1} />
+  <path class="orig" d={pOrig} />
+
+  <text x={X0} y="154">phases randomized</text>
+  <line class="zero" x1={X0} x2={X1} y1={Y2} y2={Y2} />
+  <path class="sur" d={pSur} />
+
+  <line class="axis" x1={X0} x2={X1} y1="246" y2="246" />
+  <text class="small" x={X0} y="262" dominant-baseline="auto">0</text>
+  <text class="small" x={X1} y="262" text-anchor="end">1 s</text>
+
+  <text x={SX0} y="24">amplitude</text>
+  <text x={SX0} y="46">spectrum</text>
+  <text class="small" x={SX0} y="68">(both signals)</text>
+  <line class="axis" x1={SX0} x2={SX1} y1={SB} y2={SB} />
+  <line class="axis" x1={SX0} x2={SX0} y1={SB} y2={SB - SH - 6} />
+  <path class="spec" d={spec} />
+  <text class="small" x={SX0} y={SB + 22} text-anchor="middle">0</text>
+  <text class="small" x={SX1} y={SB + 22} text-anchor="middle">60</text>
+  <text class="small" x={(SX0 + SX1) / 2} y={SB + 42} text-anchor="middle">Hz</text>
+</svg>

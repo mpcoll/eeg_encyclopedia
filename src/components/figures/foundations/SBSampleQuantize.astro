@@ -1,0 +1,65 @@
+---
+/** One waveform discretized on both axes: sample times every 1/fs and quantization levels 1 LSB apart. */
+const W = 380, H = 272;
+const left = 34, right = 300, top = 22, bottom = 196;
+const nLevels = 7; // codes -3..3
+const lsbPx = (bottom - top) / (nLevels - 1);
+const yOf = (v: number) => (top + bottom) / 2 - v * lsbPx; // v in LSB units
+const T = 9; // samples shown
+const dt = (right - left) / (T - 1);
+const xOf = (k: number) => left + k * dt;
+const sig = (k: number) => 2.55 * Math.sin(2 * Math.PI * (k + 0.35) / 7.2) + 0.25 * Math.sin(2 * Math.PI * k / 3.1);
+const curve = Array.from({ length: 200 }, (_, i) => {
+  const k = (i / 199) * (T - 1);
+  return `${i ? 'L' : 'M'}${xOf(k).toFixed(1)},${yOf(sig(k)).toFixed(1)}`;
+}).join(' ');
+const samples = Array.from({ length: T }, (_, k) => {
+  const v = sig(k);
+  const q = Math.max(-3, Math.min(3, Math.round(v)));
+  return { x: xOf(k), y: yOf(v), yq: yOf(q) };
+});
+const lsbX = right + 16;
+const dtY = bottom + 20;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A continuous waveform with vertical lines at the sample times and horizontal lines at the converter's levels. Each sample is rounded to the nearest level; the difference is the quantization error." class="sb-sq">
+  {Array.from({ length: nLevels }, (_, i) => (
+    <line x1={left - 6} x2={right + 6} y1={yOf(i - 3)} y2={yOf(i - 3)} class="grid" />
+  ))}
+  {samples.map((s) => <line x1={s.x} x2={s.x} y1={top - 8} y2={bottom + 6} class="grid grid-t" />)}
+  <path d={curve} class="sig" />
+  {samples.map((s) => (
+    <g>
+      <line x1={s.x} x2={s.x} y1={s.y} y2={s.yq} class="err" />
+      <circle cx={s.x} cy={s.y} r="3.6" class="true" />
+      <circle cx={s.x} cy={s.yq} r="4.4" class="stored" />
+    </g>
+  ))}
+  <!-- 1 LSB bracket -->
+  <path d={`M${lsbX - 5},${yOf(2)} H${lsbX} V${yOf(1)} H${lsbX - 5}`} class="bracket" />
+  <text x={lsbX + 6} y={(yOf(2) + yOf(1)) / 2 + 5} class="lab">1 LSB</text>
+  <!-- 1/fs bracket -->
+  <path d={`M${xOf(3)},${dtY - 5} V${dtY} H${xOf(4)} V${dtY - 5}`} class="bracket" />
+  <text x={(xOf(3) + xOf(4)) / 2} y={dtY + 19} class="lab" text-anchor="middle">1/f<tspan class="sub" dy="4">s</tspan></text>
+  <text x={left - 10} y={yOf(0) + 5} class="lab lab-muted" text-anchor="end">0</text>
+  <!-- legend -->
+  <circle cx={left + 6} cy={H - 10} r="4.4" class="stored" />
+  <text x={left + 16} y={H - 5} class="lab">stored</text>
+  <circle cx={left + 86} cy={H - 10} r="3.6" class="true" />
+  <text x={left + 96} y={H - 5} class="lab">true</text>
+  <line x1={left + 150} x2={left + 150} y1={H - 18} y2={H - 2} class="err" />
+  <text x={left + 160} y={H - 5} class="lab">error</text>
+</svg>
+
+<style>
+  .sb-sq { font-family: var(--font-sans); }
+  .grid { stroke: var(--fig-muted); stroke-width: 0.8; opacity: 0.55; }
+  .grid-t { stroke-dasharray: 3 3; }
+  .sig { fill: none; stroke: var(--fig-ink); stroke-width: 1.6; }
+  .err { stroke: var(--fig-pos); stroke-width: 3; }
+  .true { fill: var(--bg-elev); stroke: var(--fig-ink); stroke-width: 1.3; }
+  .stored { fill: var(--fig-neg); }
+  .bracket { fill: none; stroke: var(--fig-ink); stroke-width: 1.3; }
+  .lab { fill: var(--fig-ink); font-size: 15px; }
+  .lab-muted { fill: var(--fig-muted); }
+  .sub { font-size: 12px; }
+</style>

@@ -6,6 +6,11 @@ import FourierSynthesis from '../../../components/demos/foundations/FourierSynth
 import FourierTemplate from '../../../components/demos/foundations/FourierTemplate.tsx';
 import FourierWaveform from '../../../components/demos/foundations/FourierWaveform.tsx';
 import FourierClassicDietsch from '../../../components/demos/foundations/FourierClassicDietsch.tsx';
+import FigDecomposition from '../../../components/figures/foundations/FourierDecomposition.astro';
+import FigPhasor from '../../../components/figures/foundations/FourierPhasor.astro';
+import FigFrequencyGrid from '../../../components/figures/foundations/FourierFrequencyGrid.astro';
+import FigSurrogate from '../../../components/figures/foundations/FourierSurrogate.astro';
+import FigConvolution from '../../../components/figures/foundations/FourierConvolution.astro';
 
 <TLDR>
 Any stretch of signal can be written as a sum of sinusoids, each with a frequency, an amplitude and
@@ -35,6 +40,10 @@ transform is **linear**: the transform of a sum is the sum of the transforms, wh
 components of the signal below can be read back, one by one, from the transform of their sum
 <Cite id="cohen2014" />.
 
+<Figure maxWidth="560px" title="Two descriptions of the same signal" caption="Left, the time domain: a signal (top trace, first 0.5 s) is the sum of three sinusoids, at 6 Hz (amplitude 0.8, phase 0°), 10 Hz (1.0, 90°) and 23 Hz (0.4, 0°). Right, the frequency domain: the same signal described by one bar per frequency, whose height is the amplitude, with the phase written above it. The two descriptions contain exactly the same information, and the Fourier transform converts one into the other. These are the default components of the demo below.">
+  <FigDecomposition />
+</Figure>
+
 <Demo title="Building a signal from sinusoids" caption="Simulated: three sinusoids (dashed) and their sum (black), 1 s at 200 Hz. The spectra are computed from the sum alone, and they recover each component: by default 6 Hz with amplitude 0.80 and phase 0°, 10 Hz with amplitude 1.00 and phase 90°, and 23 Hz with amplitude 0.40 and phase 0°. Move the phase of component 2: the waveform of the sum changes, the amplitude spectrum does not. Set component 2 to 6 Hz: the two 6 Hz sinusoids merge into one, with amplitude 1.28 and phase 51°, because two sinusoids of the same frequency always add up to a single sinusoid. Choose the square-wave terms: three odd harmonics (5, 15 and 25 Hz, amplitudes 1, 1/3 and 1/5) already approach a square wave. Then set all three phases to 0°: the same amplitude spectrum now gives a spiky waveform.">
   <FourierSynthesis client:visible />
 </Demo>
@@ -53,6 +62,10 @@ the Fourier coefficient at that frequency. Drawn as a point on the plane, its di
 origin gives the amplitude of the matching sinusoid and its angle gives the phase. Repeating this at
 every frequency gives the spectrum.
 
+<Figure maxWidth="560px" title="A sinusoid as a rotating arrow" caption="A sinusoid of amplitude A, frequency f and phase φ is an arrow of length A that starts at angle φ and turns counterclockwise f times per second. Its shadow on the horizontal (real) axis traces A cos(2πft + φ) over time, and its shadow on the vertical (imaginary) axis traces A sin(2πft + φ). The Fourier coefficient at frequency f is this arrow at t = 0: the cosine template measures its real part, A cos φ, and the sine template its imaginary part, A sin φ (up to the sign convention and scaling given in the math below).">
+  <FigPhasor />
+</Figure>
+
 The discrete Fourier transform (DFT) does this at the frequencies $k/T$, the **frequency bins**,
 where every template completes a whole number of cycles in the window, so that each bin picks up its
 own frequency and nothing from the other bins. The fast Fourier transform (FFT) computes all the bins
@@ -64,6 +77,10 @@ toolbox calls.
 </Demo>
 
 ## Amplitude, power and frequency bins
+
+<Figure maxWidth="560px" title="Where the frequency bins fall" caption="With N samples taken over a window of T seconds (here N = 16), the template of bin k completes exactly k cycles in the window (top: bins 1, 2 and 3; dots are the samples). The bins are therefore spaced 1/T apart, from 0 Hz up to fs/2, the Nyquist frequency, for N/2 + 1 bins in all. A longer window gives more closely spaced bins; what this does and does not buy is covered on the power spectra page.">
+  <FigFrequencyGrid />
+</Figure>
 
 The transform of $N$ samples returns one coefficient per bin, every $1/T$ Hz from 0 Hz up to the
 Nyquist frequency. Three ways of summarizing the coefficients are common, and they are easy to mix
@@ -128,6 +145,10 @@ phases is destroyed. Comparing a statistic on the data with its distribution acr
 whether the data contain more than their spectrum implies, for example nonlinear structure
 <Cite id="theiler1992" />.
 
+<Figure maxWidth="560px" title="Same amplitude spectrum, different phases" caption="Simulated, 1 s at 256 Hz. Top: a brief, sharp transient (a fast negative peak followed by a slower positive one) in a little noise. Bottom: its phase-randomized surrogate, built by keeping the amplitude of every bin and replacing its phase with a random value. Right: the amplitude spectrum, identical for both signals to numerical precision. The transient, its timing and its shape were carried entirely by the phases; without them, the same amplitudes give a signal that looks like noise.">
+  <FigSurrogate />
+</Figure>
+
 The phase is also relative: it is measured from the start of the analysis window, so shifting the
 window rotates every phase. Phase becomes meaningful when it is compared across trials at a fixed
 latency, as in [inter-trial phase coherence](../../analysis/itc/), or across channels, as in phase
@@ -162,6 +183,10 @@ in time is multiplication in frequency**: filtering a signal multiplies its spec
 frequency response of the filter. This is why filters are designed and described by their frequency
 response (see [filtering](../../preprocessing/filtering/)), and why
 [wavelet convolution](../../analysis/morlet-wavelets/) is usually computed with FFTs.
+
+<Figure maxWidth="560px" title="Convolution in time is multiplication in frequency" caption="Simulated, 1 s at 256 Hz. Top row, in time: a signal containing a 3 Hz and a 25 Hz rhythm, convolved with the impulse response of a 10 Hz low-pass filter (a 65-tap windowed sinc, 0.25 s long, drawn enlarged), gives an output that keeps only the slow rhythm. Bottom row, the same operation in frequency: the amplitude spectrum of the signal multiplied, frequency by frequency, by the filter’s frequency response (dashed line: the 10 Hz cutoff) gives the amplitude spectrum of the output. The figure checks this identity numerically when the site is built.">
+  <FigConvolution />
+</Figure>
 
 The transform describes the whole window with sinusoids that last the whole window. A burst of
 activity lasting 200 ms in a 2 s window appears in the spectrum as a component spread over the whole

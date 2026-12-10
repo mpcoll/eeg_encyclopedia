@@ -1,0 +1,57 @@
+---
+/** what-eeg-sees: schematic space-time resolution of EEG, MEG and fMRI on log axes.
+ *  Boxes encode only the orders of magnitude stated in the page's comparison table. Static SVG. */
+const X0 = 110, X1 = 620; // log10 seconds from -3 (1 ms) to 2 (100 s)
+const Y0 = 330, Y1 = 40; // log10 metres from -4 (0.1 mm) to -1 (10 cm)
+const tx = (lg: number) => X0 + ((lg + 3) / 5) * (X1 - X0);
+const ty = (lg: number) => Y0 - ((lg + 4) / 3) * (Y0 - Y1);
+const xt = [
+  { lg: -3, s: '1 ms' }, { lg: -2, s: '10 ms' }, { lg: -1, s: '0.1 s' }, { lg: 0, s: '1 s' }, { lg: 1, s: '10 s' }, { lg: 2, s: '100 s' },
+];
+const yt = [{ lg: -4, s: '0.1 mm' }, { lg: -3, s: '1 mm' }, { lg: -2, s: '1 cm' }, { lg: -1, s: '10 cm' }];
+const boxes = [
+  // [t from, t to, space from, space to] in log10 units
+  { name: 'EEG', t: [-3, -2], s: [-2, -1], cls: 'eeg', lx: -2.5, ly: -1.25 },
+  { name: 'MEG', t: [-3, -2], s: [-2.5, -1.4], cls: 'meg', lx: -2.5, ly: -2.2 },
+  { name: 'fMRI', t: [0, 1], s: [-3, -2.3], cls: 'fmri', lx: 0.5, ly: -2.65 },
+];
+---
+<svg viewBox="0 0 640 400" role="img"
+  aria-label="Schematic map with temporal resolution on the horizontal axis and spatial resolution on the vertical axis, both logarithmic. EEG and MEG sit at milliseconds and centimetres, MEG slightly finer in space; fMRI sits at seconds and millimetres.">
+  <!-- grid and axes -->
+  {xt.map((t) => <line x1={tx(t.lg)} y1={Y1} x2={tx(t.lg)} y2={Y0} class="grid" />)}
+  {yt.map((t) => <line x1={X0} y1={ty(t.lg)} x2={X1} y2={ty(t.lg)} class="grid" />)}
+  <line x1={X0} y1={Y0} x2={X1} y2={Y0} class="axis" />
+  <line x1={X0} y1={Y0} x2={X0} y2={Y1} class="axis" />
+  {xt.map((t, i) => (
+    <text x={tx(t.lg)} y={Y0 + 26} class={`tick ${i === 0 ? 'start' : i === xt.length - 1 ? 'end' : 'mid'}`}>{t.s}</text>
+  ))}
+  {yt.map((t) => <text x={X0 - 8} y={ty(t.lg) + 7} class="tick end">{t.s}</text>)}
+  <text x={(X0 + X1) / 2} y="390" class="axis-title">Time</text>
+  <text x="18" y={(Y0 + Y1) / 2} class="axis-title" transform={`rotate(-90 18 ${(Y0 + Y1) / 2})`}>Space</text>
+
+  {boxes.map((b) => (
+    <g>
+      <rect x={tx(b.t[0])} y={ty(b.s[1])} width={tx(b.t[1]) - tx(b.t[0])} height={ty(b.s[0]) - ty(b.s[1])} rx="8" class={`box ${b.cls}`} />
+      <text x={tx(b.lx)} y={ty(b.ly) + 8} class={`name ${b.cls}-text`}>{b.name}</text>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .grid { stroke: var(--border); stroke-width: 1.5; }
+  .axis { stroke: var(--fig-ink); stroke-width: 2; }
+  .tick { fill: var(--fig-ink); font: 500 23px var(--font-sans); }
+  .start { text-anchor: start; }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .axis-title { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
+  .box { stroke-width: 2.5; }
+  .eeg { fill: color-mix(in srgb, var(--fig-pos) 22%, transparent); stroke: var(--fig-pos); }
+  .meg { fill: color-mix(in srgb, var(--fig-neg) 22%, transparent); stroke: var(--fig-neg); }
+  .fmri { fill: color-mix(in srgb, var(--fig-accent) 22%, transparent); stroke: var(--fig-accent); }
+  .name { font: 700 24px var(--font-sans); text-anchor: middle; }
+  .eeg-text { fill: var(--fig-pos); }
+  .meg-text { fill: var(--fig-neg); }
+  .fmri-text { fill: var(--fig-accent); }
+</style>

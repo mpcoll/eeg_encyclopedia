@@ -1,0 +1,85 @@
+---
+/** A signal as a sum of three sinusoids (time domain) and as amplitude-spectrum bars (frequency
+ *  domain). Same components as the 'Building a signal' demo: 6 Hz (0.8, 0°), 10 Hz (1.0, 90°),
+ *  23 Hz (0.4, 0°). Shown over the first 0.5 s. */
+import { curve } from './fourierFigUtil';
+
+const comps = [
+  { f: 6, a: 0.8, ph: 0, cls: 'c1', label: '6 Hz' },
+  { f: 10, a: 1.0, ph: 90, cls: 'c2', label: '10 Hz' },
+  { f: 23, a: 0.4, ph: 0, cls: 'c3', label: '23 Hz' },
+];
+const one = (c: (typeof comps)[number]) => (t: number) => c.a * Math.cos(2 * Math.PI * c.f * t + (c.ph * Math.PI) / 180);
+const sum = (t: number) => comps.reduce((s, c) => s + one(c)(t), 0);
+
+// time panel
+const X0 = 78, X1 = 272, T1 = 0.5, S = 15;
+const rows = [62, 140, 200, 260];
+const sumPath = curve(sum, 0, T1, X0, X1, rows[0], S, 600);
+const compPaths = comps.map((c, i) => curve(one(c), 0, T1, X0, X1, rows[i + 1], S, 600));
+
+// spectrum panel
+const FX0 = 312, FX1 = 448, FMAX = 30, BASE = 270, BH = 130;
+const fx = (f: number) => FX0 + ((FX1 - FX0) * f) / FMAX;
+---
+<svg viewBox="0 0 460 320" role="img" aria-label="Left: a signal and, below it, the three sinusoids that add up to it, at 6, 10 and 23 hertz. Right: the same signal as an amplitude spectrum, with one bar per sinusoid whose height is its amplitude." class="fig-fourier-decomp">
+  <style>
+    .fig-fourier-decomp text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 18px; }
+    .fig-fourier-decomp .small { font-size: 17px; fill: var(--fig-muted); }
+    .fig-fourier-decomp .op { font-size: 24px; fill: var(--fig-muted); }
+    .fig-fourier-decomp .trace { fill: none; stroke-width: 2; stroke-linejoin: round; }
+    .fig-fourier-decomp .sum { stroke: var(--fig-ink); stroke-width: 2.4; }
+    .fig-fourier-decomp .c1 { stroke: var(--fig-pos); }
+    .fig-fourier-decomp .c2 { stroke: var(--fig-neg); }
+    .fig-fourier-decomp .c3 { stroke: var(--fig-accent); }
+    .fig-fourier-decomp .bar.c1 { fill: var(--fig-pos); stroke: none; }
+    .fig-fourier-decomp .bar.c2 { fill: var(--fig-neg); stroke: none; }
+    .fig-fourier-decomp .bar.c3 { fill: var(--fig-accent); stroke: none; }
+    .fig-fourier-decomp .axis { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+    .fig-fourier-decomp .zero { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 3 4; }
+    .fig-fourier-decomp .arrow { stroke: var(--fig-muted); stroke-width: 1.6; fill: none; }
+    .fig-fourier-decomp .head { fill: var(--fig-muted); }
+  </style>
+
+  <text x={X0} y="20" font-weight="600">Time domain</text>
+  <text x="456" y="20" font-weight="600" text-anchor="end">Frequency domain</text>
+
+  {rows.map((y) => <line class="zero" x1={X0} x2={X1} y1={y} y2={y} />)}
+  <text x="4" y={rows[0] + 6}>sum</text>
+  <path class="trace sum" d={sumPath} />
+  <text class="op" x="44" y={(rows[0] + rows[1]) / 2 + 12}>=</text>
+  {comps.map((c, i) => (
+    <>
+      <text x="4" y={rows[i + 1] + 6}>{c.label}</text>
+      <path class={`trace ${c.cls}`} d={compPaths[i]} />
+      {i > 0 && <text class="op" x="44" y={rows[i + 1] - 22}>+</text>}
+    </>
+  ))}
+  <line class="axis" x1={X0} x2={X1} y1="292" y2="292" />
+  <line class="axis" x1={X0} x2={X0} y1="288" y2="296" />
+  <line class="axis" x1={X1} x2={X1} y1="288" y2="296" />
+  <text class="small" x={X0} y="314" text-anchor="middle">0</text>
+  <text class="small" x={X1} y="314" text-anchor="middle">0.5 s</text>
+
+  <path class="arrow" d={`M${X1 + 8},170 L${FX0 - 14},170`} />
+  <path class="head" d={`M${FX0 - 8},170 l-9,-5 v10 z`} />
+
+  <line class="axis" x1={FX0} x2={FX1} y1={BASE} y2={BASE} />
+  <line class="axis" x1={FX0} x2={FX0} y1={BASE} y2={BASE - BH - 10} />
+  {[0, 10, 20, 30].map((f) => (
+    <>
+      <line class="axis" x1={fx(f)} x2={fx(f)} y1={BASE} y2={BASE + 5} />
+      <text class="small" x={fx(f)} y={BASE + 24} text-anchor="middle">{f}</text>
+    </>
+  ))}
+  <text class="small" x={(FX0 + FX1) / 2} y={BASE + 44} text-anchor="middle">frequency (Hz)</text>
+  <text class="small" x={FX0 - 6} y={BASE - BH + 6} text-anchor="end">1</text>
+  <line class="axis" x1={FX0 - 4} x2={FX0} y1={BASE - BH} y2={BASE - BH} />
+  {comps.map((c) => (
+    <>
+      <rect class={`bar ${c.cls}`} x={fx(c.f) - 5} y={BASE - BH * c.a} width="10" height={BH * c.a} />
+      <text class="small" x={fx(c.f)} y={BASE - BH * c.a - 8} text-anchor="middle">{c.ph}°</text>
+    </>
+  ))}
+  <text class="small" x={FX0 + 4} y={BASE - BH - 34}>amplitude, phase</text>
+</svg>

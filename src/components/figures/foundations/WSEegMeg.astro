@@ -1,0 +1,134 @@
+---
+/** what-eeg-sees: why EEG and MEG see different sources. 2 x 2 schematic:
+ *  rows tangential / radial dipole, columns EEG volume currents / MEG magnetic field. Static SVG. */
+const CX = 160; // head centre x in each cell
+const HY = 470; // head centre y (only the top of the head is in view)
+const R = { scalp: 400, skull: 382, brain: 366 };
+const D = 210; // dipole depth (y) in the cell
+
+/** A point on the scalp at horizontal position x. */
+const scalpY = (x: number) => HY - Math.sqrt(R.scalp ** 2 - (x - CX) ** 2);
+
+// EEG, tangential dipole pointing right: volume-current loops from the head to the tail of the arrow.
+const tanLoops = [118, 75].flatMap((c) => [
+  `M 190 ${D - 4} C 245 ${c + 30}, 75 ${c + 30}, 130 ${D - 4}`.replace(/\s+/g, ' '),
+  `M 190 ${D + 4} C 245 ${2 * D - c - 30}, 75 ${2 * D - c - 30}, 130 ${D + 4}`.replace(/\s+/g, ' '),
+]);
+// EEG, radial dipole pointing up: loops from the top of the arrow round to the bottom.
+const radLoops = [235, 300].flatMap((c) => [
+  `M 164 ${D - 27} C ${c} ${D - 70}, ${c} ${D + 70}, 164 ${D + 27}`,
+  `M 156 ${D - 27} C ${320 - c} ${D - 70}, ${320 - c} ${D + 70}, 156 ${D + 27}`,
+]);
+const fieldR = [36, 72, 160];
+const cells = [
+  { x: 0, y: 40, kind: 'eeg-tan' },
+  { x: 320, y: 40, kind: 'meg-tan' },
+  { x: 0, y: 300, kind: 'eeg-rad' },
+  { x: 320, y: 300, kind: 'meg-rad' },
+] as const;
+const sensors = [60, 160, 260];
+---
+<svg viewBox="0 0 640 560" role="img"
+  aria-label="Schematic in four panels. Tangential dipole: EEG volume currents make the scalp positive on one side and negative on the other; MEG sees its magnetic field leave the head on one side and re-enter on the other. Radial dipole: EEG shows a positive peak above it; MEG records no field outside a spherical head.">
+  <defs>
+    <clipPath id="ws-em-clip"><rect x="0" y="0" width="320" height="250" /></clipPath>
+    <marker id="ws-em-dip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="neuron-fill" />
+    </marker>
+    <marker id="ws-em-cur" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" class="accent-fill" />
+    </marker>
+  </defs>
+
+  <text x="160" y="28" class="head">EEG: volume currents</text>
+  <text x="480" y="28" class="head">MEG: magnetic field</text>
+
+  {cells.map((c) => (
+    <g transform={`translate(${c.x} ${c.y})`}>
+      <g clip-path="url(#ws-em-clip)">
+        <circle cx={CX} cy={HY} r={R.scalp} class="scalp" />
+        <circle cx={CX} cy={HY} r={R.skull} class="skull" />
+        <circle cx={CX} cy={HY} r={R.brain} class="brain" />
+
+        {c.kind === 'eeg-tan' && (
+          <g>
+            {tanLoops.map((d) => <path d={d} class="cur" marker-end="url(#ws-em-cur)" />)}
+            <line x1="132" y1={D} x2="190" y2={D} class="dip" marker-end="url(#ws-em-dip)" />
+            <circle cx="60" cy={scalpY(60)} r="9" class="neg-fill" />
+            <circle cx="260" cy={scalpY(260)} r="9" class="pos-fill" />
+            <text x="60" y={scalpY(60) - 16} class="sign neg-text">−</text>
+            <text x="260" y={scalpY(260) - 16} class="sign pos-text">+</text>
+          </g>
+        )}
+
+        {c.kind === 'meg-tan' && (
+          <g>
+            {fieldR.map((r) => (
+              <g>
+                <circle cx={CX} cy={D} r={r} class="field" />
+                <path d={`M ${CX - 7} ${D - r} L ${CX + 6} ${D - r - 6} L ${CX + 6} ${D - r + 6} z`} class="accent-fill" />
+              </g>
+            ))}
+            <circle cx={CX} cy={D} r="10" class="dot-ring" />
+            <circle cx={CX} cy={D} r="3.5" class="neuron-fill" />
+            {sensors.map((x, i) => (
+              <rect x={x - 12} y="34" width="24" height="14" rx="3" class={i === 0 ? 'neg-fill' : i === 2 ? 'pos-fill' : 'sensor'} />
+            ))}
+            <text x="44" y="47" class="note end">in</text>
+            <text x="276" y="47" class="note">out</text>
+          </g>
+        )}
+
+        {c.kind === 'eeg-rad' && (
+          <g>
+            {radLoops.map((d) => <path d={d} class="cur" marker-end="url(#ws-em-cur)" />)}
+            <line x1={CX} y1={D + 28} x2={CX} y2={D - 28} class="dip" marker-end="url(#ws-em-dip)" />
+            <circle cx={CX} cy={scalpY(CX)} r="9" class="pos-fill" />
+            <text x={CX} y={scalpY(CX) - 16} class="sign pos-text">+</text>
+          </g>
+        )}
+
+        {c.kind === 'meg-rad' && (
+          <g>
+            <line x1={CX} y1={D + 28} x2={CX} y2={D - 28} class="dip" marker-end="url(#ws-em-dip)" />
+            <circle cx={CX - 34} cy={D} r="10" class="dot-ring" />
+            <circle cx={CX - 34} cy={D} r="3.5" class="accent-fill" />
+            <circle cx={CX + 34} cy={D} r="10" class="dot-ring" />
+            <path d={`M ${CX + 27} ${D - 7} L ${CX + 41} ${D + 7} M ${CX + 41} ${D - 7} L ${CX + 27} ${D + 7}`} class="cross" />
+            {sensors.map((x) => <rect x={x - 12} y="34" width="24" height="14" rx="3" class="sensor" />)}
+            <text x="312" y="26" class="note end">no field outside</text>
+          </g>
+        )}
+      </g>
+    </g>
+  ))}
+
+  <text x="10" y="66" class="row">Tangential</text>
+  <text x="10" y="326" class="row">Radial</text>
+  <line x1="320" y1="40" x2="320" y2="550" class="sep" />
+  <line x1="0" y1="295" x2="640" y2="295" class="sep" />
+</svg>
+
+<style>
+  .scalp { fill: var(--fig-scalp); }
+  .skull { fill: var(--fig-skull); }
+  .brain { fill: var(--fig-brain-white); stroke: var(--fig-brain-gray); stroke-width: 6; }
+  .cur { fill: none; stroke: var(--fig-accent); stroke-width: 2.2; }
+  .field { fill: none; stroke: var(--fig-accent); stroke-width: 2.2; }
+  .dip { stroke: var(--fig-neuron); stroke-width: 5; }
+  .neuron-fill { fill: var(--fig-neuron); }
+  .accent-fill { fill: var(--fig-accent); }
+  .pos-fill { fill: var(--fig-pos); }
+  .neg-fill { fill: var(--fig-neg); }
+  .pos-text { fill: var(--fig-pos); }
+  .neg-text { fill: var(--fig-neg); }
+  .sensor { fill: var(--fig-muted); }
+  .dot-ring { fill: var(--bg-elev); stroke: var(--fig-ink); stroke-width: 2; }
+  .cross { stroke: var(--fig-accent); stroke-width: 3; }
+  .sign { font: 700 30px var(--font-sans); text-anchor: middle; }
+  .head { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
+  .row { fill: var(--fig-ink); font: 600 24px var(--font-sans); }
+  .note { fill: var(--fig-ink); font: 500 22px var(--font-sans); }
+  .end { text-anchor: end; }
+  .sep { stroke: var(--border); stroke-width: 2; }
+</style>

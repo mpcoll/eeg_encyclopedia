@@ -5,6 +5,9 @@ status: review
 import ThreeKindsDemo from '../../../components/demos/foundations/ThreeKindsDemo.tsx';
 import BaselineShiftDemo from '../../../components/demos/foundations/BaselineShiftDemo.tsx';
 import ClassicPhaseDetection from '../../../components/demos/foundations/ClassicPhaseDetection.tsx';
+import EIOThreeKinds from '../../../components/figures/foundations/EIOThreeKinds.astro';
+import EIOPhasors from '../../../components/figures/foundations/EIOPhasors.astro';
+import EIOErpModels from '../../../components/figures/foundations/EIOErpModels.astro';
 
 <TLDR>
 The EEG around an event mixes three kinds of activity. **Ongoing** activity (the aperiodic background
@@ -33,6 +36,10 @@ Averaging is the dividing line. Activity with the same waveform on every trial a
 whose phase varies from trial to trial adds up with random signs and shrinks towards zero. The ERP is
 therefore a filter that keeps evoked activity and removes the rest, while power computed on each trial
 keeps everything, whatever its phase.
+
+<Figure title="What averaging keeps" maxWidth="620px" caption="Schematic, simulated. Each column shows one kind of activity on its own; the dashed line is the event. Evoked: the same response on every trial, so it survives in the average (the ERP) and appears as a power increase. Induced: a burst at the same latency on every trial but with a different phase each time, so it cancels in the average and appears only in the average of single-trial power. Ongoing: a rhythm unrelated to the event, which cancels in the average and whose power does not change. Averages and power are computed from 100 simulated trials; power is the average over trials of the smoothed squared signal.">
+  <EIOThreeKinds />
+</Figure>
 
 <Demo title="Three kinds of activity in the same trials" caption="Simulated: 50 trials of pink noise plus an 8–12 Hz alpha rhythm (ongoing), a P1–N1–P2-like response identical on every trial (evoked), and a 40 Hz burst around 0.4 s with a random phase on every trial (induced). In one trial the evoked response (dashed) is hard to see; in the average of 50 trials it is clear, and the alpha rhythm and the 40 Hz burst have vanished. The power panel and the table say the same. At 5 Hz, during the response, the power of the average (evoked, 10 dB) is close to the average of single-trial power (total, 10.5 dB). At 40 Hz, total power rises by 10.2 dB during the burst while evoked power stays at −10.4 dB. At 10 Hz, after the response, evoked power is 16.6 dB below total (−15.4 vs +1.2 dB), close to the 17 dB expected from averaging 50 random-phase trials. Increase the number of trials to 200: the ERP gets cleaner and the gap at 10 Hz grows to 21 dB (23 dB expected), but the burst never appears in the average. Set the evoked response to 0: the ERP becomes flat although the burst is still in every trial.">
   <ThreeKindsDemo client:visible />
@@ -80,7 +87,7 @@ are sorted by what happened before or after the stimulus.
 
 **Evoked** activity is what the ERP measures: deflections assumed to have the same latency and
 polarity on every trial, which averaging extracts from the rest (see
-[averaging and SNR](../../analysis/erp-averaging/), planned).
+[averaging and SNR](../../analysis/erp-averaging/)).
 
 **Induced** activity is a change that the event causes but whose phase varies across trials: an
 increase of gamma power after a visual stimulus <Cite id="tallonbaudry1999" />, or a decrease of
@@ -97,10 +104,18 @@ not map cleanly onto distinct mechanisms <Cite id="david2006" />. Phase-locking 
 degree, measured by inter-trial phase coherence from 0 (random) to 1 (identical) (see
 [ITC](../../analysis/itc/)).
 
+<Figure title="Phase-locking as vectors" maxWidth="520px" caption="Schematic. The phase of 16 trials at one time and frequency, drawn as arrows of unit length; the coloured arrow is their mean, whose length is the inter-trial phase coherence. Phases that agree add up (left); phases spread around a preferred angle add up partly (middle); phases spread evenly cancel (right). In real data, random phases give a coherence that is not exactly zero but shrinks in proportion to one over the square root of the number of trials: about 0.22 on average for 16 trials, 0.09 for 100.">
+  <EIOPhasors />
+</Figure>
+
 ## Where does the ERP come from?
 
 The table above suggests that an ERP is an evoked response added to unchanged ongoing activity. This
 **additive model** has two competitors, and the question is still open.
+
+<Figure title="Three ways to make an average ERP" maxWidth="620px" caption="Schematic, simulated; averages of 200 trials, baseline-corrected, with the event at the dashed line. Left, the additive model: a response is added on every trial to ongoing alpha of random phase. Middle, phase resetting: nothing is added, but the event sets the phase of the ongoing rhythm to the same value on every trial; because the rhythm’s frequency differs a little between trials, the alignment fades and the average is a damped oscillation. Right, asymmetric amplitude modulation: the rhythm’s peaks are larger than its troughs, so it has a positive mean; when its amplitude falls after the event, the average shows a slow negative shift although the phase stays random. The three accounts are not exclusive, and which dominates for a given component is debated (references in the text).">
+  <EIOErpModels />
+</Figure>
 
 - **Phase resetting.** The event may reset the phase of ongoing rhythms so that they align across
   trials and survive averaging, without any added activity. <Cite id="makeig2002" narrative />
@@ -131,7 +146,7 @@ measures (power, phase and their relation to the ERP), and each of these has its
 
 | Question | Activity it targets | Analysis | Page |
 |---|---|---|---|
-| What is the average response waveform, and does it differ between conditions? | Evoked | ERP: average, then measure amplitude or latency | [Averaging and SNR](../../analysis/erp-averaging/) (planned) |
+| What is the average response waveform, and does it differ between conditions? | Evoked | ERP: average, then measure amplitude or latency | [Averaging and SNR](../../analysis/erp-averaging/) |
 | Does power at some frequency change after the event? | Induced and evoked | Time-frequency power on each trial, then average (total power) | [Why time-frequency?](../../analysis/tf-introduction/) |
 | Is that change phase-locked? | Evoked vs induced | Evoked and induced power; inter-trial phase coherence | [Evoked and induced power](../../analysis/evoked-induced/), [ITC](../../analysis/itc/) |
 | What does the brain do at rest, or over a whole condition? | Ongoing | Power spectrum, aperiodic fit, band power | [Power spectra](../../analysis/power-spectra/), [aperiodic](../../analysis/aperiodic/), [bands](../../analysis/bands-alpha/) |

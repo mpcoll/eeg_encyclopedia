@@ -1,0 +1,70 @@
+---
+/** Schematic cross-section: scalp, skull, CSF and folded cortex. Pyramidal cells are
+ *  perpendicular to the local cortical surface, so dipoles on a gyral crown are radial and
+ *  dipoles on a sulcal wall are tangential. Above: the shape of the scalp potential each
+ *  produces (one extreme vs two of opposite sign). Not to scale. */
+const glyph = (x: number, y: number, rot: number) =>
+  `translate(${x},${y}) rotate(${rot})`;
+const crown = [60, 100, 140, 420, 460, 500].map((x) => ({ x, y: 204, rot: 0 }));
+const leftWall = [258, 300].map((y) => ({ x: 206, y, rot: 90 }));
+const rightWall = [258, 300].map((y) => ({ x: 354, y, rot: -90 }));
+const cells = [...crown, ...leftWall, ...rightWall];
+---
+<svg viewBox="0 0 560 440" role="img"
+  aria-label="Cross-section through scalp, skull, cerebrospinal fluid and folded cortex. Pyramidal cells stand perpendicular to the cortical surface: on the crowns of the gyri they point up towards the scalp (radial), on the walls of the sulcus they point sideways and the two walls face each other (tangential). Above the scalp, a radial source gives a single peak of potential and a tangential source gives a positive and a negative peak side by side.">
+  <!-- potential profiles above the scalp -->
+  <line x1="20" y1="72" x2="540" y2="72" class="base" />
+  <path d="M30,72 C68,72 78,30 100,30 C122,30 132,72 170,72" class="prof" />
+  <path d="M280,72 C300,72 308,36 326,36 C340,36 342,72 350,72 C358,72 360,108 374,108 C392,108 400,72 420,72" class="prof-bi" />
+  <path d="M280,72 C300,72 308,36 326,36 C340,36 342,72 350,72" class="prof-pos" />
+  <path d="M350,72 C358,72 360,108 374,108 C392,108 400,72 420,72" class="prof-neg" />
+  <text x="100" y="20" class="t small mid">one extreme</text>
+  <text x="350" y="20" class="t small mid">two extremes, opposite sign</text>
+
+  <!-- tissues -->
+  <rect x="0" y="118" width="560" height="22" class="scalp" />
+  <rect x="0" y="140" width="560" height="26" class="skull" />
+  <rect x="0" y="166" width="560" height="274" class="csf" />
+  <path d="M0,182 Q110,167 205,184 C225,190 232,217 234,257 L236,340 Q280,385 324,340 L326,257 C328,217 335,190 355,184 Q450,167 560,182 L560,440 L0,440 Z" class="grey" />
+  <path d="M0,228 Q100,215 180,231 C192,238 196,263 197,293 L198,352 Q280,432 362,352 L363,293 C364,263 368,238 380,231 Q460,215 560,228 L560,440 L0,440 Z" class="white" />
+  <text x="552" y="135" class="t tiny end">scalp</text>
+  <text x="552" y="159" class="t tiny end">skull</text>
+
+  <!-- pyramidal cells, apical dendrite towards the cortical surface -->
+  {cells.map((c) => (
+    <g transform={glyph(c.x, c.y, c.rot)} class="cell">
+      <path d="M0,-5 L0,-22 M0,-18 l-5,-5 M0,-18 l5,-5" class="dend" />
+      <path d="M-6,6 L6,6 L0,-6 Z" class="soma" />
+    </g>
+  ))}
+
+  <!-- labels -->
+  <text x="100" y="272" class="t lab mid">radial</text>
+  <text x="100" y="296" class="t small mid">crown of a gyrus</text>
+  <text x="462" y="320" class="t lab mid">tangential</text>
+  <text x="462" y="344" class="t small mid">wall of a sulcus</text>
+  <path d="M398,312 L370,290" class="pointer" />
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .small { font-size: 19px; }
+  .tiny { font-size: 16px; fill: var(--fig-ink); opacity: 0.8; }
+  .lab { font-size: 21px; font-weight: 600; }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .base { stroke: var(--fig-muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .prof { stroke: var(--fig-ink); stroke-width: 3.5; fill: none; }
+  .prof-bi { stroke: none; fill: none; }
+  .prof-pos { stroke: var(--fig-pos); stroke-width: 3.5; fill: none; }
+  .prof-neg { stroke: var(--fig-neg); stroke-width: 3.5; fill: none; }
+  .scalp { fill: var(--fig-scalp); }
+  .skull { fill: var(--fig-skull); }
+  .csf { fill: var(--fig-csf); }
+  .grey { fill: var(--fig-brain-gray); stroke: var(--fig-muted); stroke-width: 1; }
+  .white { fill: var(--fig-brain-white); }
+  .cell .dend { stroke: var(--fig-neuron); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+  .cell .soma { fill: var(--fig-neuron); }
+  .pointer { stroke: var(--fig-ink); stroke-width: 1.5; }
+</style>

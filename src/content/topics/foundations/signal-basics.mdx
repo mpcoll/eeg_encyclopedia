@@ -6,6 +6,10 @@ import SBAliasing from '../../../components/demos/foundations/SBAliasing.tsx';
 import SBDownsample from '../../../components/demos/foundations/SBDownsample.tsx';
 import SBQuantize from '../../../components/demos/foundations/SBQuantize.tsx';
 import SBReconstruct from '../../../components/demos/foundations/SBReconstruct.tsx';
+import SBAcquisitionChain from '../../../components/figures/foundations/SBAcquisitionChain.astro';
+import SBSpectralCopies from '../../../components/figures/foundations/SBSpectralCopies.astro';
+import SBSampleQuantize from '../../../components/figures/foundations/SBSampleQuantize.astro';
+import SBDynamicRange from '../../../components/figures/foundations/SBDynamicRange.astro';
 
 <TLDR>
 A digital EEG recording is a list of voltages, measured **f<sub>s</sub> times per second** and
@@ -25,6 +29,10 @@ samples there is no data. Whether the samples still describe the signal complete
 the signal changes compared with how often it is sampled. The sampling theorem gives the answer: a
 signal that contains no frequencies at or above f<sub>s</sub>/2 is completely determined by its samples
 <Cite id="shannon1949" />. That limit is the <Term id="nyquist">Nyquist frequency</Term>.
+
+<Figure title="From scalp to stored samples" maxWidth="520px" caption="Schematic of the stages between an electrode and the numbers in the file; real amplifiers may combine several of them in one chip. The notes on the right are what each stage can introduce that later processing cannot undo: an electrode offset or drift large enough to push the signal out of the converter’s range, the loss of slow potentials when the amplifier is AC-coupled, aliasing when the analogue low-pass is missing or its cutoff is too close to half the sampling rate, and rounding and clipping in the converter. Nothing is recorded between two samples.">
+  <SBAcquisitionChain />
+</Figure>
 
 What happens above it is the important part. A sinusoid at frequency f and one at
 f<sub>s</sub> − f, or at f plus any multiple of f<sub>s</sub>, pass through exactly the same samples.
@@ -68,6 +76,10 @@ transition band <Cite id="widmann2015" />. The cutoff must therefore sit below t
 and the usable bandwidth of a recording is less than f<sub>s</sub>/2. The COBIDAS MEEG recommendations
 put the sampling rate at least 2 to 2.5 times above the intended low-pass cutoff, to allow for the
 filter's roll-off <Cite id="pernet2020" />.
+
+<Figure title="Why the filter must come before sampling" maxWidth="560px" caption="Schematic spectra. After sampling, the spectrum repeats at every multiple of the sampling rate; the copy around the sampling rate is symmetric about it, so it also extends downward from it (dashed). Top: the original spectrum (solid) extends to 0.75 times the sampling rate, so the mirrored copy reaches down to 0.25 times the sampling rate and adds power inside the band the samples represent, from 0 to half the sampling rate (light background). That shaded power is aliased: in the samples it is indistinguishable from genuine activity at those frequencies. Bottom: an analogue low-pass (dotted) whose transition band ends below half the sampling rate keeps the copies apart, at the cost of the activity above its cutoff.">
+  <SBSpectralCopies />
+</Figure>
 
 The same rule applies to **downsampling**. Keeping every k-th sample is sampling again at
 f<sub>s</sub>/k, with a new, lower Nyquist frequency, and anything between the new and the old Nyquist
@@ -113,6 +125,10 @@ a root mean square of LSB/√12 <Cite id="bennett1948" />. Each extra bit halves
 6 dB of **dynamic range**, the ratio between the largest and the smallest voltage the converter can
 represent.
 
+<Figure title="Sampling and quantization" maxWidth="540px" caption="Schematic. A converter discretizes both axes: time, at one sample per sampling interval, the inverse of the sampling rate (dashed lines), and voltage, to the nearest of its levels, which are 1 LSB apart (solid lines). Each stored value (filled dot) is the true value at that instant (open dot) rounded to the nearest level; the difference (vertical bar) is the quantization error, never more than half an LSB unless the signal leaves the converter’s range.">
+  <SBSampleQuantize />
+</Figure>
+
 The input range is the other half of the trade-off. Scalp EEG is tens of microvolts, but electrodes
 also produce a steady **offset** voltage that can be much larger, and slow drifts. An **AC-coupled**
 amplifier removes these with a high-pass filter before the converter, so a narrow range and a modest
@@ -121,6 +137,10 @@ converter must accommodate the offset as well as the EEG. Amplifiers built for d
 example, are designed to tolerate offsets of several hundred millivolts <Cite id="thanapitak2023" />.
 That requires a wide range and many bits: with 24 bits, a ±500 mV range still has steps of about
 60 nV. DC recordings also depend on electrodes and gels whose offset is stable <Cite id="tallgren2005" />.
+
+<Figure title="Range and step of three converters" maxWidth="500px" caption="Logarithmic voltage scale, using the values of the demo below. Each bar runs from a converter’s step (1 LSB, the range divided by 2 to the power of its bits) up to its largest input. With 10 bits over ±5 mV the step, 9.77 µV, is almost as large as the simulated EEG (12.8 µV RMS, green line); 16 bits over the same range give 153 nV. Neither range contains a 20 mV electrode offset (dashed line), so a DC-coupled recording would saturate. 24 bits over ±500 mV contain the offset and still have steps of 59.6 nV, about 200 times smaller than the EEG.">
+  <SBDynamicRange />
+</Figure>
 
 If the offset plus the EEG exceeds the input range, the converter **saturates**: the channel sits at its
 largest or smallest code, and whatever happened during that time is lost. Filtering cannot recover it.

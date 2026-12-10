@@ -107,6 +107,17 @@ const core: Record<string, Reference> = {
     pages: '49–58',
     doi: '10.1016/j.neuroimage.2015.02.003',
   },
+  mccann2019: {
+    authors: 'McCann, H., Pisano, G., & Beltrachini, L.',
+    short: 'McCann et al.',
+    year: 2019,
+    title: 'Variation in reported human head tissue electrical conductivity values',
+    source: 'Brain Topography',
+    volume: '32',
+    issue: '5',
+    pages: '825–858',
+    doi: '10.1007/s10548-019-00710-2',
+  },
   nunez2006: {
     authors: 'Nunez, P. L., & Srinivasan, R.',
     short: 'Nunez & Srinivasan',

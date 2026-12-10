@@ -1,0 +1,118 @@
+---
+/** Schematic: excitatory synaptic current on the apical dendrite of a pyramidal neuron
+ *  (sink at the synapse, source near the soma, extracellular return currents) and the
+ *  equivalent current dipole seen from a distance. Not to scale. */
+---
+<svg viewBox="0 0 560 470" role="img"
+  aria-label="A pyramidal neuron with an excitatory synapse on its apical dendrite. Current enters the dendrite at the synapse, a sink marked minus, flows down inside the cell and leaves near the cell body, a source marked plus. Dashed return currents loop back outside the cell. On the right, the same arrangement seen from far away is drawn as a current dipole arrow pointing down, negative at the top and positive at the bottom.">
+  <defs>
+    <marker id="no-pd-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="f-accent" />
+    </marker>
+    <marker id="no-pd-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="f-muted" />
+    </marker>
+    <marker id="no-pd-arrow-ink" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="f-ink" />
+    </marker>
+  </defs>
+
+  <!-- cortical surface -->
+  <line x1="20" y1="44" x2="330" y2="44" class="s-muted dash" />
+  <text x="20" y="30" class="t small muted-t">cortical surface (scalp side)</text>
+
+  <!-- extracellular return currents (drawn first, behind the cell) -->
+  <path d="M138,318 C64,288 62,168 150,126" class="s-muted dash thin" marker-end="url(#no-pd-arrow-muted)" />
+  <path d="M222,318 C296,288 298,168 210,126" class="s-muted dash thin" marker-end="url(#no-pd-arrow-muted)" />
+  <text x="300" y="214" class="t small muted-t">return</text>
+  <text x="300" y="236" class="t small muted-t">current</text>
+
+  <!-- neuron: apical dendrite with tuft, oblique branches, soma, basal dendrites, axon -->
+  <g class="neuron">
+    <path d="M180,300 L180,70" class="trunk" />
+    <path d="M180,92 L150,58 M180,92 L212,56 M180,118 L208,96 M180,190 L152,170 M180,226 L210,206" class="branch" />
+    <path d="M160,342 L126,384 M200,342 L236,384 M171,344 L160,392 M189,344 L202,392" class="branch" />
+    <path d="M180,346 L180,452" class="axon" />
+    <path d="M180,296 L154,346 L206,346 Z" class="soma" />
+  </g>
+
+  <!-- excitatory synapse -->
+  <path d="M40,112 L163,112" class="s-muted thin" />
+  <circle cx="168" cy="112" r="7" class="f-muted" />
+  <text x="20" y="96" class="t small">excitatory</text>
+  <text x="20" y="140" class="t small">synapse</text>
+
+  <!-- sink at the synapse -->
+  <path d="M212,112 L190,112" class="s-neg" marker-end="url(#no-pd-arrow-neg)" />
+  <text x="196" y="98" class="t sign neg-t">−</text>
+  <text x="196" y="138" class="t sign neg-t">−</text>
+  <text x="218" y="119" class="t lab neg-t">sink</text>
+
+  <!-- current inside the dendrite -->
+  <path d="M194,146 L194,278" class="s-accent" marker-end="url(#no-pd-arrow)" />
+  <text x="202" y="206" class="t small accent-t">inside</text>
+  <text x="202" y="228" class="t small accent-t">the cell</text>
+
+  <!-- source near the soma -->
+  <path d="M208,322 L232,322" class="s-pos" marker-end="url(#no-pd-arrow-pos)" />
+  <path d="M152,322 L128,322" class="s-pos" marker-end="url(#no-pd-arrow-pos)" />
+  <text x="238" y="312" class="t lab pos-t">source</text>
+  <text x="212" y="306" class="t sign pos-t">+</text>
+  <text x="138" y="306" class="t sign pos-t">+</text>
+
+  <!-- equivalence -->
+  <text x="352" y="236" class="t big muted-t">≈</text>
+
+  <!-- equivalent current dipole -->
+  <text x="468" y="72" class="t lab mid">seen from afar</text>
+  <circle cx="468" cy="132" r="15" class="pole-neg" />
+  <text x="468" y="140" class="t pole mid">−</text>
+  <line x1="468" y1="152" x2="468" y2="292" class="dipole" marker-end="url(#no-pd-arrow-ink)" />
+  <circle cx="468" cy="318" r="15" class="pole-pos" />
+  <text x="468" y="326" class="t pole mid">+</text>
+  <text x="484" y="228" class="t lab italic">Q</text>
+  <text x="468" y="372" class="t lab mid">current dipole</text>
+
+  <defs>
+    <marker id="no-pd-arrow-neg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="f-neg" />
+    </marker>
+    <marker id="no-pd-arrow-pos" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="f-pos" />
+    </marker>
+  </defs>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .small { font-size: 19px; }
+  .lab { font-size: 21px; font-weight: 600; }
+  .sign { font-size: 24px; font-weight: 700; }
+  .big { font-size: 48px; }
+  .pole { font-size: 24px; font-weight: 700; fill: var(--bg-elev); }
+  .mid { text-anchor: middle; }
+  .italic { font-style: italic; font-family: 'Times New Roman', serif; font-size: 26px; }
+  .muted-t { fill: var(--fig-muted); }
+  .neg-t { fill: var(--fig-neg); }
+  .pos-t { fill: var(--fig-pos); }
+  .accent-t { fill: var(--fig-accent); }
+  .f-accent { fill: var(--fig-accent); }
+  .f-muted { fill: var(--fig-muted); }
+  .f-ink { fill: var(--fig-ink); }
+  .f-neg { fill: var(--fig-neg); }
+  .f-pos { fill: var(--fig-pos); }
+  .s-muted { stroke: var(--fig-muted); fill: none; stroke-width: 2.5; }
+  .thin { stroke-width: 2; }
+  .dash { stroke-dasharray: 6 5; }
+  .s-accent { stroke: var(--fig-accent); stroke-width: 3; fill: none; }
+  .s-neg { stroke: var(--fig-neg); stroke-width: 3; fill: none; }
+  .s-pos { stroke: var(--fig-pos); stroke-width: 3; fill: none; }
+  .neuron .trunk { stroke: var(--fig-neuron); stroke-width: 7; stroke-linecap: round; fill: none; }
+  .neuron .branch { stroke: var(--fig-neuron); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+  .neuron .axon { stroke: var(--fig-neuron); stroke-width: 2; stroke-dasharray: 2 4; fill: none; }
+  .neuron .soma { fill: var(--fig-neuron); }
+  .dipole { stroke: var(--fig-ink); stroke-width: 6; }
+  .pole-neg { fill: var(--fig-neg); }
+  .pole-pos { fill: var(--fig-pos); }
+</style>

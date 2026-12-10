@@ -6,6 +6,10 @@ import WSTiming from '../../../components/demos/foundations/WSTiming.tsx';
 import WSDepthOrientation from '../../../components/demos/foundations/WSDepthOrientation.tsx';
 import WSSameMap from '../../../components/demos/foundations/WSSameMap.tsx';
 import WSClassicLocalization from '../../../components/demos/foundations/WSClassicLocalization.tsx';
+import WSSeesMisses from '../../../components/figures/foundations/WSSeesMisses.astro';
+import WSEegMeg from '../../../components/figures/foundations/WSEegMeg.astro';
+import WSForwardInverse from '../../../components/figures/foundations/WSForwardInverse.astro';
+import WSResolutionMap from '../../../components/figures/foundations/WSResolutionMap.astro';
 
 <TLDR>
 EEG follows brain activity with **millisecond** precision, because electrical fields reach the
@@ -39,6 +43,10 @@ from it that EEG records poorly or not at all:
   but not necessarily invisible: with 256 electrodes and source imaging, alpha-band activity
   recorded directly in the thalamus and nucleus accumbens of three patients could be detected from
   the scalp <Cite id="seeber2019" />.
+
+<Figure title="What EEG sees well, and what it misses" caption="Schematic cross-section, not to scale: scalp, skull, cerebrospinal fluid (blue), the cortex (grey ribbon, folded into gyri and sulci) and white matter, with electrodes on top. Arrows are the current dipoles of small patches of pyramidal cells, which point perpendicular to the cortical surface. (1) Synchronous activity on the crown of a gyrus: the dipoles are aligned, radial and close to the electrodes, the best case for EEG. (2) The two walls of a sulcus active together: their dipoles point in opposite directions and largely cancel. (3) Asynchronous activity, shown at one instant: the dipoles share an axis but not their sign or size, so their sum is small. (4) A stellate cell, whose dendrites spread in all directions: a closed field, with almost no dipole. (5) A deep source: much farther from every electrode than a superficial one (dashed lines), so its scalp potential is weaker and more spread out. The sources for each case are cited in the list above." maxWidth="680px">
+  <WSSeesMisses />
+</Figure>
 
 ## Time: milliseconds
 
@@ -78,6 +86,10 @@ is also barely affected by the skull's conductivity <Cite id="hamalainen1993" />
 are therefore complementary: across the cortex, MEG has the higher signal-to-noise ratio for most
 superficial sources and EEG for deep ones <Cite id="goldenholz2009" />.
 
+<Figure title="Why EEG and MEG see different sources" caption="Schematic, not to scale. Top row: a tangential dipole, as in the wall of a sulcus. Left: the primary current inside the neurons (purple arrow) is closed by volume currents through the head (green); the part that reaches the scalp makes the electrodes on one side positive and on the other negative, which is what EEG records. Right: the same dipole seen end-on (pointing out of the page). Its magnetic field circles the dipole’s axis, so it leaves the head on one side of the source and re-enters on the other, across the dipole’s direction rather than along it; this is what the MEG sensors record, and why the MEG map is rotated by 90° relative to the EEG map (see the demo below). Bottom row: a radial dipole, as on the crown of a gyrus. The EEG shows a positive peak above it. Its magnetic field circles the dipole inside the head, but in a spherical head the fields of the primary and volume currents cancel outside it, so the MEG sensors record nothing (Sarvas, 1987; Hämäläinen et al., 1993; cited above)." maxWidth="620px">
+  <WSEegMeg />
+</Figure>
+
 <Demo title="Depth, orientation, EEG and MEG" caption="Simulated with MNE’s four-shell spherical head model: one 10 nA·m dipole under the vertex. EEG with an average reference over 66 electrodes; MEG as the radial magnetic field 2 cm above the scalp. Each map has its own colour scale. At the default, 2 cm deep and tangential, the EEG map has a positive and a negative pole on either side of the source, along its direction (up to 1.58 µV), and the MEG map has its poles rotated by 90° (up to 189 fT); half of the peak value is reached over 152 cm² of scalp for EEG and 81 cm² for MEG. Turn the dipole to radial (0°): the magnetic field disappears, while the EEG becomes a single peak over the source, twice as strong (3.37 µV) and more focal (29 cm²). Move a tangential dipole from 2 to 6 cm deep: the EEG falls by half (to 0.82 µV), the MEG by a factor of almost 7 (to 28 fT), and both maps spread over much of the head.">
   <WSDepthOrientation client:visible />
 </Demo>
@@ -95,6 +107,10 @@ showed that the currents inside a conductor cannot be determined uniquely from m
 surface. This is the <Term id="inverse-problem">inverse problem</Term>, and the COBIDAS MEEG
 recommendations describe it in the same terms: it has no unique solution, so source estimates
 depend on the head model and on the assumptions of the source model <Cite id="pernet2020" />.
+
+<Figure title="Forward and inverse problems" caption="Schematic. Forward: given the sources and a head model, the scalp map follows uniquely. Here three different source distributions lead to the same map: (a) one deep radial dipole, (b) a layer of superficial radial dipoles with the density that reproduces its scalp potential, and (c) the same layer plus a uniform layer of radial dipoles over the whole cortex, which adds nothing at the scalp. Inverse: from the map alone there is no way to tell them apart. The demo below computes (a) and (b) and lets you add the uniform layer of (c)." maxWidth="640px">
+  <WSForwardInverse />
+</Figure>
 
 <Demo title="One scalp map, many sources" caption="Simulated (four-shell spherical head, average reference). Left map: one radial 10 nA·m dipole 4 cm below the scalp. Right map: a layer of radial dipoles 1.4 cm below the scalp whose density (plot) was computed to produce the same scalp potential; its map was then computed independently, as the sum of several thousand dipoles. The two maps are the same (correlation 1.0000, difference 0.076% of the map, from the discretization). The layer peaks at 2.76 pA·m/mm² above the dipole and is slightly negative far from it. Tick ‘Add a uniform layer’: a constant density over the whole cortex makes the layer positive everywhere and leaves the scalp map unchanged. Every depth from 2.5 to 6 cm has such an equivalent layer, more spread out for deeper dipoles. Then choose ‘Best uniform patch’: even a uniform patch of cortex (76 cm² at 1.34 pA·m/mm²) reproduces the map with a correlation of 0.996, a difference of 9.3%.">
   <WSSameMap client:visible />
@@ -141,6 +157,10 @@ weight it differently: the BOLD signal mainly reflects a region's input and loca
 than its spiking output <Cite id="logothetis2008" />, while EEG depends on synchrony and on the
 geometry of the active cortex, so that cancellation can hide activity that fMRI detects
 <Cite id="ahlfors2010" />.
+
+<Figure title="Resolution in time and space" caption="Schematic: approximate orders of magnitude from the table above, on logarithmic axes; the boxes are not measured boundaries. EEG and MEG resolve milliseconds but blur space over centimetres, MEG somewhat less for superficial tangential sources; fMRI resolves millimetres but follows a haemodynamic response that lasts seconds. In practice each depends on the hardware, the analysis and the signal-to-noise ratio." maxWidth="620px">
+  <WSResolutionMap />
+</Figure>
 
 ## A classic result
 

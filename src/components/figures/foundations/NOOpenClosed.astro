@@ -1,0 +1,71 @@
+---
+/** Schematic: open field (aligned pyramidal cells, sinks and sources separated along one axis,
+ *  return currents spread far) vs closed field (radially symmetric dendrites, contributions
+ *  cancel outside the dendritic field). Not to scale. */
+const w = [95, 165];
+const loops = w.flatMap((d) => [
+  { d: `M140,240 C${140 - d},280 ${140 - d},40 140,80`, x: 140 - 0.75 * d },
+  { d: `M140,240 C${140 + d},280 ${140 + d},40 140,80`, x: 140 + 0.75 * d },
+]);
+const cellsX = [104, 140, 176];
+const star = Array.from({ length: 8 }, (_, k) => {
+  const a = (k * Math.PI) / 4 + Math.PI / 8;
+  return { x1: 420 + 13 * Math.cos(a), y1: 165 + 13 * Math.sin(a), x2: 420 + 62 * Math.cos(a), y2: 165 + 62 * Math.sin(a) };
+});
+---
+<svg viewBox="0 0 560 340" role="img"
+  aria-label="Left, open field: three parallel pyramidal cells, negative signs above their dendrites and positive signs near their cell bodies, with large current loops spreading far to both sides. Right, closed field: one cell with dendrites radiating in all directions, negative signs at the dendrite tips and positive signs around the cell body, enclosed by a dashed circle outside which the contributions cancel.">
+  <text x="140" y="28" class="t title mid">Open field</text>
+  <text x="420" y="28" class="t title mid">Closed field</text>
+  <line x1="280" y1="44" x2="280" y2="300" class="divider" />
+
+  <!-- open field: return-current loops -->
+  {loops.map((l) => (
+    <>
+      <path d={l.d} class="loop" />
+      <path d={`M${l.x},150 l-7,14 l14,0 z`} class="loop-head" />
+    </>
+  ))}
+  {cellsX.map((x) => (
+    <g class="neuron">
+      <path d={`M${x},214 L${x},92 M${x},104 l-12,-14 M${x},104 l12,-14`} class="branch" />
+      <path d={`M${x},206 l-11,20 l22,0 z`} class="soma" />
+    </g>
+  ))}
+  <text x="140" y="80" class="t sign mid neg-t">− − −</text>
+  <text x="140" y="262" class="t sign mid pos-t">+ + +</text>
+
+  <!-- closed field -->
+  <circle cx="420" cy="165" r="98" class="boundary" />
+  {star.map((s) => <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} class="dend" />)}
+  <circle cx="420" cy="165" r="14" class="soma-c" />
+  {star.map((s) => (
+    <text x={420 + (s.x2 - 420) * 1.22} y={165 + (s.y2 - 165) * 1.22 + 8} class="t sign mid neg-t">−</text>
+  ))}
+  <text x="420" y="145" class="t small mid pos-t">+</text>
+  <text x="420" y="201" class="t small mid pos-t">+</text>
+
+  <text x="140" y="300" class="t small mid">parallel cells:</text>
+  <text x="140" y="324" class="t small mid">fields add up</text>
+  <text x="420" y="300" class="t small mid">symmetric dendrites:</text>
+  <text x="420" y="324" class="t small mid">fields cancel outside</text>
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t { fill: var(--fig-ink); }
+  .title { font-size: 22px; font-weight: 600; }
+  .small { font-size: 19px; }
+  .sign { font-size: 24px; font-weight: 700; }
+  .mid { text-anchor: middle; }
+  .neg-t { fill: var(--fig-neg); }
+  .pos-t { fill: var(--fig-pos); }
+  .divider { stroke: var(--border); stroke-width: 1.5; }
+  .loop { stroke: var(--fig-muted); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+  .loop-head { fill: var(--fig-muted); }
+  .neuron .branch { stroke: var(--fig-neuron); stroke-width: 4; stroke-linecap: round; fill: none; }
+  .neuron .soma { fill: var(--fig-neuron); }
+  .dend { stroke: var(--fig-neuron); stroke-width: 4; stroke-linecap: round; }
+  .soma-c { fill: var(--fig-neuron); }
+  .boundary { stroke: var(--fig-muted); stroke-width: 2; stroke-dasharray: 3 5; fill: none; }
+</style>

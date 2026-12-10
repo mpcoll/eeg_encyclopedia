@@ -1,0 +1,94 @@
+---
+/** Schematic: evoked, induced and ongoing activity in single trials, in the average, and in the
+ *  average of single-trial power. Signals are simulated at build time (fixed seed). */
+import { N, times, makeRand, evoked, env, path, area, xAt, mean } from './eioSignals';
+
+const K = 100;
+const rand = makeRand(7);
+const noise = () => {
+  const w = Array.from({ length: N + 6 }, () => rand() - 0.5);
+  return Array.from({ length: N }, (_, i) => (w.slice(i, i + 7).reduce((a, b) => a + b, 0) / 7) * 0.45);
+};
+type Kind = 'evoked' | 'induced' | 'ongoing';
+function trial(kind: Kind): number[] {
+  const bg = noise();
+  const phi = rand() * 2 * Math.PI;
+  const psi = rand() * 2 * Math.PI;
+  return times.map((t, i) => {
+    if (kind === 'evoked') return evoked(t) + bg[i];
+    if (kind === 'induced') return 0.9 * env(t, 0.4, 0.07) * Math.cos(2 * Math.PI * 16 * t + phi) + bg[i];
+    return 0.6 * (1 + 0.3 * Math.sin(2 * Math.PI * 0.7 * t + psi)) * Math.cos(2 * Math.PI * 9 * t + phi) + bg[i];
+  });
+}
+function smoothPower(x: number[]): number[] {
+  const h = 8; // ±8 samples ≈ ±20 ms
+  return x.map((_, i) => {
+    let s = 0, n = 0;
+    for (let j = Math.max(0, i - h); j <= Math.min(N - 1, i + h); j++) { s += x[j] * x[j]; n++; }
+    return s / n;
+  });
+}
+const kinds: { kind: Kind; label: string; cls: string }[] = [
+  { kind: 'evoked', label: 'Evoked', cls: 'c-ev' },
+  { kind: 'induced', label: 'Induced', cls: 'c-in' },
+  { kind: 'ongoing', label: 'Ongoing', cls: 'c-on' },
+];
+const LABEL_W = 92, COL_W = 133, GAP = 10, TR_SCALE = 24;
+const trialY = [74, 132, 190];
+const AVG_Y = 268, POW_BASE = 372;
+const cols = kinds.map((k, c) => {
+  const trials = Array.from({ length: K }, () => trial(k.kind));
+  const avg = mean(trials);
+  const pow = mean(trials.map(smoothPower));
+  return { ...k, x0: LABEL_W + c * (COL_W + GAP), trials: trials.slice(0, 3), avg, pow };
+});
+const powMax = Math.max(...cols.flatMap((c) => c.pow));
+const POW_SCALE = 70 / powMax;
+const rows = [
+  { y: trialY[0], text: 'Trial 1' },
+  { y: trialY[1], text: 'Trial 2' },
+  { y: trialY[2], text: 'Trial 3' },
+  { y: AVG_Y, text: 'Average' },
+  { y: POW_BASE - 30, text: 'Power' },
+];
+---
+<svg viewBox="0 0 522 410" role="img" aria-label="Schematic grid. Columns: evoked, induced and ongoing activity. Rows: three single trials, their average, and the average of single-trial power. The evoked response is the same on every trial and survives averaging. The induced burst occurs at the same time with a random phase: it cancels in the average but appears in power. The ongoing rhythm is not related to the event: it cancels in the average and its power does not change.">
+  {rows.map((r) => <text class="lab" x="0" y={r.y + 7}>{r.text}</text>)}
+  <line class="sep" x1="0" x2="522" y1="224" y2="224" />
+  {cols.map((c) => {
+    const x0 = c.x0;
+    const xs = xAt(0, x0, COL_W);
+    return (
+      <g>
+        <text class={`head ${c.cls}`} x={x0 + COL_W / 2} y="26" text-anchor="middle">{c.label}</text>
+        <line class="stim" x1={xs} x2={xs} y1="40" y2={POW_BASE + 4} />
+        {c.trials.map((tr, i) => <path class="trial" d={path(tr, x0, COL_W, trialY[i], TR_SCALE)} />)}
+        <path class={`avg ${c.cls}`} d={path(c.avg, x0, COL_W, AVG_Y, TR_SCALE)} />
+        <path class={`pow ${c.cls}`} d={area(c.pow, x0, COL_W, POW_BASE, POW_SCALE)} />
+        <line class="axis" x1={x0} x2={x0 + COL_W} y1={POW_BASE} y2={POW_BASE} />
+        <text class="tick" x={xs} y={POW_BASE + 26} text-anchor="middle">0</text>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  .lab { fill: var(--fig-ink); font-size: 21px; }
+  .head { font-size: 22px; font-weight: 600; }
+  .tick { fill: var(--fig-muted); font-size: 20px; }
+  .sep { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 2 4; }
+  .stim { stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .trial { fill: none; stroke: var(--fig-ink); stroke-width: 1.2; opacity: 0.7; }
+  .avg { fill: none; stroke-width: 2.4; }
+  .pow { stroke-width: 1.6; fill-opacity: 0.3; }
+  text.c-ev { fill: var(--fig-pos); }
+  text.c-in { fill: var(--fig-accent); }
+  text.c-on { fill: var(--fig-neg); }
+  path.avg.c-ev, path.pow.c-ev { stroke: var(--fig-pos); }
+  path.avg.c-in, path.pow.c-in { stroke: var(--fig-accent); }
+  path.avg.c-on, path.pow.c-on { stroke: var(--fig-neg); }
+  path.pow.c-ev { fill: var(--fig-pos); }
+  path.pow.c-in { fill: var(--fig-accent); }
+  path.pow.c-on { fill: var(--fig-neg); }
+</style>

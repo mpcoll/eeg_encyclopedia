@@ -2,6 +2,7 @@
 description: The structure every method page follows, with a live example of each building block.
 ---
 import SineDemo from '../../../components/demos/SineDemo.tsx';
+import EIOPhasors from '../../../components/figures/foundations/EIOPhasors.astro';
 
 Every method page uses the sections below, in this order. This page doubles as a reference for
 authors: each block is shown live, and the MDX source is at
@@ -56,6 +57,20 @@ import PyramidalNeuron from '../../../components/figures/foundations/PyramidalNe
 </Figure>
 
 <Figure title="…" src="/images/foundations/example.jpg" alt="…" credit="Author, year. Source. Licence." />
+```
+
+A caption that needs citations, links or math goes in a named slot:
+
+<Figure title="Phase-locking as vectors">
+  <EIOPhasors />
+  <Fragment slot="caption">Simulated. Each arrow is one trial's phase; the inter-trial coherence is the length of their mean, $|\bar z|$ <Cite id="cohen2014" />.</Fragment>
+</Figure>
+
+```mdx
+<Figure title="…">
+  <MyFigure />
+  <Fragment slot="caption">Text with <Cite id="cohen2014" /> and $|\bar z|$.</Fragment>
+</Figure>
 ```
 
 ## 4. The math

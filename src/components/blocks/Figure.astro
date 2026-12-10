@@ -3,20 +3,24 @@
  *  title: short heading; caption: what the figure shows; credit: source/licence line for
  *  third-party images (required for anything not drawn for this site).
  *  Draw SVGs with the --fig-* colour tokens in global.css so they follow light/dark mode,
- *  give them role="img" and an aria-label or <title>, and a viewBox so they scale. */
+ *  give them role="img" and an aria-label or <title>, and a viewBox so they scale.
+ *  For a caption with citations, links or math, pass it as a named slot instead of the prop:
+ *  <Fragment slot="caption">Text with <Cite id="…" /> and $x$.</Fragment> */
 interface Props { title?: string; caption?: string; credit?: string; src?: string; alt?: string; maxWidth?: string }
 const { title, caption, credit, src, alt = '', maxWidth } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const imgSrc = src && src.startsWith('/') ? `${base}${src}` : src;
+const hasCaptionSlot = Astro.slots.has('caption');
 ---
 <figure class="fig">
   {title && <div class="fig-head"><span class="fig-tag">Figure</span> {title}</div>}
   <div class="fig-body" style={maxWidth ? `max-width:${maxWidth}` : undefined}>
     {imgSrc ? <img src={imgSrc} alt={alt} loading="lazy" decoding="async" /> : <slot />}
   </div>
-  {(caption || credit) && (
+  {(caption || credit || hasCaptionSlot) && (
     <figcaption>
       {caption}
+      {hasCaptionSlot && <slot name="caption" />}
       {credit && <span class="fig-credit">{credit}</span>}
     </figcaption>
   )}

@@ -1,0 +1,66 @@
+---
+/** The DFT frequency grid: templates at bin k complete exactly k cycles in the window T,
+ *  so the bins fall at k/T, from 0 up to fs/2 (the Nyquist frequency). Drawn with N = 16. */
+import { curve } from './fourierFigUtil';
+
+const N = 16;
+const X0 = 86, X1 = 446; // the window [0, T]
+const AMP = 17;
+const rows = [
+  { k: 1, y: 64, cls: 'k1' },
+  { k: 2, y: 116, cls: 'k2' },
+  { k: 3, y: 168, cls: 'k3' },
+];
+const xs = Array.from({ length: N }, (_, n) => X0 + ((X1 - X0) * n) / N);
+const paths = rows.map((r) => curve((t) => Math.cos(2 * Math.PI * r.k * t), 0, 1, X0, X1, r.y, AMP, 400));
+
+// frequency axis: bins 0..N/2
+const AX0 = 40, AX1 = 430, AY = 252;
+const bx = (k: number) => AX0 + ((AX1 - AX0) * k) / (N / 2);
+const cls = (k: number) => (k === 1 ? 'k1' : k === 2 ? 'k2' : k === 3 ? 'k3' : 'kx');
+---
+<svg viewBox="0 0 460 300" role="img" aria-label="Top: a window of T seconds holding N samples, with the cosine templates of bins 1, 2 and 3, which complete exactly 1, 2 and 3 cycles in the window. Bottom: the resulting frequency bins, equally spaced at multiples of 1 over T, from 0 up to half the sampling rate, the Nyquist frequency." class="fig-fgrid">
+  <style>
+    .fig-fgrid text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 18px; }
+    .fig-fgrid .small { font-size: 17px; fill: var(--fig-muted); }
+    .fig-fgrid .axis { stroke: var(--fig-muted); stroke-width: 1.2; fill: none; }
+    .fig-fgrid .zero { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 3 4; }
+    .fig-fgrid .k1 { stroke: var(--fig-pos); fill: var(--fig-pos); }
+    .fig-fgrid .k2 { stroke: var(--fig-neg); fill: var(--fig-neg); }
+    .fig-fgrid .k3 { stroke: var(--fig-accent); fill: var(--fig-accent); }
+    .fig-fgrid .kx { stroke: var(--fig-muted); fill: var(--fig-muted); }
+    .fig-fgrid .tpl { fill: none; stroke-width: 1.6; opacity: 0.55; }
+    .fig-fgrid .lab-k1 { fill: var(--fig-pos); }
+    .fig-fgrid .lab-k2 { fill: var(--fig-neg); }
+    .fig-fgrid .lab-k3 { fill: var(--fig-accent); }
+  </style>
+
+  <!-- window bracket -->
+  <path class="axis" d={`M${X0},28 v-8 H${X1} v8`} />
+  <text class="small" x={(X0 + X1) / 2} y="16" text-anchor="middle">window T = N / fs (here N = 16 samples)</text>
+
+  {rows.map((r, i) => (
+    <>
+      <line class="zero" x1={X0} x2={X1} y1={r.y} y2={r.y} />
+      <text class={`lab-${r.cls}`} x="4" y={r.y + 6}>k = {r.k}</text>
+      <path class={`tpl ${r.cls}`} d={paths[i]} />
+      {xs.map((x, n) => (
+        <circle class={r.cls} cx={x} cy={r.y - AMP * Math.cos((2 * Math.PI * r.k * n) / N)} r="3.4" />
+      ))}
+    </>
+  ))}
+
+  <!-- frequency axis -->
+  <line class="axis" x1={AX0 - 10} x2={AX1 + 14} y1={AY} y2={AY} />
+  {Array.from({ length: N / 2 + 1 }, (_, k) => (
+    <circle class={cls(k)} cx={bx(k)} cy={AY} r={k >= 1 && k <= 3 ? 6 : 4.5} />
+  ))}
+  <text class="small" x={bx(0)} y={AY + 28} text-anchor="middle">0</text>
+  <text class="lab-k1" x={bx(1)} y={AY + 28} text-anchor="middle">1/T</text>
+  <text class="lab-k2" x={bx(2)} y={AY + 28} text-anchor="middle">2/T</text>
+  <text class="lab-k3" x={bx(3)} y={AY + 28} text-anchor="middle">3/T</text>
+  <text class="small" x={bx(5)} y={AY + 28} text-anchor="middle">…</text>
+  <text x={bx(8)} y={AY + 28} text-anchor="middle">fs/2</text>
+  <text class="small" x={bx(8) + 14} y={AY - 14} text-anchor="end">Nyquist</text>
+  <text class="small" x={AX0 - 10} y={AY - 14}>frequency bins, spaced 1/T</text>
+</svg>

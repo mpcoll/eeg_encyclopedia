@@ -1,0 +1,60 @@
+---
+/** Log-scale comparison of three converters (step to full scale) with the EEG and an electrode offset,
+ *  using the values from the page's quantization demo. */
+const W = 380, H = 470;
+const axisX = 74, top = 78, perDecade = 38; // 1 V at y = top
+const yOf = (v: number) => top + -Math.log10(v) * perDecade;
+const decades = [1, 0.1, 0.01, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8];
+const decLabel = ['1 V', '100 mV', '10 mV', '1 mV', '100 µV', '10 µV', '1 µV', '100 nV', '10 nV'];
+const convs = [
+  { head: ['10 bits', '±5 mV'], R: 5e-3, lsb: 10e-3 / 2 ** 10, lsbLab: '9.77 µV', topLab: '5 mV' },
+  { head: ['16 bits', '±5 mV'], R: 5e-3, lsb: 10e-3 / 2 ** 16, lsbLab: '153 nV', topLab: '5 mV' },
+  { head: ['24 bits', '±500 mV'], R: 0.5, lsb: 1 / 2 ** 24, lsbLab: '59.6 nV', topLab: '500 mV' },
+];
+const colW = 62, colGap = 28, col0 = axisX + 28;
+const eeg = 12.8e-6, offset = 20e-3;
+const yEnd = yOf(1e-8);
+const legendY = yEnd + 34;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Logarithmic voltage scale from 10 nanovolts to 1 volt. Three converters are drawn as bars from their smallest step to their largest input: 10 bits over plus or minus 5 millivolts, 16 bits over plus or minus 5 millivolts, and 24 bits over plus or minus 500 millivolts. A line marks EEG of 12.8 microvolts RMS and another a 20 millivolt electrode offset, which only the widest range contains." class="sb-dr">
+  <line x1={axisX} x2={axisX} y1={top} y2={yEnd} class="axis" />
+  {decades.map((v, i) => (
+    <g>
+      <line x1={axisX - 5} x2={axisX} y1={yOf(v)} y2={yOf(v)} class="axis" />
+      <line x1={axisX} x2={W - 6} y1={yOf(v)} y2={yOf(v)} class="grid" />
+      <text x={axisX - 9} y={yOf(v) + 5} class="tick" text-anchor="end">{decLabel[i]}</text>
+    </g>
+  ))}
+  {convs.map((c, i) => {
+    const x = col0 + i * (colW + colGap);
+    return (
+      <g>
+        <text x={x + colW / 2} y={18} class="head" text-anchor="middle">{c.head[0]}</text>
+        <text x={x + colW / 2} y={37} class="head-sub" text-anchor="middle">{c.head[1]}</text>
+        <rect x={x} y={yOf(c.R)} width={colW} height={yOf(c.lsb) - yOf(c.R)} rx="4" class="bar" />
+        <text x={x + colW / 2} y={yOf(c.R) - 7} class="val" text-anchor="middle">{c.topLab}</text>
+        <text x={x + colW / 2} y={yOf(c.lsb) + 18} class="val" text-anchor="middle">{c.lsbLab}</text>
+      </g>
+    );
+  })}
+  <line x1={axisX} x2={W - 6} y1={yOf(eeg)} y2={yOf(eeg)} class="eeg" />
+  <line x1={axisX} x2={W - 6} y1={yOf(offset)} y2={yOf(offset)} class="off" />
+  <line x1={axisX} x2={axisX + 30} y1={legendY} y2={legendY} class="eeg" />
+  <text x={axisX + 38} y={legendY + 5} class="leg">EEG, 12.8 µV RMS</text>
+  <line x1={axisX} x2={axisX + 30} y1={legendY + 24} y2={legendY + 24} class="off" />
+  <text x={axisX + 38} y={legendY + 29} class="leg">electrode offset, 20 mV</text>
+</svg>
+
+<style>
+  .sb-dr { font-family: var(--font-sans); }
+  .axis { stroke: var(--fig-ink); stroke-width: 1.2; }
+  .grid { stroke: var(--fig-muted); stroke-width: 0.7; opacity: 0.35; }
+  .tick { fill: var(--fig-ink); font-size: 14px; }
+  .head { fill: var(--fig-ink); font-size: 15px; font-weight: 600; }
+  .head-sub { fill: var(--fig-ink); font-size: 14px; }
+  .bar { fill: var(--fig-neg); opacity: 0.22; stroke: var(--fig-neg); stroke-width: 1.4; }
+  .val { fill: var(--fig-ink); font-size: 14px; }
+  .eeg { stroke: var(--fig-accent); stroke-width: 2.4; }
+  .off { stroke: var(--fig-pos); stroke-width: 2.4; stroke-dasharray: 7 4; }
+  .leg { fill: var(--fig-ink); font-size: 14px; }
+</style>

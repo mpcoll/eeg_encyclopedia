@@ -1,0 +1,51 @@
+---
+/** Schematic of the stages between the scalp and the stored samples, and what each stage can break. */
+const stages = [
+  { title: 'Electrode', detail: 'skin, gel and metal', risk: ['offset voltage,', 'slow drift'] },
+  { title: 'Amplifier', detail: 'differential gain', risk: ['AC-coupled: high-pass', 'removes slow potentials'] },
+  { title: 'Anti-aliasing low-pass', detail: 'analogue, below f_s/2', risk: ['if absent or too high:', 'aliasing'] },
+  { title: 'Sample and hold', detail: 'one value every 1/f_s', risk: ['nothing between', 'the samples'] },
+  { title: 'Converter (ADC)', detail: 'N bits over ±R', risk: ['rounding to 1 LSB;', 'clipping beyond ±R'] },
+  { title: 'Stored samples', detail: 'integer codes × scale', risk: ['MNE works in volts'] },
+];
+const W = 380, boxW = 190, boxH = 50, gap = 18, x0 = 4, y0 = 6;
+const H = y0 + stages.length * boxH + (stages.length - 1) * gap + 6;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Block diagram: electrode, amplifier, analogue anti-aliasing low-pass filter, sample and hold, analogue-to-digital converter, stored samples, with the problem each stage can introduce." class="sb-chain">
+  <defs>
+    <marker id="sbc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="fill-ink" />
+    </marker>
+  </defs>
+  {stages.map((s, i) => {
+    const y = y0 + i * (boxH + gap);
+    return (
+      <g>
+        <rect x={x0} y={y} width={boxW} height={boxH} rx="7" class={i === 2 ? 'box box-key' : 'box'} />
+        <text x={x0 + 10} y={y + 21} class="t-title">{s.title}</text>
+        <text x={x0 + 10} y={y + 40} class="t-detail">
+          {s.detail.split('f_s').map((part, j) => (j === 0 ? part : <><tspan>f</tspan><tspan class="sub" dy="4">s</tspan><tspan dy="-4">{part}</tspan></>))}
+        </text>
+        {s.risk.map((r, j) => (
+          <text x={x0 + boxW + 14} y={y + (s.risk.length === 1 ? 30 : 21 + j * 18)} class={i === 3 || i === 5 ? 't-note' : 't-risk'}>{r}</text>
+        ))}
+        {i < stages.length - 1 && (
+          <line x1={x0 + boxW / 2} y1={y + boxH} x2={x0 + boxW / 2} y2={y + boxH + gap - 1} class="arrow" marker-end="url(#sbc-arrow)" />
+        )}
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  .sb-chain { font-family: var(--font-sans); }
+  .box { fill: var(--bg-muted); stroke: var(--fig-ink); stroke-width: 1.2; }
+  .box-key { stroke: var(--fig-neg); stroke-width: 2; }
+  .t-title { fill: var(--fig-ink); font-size: 15px; font-weight: 600; }
+  .t-detail { fill: var(--fig-ink); font-size: 14px; opacity: 0.8; }
+  .t-risk { fill: var(--fig-pos); font-size: 14px; }
+  .t-note { fill: var(--fig-muted); font-size: 14px; }
+  .sub { font-size: 12px; }
+  .arrow { stroke: var(--fig-ink); stroke-width: 1.4; }
+  .fill-ink { fill: var(--fig-ink); }
+</style>

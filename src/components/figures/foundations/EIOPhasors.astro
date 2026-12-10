@@ -1,0 +1,67 @@
+---
+/** Schematic: phases of one frequency across 16 trials as unit vectors, and their mean vector, whose
+ *  length is the inter-trial phase coherence (ITC). Angles are fixed at build time. */
+import { makeRand } from './eioSignals';
+
+const rand = makeRand(3);
+const gauss = () => {
+  const u = Math.max(rand(), 1e-9), v = rand();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+};
+const M = 16;
+const deg = Math.PI / 180;
+const sets = [
+  { label: 'Phase-locked', cls: 'c-ev', angles: Array.from({ length: M }, () => 40 * deg + 14 * deg * gauss()) },
+  { label: 'Partly locked', cls: 'c-in', angles: Array.from({ length: M }, () => 40 * deg + 62 * deg * gauss()) },
+  { label: 'Random phase', cls: 'c-on', angles: Array.from({ length: M }, (_, i) => (i * 2 * Math.PI) / M + 18 * deg * (rand() - 0.5)) },
+];
+const R = 64;
+function head(x1: number, y1: number, x2: number, y2: number, size: number): string {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const p = (b: number) => `${(x2 - size * Math.cos(a + b)).toFixed(1)},${(y2 - size * Math.sin(a + b)).toFixed(1)}`;
+  return `M${x2.toFixed(1)},${y2.toFixed(1)}L${p(0.45)}L${p(-0.45)}Z`;
+}
+const panels = sets.map((s, i) => {
+  const cx = 87 + i * 174, cy = 100;
+  const c = s.angles.reduce((a, t) => a + Math.cos(t), 0) / M;
+  const sn = s.angles.reduce((a, t) => a + Math.sin(t), 0) / M;
+  const itc = Math.hypot(c, sn);
+  const ends = s.angles.map((t) => [cx + R * Math.cos(t), cy - R * Math.sin(t)]);
+  const mx = cx + R * c, my = cy - R * sn;
+  return { ...s, cx, cy, itc, ends, mx, my };
+});
+---
+<svg viewBox="0 0 522 240" role="img" aria-label="Schematic: the phase of 16 trials at one time and frequency drawn as unit vectors. When phases are similar the mean vector is long (inter-trial phase coherence near 1); when they are spread it is shorter; when they are random it is close to zero.">
+  {panels.map((p) => (
+    <g>
+      <circle class="ring" cx={p.cx} cy={p.cy} r={R} />
+      <line class="cross" x1={p.cx - R - 6} x2={p.cx + R + 6} y1={p.cy} y2={p.cy} />
+      <line class="cross" x1={p.cx} x2={p.cx} y1={p.cy - R - 6} y2={p.cy + R + 6} />
+      {p.ends.map(([x, y]) => (
+        <g class="trial">
+          <line x1={p.cx} y1={p.cy} x2={x} y2={y} />
+          <path d={head(p.cx, p.cy, x, y, 7)} />
+        </g>
+      ))}
+      {p.itc > 0.08 && <line class={`mean ${p.cls}`} x1={p.cx} y1={p.cy} x2={p.mx} y2={p.my} />}
+      {p.itc > 0.08 && <path class={`meanhead ${p.cls}`} d={head(p.cx, p.cy, p.mx, p.my, 13)} />}
+      <circle class={`dot ${p.cls}`} cx={p.cx} cy={p.cy} r="4" />
+      <text class="lab" x={p.cx} y={p.cy + R + 34} text-anchor="middle">{p.label}</text>
+      <text class={`val ${p.cls}`} x={p.cx} y={p.cy + R + 60} text-anchor="middle">ITC {p.itc.toFixed(2)}</text>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .ring { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .cross { stroke: var(--fig-muted); stroke-width: 0.8; opacity: 0.6; }
+  .trial line { stroke: var(--fig-ink); stroke-width: 1.3; opacity: 0.55; }
+  .trial path { fill: var(--fig-ink); opacity: 0.55; }
+  .mean { stroke-width: 4; stroke-linecap: round; }
+  .lab { fill: var(--fig-ink); font-size: 21px; }
+  .val { font-size: 21px; font-weight: 600; }
+  .c-ev { stroke: var(--fig-pos); fill: var(--fig-pos); }
+  .c-in { stroke: var(--fig-accent); fill: var(--fig-accent); }
+  .c-on { stroke: var(--fig-neg); fill: var(--fig-neg); }
+  text.c-ev, text.c-in, text.c-on { stroke: none; }
+</style>
