@@ -1,0 +1,1550 @@
+{
+ "dataset": "ERP CORE (Kappenman et al., 2021)",
+ "paradigm": "P3 (active visual oddball)",
+ "subject": 31,
+ "source_files": [
+  "31_P3.set",
+  "31_P3.fdt"
+ ],
+ "source_osf_ids": [
+  "68rqy",
+  "xu25h"
+ ],
+ "recording": {
+  "system": "BioSemi ActiveTwo, active electrodes",
+  "mode": "single-ended: each electrode relative to the CMS/DRL circuit, no reference electrode",
+  "cms": "PO1",
+  "drl": "PO2",
+  "native_sfreq": 1024,
+  "resolution_bits": 24,
+  "hardware_lowpass": "fifth-order sinc, half-power cutoff 204.8 Hz",
+  "hardware_highpass": "none (DC recording)",
+  "eog": "HEOG_left and HEOG_right lateral to the outer canthi; VEOG_lower below the right eye",
+  "line_frequency": 60,
+  "source": "Kappenman et al. (2021), section 2.3; README_P3.txt"
+ },
+ "reference": "as recorded: single-ended (relative to CMS/DRL), NOT re-referenced. Re-reference before use, e.g. to the mean of P9 and P10 (authors' choice for the P3) or to the average of the 30 scalp channels.",
+ "eog_bipolar": {
+  "HEOG": "HEOG_left - HEOG_right",
+  "VEOG": "VEOG_lower - FP2"
+ },
+ "authors_interpolated": [
+  "F3",
+  "C4"
+ ],
+ "events_note": "stimulus codes 11-55: tens digit = target letter of the block, ones digit = letter shown; rare (target) when the two digits are equal (11, 22, 33, 44, 55), frequent otherwise. 201 = correct response, 202 = incorrect. Times are as recorded: the authors shift stimulus codes 26 ms later to account for the LCD delay measured with a photosensor (README_P3.txt, Script 1).",
+ "units": "\u00b5V",
+ "licence": "CC BY-SA 4.0 (License.txt shipped with the ERP CORE data)",
+ "attribution": "ERP CORE by Emily S. Kappenman and Steven J. Luck, doi:10.18115/D5JW4R (Kappenman et al., 2021, NeuroImage 225:117465). Raw P3 recordings, cropped, offset-removed and resampled; not re-referenced.",
+ "label": "badchan",
+ "why": "Two bad channels: F3 and C4 carry 11-17 \u00b5V RMS of 60 Hz line noise throughout the recording, against about 1-1.5 \u00b5V at their neighbours (Fz, C3, Cz), with the P9/P10 reference. The authors interpolated F3 and C4 for this participant (Interpolate_Channels_P3.xlsx). Otherwise usable: the participant is included in the authors' P3 analysis. The window includes one break (67.9-77.2 s) with saccades and brief muscle activity.",
+ "processing": "cropped from the raw recording, per-channel median removed, resampled 1024 -> 256 Hz with mne.io.Raw.resample (FFT method, MNE 1.13)",
+ "window_in_recording_s": [
+  0.0,
+  150.0
+ ],
+ "recording_duration_s": 344.999,
+ "channels": [
+  "FP1",
+  "F3",
+  "F7",
+  "FC3",
+  "C3",
+  "C5",
+  "P3",
+  "P7",
+  "P9",
+  "PO7",
+  "PO3",
+  "O1",
+  "Oz",
+  "Pz",
+  "CPz",
+  "FP2",
+  "Fz",
+  "F4",
+  "F8",
+  "FC4",
+  "FCz",
+  "Cz",
+  "C4",
+  "C6",
+  "P4",
+  "P8",
+  "P10",
+  "PO8",
+  "PO4",
+  "O2",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channels_mne": [
+  "Fp1",
+  "F3",
+  "F7",
+  "FC3",
+  "C3",
+  "C5",
+  "P3",
+  "P7",
+  "P9",
+  "PO7",
+  "PO3",
+  "O1",
+  "Oz",
+  "Pz",
+  "CPz",
+  "Fp2",
+  "Fz",
+  "F4",
+  "F8",
+  "FC4",
+  "FCz",
+  "Cz",
+  "C4",
+  "C6",
+  "P4",
+  "P8",
+  "P10",
+  "PO8",
+  "PO4",
+  "O2",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channel_types": [
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eog",
+  "eog",
+  "eog"
+ ],
+ "u": [
+  [
+   -0.28805,
+   0.95411,
+   -0.08187
+  ],
+  [
+   -0.53526,
+   0.73079,
+   0.42361
+  ],
+  [
+   -0.76107,
+   0.63346,
+   -0.13968
+  ],
+  [
+   -0.67507,
+   0.43641,
+   0.59483
+  ],
+  [
+   -0.72555,
+   0.05676,
+   0.68583
+  ],
+  [
+   -0.9466,
+   0.03566,
+   0.32042
+  ],
+  [
+   -0.5481,
+   -0.62914,
+   0.55115
+  ],
+  [
+   -0.79099,
+   -0.61019,
+   -0.04462
+  ],
+  [
+   -0.7208,
+   -0.55477,
+   -0.41554
+  ],
+  [
+   -0.56878,
+   -0.82241,
+   0.01159
+  ],
+  [
+   -0.38009,
+   -0.85199,
+   0.36006
+  ],
+  [
+   -0.3021,
+   -0.9506,
+   0.07142
+  ],
+  [
+   -0.00879,
+   -0.99129,
+   0.13143
+  ],
+  [
+   -0.00631,
+   -0.62188,
+   0.78309
+  ],
+  [
+   -0.00577,
+   -0.29775,
+   0.95463
+  ],
+  [
+   0.27233,
+   0.95867,
+   -0.08232
+  ],
+  [
+   -0.00669,
+   0.75806,
+   0.65215
+  ],
+  [
+   0.53085,
+   0.74239,
+   0.40873
+  ],
+  [
+   0.75419,
+   0.64092,
+   -0.1429
+  ],
+  [
+   0.67235,
+   0.44458,
+   0.59186
+  ],
+  [
+   -0.00616,
+   0.45297,
+   0.8915
+  ],
+  [
+   -0.00583,
+   0.0774,
+   0.99698
+  ],
+  [
+   0.72843,
+   0.06521,
+   0.68201
+  ],
+  [
+   0.94745,
+   0.04646,
+   0.31651
+  ],
+  [
+   0.55196,
+   -0.62311,
+   0.55415
+  ],
+  [
+   0.78754,
+   -0.61456,
+   -0.04583
+  ],
+  [
+   0.71264,
+   -0.56264,
+   -0.41902
+  ],
+  [
+   0.56047,
+   -0.8281,
+   0.01102
+  ],
+  [
+   0.36639,
+   -0.85986,
+   0.35552
+  ],
+  [
+   0.28904,
+   -0.95464,
+   0.07155
+  ]
+ ],
+ "u_note": "electrode directions of the 30 scalp channels (+x right, +y front, +z up; MNE standard_1005)",
+ "sfreq": 256,
+ "n_times": 38400,
+ "events": [
+  {
+   "sample": 854,
+   "time_s": 3.3359,
+   "code": 202,
+   "type": "response_incorrect"
+  },
+  {
+   "sample": 1333,
+   "time_s": 5.208,
+   "code": 202,
+   "type": "response_incorrect"
+  },
+  {
+   "sample": 2418,
+   "time_s": 9.4443,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 2511,
+   "time_s": 9.8076,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 2806,
+   "time_s": 10.96,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 2896,
+   "time_s": 11.3115,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 3194,
+   "time_s": 12.4766,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 3295,
+   "time_s": 12.8721,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 3556,
+   "time_s": 13.8926,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 3652,
+   "time_s": 14.2637,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 3944,
+   "time_s": 15.4082,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 4055,
+   "time_s": 15.8398,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 4307,
+   "time_s": 16.8252,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 4420,
+   "time_s": 17.2637,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 4691,
+   "time_s": 18.3242,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 4788,
+   "time_s": 18.7041,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 5075,
+   "time_s": 19.8242,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 5159,
+   "time_s": 20.1514,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 5480,
+   "time_s": 21.4062,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 5572,
+   "time_s": 21.7676,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 5851,
+   "time_s": 22.8564,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 5941,
+   "time_s": 23.208,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 6218,
+   "time_s": 24.2891,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 6298,
+   "time_s": 24.5996,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 6589,
+   "time_s": 25.7383,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 6693,
+   "time_s": 26.1436,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 6977,
+   "time_s": 27.2549,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 7064,
+   "time_s": 27.5918,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 7340,
+   "time_s": 28.6709,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 7420,
+   "time_s": 28.9834,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 7724,
+   "time_s": 30.1699,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 7803,
+   "time_s": 30.4795,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 8116,
+   "time_s": 31.7031,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 8190,
+   "time_s": 31.9912,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 8496,
+   "time_s": 33.1855,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 8583,
+   "time_s": 33.5273,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 8896,
+   "time_s": 34.752,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 8992,
+   "time_s": 35.127,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 9284,
+   "time_s": 36.2676,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 9374,
+   "time_s": 36.6152,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 9686,
+   "time_s": 37.834,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 9763,
+   "time_s": 38.1357,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 10086,
+   "time_s": 39.4004,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 10158,
+   "time_s": 39.6797,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 10449,
+   "time_s": 40.8164,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 10526,
+   "time_s": 41.1191,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 10807,
+   "time_s": 42.2158,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 10895,
+   "time_s": 42.5596,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 11187,
+   "time_s": 43.6982,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 11272,
+   "time_s": 44.0312,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 11584,
+   "time_s": 45.248,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 11669,
+   "time_s": 45.583,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 11976,
+   "time_s": 46.7812,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 12064,
+   "time_s": 47.127,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 12351,
+   "time_s": 48.2471,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 12444,
+   "time_s": 48.6074,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 12744,
+   "time_s": 49.7793,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 12851,
+   "time_s": 50.1992,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 13153,
+   "time_s": 51.3789,
+   "code": 55,
+   "type": "rare"
+  },
+  {
+   "sample": 13250,
+   "time_s": 51.7588,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 13541,
+   "time_s": 52.8955,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 13635,
+   "time_s": 53.2627,
+   "code": 202,
+   "type": "response_incorrect"
+  },
+  {
+   "sample": 13929,
+   "time_s": 54.4111,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 14057,
+   "time_s": 54.9111,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 14334,
+   "time_s": 55.9941,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 14446,
+   "time_s": 56.4307,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 14723,
+   "time_s": 57.5107,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 14825,
+   "time_s": 57.9111,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 15132,
+   "time_s": 59.1094,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 15216,
+   "time_s": 59.4385,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 15499,
+   "time_s": 60.543,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 15585,
+   "time_s": 60.8789,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 15874,
+   "time_s": 62.0088,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 15972,
+   "time_s": 62.3906,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 16254,
+   "time_s": 63.4912,
+   "code": 53,
+   "type": "frequent"
+  },
+  {
+   "sample": 16365,
+   "time_s": 63.9268,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 16646,
+   "time_s": 65.0244,
+   "code": 51,
+   "type": "frequent"
+  },
+  {
+   "sample": 16740,
+   "time_s": 65.3906,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 17022,
+   "time_s": 66.4902,
+   "code": 52,
+   "type": "frequent"
+  },
+  {
+   "sample": 17109,
+   "time_s": 66.8311,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 17384,
+   "time_s": 67.9062,
+   "code": 54,
+   "type": "frequent"
+  },
+  {
+   "sample": 17477,
+   "time_s": 68.2705,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 19751,
+   "time_s": 77.1533,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 19876,
+   "time_s": 77.6387,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 20114,
+   "time_s": 78.5693,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 20218,
+   "time_s": 78.9746,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 20489,
+   "time_s": 80.0352,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 20582,
+   "time_s": 80.3984,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 20886,
+   "time_s": 81.585,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 20965,
+   "time_s": 81.8945,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 21287,
+   "time_s": 83.1514,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 21366,
+   "time_s": 83.4619,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 21662,
+   "time_s": 84.6172,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 21754,
+   "time_s": 84.9746,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 22033,
+   "time_s": 86.0664,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 22124,
+   "time_s": 86.4219,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 22442,
+   "time_s": 87.666,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 22526,
+   "time_s": 87.9902,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 22826,
+   "time_s": 89.166,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 22908,
+   "time_s": 89.4863,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 23223,
+   "time_s": 90.7148,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 23302,
+   "time_s": 91.0225,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 23590,
+   "time_s": 92.1484,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 23674,
+   "time_s": 92.4785,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 23982,
+   "time_s": 93.6807,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 24080,
+   "time_s": 94.0625,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 24375,
+   "time_s": 95.2139,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 24459,
+   "time_s": 95.542,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 24737,
+   "time_s": 96.6299,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 24825,
+   "time_s": 96.9736,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 25142,
+   "time_s": 98.2129,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 25241,
+   "time_s": 98.5977,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 25530,
+   "time_s": 99.7285,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 25610,
+   "time_s": 100.0381,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 25932,
+   "time_s": 101.2949,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 26007,
+   "time_s": 101.5898,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 26290,
+   "time_s": 102.6943,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 26380,
+   "time_s": 103.0459,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 26674,
+   "time_s": 104.1934,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 26756,
+   "time_s": 104.5176,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 27058,
+   "time_s": 105.6934,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 27142,
+   "time_s": 106.0215,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 27420,
+   "time_s": 107.1094,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 27508,
+   "time_s": 107.4541,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 27787,
+   "time_s": 108.542,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 27881,
+   "time_s": 108.9102,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 28171,
+   "time_s": 110.042,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 28280,
+   "time_s": 110.4697,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 28538,
+   "time_s": 111.4746,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 28632,
+   "time_s": 111.8457,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 28921,
+   "time_s": 112.9736,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 29022,
+   "time_s": 113.3662,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 29288,
+   "time_s": 114.4062,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 29380,
+   "time_s": 114.7656,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 29651,
+   "time_s": 115.8232,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 29753,
+   "time_s": 116.2217,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 30018,
+   "time_s": 117.2559,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 30109,
+   "time_s": 117.6133,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 30418,
+   "time_s": 118.8213,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 30512,
+   "time_s": 119.1895,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 30806,
+   "time_s": 120.3379,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 30877,
+   "time_s": 120.6133,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 31178,
+   "time_s": 121.7871,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 31262,
+   "time_s": 122.1172,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 31544,
+   "time_s": 123.2197,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 31624,
+   "time_s": 123.5332,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 31916,
+   "time_s": 124.6699,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 32018,
+   "time_s": 125.0693,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 32308,
+   "time_s": 126.2021,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 32405,
+   "time_s": 126.5811,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 32688,
+   "time_s": 127.6855,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 32790,
+   "time_s": 128.085,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 33054,
+   "time_s": 129.1182,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 33177,
+   "time_s": 129.5977,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 33438,
+   "time_s": 130.6172,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 33552,
+   "time_s": 131.0615,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 33843,
+   "time_s": 132.2002,
+   "code": 33,
+   "type": "rare"
+  },
+  {
+   "sample": 33941,
+   "time_s": 132.5811,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 34214,
+   "time_s": 133.6494,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 34320,
+   "time_s": 134.0615,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 34620,
+   "time_s": 135.2324,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 34705,
+   "time_s": 135.5654,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 37311,
+   "time_s": 145.7451,
+   "code": 42,
+   "type": "frequent"
+  },
+  {
+   "sample": 37424,
+   "time_s": 146.1895,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 37690,
+   "time_s": 147.2285,
+   "code": 45,
+   "type": "frequent"
+  },
+  {
+   "sample": 37781,
+   "time_s": 147.5811,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 38100,
+   "time_s": 148.8281,
+   "code": 45,
+   "type": "frequent"
+  },
+  {
+   "sample": 38180,
+   "time_s": 149.1406,
+   "code": 201,
+   "type": "response_correct"
+  }
+ ],
+ "notable": {
+  "blinks_s": [
+   0.82,
+   1.49,
+   2.54,
+   4.14,
+   4.67,
+   5.55,
+   7.4,
+   10.05,
+   11.52,
+   13.14,
+   14.49,
+   16.05,
+   17.42,
+   18.85,
+   20.35,
+   21.96,
+   23.5,
+   25.04,
+   26.44,
+   29.16,
+   30.7,
+   33.67,
+   35.43,
+   37.0,
+   38.34,
+   41.36,
+   44.18,
+   45.77,
+   47.46,
+   50.27,
+   51.9,
+   54.96,
+   56.65,
+   59.55,
+   62.49,
+   65.52,
+   67.0,
+   68.58,
+   70.88,
+   71.94,
+   73.12,
+   74.18,
+   75.15,
+   77.71,
+   79.09,
+   80.74,
+   82.1,
+   85.14,
+   86.77,
+   88.17,
+   91.19,
+   94.15,
+   95.65,
+   97.34,
+   101.61,
+   103.22,
+   104.71,
+   106.34,
+   107.8,
+   109.25,
+   111.94,
+   113.7,
+   115.1,
+   116.52,
+   119.49,
+   123.59,
+   125.36,
+   128.17,
+   129.91,
+   132.66,
+   135.66,
+   137.31,
+   139.27,
+   140.88,
+   141.68,
+   142.72,
+   144.91,
+   146.26,
+   147.7,
+   149.31
+  ],
+  "horizontal_saccades": [
+   {
+    "time_s": 0.3,
+    "heog_step_uv": 110
+   },
+   {
+    "time_s": 3.48,
+    "heog_step_uv": -87
+   },
+   {
+    "time_s": 71.55,
+    "heog_step_uv": -126
+   },
+   {
+    "time_s": 137.8,
+    "heog_step_uv": -71
+   }
+  ],
+  "muscle_windows": [
+   {
+    "start_s": 75,
+    "end_s": 76,
+    "ratio_to_median": 4.0
+   }
+  ],
+  "breaks": [
+   {
+    "start_s": 0.0,
+    "end_s": 9.4443
+   },
+   {
+    "start_s": 67.9062,
+    "end_s": 77.1533
+   },
+   {
+    "start_s": 135.2324,
+    "end_s": 145.7451
+   }
+  ],
+  "line_noise_rms_uv_p9p10": {
+   "FP1": 1.18,
+   "F3": 11.23,
+   "F7": 0.87,
+   "FC3": 0.71,
+   "C3": 1.14,
+   "C5": 0.78,
+   "P3": 0.88,
+   "P7": 0.65,
+   "P9": 0.47,
+   "PO7": 0.55,
+   "PO3": 0.57,
+   "O1": 0.8,
+   "Oz": 0.97,
+   "Pz": 0.72,
+   "CPz": 0.66,
+   "FP2": 1.44,
+   "Fz": 1.37,
+   "F4": 0.83,
+   "F8": 0.94,
+   "FC4": 0.79,
+   "FCz": 0.67,
+   "Cz": 0.65,
+   "C4": 14.39,
+   "C6": 1.24,
+   "P4": 1.14,
+   "P8": 0.62,
+   "P10": 0.47,
+   "PO8": 0.6,
+   "PO4": 0.75,
+   "O2": 0.61
+  },
+  "methods": {
+   "blinks": "peaks of VEOG_lower - FP2 (0.1-20 Hz band-pass) below -100 \u00b5V, at least 0.5 s apart",
+   "horizontal_saccades": "HEOG_left - HEOG_right (0.1-20 Hz) median changes by more than 70 \u00b5V between 300-50 ms before and 50-300 ms after, with VEOG change < 20 \u00b5V",
+   "muscle_windows": "1 s windows where the 30-100 Hz RMS of F7, F8, C5, C6, P7, P8, FP1 or FP2 (P9/P10 reference) exceeds 4 times the excerpt's median",
+   "breaks": "gaps of more than 2.5 s between stimulus codes",
+   "line_noise_rms_uv_p9p10": "RMS of the 57-63 Hz band-pass, P9/P10 reference, whole excerpt"
+  }
+ },
+ "scale_uv": [
+  0.00697006,
+  0.00951566,
+  0.00655699,
+  0.00574,
+  0.00968151,
+  0.00543344,
+  0.00577476,
+  0.00398337,
+  0.00368773,
+  0.00630021,
+  0.00334637,
+  0.0047535,
+  0.00286756,
+  0.00500376,
+  0.00555554,
+  0.0082364,
+  0.00554016,
+  0.01080827,
+  0.01202648,
+  0.00500303,
+  0.01023097,
+  0.0072072,
+  0.01284554,
+  0.00538357,
+  0.00470886,
+  0.00364419,
+  0.00570309,
+  0.00711821,
+  0.01037521,
+  0.00395665,
+  0.00893064,
+  0.00624087,
+  0.00942122
+ ],
+ "offset_uv": [
+  1.456,
+  4.341,
+  4.39,
+  4.168,
+  0.798,
+  1.869,
+  -2.4,
+  1.161,
+  2.845,
+  1.846,
+  1.281,
+  1.476,
+  0.652,
+  2.721,
+  2.506,
+  -0.955,
+  1.472,
+  3.549,
+  1.045,
+  0.529,
+  5.217,
+  6.369,
+  2.131,
+  1.734,
+  1.941,
+  1.549,
+  1.84,
+  2.43,
+  6.869,
+  1.235,
+  -2.517,
+  -0.123,
+  1.072
+ ],
+ "layout": "int16 little-endian, [channel][time]; \u00b5V = int * scale_uv[channel] + offset_uv[channel]"
+}

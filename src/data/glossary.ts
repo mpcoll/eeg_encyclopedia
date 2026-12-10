@@ -140,4 +140,24 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'The blood-oxygenation-level-dependent signal measured by fMRI. It follows neural activity through a haemodynamic response that peaks several seconds after a brief event and lasts many seconds.',
     see: 'foundations/what-eeg-sees',
   },
+  ica: {
+    term: 'Independent component analysis (ICA)',
+    definition: 'A blind source separation method that finds an unmixing matrix turning the channels into components whose time courses are as statistically independent as possible. In EEG it is used mainly to isolate and remove artifacts such as blinks, eye movements and the heartbeat.',
+    see: 'preprocessing/ica',
+  },
+  'bad-channel': {
+    term: 'Bad channel',
+    definition: 'A channel whose signal is consistently artifactual or of low quality for the whole recording (flat, very noisy, bridged to a neighbour, or full of pops), as opposed to a short artifact that touches all channels. It is usually removed and then interpolated from its neighbours.',
+    see: 'preprocessing/bad-channels',
+  },
+  'electrode-bridge': {
+    term: 'Electrode bridge',
+    definition: 'A low-resistance path between two neighbouring electrodes, usually electrolyte gel smeared across the scalp. The two channels then record nearly the same signal, so their difference has almost no variance.',
+    see: 'preprocessing/bad-channels',
+  },
+  artifact: {
+    term: 'Artifact',
+    definition: 'Any part of the recorded signal that does not come from the brain activity of interest: eye movements and blinks, muscle, the heartbeat, sweat, line noise, or electrode and cable problems.',
+    see: 'preprocessing/artifact-gallery',
+  },
 };

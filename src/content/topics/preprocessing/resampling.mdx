@@ -1,0 +1,235 @@
+---
+description: Downsampling EEG without aliasing or timing errors. What MNE's resample, decimate and decim do, FFT vs polyphase resampling, the anti-aliasing filter, and why you should epoch before you downsample.
+status: review
+---
+import RSErpRealData from '../../../components/demos/preproc/RSErpRealData.tsx';
+import RSEventJitter from '../../../components/demos/preproc/RSEventJitter.tsx';
+import RSClassicChain from '../../../components/demos/preproc/RSClassicChain.tsx';
+
+<TLDR>
+Resampling changes the number of samples per second. **Downsampling** saves memory and time (ICA,
+time-frequency analysis, decoding) and loses nothing as long as the data contain nothing above the new
+Nyquist frequency. That requires a **low-pass filter first**: keeping every k-th sample without one folds
+everything above the new Nyquist frequency back into the data. In MNE, `resample()` filters,
+`decimate()` and `decim=` do not. Resampling **continuous** data also moves every event to the nearest
+new sample, which jitters the epochs by up to half a sample: **epoch first, then downsample**, or
+construct the events from the original data.
+</TLDR>
+
+## Why and when to resample
+
+EEG is often recorded at 500–2048 Hz, more than most analyses need. A lower rate makes every later step
+faster and smaller, and some pipelines need a common rate across participants or systems. The question is
+not whether downsampling loses information (above the new Nyquist frequency it always does) but whether
+it loses information you need. The [sampling theorem](../../foundations/signal-basics/) sets the limit:
+the new rate must be more than twice the highest frequency you will analyse, with room for the filter's
+transition band. The COBIDAS MEEG recommendations put the sampling rate at least 2 to 2.5 times above the
+intended low-pass cutoff <Cite id="pernet2020" />, and MNE warns when a decimation would leave less than
+three times the low-pass frequency stored in `info` <Cite id="gramfort2013" />.
+
+**Upsampling** is rarely needed. It adds samples between the existing ones by interpolation but no
+information: the spectrum above the old Nyquist frequency stays empty. It is used to bring recordings to a
+common rate before combining them.
+
+## Filter, then keep every k-th sample
+
+Downsampling by an integer factor k is two operations: a low-pass filter that removes everything above
+the new Nyquist frequency, then keeping one sample in k. The second step alone is **decimation**, and it
+aliases: activity between the new and the old Nyquist frequency folds back into the data
+(the [aliasing demo](../../foundations/signal-basics/#anti-aliasing-filter-before-you-sample) shows how
+mains noise and muscle activity become fake beta peaks). In MNE <Cite id="gramfort2013" />:
+
+- **`raw.resample()`, `epochs.resample()`, `evoked.resample()`** filter and resample. The default,
+  `method="fft"`, takes the Fourier transform of the (padded) data, discards every frequency above the new
+  Nyquist frequency and transforms back: an ideal, brick-wall low-pass. `method="polyphase"` uses a
+  Kaiser-windowed FIR filter instead (SciPy's `resample_poly`). Both also handle ratios that are not
+  integers, such as 500 → 200 Hz.
+- **`epochs.decimate(k)`** and **`decim=k`** in `mne.Epochs` or `compute_tfr` only keep every k-th sample.
+  They are safe only if the data were already low-pass filtered well below the new Nyquist frequency.
+  MNE checks `info["lowpass"]` and warns when the new rate is less than three times that value.
+
+A good default for event-related data is therefore: low-pass filter the continuous data (for example at
+40 Hz, see [filtering](../filtering/)), then epoch with `decim=` to a rate at least three times the
+cutoff. The filter is then one you designed and reported, and `decim` is exact.
+
+<Demo title="Resampling real epochs" dataset="erpcore" caption="CAPTION_ERP">
+  <RSErpRealData client:visible />
+</Demo>
+
+<TheMath>
+Decimating $x[n]$ by $k$ gives $y[m] = x[mk]$. Its spectrum is a sum of $k$ shifted copies of the
+original, stretched by $k$:
+
+$$
+Y\!\left(e^{i\omega}\right) = \frac{1}{k}\sum_{j=0}^{k-1} X\!\left(e^{i(\omega - 2\pi j)/k}\right).
+$$
+
+The copies do not overlap only if $X$ is zero above $\pi/k$ (the new Nyquist frequency), which is what the
+anti-aliasing filter ensures. For a rational change of rate $L/M$, the signal is upsampled by $L$
+(inserting $L-1$ zeros between samples, which creates $L-1$ mirror images of the spectrum), low-pass
+filtered at $\min(\pi/L, \pi/M)$, and decimated by $M$ <Cite id="crochiere1981" />. MNE's FFT method does
+the same in the frequency domain: it keeps the Fourier coefficients below the new Nyquist frequency and
+inverts a transform of the new length.
+</TheMath>
+
+## Resample before or after epoching?
+
+Events are stored as sample indices. When the continuous data are resampled, MNE converts each event to
+the nearest sample at the new rate (`raw.resample(..., events=events)` rounds the index)
+<Cite id="gramfort2013" />. An event that fell between two new samples moves to one of them, by up to half
+a sample: ±5 ms at 100 Hz. Because the error differs from event to event, the epochs no longer line up,
+and anything that depends on precise timing across trials is smeared. MNE's documentation therefore
+recommends epoching first and downsampling afterwards, or constructing the events on the original data
+<Cite id="gramfort2013" />.
+
+<Demo title="Resample, then epoch, or the other way round" caption="CAPTION_JITTER">
+  <RSEventJitter client:visible />
+</Demo>
+
+<TheMath>
+If the timing error $e$ of each epoch is uniform between $-T/2$ and $T/2$ ($T = 1/f_s$, the new sample
+interval), a component at frequency $f$ keeps a fraction
+
+$$
+\left|\mathbb{E}\left[e^{i 2\pi f e}\right]\right| = \frac{\sin(\pi f T)}{\pi f T}
+$$
+
+of its amplitude in the average, and the same factor bounds its inter-trial phase coherence. At
+$f_s = 100$ Hz ($T = 10$ ms) a 40 Hz response keeps $\sin(0.4\pi)/(0.4\pi) \approx 0.76$; at 500 Hz, 0.99.
+Slow components lose almost nothing: the standard deviation of $e$ is $T/\sqrt{12}$, 2.9 ms at 100 Hz.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="crochiere1981" title="Changing the sampling rate by a rational factor">
+#### The study
+Schafer and Rabiner <Cite id="schafer1973" /> treated interpolation between samples as a digital filtering
+problem, and Crochiere and Rabiner <Cite id="crochiere1981" /> reviewed the theory and the efficient
+structures for changing the sampling rate of a digital signal by integer and rational factors: upsampling
+by inserting zeros, low-pass filtering, and keeping every M-th sample.
+
+#### What they found
+Any change of rate by L/M can be done with one low-pass filter placed between the upsampling and the
+downsampling, whose cutoff is the lower of the two Nyquist frequencies. Implemented directly, most of the
+filter's multiplications are wasted: they multiply inserted zeros, or produce samples that are then
+thrown away. **Polyphase** structures split the filter into L sub-filters so that only the samples that
+are kept are computed and the zeros are never multiplied, which reduces the work by a factor of about
+L·M <Cite id="crochiere1981" />.
+
+#### Why it matters for EEG
+This is the algorithm behind `scipy.signal.resample_poly` and MNE's `method="polyphase"`, and the
+reason resampling by awkward ratios (such as 1024 → 250 Hz) is cheap. It also explains the knobs: the
+filter's length sets how sharp its transition is, and its cutoff, relative to the new Nyquist frequency,
+decides how much aliasing remains near the top of the band.
+
+<Demo title="Upsample, filter, downsample" caption="CAPTION_CHAIN">
+  <RSClassicChain client:visible />
+</Demo>
+
+#### Later developments
+FFT-based resampling, which MNE uses by default, is the frequency-domain counterpart: an ideal filter at
+the new Nyquist frequency, applied to the whole signal at once. It needs padding at the edges and is
+best suited to long, continuous data; polyphase filtering works locally in time.
+</ClassicResult>
+
+## Choosing this method
+
+<Choosing>
+- **Assumes:** nothing you will analyse lies above about 40% of the new sampling rate (the new Nyquist
+  frequency minus the filter's transition band).
+- **Use it when:** the recording rate is much higher than your analysis needs; before ICA,
+  time-frequency analysis or decoding, to save time; to bring datasets to a common rate.
+- **It fails when:** the data are decimated without a low-pass filter (aliasing), when the continuous data
+  are resampled before epoching and timing matters (jitter), or when the new rate is too close to the
+  frequencies of interest, such as gamma-band or high-frequency activity.
+- **Alternatives:** keep the original rate (always safe, only slower); low-pass filter the continuous
+  data and use `decim=` when epoching (exact timing, a filter you control); `resample()` on epochs or
+  evoked data.
+</Choosing>
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **New sampling rate** | At least 3 times the low-pass cutoff (e.g. ≥120 Hz for a 40 Hz low-pass); COBIDAS asks for at least 2–2.5 times <Cite id="pernet2020" /> | Lower: smaller, faster, coarser timing (one sample = 1000/f<sub>s</sub> ms). |
+| **When** | After epoching (`decim=` on low-passed data, or `epochs.resample()`); continuous data only when timing does not matter | Resampling continuous data first jitters events by up to half a sample. |
+| **Method** | `decim=` after your own low-pass filter, or `resample()` | `resample()`'s FFT method is an ideal low-pass at the new Nyquist frequency; polyphase is local and needs less padding. |
+| **Anti-aliasing filter** | Your documented low-pass at ≤ new f<sub>s</sub>/3 before decimating | Relying on `resample()` alone puts the cutoff at the new Nyquist frequency, with no margin. |
+| **Events** | Find events on the original data; pass `events=` to `raw.resample()` if you must resample first | Events recomputed from a resampled stim channel can be shifted or lost. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Decimating without a filter.** `decim=` and `epochs.decimate()` keep every k-th sample. If the data
+  still contain activity above the new Nyquist frequency (mains harmonics, muscle), it aliases into the
+  band you analyse, where no later filter can remove it. Heed MNE's aliasing warning.
+- **Resampling continuous data, then epoching.** Each event is rounded to the new sample grid, so epochs
+  are misaligned by up to half a sample. Harmless for slow ERPs, costly for steady-state responses,
+  high-frequency activity or precise latency measures.
+- **Reading latencies off a coarse grid.** After downsampling, a peak latency can only take values every
+  1000/f<sub>s</sub> ms: 7.8 ms at 128 Hz. Measure latencies at the original rate, or with measures that
+  interpolate, such as fractional area latency (see [measuring ERPs](../../analysis/erp-measurement/)).
+- **Resampling short segments with the FFT method.** The FFT assumes the segment repeats; MNE pads the
+  edges, but very short epochs still show edge effects. Resample long data or use `decim=` after a
+  low-pass filter.
+- **Not reporting it.** The new rate, the method and the anti-aliasing filter belong in the methods
+  section <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # e.g. 1000 Hz
+events = mne.find_events(raw)  # find events at the original rate
+
+# Recommended for event-related analyses: low-pass, then decimate while epoching
+raw.filter(l_freq=0.1, h_freq=40.0)  # documented anti-aliasing filter
+decim = 4  # 1000 Hz -> 250 Hz, more than 3 x 40 Hz
+epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, decim=decim, preload=True)
+print(epochs.info["sfreq"])  # 250.0
+
+# Alternatively, resample the epochs (anti-aliasing included)
+epochs_200 = epochs.copy().resample(200.0)  # method="fft" by default; "polyphase" also available
+
+# For continuous analyses (spectra, ICA), resampling the raw data is fine;
+# keep the original events if you will epoch later
+raw_rs, events_rs = raw.copy().resample(250.0, events=events)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations list downsampling among the preprocessing steps whose method must be
+reported (for example, decimation or low-pass filtering), because it "affects the precision of
+time-locked effect and can alter or remove spectral changes" <Cite id="pernet2020" />. Report:
+
+- the original and the new sampling rate;
+- the method (decimation after low-pass filtering, FFT or polyphase resampling) and the software;
+- the anti-aliasing filter: type, cutoff and transition band (or the method's built-in filter);
+- whether resampling was done before or after epoching.
+
+> *"Data were recorded at 1000 Hz. After a zero-phase FIR low-pass filter at 40 Hz (MNE-Python 1.13,
+> default design), epochs from −200 to 800 ms were extracted and decimated by a factor of 4, to 250 Hz.
+> Events were identified on the data at the original sampling rate."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['crochiere1981', 'schafer1973', 'pernet2020', 'gramfort2013', 'widmann2015']}
+  notes={{
+    crochiere1981: 'The standard tutorial on changing the sampling rate: decimation, interpolation and polyphase filters.',
+    schafer1973: 'Interpolation as a filtering problem, the basis of every resampler.',
+    pernet2020: 'COBIDAS MEEG: what to report about downsampling and filtering.',
+    gramfort2013: 'MNE-Python, whose resample(), decimate() and decim= this page describes.',
+    widmann2015: 'Practical filter design for electrophysiology, including anti-aliasing low-pass filters.',
+  }}
+/>

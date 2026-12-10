@@ -1,0 +1,246 @@
+{
+ "dataset": "ERP CORE (Kappenman et al., 2021)",
+ "paradigm": "P3 (active visual oddball)",
+ "subject": 31,
+ "source_files": [
+  "31_P3.set",
+  "31_P3.fdt"
+ ],
+ "source_osf_ids": [
+  "68rqy",
+  "xu25h"
+ ],
+ "recording": {
+  "system": "BioSemi ActiveTwo, active electrodes",
+  "mode": "single-ended: each electrode relative to the CMS/DRL circuit, no reference electrode",
+  "cms": "PO1",
+  "drl": "PO2",
+  "native_sfreq": 1024,
+  "resolution_bits": 24,
+  "hardware_lowpass": "fifth-order sinc, half-power cutoff 204.8 Hz",
+  "hardware_highpass": "none (DC recording)",
+  "eog": "HEOG_left and HEOG_right lateral to the outer canthi; VEOG_lower below the right eye",
+  "line_frequency": 60,
+  "source": "Kappenman et al. (2021), section 2.3; README_P3.txt"
+ },
+ "reference": "as recorded: single-ended (relative to CMS/DRL), NOT re-referenced. Re-reference before use, e.g. to the mean of P9 and P10 (authors' choice for the P3) or to the average of the 30 scalp channels.",
+ "eog_bipolar": {
+  "HEOG": "HEOG_left - HEOG_right",
+  "VEOG": "VEOG_lower - FP2"
+ },
+ "authors_interpolated": [
+  "F3",
+  "C4"
+ ],
+ "events_note": "stimulus codes 11-55: tens digit = target letter of the block, ones digit = letter shown; rare (target) when the two digits are equal (11, 22, 33, 44, 55), frequent otherwise. 201 = correct response, 202 = incorrect. Times are as recorded: the authors shift stimulus codes 26 ms later to account for the LCD delay measured with a photosensor (README_P3.txt, Script 1).",
+ "units": "\u00b5V",
+ "licence": "CC BY-SA 4.0 (License.txt shipped with the ERP CORE data)",
+ "attribution": "ERP CORE by Emily S. Kappenman and Steven J. Luck, doi:10.18115/D5JW4R (Kappenman et al., 2021, NeuroImage 225:117465). Raw P3 recordings, cropped, offset-removed and resampled; not re-referenced.",
+ "label": "hirate",
+ "why": "Native 1024 Hz, as recorded (single-ended; re-reference before use). Participant 31: F3 and C4 carry strong 60 Hz line noise (and its harmonics), blinks are visible in FP1, FP2 and VEOG. The hardware anti-aliasing filter has its half-power point at 204.8 Hz.",
+ "processing": "cropped from the raw recording, per-channel median removed; native 1024 Hz",
+ "window_in_recording_s": [
+  95.0,
+  110.0
+ ],
+ "channels": [
+  "FP1",
+  "FP2",
+  "F3",
+  "Fz",
+  "C3",
+  "Cz",
+  "C4",
+  "Pz",
+  "P9",
+  "P10",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channels_mne": [
+  "Fp1",
+  "Fp2",
+  "F3",
+  "Fz",
+  "C3",
+  "Cz",
+  "C4",
+  "Pz",
+  "P9",
+  "P10",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channel_types": [
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eog",
+  "eog",
+  "eog"
+ ],
+ "sfreq": 1024,
+ "n_times": 15360,
+ "events": [
+  {
+   "sample": 219,
+   "time_s": 0.2139,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 555,
+   "time_s": 0.542,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 1669,
+   "time_s": 1.6299,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 2021,
+   "time_s": 1.9736,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 3290,
+   "time_s": 3.2129,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 3684,
+   "time_s": 3.5977,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 4842,
+   "time_s": 4.7285,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 5159,
+   "time_s": 5.0381,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 6446,
+   "time_s": 6.2949,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 6748,
+   "time_s": 6.5898,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 7879,
+   "time_s": 7.6943,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 8239,
+   "time_s": 8.0459,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 9414,
+   "time_s": 9.1934,
+   "code": 32,
+   "type": "frequent"
+  },
+  {
+   "sample": 9746,
+   "time_s": 9.5176,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 10950,
+   "time_s": 10.6934,
+   "code": 31,
+   "type": "frequent"
+  },
+  {
+   "sample": 11286,
+   "time_s": 11.0215,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 12400,
+   "time_s": 12.1094,
+   "code": 35,
+   "type": "frequent"
+  },
+  {
+   "sample": 12753,
+   "time_s": 12.4541,
+   "code": 201,
+   "type": "response_correct"
+  },
+  {
+   "sample": 13867,
+   "time_s": 13.542,
+   "code": 34,
+   "type": "frequent"
+  },
+  {
+   "sample": 14244,
+   "time_s": 13.9102,
+   "code": 201,
+   "type": "response_correct"
+  }
+ ],
+ "scale_uv": [
+  0.00547363,
+  0.00607516,
+  0.00493066,
+  0.00289648,
+  0.00247656,
+  0.00297656,
+  0.00435937,
+  0.00150537,
+  0.00193066,
+  0.00296384,
+  0.00238867,
+  0.00242676,
+  0.00606635
+ ],
+ "offset_uv": [
+  -0.75,
+  15.813,
+  -6.812,
+  2.625,
+  6.813,
+  0.0,
+  -10.0,
+  -0.078,
+  -1.219,
+  1.406,
+  -1.125,
+  -14.031,
+  3.438
+ ],
+ "layout": "int16 little-endian, [channel][time]; \u00b5V = int * scale_uv[channel] + offset_uv[channel]"
+}

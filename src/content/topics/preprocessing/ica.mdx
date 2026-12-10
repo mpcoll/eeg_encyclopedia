@@ -1,0 +1,321 @@
+---
+description: "Independent component analysis for EEG artifact removal: the linear mixing model and its assumptions, how ICA differs from PCA, choosing an algorithm, preparing the data (high-pass copy, rank), identifying components by eye and with ICLabel, removing them, and what can go wrong."
+status: review
+updated: 2026-12-10
+---
+import ICAUnmixing from '../../../components/demos/preproc/ICAUnmixing.tsx';
+import ICAExplorer from '../../../components/demos/preproc/ICAExplorer.tsx';
+import ICAClassicJung from '../../../components/demos/preproc/ICAClassicJung.tsx';
+
+<TLDR>
+Every electrode records a weighted sum of many sources: brain activity, but also the eyes, muscles,
+the heart and the mains. **Independent component analysis (ICA)** estimates an unmixing matrix that
+turns the channels back into components whose time courses are as statistically independent as
+possible. Artifacts with a fixed scalp pattern (blinks, eye movements, the heartbeat, some muscle
+and line noise) tend to end up in a few components, which can be removed before projecting the rest
+back to the electrodes. ICA keeps every trial, but it only works as well as its assumptions hold:
+fit it on enough clean, high-passed data, check the components it proposes to remove, and report
+exactly what was done.
+</TLDR>
+
+## Unmixing the scalp
+
+Because the head conducts electricity almost instantly, the voltage at each electrode is a weighted
+sum of the activity of all sources at that moment (see [neural
+origins](../../foundations/neural-origins/)). Writing the channels as rows of a matrix $\mathbf{X}$
+(channels × time) and the sources as rows of $\mathbf{S}$,
+
+$$
+\mathbf{X} = \mathbf{A}\,\mathbf{S},
+$$
+
+where column $k$ of the **mixing matrix** $\mathbf{A}$ is the scalp pattern of source $k$: how much
+of it each electrode picks up. A blink, for example, is large at Fp1 and Fp2 and fades towards the
+back of the head; it has the same pattern every time it happens. ICA estimates an **unmixing
+matrix** $\mathbf{W} \approx \mathbf{A}^{-1}$ from the data alone, without knowing the sources, and
+gives the component time courses $\mathbf{S} = \mathbf{W}\mathbf{X}$ <Cite id="bell1995" />. To
+remove components, their rows of $\mathbf{S}$ are set to zero and the rest is projected back with
+$\mathbf{A}$: the result is the original channels minus the scalp-projected activity of the removed
+components <Cite id="jung2000" />.
+
+This works only under assumptions that are worth stating, because each one fails in some datasets:
+
+- **Linear, instantaneous mixing with fixed patterns.** True for volume conduction, but a source must
+  stay in the same place with the same orientation for the whole recording. Electrodes that move or
+  lose contact, or a participant who changes posture, break this.
+- **Statistically independent sources.** Not merely uncorrelated: knowing one source's value must tell
+  nothing about another's. Brain sources that are coupled, or an artifact that always occurs at the
+  same moment as a brain response, violate it.
+- **Non-Gaussian sources.** ICA finds the sources by looking for directions in which the data are
+  as far from Gaussian as possible. At most one source may be Gaussian.
+- **No more sources than channels.** In practice there are many more, so each component is a mixture
+  of the strongest independent processes and a share of everything else.
+- **Enough data.** With $n$ channels the unmixing matrix has $n^2$ entries to estimate, so the data
+  needed grow quickly with the number of channels.
+
+<Demo title="Two sources, two channels: PCA vs ICA" caption="Simulated: a blink train and a waxing-and-waning 10 Hz alpha rhythm mixed into two channels, Fp1 and O1, plus 2 µV of independent noise. In the scatter plot of the channels, each blink draws a ray along the blink’s scalp pattern (red dashed line) and the alpha rhythm fills a band along its own pattern (blue dashed). The two patterns are 37.6° apart, not 90°. PCA (grey dotted lines) can only return perpendicular axes: its components correlate 0.997 and 0.922 with the true sources, so its second component still contains blinks. ICA (solid lines) lands on the true patterns and recovers the sources with r = 0.999 and 0.977, the alpha estimate limited by the noise. Switch the scatter plot to Whitened: whitening makes the data uncorrelated with unit variance, after which the patterns are perpendicular and ICA only has to find the right rotation. Now choose Two Gaussian noises: the whitened cloud is a round blob, every rotation looks the same, and ICA returns mixtures (r = 0.80 and 0.79 here) however long you record.">
+  <ICAUnmixing client:visible />
+</Demo>
+
+## Why not PCA?
+
+Principal component analysis also writes the data as a sum of components, but it chooses them to be
+**uncorrelated** and orders them by variance. Uncorrelatedness is a weak constraint: after
+**whitening** (rotating and scaling the data so that every direction has unit variance), any further
+rotation keeps the components uncorrelated. PCA therefore pins down the sources only up to a
+rotation, and its axes are perpendicular, whereas the scalp patterns of real sources are not.
+Removing a blink with PCA removes the direction of largest variance, which also carries brain
+activity whenever the blink's pattern is not perpendicular to everything else <Cite id="jung2000" />.
+
+ICA starts from the whitened data and searches for the rotation whose outputs are **independent**,
+which in practice means maximally non-Gaussian: a mixture of independent signals is closer to
+Gaussian than the signals themselves (the central limit theorem at work), so un-mixing makes the
+outputs less Gaussian. Blinks, eye movements and the heartbeat are sparse, spiky signals with heavy
+tails; alpha bursts and line noise are sub-Gaussian. This is also why two Gaussian sources cannot be
+separated: a rotated pair of independent Gaussian signals is still a pair of independent Gaussian
+signals. In a comparison of 22 decomposition algorithms on 13 EEG datasets, PCA performed worst and
+returned the fewest components with the scalp map of a single dipolar source <Cite id="delorme2012" />.
+
+## Algorithms
+
+The algorithms differ in how they measure independence and how they optimize it; on clean EEG they
+return many similar components <Cite id="delorme2012" />.
+
+- **Infomax** maximizes the information transferred through a nonlinearity, which is equivalent to
+  maximum-likelihood estimation with super-Gaussian source densities <Cite id="bell1995" />. **Extended
+  Infomax** switches each component between a super- and a sub-Gaussian density, so that sources like
+  line noise can also be separated <Cite id="lee1999" />. It is the decomposition ICLabel was designed
+  for <Cite id="li2022" />.
+- **FastICA** maximizes an approximation of non-Gaussianity with a fixed-point iteration; it is fast
+  and is what the first demo uses <Cite id="hyvarinen1999" />.
+- **Picard** solves the same maximum-likelihood problem as (extended) Infomax with a quasi-Newton
+  method, so it reaches an equivalent solution in fewer iterations <Cite id="ablin2018" />. In MNE,
+  `method="picard"` with `fit_params=dict(ortho=False, extended=True)` reproduces extended Infomax.
+- **AMICA** fits a richer model of each source's density and was among the best-performing methods
+  in the comparison above, at a higher computational cost <Cite id="delorme2012" />.
+
+The choice of algorithm usually matters less than the data it is given.
+
+## Preparing the data
+
+Four steps decide how good the decomposition will be.
+
+**Fit on a high-passed copy.** Slow drifts are large, non-stationary and not independent across
+channels, and they spend components. High-pass filtering the data used for fitting at 1–2 Hz gave
+the best artifact reduction, signal-to-noise ratio and proportion of near-dipolar components in an
+auditory oddball dataset <Cite id="winkler2015" />. In stationary 64-channel recordings, 0.5 Hz was
+acceptable; mobile recordings and denser montages needed up to 2 Hz <Cite id="klug2021" />. Such a
+filter would distort slow ERP components (see [filtering](../filtering/)), but it does not have to
+touch the data you analyse: the unmixing matrix estimated on a 1 Hz high-passed copy can be applied
+to the original, more gently filtered recording. The training data and the corrected data were
+treated separately in this way when ICA was optimized for free-viewing experiments, where training
+on suitably filtered data in which saccade onsets were overweighted removed the saccadic spike
+potential that standard settings left behind <Cite id="dimigen2020" />.
+
+**Respect the rank.** ICA can only find as many components as the data have independent
+dimensions. Re-referencing to the average removes one dimension, and every interpolated channel
+removes another (see [bad channels](../bad-channels/) and [re-referencing](../referencing/)). Asking
+for more components than the rank produces near-duplicate "ghost" components <Cite id="kim2023" />.
+MNE's default (`n_components=None`) keeps the principal components that explain 99.9999% of the
+variance, which drops the dimensions lost to referencing and interpolation. Reducing the data further
+with PCA to save time is not free: keeping 95% of the variance cut the mean number of dipolar
+components from 30 to 10 per dataset <Cite id="artoni2018" />.
+
+**Give it enough clean data.** Large, one-off artifacts (a cable pulled, the participant moving)
+are not stereotyped and can attract components of their own. They are usually excluded from the
+data used for fitting (in MNE, with `reject=` in `ICA.fit`), and bad channels are removed first.
+Longer recordings help, especially with many channels.
+
+**Fit once per participant, on all conditions together**, so that the same components are removed
+from every condition.
+
+## Identifying the components to remove
+
+ICA does not label its output: components come in no particular order and have arbitrary sign and
+scale. Artifact components are recognized from several properties at once <Cite id="chaumon2015" />:
+
+| Property | Blink / vertical eye movement | Horizontal eye movement | Heartbeat | Muscle | Brain |
+|---|---|---|---|---|---|
+| **Scalp map** | frontal, symmetric | frontal, opposite signs left and right | broad gradient, often diagonal | focal, at the edge (temporal, neck) | smooth, dipolar |
+| **Time course** | large positive deflections, ~200–400 ms | box-shaped steps | regular spikes ~1 per second | bursts of high-frequency activity | ongoing, task-related |
+| **Spectrum** | power at low frequencies | power at low frequencies | peaks at heart-rate harmonics | flat or rising above 20 Hz | 1/f with a peak (e.g. alpha) |
+
+Two aids speed this up. **Correlation with reference channels**: components whose time course
+correlates with the EOG (blinks, saccades) or ECG (heartbeat) can be flagged automatically
+(`find_bads_eog`, `find_bads_ecg` in MNE). **Classifiers**: ICLabel, trained on more than 6,000
+expert-labelled components, gives each component probabilities for seven classes: brain, muscle,
+eye, heart, line noise, channel noise and other <Cite id="piontonachini2019" />. MNE-ICALabel brings
+the same classifier to Python <Cite id="li2022" />. Neither replaces looking: in an evaluation of
+automated selection methods against expert judgments, no method isolated artifacts accurately
+without supervision <Cite id="chaumon2015" />.
+
+<Demo title="ICA on a real recording" dataset="erpcore" caption="REAL_DATA_CAPTION">
+  <ICAExplorer client:visible />
+</Demo>
+
+## The math
+
+<TheMath>
+**Model.** $\mathbf{x}(t) = \mathbf{A}\,\mathbf{s}(t)$ with $n$ channels and $n$ sources; the goal
+is $\mathbf{W}$ such that $\mathbf{y}(t) = \mathbf{W}\mathbf{x}(t)$ has independent entries. The
+solution is defined only up to the order, sign and scale of the components.
+
+**Whitening.** With the channel covariance $\mathbf{C} = \mathbf{E}\mathbf{D}\mathbf{E}^\top$,
+$\mathbf{z} = \mathbf{D}^{-1/2}\mathbf{E}^\top(\mathbf{x} - \bar{\mathbf{x}})$ has identity
+covariance. Any orthogonal $\mathbf{R}$ keeps it white, so after whitening the problem is to find a
+rotation: $\mathbf{W} = \mathbf{R}\,\mathbf{D}^{-1/2}\mathbf{E}^\top$. PCA stops at
+$\mathbf{R} = \mathbf{I}$.
+
+**FastICA** (symmetric, logcosh contrast) iterates
+$\mathbf{R} \leftarrow \mathrm{E}\!\left[g(\mathbf{R}\mathbf{z})\,\mathbf{z}^\top\right] -
+\mathrm{diag}\!\left(\mathrm{E}\!\left[g'(\mathbf{R}\mathbf{z})\right]\right)\mathbf{R}$ with
+$g = \tanh$, followed by $\mathbf{R} \leftarrow (\mathbf{R}\mathbf{R}^\top)^{-1/2}\mathbf{R}$ to keep
+the rows orthonormal <Cite id="hyvarinen1999" />.
+
+**Infomax / maximum likelihood** maximizes
+$\log\lvert\det\mathbf{W}\rvert + \sum_k \mathrm{E}\!\left[\log p_k(y_k)\right]$ with a fixed
+super-Gaussian density $p_k$ (Infomax) or one switched between super- and sub-Gaussian
+(extended Infomax) <Cite id="bell1995" /> <Cite id="lee1999" />.
+
+**Removal and back-projection.** With $\mathcal{K}$ the set of removed components,
+$$
+\mathbf{X}_{\text{clean}} = \mathbf{X} - \sum_{k \in \mathcal{K}} \mathbf{a}_k\,\mathbf{s}_k,
+$$
+where $\mathbf{a}_k$ is column $k$ of $\mathbf{A} = \mathbf{W}^{-1}$ (a pseudo-inverse if the data
+were reduced by PCA) and $\mathbf{s}_k$ is row $k$ of $\mathbf{S}$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="jung2000" title="Removing artifacts by blind source separation">
+#### The study
+Jung and colleagues applied extended Infomax ICA to EEG recorded from typical participants and
+autistic participants, and compared the result with the two standard remedies of the time: rejecting
+contaminated segments, and regressing EOG channels out of the EEG <Cite id="jung2000" />. A companion
+paper applied the method to visual ERPs from 28 control participants and 22 clinical participants
+performing a selective attention task, in whom blinks and eye movements were frequent
+<Cite id="jung2000b" />.
+
+#### What they found
+ICA separated eye movements, blinks, muscle activity, the heartbeat and line noise into distinct
+components, and removing them compared favourably with regression and PCA <Cite id="jung2000" />.
+The authors pointed out why regression is limited: EEG and ocular activity mix in both directions, so
+the EOG channels also record brain activity, and regressing them out subtracts some of it from every
+channel <Cite id="jung2000" />. In the ERP data, ICA removed ocular artifacts even from strongly
+contaminated recordings and preserved the ERP contributions of all trials and all channels, even when
+none of the single trials was artifact-free <Cite id="jung2000b" />.
+
+#### Why it matters for this method
+The study set the template still in use: decompose, identify artifact components, back-project the
+rest, and keep the data that rejection would have thrown away. It also named the trade-off that the
+demo below reproduces: rejection is unbiased but costly in trials, regression keeps the trials but
+removes some brain signal along with the EOG, and ICA keeps both as long as the artifact really is an
+independent source.
+
+#### Later critique
+ICA's success depends on the data it is trained on. With unconstrained eye movements, standard
+settings left the saccadic spike potential in the data and distorted neural activity; better
+filtering and overweighting of saccade onsets fixed this <Cite id="dimigen2020" />. Removing
+components also always removes some brain activity mixed into them, which is why selection still
+needs supervision <Cite id="chaumon2015" />.
+</ClassicResult>
+
+<Demo title="Rejection, regression and ICA, simulated" caption="CLASSIC_CAPTION">
+  <ICAClassicJung client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** linear, instantaneous mixing; sources with fixed scalp patterns over the data used;
+  statistically independent, non-Gaussian sources; enough data for the number of channels.
+- **Use it when:** artifacts are frequent and stereotyped (blinks, eye movements, the heartbeat,
+  persistent muscle or line noise) and rejecting the affected trials would cost too many of them;
+  there are enough channels (ICA works with low-density montages, but each component is then a
+  coarser mixture <Cite id="klug2021" />).
+- **It fails when:** artifacts are one-off or non-stationary (movement, electrode pops), the
+  artifact and a brain response are tied together in time, the data are short or rank-deficient, or
+  the montage has too few channels to separate the artifact from the brain activity under the same
+  electrodes.
+- **Alternatives:** trial rejection, EOG regression and artifact subspace reconstruction on [other
+  artifact strategies](../artifact-correction/); all of them side by side on [Compare: artifact
+  strategies](../compare-artifact-strategies/). What each artifact looks like is on the [artifact
+  gallery](../artifact-gallery/).
+</Choosing>
+
+<Decisions>
+| Parameter | Recommended default | Trade-off |
+|---|---|---|
+| Data used for fitting | A copy high-passed at 1 Hz (up to 2 Hz for mobile or dense recordings), bad channels and gross artifacts excluded <Cite id="winkler2015" /> <Cite id="klug2021" /> | Higher cutoffs give cleaner decompositions; the filter is not applied to the data you analyse |
+| Algorithm | Extended Infomax, e.g. Picard with `ortho=False, extended=True` <Cite id="ablin2018" /> | FastICA is faster; AMICA can be better but is slower <Cite id="delorme2012" />. ICLabel was designed for extended Infomax <Cite id="li2022" /> |
+| Number of components | The data rank (MNE's default, `n_components=None`, takes rank deficiency into account) | Fewer components (stronger PCA reduction) degrade the decomposition <Cite id="artoni2018" />; more than the rank creates ghost components <Cite id="kim2023" /> |
+| Reference and filter for ICLabel | Average reference, 1–100 Hz band-pass on the copy used for fitting and labelling <Cite id="li2022" /> | Average reference reduces the rank by one |
+| Component selection | Inspect map, time course, spectrum and epochs; use EOG/ECG correlation and ICLabel as aids <Cite id="chaumon2015" /> | Automatic thresholds are reproducible but miss or over-select; manual selection needs a written rule |
+| Random seed | Fixed (`random_state`) and reported | ICA solutions vary slightly between runs |
+</Decisions>
+
+<Pitfalls>
+- **Removing brain activity.** Every component is a mixture; removing a component removes whatever
+  brain signal it carries. Remove only components you can identify as artifacts, and check the ERP or
+  spectrum before and after (in the demo above, try removing the component carrying the P3).
+- **Training on drifts and garbage.** Unfiltered or very noisy data spend components on drifts and
+  one-off events, leaving blinks mixed with brain activity <Cite id="winkler2015" />.
+- **Ignoring the rank.** After average referencing or interpolation, ask for no more components than
+  the rank <Cite id="kim2023" />, and avoid aggressive PCA reduction <Cite id="artoni2018" />.
+- **Artifacts tied to the task.** If blinks or saccades systematically follow the stimulus, their time
+  course is no longer independent of the ERP. In the simulation below, stimulus-locked blinks pull
+  part of the P3 into the blink component. Check the ERP after cleaning at posterior sites as well as
+  frontal ones.
+- **Eye movements in free viewing.** The saccadic spike potential is easily left in the data, and it
+  looks like gamma activity in spectra and time-frequency maps <Cite id="dimigen2020" />.
+- **Trusting the classifier blindly.** ICLabel probabilities are a guide; record the rule used (for
+  example, "eye or heart probability above 0.8, confirmed by inspection") <Cite id="chaumon2015" />.
+- **Different decompositions per condition.** Fitting ICA separately for each condition can remove
+  different things from each and create spurious differences.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+MNE_PAGE_CODE
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations list artifact removal among the preprocessing steps that "can
+change or mask effects, create spurious effects", and ask, for signal–noise separation methods such
+as ICA, that authors "describe the algorithm and parameters used, report the number of ICs that were
+obtained, how non-brain ICs were identified and how back-projection was performed"
+<Cite id="pernet2020" />. In practice:
+
+- **The data used for fitting:** filter, reference, segments or epochs excluded, and the number of
+  samples (or minutes).
+- **The algorithm and its settings:** software and version, method (e.g. extended Infomax via
+  Picard), number of components and how it was chosen (rank, PCA), random seed.
+- **How components were identified:** EOG/ECG correlation and its threshold, ICLabel and its
+  probability threshold, visual criteria, and who inspected them.
+- **The number of components removed** per participant (mean and range) and their types.
+- **Back-projection:** onto which data (e.g. the 0.1 Hz high-passed recording).
+
+> *REPORT_EXAMPLE*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['jung2000', 'bell1995', 'lee1999', 'delorme2012', 'winkler2015', 'piontonachini2019', 'chaumon2015', 'dimigen2020', 'artoni2018']}
+  notes={{
+    jung2000: 'The paper that established ICA for EEG artifact removal, with comparisons to regression and PCA.',
+    bell1995: 'The Infomax algorithm.',
+    lee1999: 'Extended Infomax, which also separates sub-Gaussian sources such as line noise.',
+    delorme2012: '22 decomposition algorithms compared on the same EEG data; PCA is worst, AMICA and Infomax-like methods best.',
+    winkler2015: 'Why the data used for fitting should be high-passed at 1–2 Hz.',
+    piontonachini2019: 'ICLabel: the classifier, its training data and its seven classes.',
+    chaumon2015: 'A practical guide to recognizing artifact components, and why selection needs supervision.',
+    dimigen2020: 'How to make ICA remove eye-movement artifacts, including the saccadic spike potential.',
+    artoni2018: 'Why reducing the data with PCA before ICA degrades the decomposition.',
+  }}
+/>

@@ -1,0 +1,1454 @@
+{
+ "dataset": "ERP CORE (Kappenman et al., 2021)",
+ "paradigm": "P3 (active visual oddball)",
+ "recording": {
+  "system": "BioSemi ActiveTwo, active electrodes",
+  "mode": "single-ended: each electrode relative to the CMS/DRL circuit, no reference electrode",
+  "cms": "PO1",
+  "drl": "PO2",
+  "native_sfreq": 1024,
+  "resolution_bits": 24,
+  "hardware_lowpass": "fifth-order sinc, half-power cutoff 204.8 Hz",
+  "hardware_highpass": "none (DC recording)",
+  "eog": "HEOG_left and HEOG_right lateral to the outer canthi; VEOG_lower below the right eye",
+  "line_frequency": 60,
+  "source": "Kappenman et al. (2021), section 2.3; README_P3.txt"
+ },
+ "reference": "as recorded: single-ended (relative to CMS/DRL), NOT re-referenced. Re-reference before use, e.g. to the mean of P9 and P10 (authors' choice for the P3) or to the average of the 30 scalp channels.",
+ "eog_bipolar": {
+  "HEOG": "HEOG_left - HEOG_right",
+  "VEOG": "VEOG_lower - FP2"
+ },
+ "show_channels_note": "'HEOG' and 'VEOG' in show_channels are the bipolar EOG derivations; all other names are scalp channels to show, with the P9/P10 reference used when the snippets were chosen",
+ "processing": "cropped from the raw recordings, per-channel median removed, resampled 1024 -> 256 Hz with mne.io.Raw.resample (FFT method, MNE 1.13)",
+ "selection": "candidates found automatically in 11 P3 recordings (participants 1, 2, 4, 6, 7, 9, 13, 30, 31, 35, 40) and then checked by eye with the P9/P10 reference and a 0.1 Hz high-pass for display",
+ "channels": [
+  "FP1",
+  "F3",
+  "F7",
+  "FC3",
+  "C3",
+  "C5",
+  "P3",
+  "P7",
+  "P9",
+  "PO7",
+  "PO3",
+  "O1",
+  "Oz",
+  "Pz",
+  "CPz",
+  "FP2",
+  "Fz",
+  "F4",
+  "F8",
+  "FC4",
+  "FCz",
+  "Cz",
+  "C4",
+  "C6",
+  "P4",
+  "P8",
+  "P10",
+  "PO8",
+  "PO4",
+  "O2",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channels_mne": [
+  "Fp1",
+  "F3",
+  "F7",
+  "FC3",
+  "C3",
+  "C5",
+  "P3",
+  "P7",
+  "P9",
+  "PO7",
+  "PO3",
+  "O1",
+  "Oz",
+  "Pz",
+  "CPz",
+  "Fp2",
+  "Fz",
+  "F4",
+  "F8",
+  "FC4",
+  "FCz",
+  "Cz",
+  "C4",
+  "C6",
+  "P4",
+  "P8",
+  "P10",
+  "PO8",
+  "PO4",
+  "O2",
+  "HEOG_left",
+  "HEOG_right",
+  "VEOG_lower"
+ ],
+ "channel_types": [
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eeg",
+  "eog",
+  "eog",
+  "eog"
+ ],
+ "u": [
+  [
+   -0.28805,
+   0.95411,
+   -0.08187
+  ],
+  [
+   -0.53526,
+   0.73079,
+   0.42361
+  ],
+  [
+   -0.76107,
+   0.63346,
+   -0.13968
+  ],
+  [
+   -0.67507,
+   0.43641,
+   0.59483
+  ],
+  [
+   -0.72555,
+   0.05676,
+   0.68583
+  ],
+  [
+   -0.9466,
+   0.03566,
+   0.32042
+  ],
+  [
+   -0.5481,
+   -0.62914,
+   0.55115
+  ],
+  [
+   -0.79099,
+   -0.61019,
+   -0.04462
+  ],
+  [
+   -0.7208,
+   -0.55477,
+   -0.41554
+  ],
+  [
+   -0.56878,
+   -0.82241,
+   0.01159
+  ],
+  [
+   -0.38009,
+   -0.85199,
+   0.36006
+  ],
+  [
+   -0.3021,
+   -0.9506,
+   0.07142
+  ],
+  [
+   -0.00879,
+   -0.99129,
+   0.13143
+  ],
+  [
+   -0.00631,
+   -0.62188,
+   0.78309
+  ],
+  [
+   -0.00577,
+   -0.29775,
+   0.95463
+  ],
+  [
+   0.27233,
+   0.95867,
+   -0.08232
+  ],
+  [
+   -0.00669,
+   0.75806,
+   0.65215
+  ],
+  [
+   0.53085,
+   0.74239,
+   0.40873
+  ],
+  [
+   0.75419,
+   0.64092,
+   -0.1429
+  ],
+  [
+   0.67235,
+   0.44458,
+   0.59186
+  ],
+  [
+   -0.00616,
+   0.45297,
+   0.8915
+  ],
+  [
+   -0.00583,
+   0.0774,
+   0.99698
+  ],
+  [
+   0.72843,
+   0.06521,
+   0.68201
+  ],
+  [
+   0.94745,
+   0.04646,
+   0.31651
+  ],
+  [
+   0.55196,
+   -0.62311,
+   0.55415
+  ],
+  [
+   0.78754,
+   -0.61456,
+   -0.04583
+  ],
+  [
+   0.71264,
+   -0.56264,
+   -0.41902
+  ],
+  [
+   0.56047,
+   -0.8281,
+   0.01102
+  ],
+  [
+   0.36639,
+   -0.85986,
+   0.35552
+  ],
+  [
+   0.28904,
+   -0.95464,
+   0.07155
+  ]
+ ],
+ "sfreq": 256,
+ "snippets": [
+  {
+   "id": "blink",
+   "label": "Blinks",
+   "subject": 13,
+   "window_in_recording_s": [
+    159.0,
+    165.0
+   ],
+   "show_channels": [
+    "FP1",
+    "FP2",
+    "F3",
+    "Fz",
+    "F4",
+    "Cz",
+    "Pz",
+    "VEOG"
+   ],
+   "why": "Isolated blinks during the task: large positive deflections at FP1/FP2 (about +115 \u00b5V at FP1; VEOG_lower - FP2 about -160 \u00b5V), decreasing towards posterior sites; half-amplitude width about 100-125 ms.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "ezhq7",
+    "cmnrp"
+   ],
+   "n_times": 1536,
+   "events": [
+    {
+     "sample": 208,
+     "time_s": 0.8135,
+     "code": 55,
+     "type": "rare"
+    },
+    {
+     "sample": 315,
+     "time_s": 1.2305,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 592,
+     "time_s": 2.3135,
+     "code": 51,
+     "type": "frequent"
+    },
+    {
+     "sample": 671,
+     "time_s": 2.6221,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 955,
+     "time_s": 3.7295,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 1052,
+     "time_s": 4.1104,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 1326,
+     "time_s": 5.1787,
+     "code": 54,
+     "type": "frequent"
+    },
+    {
+     "sample": 1392,
+     "time_s": 5.4385,
+     "code": 201,
+     "type": "response_correct"
+    }
+   ],
+   "scale_uv": [
+    0.00441434,
+    0.00210096,
+    0.00199651,
+    0.00158283,
+    0.00120813,
+    0.00132995,
+    0.00094517,
+    0.00110982,
+    0.00117254,
+    0.00084791,
+    0.00079662,
+    0.00090487,
+    0.00074197,
+    0.0011054,
+    0.00114265,
+    0.00346857,
+    0.002221,
+    0.00162024,
+    0.00181592,
+    0.001517,
+    0.00153746,
+    0.00131003,
+    0.00186821,
+    0.00172481,
+    0.00117695,
+    0.00092729,
+    0.00140498,
+    0.00134281,
+    0.00167089,
+    0.00072368,
+    0.00152009,
+    0.00181669,
+    0.00321322
+   ],
+   "offset_uv": [
+    -20.494,
+    -9.623,
+    -4.901,
+    -10.528,
+    -2.246,
+    -0.713,
+    -12.325,
+    -3.532,
+    0.381,
+    -0.27,
+    -0.077,
+    -2.14,
+    -0.231,
+    -8.502,
+    -0.829,
+    -2.31,
+    18.345,
+    -3.038,
+    -7.235,
+    -7.861,
+    -4.83,
+    -1.711,
+    -6.733,
+    -5.798,
+    -1.118,
+    -2.975,
+    -1.495,
+    -6.019,
+    -3.774,
+    -0.479,
+    -8.132,
+    16.848,
+    -9.3
+   ]
+  },
+  {
+   "id": "hsaccade",
+   "label": "Horizontal saccades",
+   "subject": 13,
+   "window_in_recording_s": [
+    2.0,
+    8.0
+   ],
+   "show_channels": [
+    "F7",
+    "F8",
+    "FP1",
+    "FP2",
+    "HEOG",
+    "VEOG"
+   ],
+   "why": "Box-shaped steps in the bipolar HEOG (HEOG_left - HEOG_right), about 60-110 \u00b5V, alternating in direction as the eyes move back and forth, with smaller deflections of opposite polarity at F8 and F7. At the start of the recording, before the first stimulus; blinks are also present.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "ezhq7",
+    "cmnrp"
+   ],
+   "n_times": 1536,
+   "events": [
+    {
+     "sample": 758,
+     "time_s": 2.9619,
+     "code": 202,
+     "type": "response_incorrect"
+    }
+   ],
+   "scale_uv": [
+    0.00482976,
+    0.00181983,
+    0.00382803,
+    0.00299666,
+    0.00204411,
+    0.0019206,
+    0.00198917,
+    0.00081233,
+    0.00173273,
+    0.00080399,
+    0.00055193,
+    0.00059211,
+    0.00067537,
+    0.0009659,
+    0.00128782,
+    0.003144,
+    0.00213876,
+    0.00212013,
+    0.00141825,
+    0.0015869,
+    0.00107116,
+    0.00090253,
+    0.0007855,
+    0.00152297,
+    0.00063292,
+    0.00066105,
+    0.00073886,
+    0.00054443,
+    0.00102198,
+    0.00057545,
+    0.00282283,
+    0.00221225,
+    0.00352487
+   ],
+   "offset_uv": [
+    -1.686,
+    -1.379,
+    -0.582,
+    -2.9,
+    5.255,
+    3.053,
+    12.552,
+    4.61,
+    15.498,
+    0.659,
+    4.305,
+    3.297,
+    8.758,
+    5.93,
+    9.027,
+    -2.364,
+    -24.817,
+    -0.818,
+    4.4,
+    4.374,
+    1.046,
+    2.687,
+    0.998,
+    8.672,
+    5.831,
+    6.1,
+    8.612,
+    4.011,
+    -1.96,
+    2.772,
+    3.567,
+    8.395,
+    -20.893
+   ]
+  },
+  {
+   "id": "muscle",
+   "label": "Muscle (EMG)",
+   "subject": 4,
+   "window_in_recording_s": [
+    439.0,
+    446.0
+   ],
+   "show_channels": [
+    "FP1",
+    "FP2",
+    "F7",
+    "F8",
+    "C5",
+    "C6",
+    "P7",
+    "P8",
+    "O1",
+    "O2",
+    "HEOG",
+    "VEOG"
+   ],
+   "why": "Bursts of high-frequency activity, largest at F8 and C6 and then F7 (30-100 Hz RMS up to 66 \u00b5V at F8 in a 1 s window, against about 4 \u00b5V outside the bursts), the lateral distribution typical of jaw and temporal muscle activity.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "85tx6",
+    "p5xjf"
+   ],
+   "n_times": 1792,
+   "events": [],
+   "scale_uv": [
+    0.00238176,
+    0.00465889,
+    0.00483806,
+    0.00595212,
+    0.00284953,
+    0.00228984,
+    0.00063062,
+    0.00133088,
+    0.00334164,
+    0.00214141,
+    0.00099361,
+    0.0019431,
+    0.0014077,
+    0.00065733,
+    0.00168983,
+    0.00306909,
+    0.00277079,
+    0.00565853,
+    0.01357549,
+    0.0069813,
+    0.00290889,
+    0.0023219,
+    0.00632541,
+    0.00610001,
+    0.00148414,
+    0.00265915,
+    0.00280446,
+    0.00228642,
+    0.0015204,
+    0.00184246,
+    0.00520569,
+    0.00819519,
+    0.00732771
+   ],
+   "offset_uv": [
+    6.159,
+    16.284,
+    15.489,
+    17.161,
+    7.126,
+    16.379,
+    3.247,
+    0.475,
+    -12.932,
+    -2.432,
+    -1.651,
+    -12.163,
+    0.096,
+    4.15,
+    4.279,
+    9.245,
+    9.581,
+    10.918,
+    12.078,
+    15.591,
+    31.116,
+    30.282,
+    17.972,
+    9.102,
+    1.327,
+    -1.159,
+    -30.138,
+    -9.673,
+    -7.46,
+    1.218,
+    9.887,
+    -11.133,
+    13.833
+   ]
+  },
+  {
+   "id": "line_noise",
+   "label": "Line noise on two channels",
+   "subject": 31,
+   "window_in_recording_s": [
+    100.0,
+    104.0
+   ],
+   "show_channels": [
+    "F3",
+    "Fz",
+    "F4",
+    "C3",
+    "Cz",
+    "C4"
+   ],
+   "why": "F3 and C4 carry 60 Hz noise (about 12 and 14 \u00b5V RMS) throughout the recording while their neighbours carry about 1-1.5 \u00b5V; typical of a poorly connected electrode. The authors interpolated both channels.",
+   "authors_interpolated": [
+    "F3",
+    "C4"
+   ],
+   "source_osf_ids": [
+    "68rqy",
+    "xu25h"
+   ],
+   "n_times": 1024,
+   "events": [
+    {
+     "sample": 10,
+     "time_s": 0.0381,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 332,
+     "time_s": 1.2949,
+     "code": 34,
+     "type": "frequent"
+    },
+    {
+     "sample": 407,
+     "time_s": 1.5898,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 690,
+     "time_s": 2.6943,
+     "code": 32,
+     "type": "frequent"
+    },
+    {
+     "sample": 780,
+     "time_s": 3.0459,
+     "code": 201,
+     "type": "response_correct"
+    }
+   ],
+   "scale_uv": [
+    0.00475053,
+    0.0028584,
+    0.00171948,
+    0.00144596,
+    0.00176125,
+    0.00190628,
+    0.00140553,
+    0.00154486,
+    0.00133649,
+    0.00076837,
+    0.00059338,
+    0.00074885,
+    0.00093012,
+    0.00065541,
+    0.00075725,
+    0.00538907,
+    0.00269464,
+    0.00229781,
+    0.0022425,
+    0.00196415,
+    0.00169792,
+    0.00105781,
+    0.00268256,
+    0.0014201,
+    0.00159796,
+    0.00107187,
+    0.00107608,
+    0.00123967,
+    0.00251843,
+    0.00086384,
+    0.00166375,
+    0.00239391,
+    0.00561917
+   ],
+   "offset_uv": [
+    18.351,
+    5.948,
+    5.811,
+    19.146,
+    14.712,
+    23.603,
+    -13.015,
+    32.151,
+    17.946,
+    -8.137,
+    2.063,
+    0.861,
+    4.156,
+    8.439,
+    -0.701,
+    -14.535,
+    -2.478,
+    14.912,
+    -2.494,
+    46.15,
+    -6.389,
+    -4.622,
+    19.365,
+    17.772,
+    1.171,
+    30.683,
+    7.904,
+    -1.073,
+    -4.662,
+    6.632,
+    -2.493,
+    -4.287,
+    -9.479
+   ]
+  },
+  {
+   "id": "drift",
+   "label": "Slow drift",
+   "subject": 13,
+   "window_in_recording_s": [
+    160.0,
+    190.0
+   ],
+   "show_channels": [
+    "FP1",
+    "FP2",
+    "F3",
+    "Fz",
+    "F4",
+    "FCz",
+    "Cz",
+    "Pz",
+    "VEOG"
+   ],
+   "why": "Fz shifts slowly by about 350 \u00b5V between 170 and 180 s while its neighbours move by less than 60 \u00b5V: a slow, single-channel electrode drift (visible without a high-pass filter; the cause is not known). Blinks are also visible.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "ezhq7",
+    "cmnrp"
+   ],
+   "n_times": 7680,
+   "events": [
+    {
+     "sample": 59,
+     "time_s": 0.2305,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 336,
+     "time_s": 1.3135,
+     "code": 51,
+     "type": "frequent"
+    },
+    {
+     "sample": 415,
+     "time_s": 1.6221,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 699,
+     "time_s": 2.7295,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 796,
+     "time_s": 3.1104,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 1070,
+     "time_s": 4.1787,
+     "code": 54,
+     "type": "frequent"
+    },
+    {
+     "sample": 1136,
+     "time_s": 4.4385,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 1458,
+     "time_s": 5.6953,
+     "code": 53,
+     "type": "frequent"
+    },
+    {
+     "sample": 1536,
+     "time_s": 5.998,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 1820,
+     "time_s": 7.1113,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 1898,
+     "time_s": 7.4141,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 2200,
+     "time_s": 8.5938,
+     "code": 51,
+     "type": "frequent"
+    },
+    {
+     "sample": 2281,
+     "time_s": 8.9102,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 2605,
+     "time_s": 10.1768,
+     "code": 53,
+     "type": "frequent"
+    },
+    {
+     "sample": 2678,
+     "time_s": 10.4619,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 3010,
+     "time_s": 11.7598,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 3078,
+     "time_s": 12.0225,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 3403,
+     "time_s": 13.292,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 3494,
+     "time_s": 13.6465,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 3808,
+     "time_s": 14.875,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 3872,
+     "time_s": 15.126,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 4184,
+     "time_s": 16.3418,
+     "code": 55,
+     "type": "rare"
+    },
+    {
+     "sample": 4294,
+     "time_s": 16.7744,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 4576,
+     "time_s": 17.874,
+     "code": 55,
+     "type": "rare"
+    },
+    {
+     "sample": 4652,
+     "time_s": 18.1738,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 4938,
+     "time_s": 19.29,
+     "code": 55,
+     "type": "rare"
+    },
+    {
+     "sample": 5029,
+     "time_s": 19.6455,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 5322,
+     "time_s": 20.79,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 5398,
+     "time_s": 21.0859,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 5685,
+     "time_s": 22.2061,
+     "code": 54,
+     "type": "frequent"
+    },
+    {
+     "sample": 5775,
+     "time_s": 22.5576,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 6086,
+     "time_s": 23.7725,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 6150,
+     "time_s": 24.0215,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 6478,
+     "time_s": 25.3047,
+     "code": 55,
+     "type": "rare"
+    },
+    {
+     "sample": 6574,
+     "time_s": 25.6777,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 6888,
+     "time_s": 26.9043,
+     "code": 52,
+     "type": "frequent"
+    },
+    {
+     "sample": 6975,
+     "time_s": 27.2461,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 7276,
+     "time_s": 28.4199,
+     "code": 51,
+     "type": "frequent"
+    },
+    {
+     "sample": 7366,
+     "time_s": 28.7734,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 7668,
+     "time_s": 29.9531,
+     "code": 53,
+     "type": "frequent"
+    }
+   ],
+   "scale_uv": [
+    0.00437395,
+    0.00225498,
+    0.00241481,
+    0.00193769,
+    0.00179662,
+    0.00207313,
+    0.00206574,
+    0.00143064,
+    0.00257766,
+    0.00131575,
+    0.00104958,
+    0.00145984,
+    0.0017979,
+    0.00224693,
+    0.00156051,
+    0.00412373,
+    0.01029729,
+    0.00213816,
+    0.00264061,
+    0.00324548,
+    0.00165027,
+    0.00177527,
+    0.00227708,
+    0.0030991,
+    0.0013322,
+    0.00167483,
+    0.00202299,
+    0.00244741,
+    0.00235027,
+    0.00093257,
+    0.00541947,
+    0.00264883,
+    0.00399581
+   ],
+   "offset_uv": [
+    2.44,
+    -0.385,
+    -1.005,
+    -0.195,
+    0.053,
+    -0.091,
+    16.939,
+    -0.455,
+    0.067,
+    -0.059,
+    -3.415,
+    0.056,
+    -0.817,
+    -0.025,
+    0.02,
+    -3.377,
+    -0.131,
+    -1.857,
+    0.056,
+    0.166,
+    -0.13,
+    -0.828,
+    1.982,
+    0.569,
+    -1.28,
+    -0.071,
+    -0.001,
+    0.066,
+    -0.02,
+    -2.402,
+    4.447,
+    0.085,
+    -4.003
+   ]
+  },
+  {
+   "id": "pop",
+   "label": "Electrode pop",
+   "subject": 30,
+   "window_in_recording_s": [
+    223.0,
+    228.0
+   ],
+   "show_channels": [
+    "P3",
+    "Pz",
+    "PO7",
+    "PO3",
+    "C3",
+    "CPz"
+   ],
+   "why": "At 225.6 s, P3 drops abruptly by about 170 \u00b5V within one sample (about 250 \u00b5V within 50 ms) and then recovers slowly, while neighbouring channels change by less than 12 \u00b5V per sample: the signature of a sudden change in the electrode-skin contact.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "vcznp",
+    "7axy6"
+   ],
+   "n_times": 1280,
+   "events": [
+    {
+     "sample": 62,
+     "time_s": 0.2402,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 334,
+     "time_s": 1.3066,
+     "code": 13,
+     "type": "frequent"
+    },
+    {
+     "sample": 408,
+     "time_s": 1.5918,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 723,
+     "time_s": 2.8232,
+     "code": 13,
+     "type": "frequent"
+    },
+    {
+     "sample": 797,
+     "time_s": 3.1123,
+     "code": 201,
+     "type": "response_correct"
+    },
+    {
+     "sample": 1090,
+     "time_s": 4.2559,
+     "code": 13,
+     "type": "frequent"
+    },
+    {
+     "sample": 1161,
+     "time_s": 4.5361,
+     "code": 201,
+     "type": "response_correct"
+    }
+   ],
+   "scale_uv": [
+    0.01002567,
+    0.00998499,
+    0.00340645,
+    0.01071163,
+    0.01032197,
+    0.00665989,
+    0.01126943,
+    0.01371688,
+    0.00797491,
+    0.00702051,
+    0.00823629,
+    0.00684237,
+    0.00808344,
+    0.00906012,
+    0.00836464,
+    0.01205235,
+    0.00967937,
+    0.01775734,
+    0.01147156,
+    0.01172798,
+    0.00906495,
+    0.00858611,
+    0.01160657,
+    0.01194899,
+    0.00691561,
+    0.00784161,
+    0.01188985,
+    0.00752275,
+    0.00643644,
+    0.00598869,
+    0.01068637,
+    0.00831245,
+    0.00864724
+   ],
+   "offset_uv": [
+    37.028,
+    -0.203,
+    76.161,
+    -0.442,
+    0.375,
+    0.245,
+    3.21,
+    61.576,
+    0.091,
+    35.815,
+    0.361,
+    0.102,
+    0.637,
+    0.14,
+    0.075,
+    -1.664,
+    0.326,
+    0.402,
+    -0.039,
+    -0.677,
+    -0.004,
+    0.32,
+    3.13,
+    16.39,
+    0.013,
+    -0.284,
+    28.134,
+    0.135,
+    0.131,
+    37.783,
+    0.137,
+    -0.153,
+    -0.12
+   ]
+  },
+  {
+   "id": "movement",
+   "label": "Probable movement",
+   "subject": 30,
+   "window_in_recording_s": [
+    161.0,
+    167.0
+   ],
+   "show_channels": [
+    "FP1",
+    "FP2",
+    "F7",
+    "F3",
+    "FC3",
+    "C3",
+    "Fz",
+    "Cz",
+    "F8",
+    "C4",
+    "C5",
+    "C6",
+    "P7",
+    "P8",
+    "O1",
+    "HEOG",
+    "VEOG"
+   ],
+   "why": "Around 163-164 s, large slow deflections and high-frequency activity appear on many channels at once, together with large EOG deflections, during a break between blocks. The pattern is typical of the participant moving; there is no video record, so the cause cannot be confirmed.",
+   "authors_interpolated": [],
+   "source_osf_ids": [
+    "vcznp",
+    "7axy6"
+   ],
+   "n_times": 1536,
+   "events": [],
+   "scale_uv": [
+    0.03746241,
+    0.01544505,
+    0.01509533,
+    0.01848678,
+    0.01842218,
+    0.01655041,
+    0.0192608,
+    0.03506346,
+    0.01369143,
+    0.01261902,
+    0.01523878,
+    0.01271184,
+    0.00613848,
+    0.00687026,
+    0.00729089,
+    0.02271502,
+    0.00867645,
+    0.02706047,
+    0.02707533,
+    0.01424028,
+    0.00781874,
+    0.00800609,
+    0.02672735,
+    0.02276328,
+    0.00923909,
+    0.01191592,
+    0.02427124,
+    0.01549544,
+    0.00853628,
+    0.01353577,
+    0.01457235,
+    0.01300249,
+    0.00893614
+   ],
+   "offset_uv": [
+    -153.753,
+    -96.333,
+    -278.882,
+    -53.345,
+    -94.065,
+    -92.286,
+    -77.587,
+    -217.385,
+    -107.903,
+    -216.076,
+    -178.833,
+    -132.642,
+    -33.572,
+    -55.588,
+    -47.547,
+    -24.61,
+    -39.659,
+    -0.811,
+    -295.489,
+    -84.755,
+    -31.348,
+    -53.308,
+    -103.246,
+    -157.653,
+    -45.256,
+    -59.57,
+    -378.335,
+    -230.51,
+    -107.545,
+    -94.084,
+    -110.806,
+    -70.778,
+    -69.93
+   ]
+  },
+  {
+   "id": "electrode_failure",
+   "label": "Electrode failure",
+   "subject": 35,
+   "window_in_recording_s": [
+    205.0,
+    235.0
+   ],
+   "show_channels": [
+    "PO7",
+    "PO3",
+    "O1",
+    "Oz",
+    "Pz",
+    "P3"
+   ],
+   "why": "During a long break, PO3 loses contact: its signal swings over about 320 mV with line noise of about 1.4 mV RMS, then recovers (the rest of the recording is normal at PO3). The authors interpolated PO3 (and O1) for this participant, who was excluded from their P3 analysis for having too few rare trials left.",
+   "authors_interpolated": [
+    "PO3",
+    "O1"
+   ],
+   "source_osf_ids": [
+    "by62t",
+    "xh6cb"
+   ],
+   "n_times": 7680,
+   "events": [],
+   "scale_uv": [
+    0.13016155,
+    0.12691345,
+    0.12730218,
+    0.12724733,
+    0.12632257,
+    0.12891601,
+    0.12614518,
+    0.12381875,
+    0.13125742,
+    0.12677056,
+    8.25905657,
+    0.10921229,
+    0.13091307,
+    0.12510251,
+    0.12639721,
+    0.13028884,
+    0.12831202,
+    0.13261715,
+    0.12860019,
+    0.12681389,
+    0.1316684,
+    0.13022674,
+    0.12993305,
+    0.12667225,
+    0.12848327,
+    0.12560863,
+    0.1268127,
+    0.12897974,
+    0.12320934,
+    0.13234362,
+    0.12711103,
+    0.13048289,
+    0.12121726
+   ],
+   "offset_uv": [
+    97.292,
+    82.911,
+    74.588,
+    82.528,
+    65.992,
+    50.819,
+    41.706,
+    45.398,
+    0.173,
+    48.486,
+    4415.345,
+    62.522,
+    48.651,
+    62.56,
+    53.655,
+    100.115,
+    94.604,
+    69.92,
+    68.07,
+    62.192,
+    83.229,
+    72.298,
+    56.664,
+    57.94,
+    36.871,
+    45.497,
+    36.715,
+    51.962,
+    57.418,
+    -0.188,
+    51.335,
+    23.083,
+    29.755
+   ]
+  }
+ ],
+ "not_included": {
+  "vertical_saccade": "Not included: in the 11 recordings scanned, vertical EOG steps could not be told apart reliably from slow blinks or eye closures.",
+  "ecg": "Not included: no regular heartbeat artifact was found in the 11 recordings scanned (autocorrelation of 8-30 Hz envelopes, average reference; the candidates were alpha activity).",
+  "sweat": "Not labelled: slow drifts were found, but nothing in the data identifies sweating as their cause."
+ },
+ "events_note": "stimulus codes 11-55: tens digit = target letter of the block, ones digit = letter shown; rare (target) when the two digits are equal (11, 22, 33, 44, 55), frequent otherwise. 201 = correct response, 202 = incorrect. Times are as recorded: the authors shift stimulus codes 26 ms later to account for the LCD delay measured with a photosensor (README_P3.txt, Script 1).",
+ "units": "\u00b5V",
+ "layout": "int16 little-endian; snippets concatenated in the order of 'snippets', each [channel][time] with all 33 channels; \u00b5V = int * scale_uv[channel] + offset_uv[channel] of that snippet",
+ "licence": "CC BY-SA 4.0 (License.txt shipped with the ERP CORE data)",
+ "attribution": "ERP CORE by Emily S. Kappenman and Steven J. Luck, doi:10.18115/D5JW4R (Kappenman et al., 2021, NeuroImage 225:117465). Raw P3 recordings, cropped, offset-removed and resampled; not re-referenced."
+}
