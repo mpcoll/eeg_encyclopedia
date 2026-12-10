@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { findEvents, lineSteps, sampleStim, type CodeSpec } from '../../../lib/dsp/triggers';
+import { findEvents, lineSteps, sampleStim, type CodeSpec, type Consecutive } from '../../../lib/dsp/triggers';
 import { StepPlot, WrapSeg } from './designPlots';
 import { stimChannelCode } from './code/triggersTiming';
 
@@ -36,7 +36,7 @@ export default function TTStimChannel() {
     const n = Math.round(fs * (LEN_MS / 1000));
     const { stim, tMs } = sampleStim(codes, fs, n, phase);
     const line = lineSteps(codes, 0, LEN_MS);
-    const consecutive = cons === 'increasing' ? 'increasing' : cons === 'true';
+    const consecutive: Consecutive = cons === 'increasing' ? 'increasing' : cons === 'true';
     const res = findEvents(stim, fs, { consecutive, minDuration: minDur / 1000, shortestEvent: Number(shortest) });
     return { stim, tMs, line, res, consecutive };
   }, [fs, width, gap, codeA, codeB, src, phase, cons, minDur, shortest]);

@@ -1,0 +1,294 @@
+---
+description: "Designing an experiment for EEG: how many trials and participants (power simulated on real ERP CORE trials), timing between stimuli and jitter, keeping the physical stimuli the same across conditions, counterbalancing, and keeping motor, reaction-time and eye-movement effects out of the comparison of interest."
+status: review
+updated: 2026-12-10
+---
+import EDPower from '../../../components/demos/design/EDPower.tsx';
+import EDRtSplit from '../../../components/demos/design/EDRtSplit.tsx';
+import EDTrialTimeline from '../../../components/figures/design/EDTrialTimeline.astro';
+
+<TLDR>
+Most problems in an EEG analysis are cheaper to prevent in the design than to fix afterwards. Plan
+for more trials and more participants than tradition suggests: with real single-trial noise from the
+ERP CORE oddball task, 24 participants with 20 trials per condition detect a 1 µV difference only about
+a third of the time. Compare conditions that use the same physical stimuli and differ only in what the
+participant does with them; jitter the interval between stimuli; counterbalance response hands and
+stimulus–response mappings; and keep differences in reaction time, movements and eye movements out
+of the comparison, or measure them so that they can be dealt with. Pilot the task, and write the plan
+down before collecting the data.
+</TLDR>
+
+## One trial, many decisions
+
+An ERP experiment is a sequence of trials, and each part of a trial carries a design decision. The
+figure follows one trial from the interval before the stimulus to the rest period after the response.
+
+<Figure title="One trial and the decisions attached to it">
+  <EDTrialTimeline />
+  <Fragment slot="caption">Schematic, not to scale. The epoch (here −200 to 800 ms around the trigger) must fit inside the interval between stimuli, with the baseline free of the previous response. Jittering the interval, keeping the physical stimuli the same across conditions, counterbalancing the response hand and telling people when to blink are covered below.</Fragment>
+</Figure>
+
+The page goes through these decisions roughly in the order of the trial. Two of them have their own
+pages: the timing of the trigger itself is covered in [Triggers and timing](../triggers-timing/), and
+the choice of electrodes in [Montages](../montages/).
+
+## How many trials and participants?
+
+An ERP effect is a difference between averages, and the noise of each participant’s average falls
+with the square root of the number of trials ([Averaging](../../analysis/erp-averaging/#how-many-trials)).
+The group test, however, is limited by two sources of variance: the residual noise of each
+participant’s average, which more trials reduce, and the real differences between participants in the
+size of the effect, which only more participants average away. The standard deviation of the
+participants’ difference scores is roughly
+
+$$
+\mathrm{SD}_\text{diff} \approx \sqrt{\frac{2\,\sigma^2_\text{trial}}{T} + \sigma^2_\text{effect}},
+$$
+
+with $T$ trials per condition, $\sigma_\text{trial}$ the single-trial noise and $\sigma_\text{effect}$
+the spread of the true effect across participants. When $\sigma_\text{effect}$ is small compared with
+the noise term, trials and participants are almost interchangeable; when it is large, adding trials
+soon stops helping. COBIDAS MEEG puts it this way: power depends on the balance between the number of
+trials and the number of participants, the smallest effect of interest should be defined in advance,
+and “more events and participants than has traditionally been common practice are more often
+required than not” <Cite id="pernet2020" />.
+
+The demo estimates power the way <Cite id="boudewyn2018" narrative /> did: it draws real single trials,
+adds an effect of known size, and counts how often a paired t-test finds it.
+
+<Demo title="Power from real single trials" dataset="erpcore" caption="Real noise, simulated effect: each simulated experiment draws participants (with replacement) from the 34 ERP CORE oddball participants, splits each one’s artifact-free frequent trials at random into two ‘conditions’, adds the effect to one of them (plus a participant-specific deviation with the chosen SD), and tests the 300–600 ms mean amplitude at Pz with a paired t-test (α = .05). The single-trial SD is 9.0 µV. At the default (an effect of 1 µV with an SD of 1 µV across participants, 24 participants, 20 trials per condition) power is 0.34. Doubling the trials gives 0.54, tripling them 0.68; doubling the participants instead gives 0.60. Set the SD of the effect to 0 and 60 trials reach 0.82; set it to 2 µV and 60 trials give only 0.44, less than 48 participants with 20 trials each (0.49). With no effect, about 5% of experiments are significant (0.051), as they should be.">
+  <EDPower client:visible />
+</Demo>
+
+Three things follow. First, a power estimate needs a guess of both variance terms, and the best source
+for them is real data from the same task and population: a pilot, an open dataset like ERP CORE, or a
+published study that reports its noise level ([standardized measurement error](../../analysis/erp-averaging/#how-large-is-the-residual-noise),
+<Cite id="luck2021" />). Second, rare conditions set the limit: an oddball task with 20% targets needs
+five times as many trials in total as the target count suggests, and trials lost to artifacts and errors
+come on top. Third, the measure matters: a mean amplitude over a window is far less noisy than a peak,
+and a difference between two small effects is noisier than either
+([Measuring ERPs](../../analysis/erp-measurement/), [Difference waves](../../analysis/difference-waves/)).
+
+## A classic result
+
+<ClassicResult cite="boudewyn2018" title="How many trials does it take?">
+#### The study
+Boudewyn and colleagues took real ERP data from 40 participants (32 for the error-related negativity,
+39 for the lateralized readiness potential) and ran Monte Carlo simulations: for each combination of
+participants (12 to 32) and trials, they repeatedly drew participants and trials from the real data
+and added an artificial effect of known size, 1000 simulated experiments per combination
+<Cite id="boudewyn2018" />.
+
+#### What they found
+Power depended steeply on the number of trials, and the trial counts recommended by earlier
+studies (based on how stable the average looked) were not enough to detect realistic differences.
+Doubling those numbers more than doubled power in many conditions; for example, with 32 participants,
+power to detect a 2 µV difference in the error-related negativity rose from about .4 with 8 error
+trials to above .9 with 16.
+
+#### Why it matters for design
+A waveform that “looks stable” with a few trials is not evidence of enough power to detect a
+difference between conditions. Power has to be estimated for the effect of interest, with realistic
+noise, for the number of trials that will survive artifact rejection. The demo above applies the same
+approach to the ERP CORE P3 data.
+
+#### Later work
+The same logic underlies the standardized measurement error, which turns trial-level noise into a
+quality metric that can be reported and used for planning <Cite id="luck2021" />.
+</ClassicResult>
+
+## Timing between stimuli
+
+**Make the interval long enough for the epoch.** The epoch you will cut (including any padding for
+[time-frequency analysis](../../analysis/tf-introduction/), which needs more time on both sides
+<Cite id="cohen2014" />) should fit between successive stimuli, and the baseline should not contain
+the response to the previous stimulus or the participant’s button press.
+
+**Jitter it.** With a fixed interval, the slow tail of each response, and any rhythm entrained by the
+stimulation, lands at the same latency on every trial and adds to the next average as if it were part of
+the response. Drawing the interval at random from a range (for example 1100 to 1500 ms) spreads the
+previous response over time so that it smears rather than adds. Jitter reduces this overlap but does not
+remove it, and if the conditions differ in what precedes them the overlap can still differ between them
+<Cite id="woldorff1993" />. The [epoching page](../../preprocessing/epoching-baseline/#a-classic-result)
+has a demo of overlap with fixed and jittered intervals; when overlap is unavoidable, it can be
+modelled with regression rather than averaging.
+
+**Randomize the order**, so that a condition is not more often preceded by one kind of trial than by
+another, and avoid long runs of the same condition, which change expectations (and so the ERP) in
+their own right.
+
+## Same stimuli, different conditions
+
+The most reliable way to avoid a confound is to compare conditions in which the physical stimuli are
+identical and only the task, the instructions or the context changes. This is often called the
+Hillyard principle <Cite id="luck2014" />, after designs such as that of <Cite id="hillyard1973" narrative />:
+tones were presented to both ears and participants attended to one ear and ignored the other, and the
+tones in the attended ear evoked a larger N1 than the same tones when that ear was ignored. When the stimuli must differ
+(faces vs houses, words vs pseudowords), match them on everything low-level that can be matched
+(luminance, contrast, size, loudness, duration, frequency of occurrence), or counterbalance which stimuli
+serve in which condition across participants.
+
+Probability is a stimulus property too. In an oddball task the rare stimulus differs from the frequent
+one both in identity and in probability; changing which stimulus is rare across blocks or participants
+separates the two. In the ERP CORE P3 task, for example, the letters A to E each appear with probability .2 and the target letter changes from block to block, so the rare and frequent averages contain the same letters <Cite id="kappenman2021" />.
+
+**Counterbalance** everything that is not of interest but could affect the ERP: the hand that
+responds to each condition, the mapping between stimuli and responses, the order of blocks, and
+which stimulus set goes with which condition. Report the scheme so that others can tell what was
+balanced.
+
+## Keeping movements and reaction times out
+
+### Motor activity
+
+Pressing a button produces its own potentials (the readiness potential before the press, and motor
+and somatosensory activity after it), largest over central sites. If one condition requires a response
+and the other does not, the difference wave contains the motor potentials. If the conditions use
+different hands, the [lateralized readiness potential](../../analysis/erp-components/)
+<Cite id="smulders2012" /> appears in the difference. The usual fixes are to require a response on every
+trial (with the same hand for both conditions, or with hands counterbalanced), or to delay the response
+until after the epoch of interest.
+
+### Reaction times
+
+If conditions differ in reaction time, response-locked activity lands at different latencies in the
+stimulus-locked averages and can masquerade as a difference in amplitude or latency. P300 latency
+tracks the time needed to evaluate the stimulus and is largely independent of response selection
+<Cite id="kutas1977" />, but the waveform still contains activity linked to the response. The demo
+splits each participant’s rare trials into their fastest and slowest halves: the same condition, the
+same stimuli, differing only in response time.
+
+<Demo title="Fast and slow trials of one condition" dataset="erpcore" caption="Real data: ERP CORE oddball task, rare stimuli, Pz, 34 participants; each participant’s artifact-free trials split at their median response time (on average 16.4 trials per half, median response times 370 and 463 ms). Stimulus-locked, the P3 of the fast half peaks earlier (15.0 µV at 332 ms against 14.6 µV at 402 ms). In the default window, 300–600 ms, the halves do not differ (10.4 vs 11.4 µV, t(33) = −1.59, p = .12); move it to 250–350 ms and the fast half is 5 µV larger (t(33) = 7.55), to 450–650 ms and the slow half is 3.5 µV larger (t(33) = −4.91). Switch to response-locked: the two halves line up much better, peaking within 40 ms of the response, but in the 200 ms before the response the slow half is still 1.7 µV larger (t(33) = −2.33, p = .026), so the difference is not only one of timing.">
+  <EDRtSplit client:visible />
+</Demo>
+
+Two conditions with different mean reaction times therefore can show ‘amplitude’ differences in a
+fixed window that are really differences in timing. Reporting reaction times by condition, looking at
+response-locked averages as well as stimulus-locked ones, and choosing measures that are robust to
+latency differences (wide windows, or latency measures such as the fractional area latency;
+[Measuring ERPs](../../analysis/erp-measurement/)) help to tell the two apart.
+
+### Eyes
+
+Blinks and eye movements produce potentials often ten or more times larger than an ERP
+([Artifact gallery](../../preprocessing/artifact-gallery/)). They become a confound when they are
+**locked to the stimulus or differ between conditions**: people tend to blink after a target or at the
+end of a trial, and they move their eyes toward a stimulus that appears away from fixation, or across
+a word or picture. Even tiny involuntary saccades, which people make while trying to fixate, produce a
+saccadic spike potential, and because their rate changes after a stimulus, their average looks like an
+induced gamma-band response 200 to 300 ms after it <Cite id="yuvalgreenberg2008" />.
+
+In the design:
+
+- Present stimuli at fixation, small enough to be seen without moving the eyes, and keep a fixation point on the screen.
+- Tell participants when to blink, for example during a rest period after each response or during a ‘blink’ signal, and give enough breaks.
+- Record vertical and horizontal EOG (or use an eye tracker) so that eye movements can be detected and corrected later <Cite id="plochl2012" />.
+- If the task requires eye movements (reading, visual search), plan for co-registration with an eye tracker and fixation-locked analysis from the start.
+
+## Pilot and preregister
+
+Run the whole pipeline on pilot data before collecting the real data: check that the trigger codes
+arrive and are correct ([Checking the events](../../preprocessing/import-inspection/#events-and-annotations)),
+that the timing has been verified ([Triggers and timing](../triggers-timing/)), how many trials survive
+artifact rejection, and what the noise level is. The pilot gives the variance estimates for the power
+analysis; it does not give a reliable estimate of the effect size. Then write down the plan: the
+hypotheses, the design, the sample size and stopping rule, the preprocessing, the electrodes and time
+windows, and the statistical test. ERP analyses have many defensible choices, and guidelines for
+preregistering ERP studies list the ones to fix in advance <Cite id="paul2021" />.
+
+## Decisions you’ll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Trials per condition** | Enough that the smallest effect of interest has adequate power after artifact rejection, estimated by simulation on real noise <Cite id="boudewyn2018" />; plan for losses | Longer sessions bring fatigue, more blinks and more drifts; more conditions dilute the trials |
+| **Participants** | From a power analysis that includes the variance of the effect across participants <Cite id="pernet2020" /> | Trials cannot replace participants when effects vary between people |
+| **Interval between stimuli** | Long enough for the epoch plus padding, and jittered over a few hundred ms | Longer intervals mean fewer trials per hour; jitter reduces but does not remove overlap <Cite id="woldorff1993" /> |
+| **Stimuli across conditions** | Physically identical where possible; otherwise matched on low-level properties or counterbalanced | A design that keeps stimuli identical can limit the questions that can be asked |
+| **Responses** | A response on every trial, hands counterbalanced, or a delayed response | Delayed responses remove the reaction time as a measure of performance |
+| **Eye movements** | Central fixation, planned blink periods, EOG recorded | Small stimuli and restricted blinking can be tiring |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Planning the trial count from how stable the average looks.** Stable-looking averages are not enough to detect differences between conditions <Cite id="boudewyn2018" />. Estimate power for the comparison.
+- **Ignoring the variance of the effect across participants.** If people differ in the size of the effect, adding trials quickly stops helping; only more participants do.
+- **Comparing physically different stimuli** and attributing the difference to the cognitive manipulation. Keep the stimuli identical across conditions, or match and counterbalance them.
+- **A response in one condition and not in the other**, or with different hands. The difference wave then contains motor potentials.
+- **Different reaction times in the two conditions**, analysed only stimulus-locked in a narrow window. Look at response-locked averages and report reaction times.
+- **Stimuli away from fixation, or blinks invited at a fixed time after the stimulus.** Eye potentials locked to the stimulus survive averaging.
+- **A fixed interval between stimuli** with an epoch longer than the interval. The previous response then sits in the baseline of the next.
+- **Changing the plan after seeing the data**, for example the window or the electrodes. Write the plan down first <Cite id="paul2021" />.
+</Pitfalls>
+
+## Code
+
+The power and reaction-time demos each have a code panel with the full analysis on the authors’
+ERP CORE files. In outline, a power simulation on real trials takes this form:
+
+<CodeToggle>
+
+```python
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(0)
+
+def simulate_power(scores, delta, sd_effect, n_participants, n_trials, n_sims=2000):
+    """scores: list of 1-D arrays, one per participant, of single-trial mean amplitudes (µV)
+    from one condition. Two 'conditions' are drawn from them and an effect is added to one."""
+    hits = 0
+    for _ in range(n_sims):
+        diffs = []
+        for p in rng.integers(len(scores), size=n_participants):
+            trials = rng.permutation(scores[p])[: 2 * n_trials]
+            a, b = trials[:n_trials], trials[n_trials:]
+            diffs.append(a.mean() - b.mean() + delta + sd_effect * rng.standard_normal())
+        hits += stats.ttest_1samp(diffs, 0).pvalue < 0.05
+    return hits / n_sims
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks for the design to be described in enough detail to be reproduced, including the
+software (type, version and operating system) used for stimulus presentation, the conditions and the
+order and timing of the stimuli, and how task-relevant events were determined; and for the sample size
+to be justified, ideally with a power analysis based on a defined smallest effect of interest
+<Cite id="pernet2020" />. Report:
+
+- the number of participants, how it was decided (power analysis and its assumptions, or other justification), and the stopping rule;
+- the number of trials per condition presented and kept after rejection, per participant or as range and mean;
+- the stimuli (size, luminance, duration, loudness), their order and how it was randomized, and the interval between stimuli with its jitter;
+- the counterbalancing of response hands, mappings, blocks and stimulus sets;
+- reaction times and accuracy by condition;
+- the instructions about fixation and blinking, and the EOG or eye-tracking recording;
+- whether and where the study was preregistered.
+
+> *"Each participant completed 400 trials (80 targets) in 5 blocks. Stimuli were presented centrally
+> for 200 ms with an interval between stimulus onsets jittered between 1100 and 1500 ms (uniform). The
+> response hand was counterbalanced across participants. A sample of 30 participants was chosen to give
+> 80% power to detect a 1 µV difference in mean amplitude (300–600 ms), estimated by simulation on
+> single trials from [pilot data / dataset]. The design and analysis were preregistered at [link]."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['boudewyn2018', 'pernet2020', 'luck2014', 'woldorff1993', 'hillyard1973', 'kutas1977', 'yuvalgreenberg2008', 'plochl2012', 'luck2021', 'paul2021']}
+  notes={{
+    boudewyn2018: 'Power for ERP effects as a function of trials and participants, simulated from real data.',
+    pernet2020: 'COBIDAS MEEG: what to report about the design, the stimuli and the sample size.',
+    luck2014: 'The textbook chapters on designing ERP experiments and avoiding confounds.',
+    woldorff1993: 'Overlap from adjacent responses, and why jitter only reduces it.',
+    hillyard1973: 'The attend-left/attend-right design: identical stimuli, different conditions.',
+    kutas1977: 'P300 latency as stimulus evaluation time, compared with reaction time.',
+    yuvalgreenberg2008: 'Miniature saccades that look like induced gamma activity.',
+    plochl2012: 'Eye-movement artifacts characterized with simultaneous eye tracking.',
+    luck2021: 'The standardized measurement error, for data quality and planning.',
+    paul2021: 'Guidelines for preregistering ERP studies.',
+  }}
+/>

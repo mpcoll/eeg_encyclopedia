@@ -2,7 +2,7 @@
 /** The path from the program's request to light leaving the screen, and where a trigger can be sent. */
 const stages = [
   { title: 'Program asks for the stimulus', detail: 'any time in the refresh cycle', cost: '' },
-  { title: 'Wait for the vertical blank', detail: 'the new frame starts at the next one', cost: '0 to 1 frame (varies)' },
+  { title: 'Wait for the vertical blank', detail: 'the frame starts at the next one', cost: '0 to 1 frame (varies)' },
   { title: 'Scan-out, top to bottom', detail: 'lower stimuli appear later', cost: 'up to 1 frame (by position)' },
   { title: 'Display processing', detail: 'scaling, overdrive, buffering', cost: 'input lag (constant)' },
   { title: 'Pixels change', detail: 'liquid crystal response', cost: 'response time (constant)' },

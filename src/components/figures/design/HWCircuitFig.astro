@@ -1,0 +1,137 @@
+---
+/**
+ * Left: a simplified equivalent circuit of a wet electrode on skin. Right: the inputs of a
+ * differential EEG amplifier, showing how a common-mode voltage on the body reaches both inputs
+ * through potential dividers formed by the electrode impedances and the amplifier input impedance.
+ */
+const zigH = (x0: number, x1: number, y: number, n = 6, a = 6) => {
+  const lead = (x1 - x0) * 0.18;
+  const s = (x1 - x0 - 2 * lead) / n;
+  let d = `M${x0},${y} L${x0 + lead},${y}`;
+  for (let i = 0; i < n; i++) d += ` L${x0 + lead + s * (i + 0.5)},${y + (i % 2 ? a : -a)}`;
+  return `${d} L${x1 - lead},${y} L${x1},${y}`;
+};
+const zigV = (x: number, y0: number, y1: number, n = 6, a = 6) => {
+  const lead = (y1 - y0) * 0.18;
+  const s = (y1 - y0 - 2 * lead) / n;
+  let d = `M${x},${y0} L${x},${y0 + lead}`;
+  for (let i = 0; i < n; i++) d += ` L${x + (i % 2 ? a : -a)},${y0 + lead + s * (i + 0.5)}`;
+  return `${d} L${x},${y1 - lead} L${x},${y1}`;
+};
+/** Vertical battery between y0 and y1 (long plate on top). */
+const battery = (x: number, y0: number, y1: number) => {
+  const m = (y0 + y1) / 2;
+  return `M${x},${y0} L${x},${m - 4} M${x - 12},${m - 4} L${x + 12},${m - 4} M${x - 6},${m + 4} L${x + 6},${m + 4} M${x},${m + 4} L${x},${y1}`;
+};
+/** Vertical capacitor between y0 and y1. */
+const cap = (x: number, y0: number, y1: number) => {
+  const m = (y0 + y1) / 2;
+  return `M${x},${y0} L${x},${m - 3} M${x - 10},${m - 3} L${x + 10},${m - 3} M${x - 10},${m + 3} L${x + 10},${m + 3} M${x},${m + 3} L${x},${y1}`;
+};
+/** Resistor in parallel with a capacitor, between y0 and y1, centred on x. */
+const rc = (x: number, y0: number, y1: number) => {
+  const a = y0 + 10;
+  const b = y1 - 10;
+  return `M${x},${y0} L${x},${a} M${x - 22},${a} L${x + 22},${a} M${x - 22},${b} L${x + 22},${b} M${x},${b} L${x},${y1} ${zigV(x - 22, a, b, 5, 5)} ${cap(x + 22, a, b)}`;
+};
+/** Amplifier-common symbol at (x, y), pointing down. */
+const common = (x: number, y: number) => `M${x - 10},${y} L${x + 10},${y} L${x},${y + 10} Z`;
+
+const X = 110; // left chain
+const W = 700;
+const H = 380;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" class="hw-circ" aria-label="Left: equivalent circuit of a wet electrode on skin, from the electrode lead down: the electrode's half-cell potential, the electrode–gel interface (a resistance in parallel with a capacitance), the gel resistance, the skin potential, the outer skin layer (resistance in parallel with capacitance, which abrasion short-circuits) and the body. Right: a common-mode voltage on the body, coupled from the mains, reaches the two amplifier inputs through electrode impedances Ze1 and Ze2; each input has an impedance Zin to the amplifier common; a ground or driven-right-leg electrode with impedance Zg ties the body to the common. The amplifier outputs the difference of the two inputs, so unequal electrode impedances turn part of the common-mode voltage into a difference.">
+  <text x="8" y="18" class="t-head">Electrode on skin</text>
+  <rect x={X - 34} y="34" width="68" height="22" rx="4" class="box" />
+  <text x={X} y="49" class="t-small" text-anchor="middle">Ag/AgCl</text>
+  <path d={`M${X},28 L${X},34`} class="wire" />
+  <text x={X + 40} y="32" class="t-note">to amplifier</text>
+  <path d={battery(X, 56, 88)} class="wire" />
+  <text x={X + 30} y="76" class="t-lab">half-cell potential</text>
+  <path d={rc(X, 88, 140)} class="wire" />
+  <text x={X + 40} y="112" class="t-lab">electrode–gel</text>
+  <text x={X + 40} y="127" class="t-note">interface</text>
+  <path d={zigV(X, 140, 176)} class="wire" />
+  <text x={X + 30} y="162" class="t-lab">gel</text>
+  <line x1="14" x2="230" y1="184" y2="184" class="skin-line" />
+  <text x="14" y="198" class="t-note">skin surface</text>
+  <path d={battery(X, 176, 212)} class="wire" />
+  <text x={X + 30} y="196" class="t-lab t-pos">skin potential</text>
+  <text x={X + 30} y="211" class="t-note">changes with sweat</text>
+  <path d={rc(X, 212, 268)} class="wire" />
+  <text x={X + 40} y="236" class="t-lab">outer skin layer</text>
+  <text x={X + 40} y="251" class="t-note">(abrasion shorts it)</text>
+  <path d={zigV(X, 268, 304)} class="wire" />
+  <text x={X + 30} y="290" class="t-lab">deeper tissue</text>
+  <path d={`M${X},304 L${X},318`} class="wire" />
+  <text x={X} y="334" class="t-lab" text-anchor="middle">body</text>
+
+  <line x1="262" x2="262" y1="10" y2={H - 10} class="divider" />
+
+  <text x="278" y="18" class="t-head">Differential amplifier inputs</text>
+  <text x="300" y="44" class="t-note">mains, coupled</text>
+  <text x="300" y="58" class="t-note">capacitively</text>
+  <path d={`M330,64 L330,84`} class="wire" marker-end="url(#hwc-arrow)" />
+  <defs>
+    <marker id="hwc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="fill-ink" />
+    </marker>
+  </defs>
+  <ellipse cx="330" cy="200" rx="40" ry="110" class="body" />
+  <text x="330" y="196" class="t-lab" text-anchor="middle">body</text>
+  <text x="330" y="212" class="t-lab t-pos" text-anchor="middle">v_cm</text>
+
+  <!-- electrode 1 -->
+  <circle cx="368" cy="140" r="3.5" class="fill-ink" />
+  <path d={zigH(368, 450, 140)} class="wire" />
+  <text x="409" y="128" class="t-lab" text-anchor="middle">Ze1</text>
+  <path d="M450,140 L560,140" class="wire" />
+  <circle cx="490" cy="140" r="3" class="fill-ink" />
+  <text x="498" y="134" class="t-lab">v1</text>
+  <path d={zigV(490, 82, 140)} class="wire" />
+  <path d={common(490, 82)} class="fill-ink" transform="rotate(180 490 87)" />
+  <text x="504" y="104" class="t-lab">Zin</text>
+
+  <!-- electrode 2 -->
+  <circle cx="368" cy="230" r="3.5" class="fill-ink" />
+  <path d={zigH(368, 450, 230)} class="wire" />
+  <text x="409" y="252" class="t-lab" text-anchor="middle">Ze2</text>
+  <path d="M450,230 L560,230" class="wire" />
+  <circle cx="490" cy="230" r="3" class="fill-ink" />
+  <text x="498" y="248" class="t-lab">v2</text>
+  <path d={zigV(490, 230, 288)} class="wire" />
+  <path d={common(490, 288)} class="fill-ink" />
+  <text x="504" y="270" class="t-lab">Zin</text>
+
+  <!-- amplifier -->
+  <path d="M560,110 L560,260 L650,185 Z" class="amp" />
+  <text x="568" y="145" class="t-lab">+</text>
+  <text x="568" y="235" class="t-lab">−</text>
+  <path d="M650,185 L690,185" class="wire" />
+  <text x="604" y="290" class="t-lab" text-anchor="middle">output ∝ v1 − v2</text>
+
+  <!-- ground / DRL -->
+  <circle cx="330" cy="310" r="3.5" class="fill-ink" />
+  <path d={zigV(330, 310, 352)} class="wire" />
+  <path d={common(330, 352)} class="fill-ink" />
+  <text x="346" y="334" class="t-lab">Zg: ground or DRL electrode</text>
+  <text x="346" y="350" class="t-note">ties the body to the common</text>
+  <text x="278" y="372" class="t-note">the common symbol is the amplifier’s own common, not earth</text>
+</svg>
+
+<style>
+  .hw-circ { font-family: var(--font-sans); }
+  .wire { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; stroke-linejoin: round; }
+  .box { fill: var(--bg-muted); stroke: var(--fig-ink); stroke-width: 1.2; }
+  .amp { fill: var(--bg-muted); stroke: var(--fig-accent); stroke-width: 2; }
+  .body { fill: var(--fig-scalp); stroke: var(--fig-ink); stroke-width: 1.2; opacity: 0.9; }
+  .skin-line { stroke: var(--fig-muted); stroke-dasharray: 4 3; }
+  .divider { stroke: var(--fig-muted); stroke-width: 1; opacity: 0.6; }
+  .fill-ink { fill: var(--fig-ink); }
+  .t-head { fill: var(--fig-ink); font-size: 15px; font-weight: 600; }
+  .t-lab { fill: var(--fig-ink); font-size: 13px; }
+  .t-small { fill: var(--fig-ink); font-size: 12px; }
+  .t-note { fill: var(--fig-muted); font-size: 12px; }
+  .t-pos { fill: var(--fig-pos); font-weight: 600; }
+</style>

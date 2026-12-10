@@ -528,4 +528,26 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'design-recording/triggers-timing',
   },
   /* end design-recording/experimental-design + design-recording/triggers-timing */
+  /* design-recording/digitization + design-recording/formats-bids */
+  'eeg-bids': {
+    term: 'EEG-BIDS',
+    definition: 'The EEG extension of the Brain Imaging Data Structure: a standard for naming and organizing the files of an EEG dataset (sub-01/eeg/sub-01_task-x_eeg.edf …) and for describing it in sidecar files (JSON and TSV), so that people and software can use it without asking.',
+    see: 'design-recording/formats-bids',
+  },
+  sidecar: {
+    term: 'Sidecar file',
+    definition: 'In BIDS, a small text file stored next to a data file with the same name and a different suffix, holding its metadata: _eeg.json (amplifier, reference, filters), _channels.tsv, _events.tsv, _electrodes.tsv.',
+    see: 'design-recording/formats-bids',
+  },
+  edf: {
+    term: 'EDF / BDF',
+    definition: 'European Data Format: an open file format that stores each channel as 16-bit integers (EDF; 24-bit in BioSemi’s BDF variant) with a physical minimum and maximum in the header that convert them to volts. EDF+ adds annotations.',
+    see: 'design-recording/formats-bids',
+  },
+  'physical-range': {
+    term: 'Physical range (EDF)',
+    definition: 'The physical minimum and maximum written for each channel of an EDF/BDF file: the voltages that the smallest and largest integers stand for. The range divided by the number of integer steps (65 535 for EDF) is the resolution; data outside it are clipped.',
+    see: 'design-recording/formats-bids',
+  },
+  /* end design-recording/digitization + design-recording/formats-bids */
 };

@@ -139,7 +139,7 @@ export default function EDRtSplit() {
         </span>
       </div>
       <p className="demo-note">
-        Each participant’s artefact-free rare trials with a response between about {-RESP_WIN[0] - 200} and {800 - RESP_WIN[1]} ms (so that the
+        Each participant’s artifact-free rare trials with a response between about {-RESP_WIN[0] - 200} and {800 - RESP_WIN[1]} ms (so that the
         response-locked epoch from {RESP_WIN[0]} to +{RESP_WIN[1]} ms fits in the recording) are sorted by response time and split into the fastest
         and the slowest half (on average {Math.round(view.nHalf)} trials each); both analyses use the same trials. The window mean uses the samples
         nearest to its edges; the test is a paired t-test across participants.

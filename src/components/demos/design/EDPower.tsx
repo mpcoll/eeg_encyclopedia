@@ -118,7 +118,7 @@ export default function EDPower() {
             yLabel="power"
             yDomain={[0, 1]}
             vlines={[{ x: nP }]}
-            series={curves.byParts.map((row, i) => ({ y: row, color: COLORS[i] }))}
+            series={T_LINES.map((_, j) => ({ y: curves.byParts.map((row) => row[j]), color: COLORS[j] }))}
           />
           <div className="demo-legend">
             {T_LINES.map((n, i) => (
@@ -142,7 +142,7 @@ export default function EDPower() {
       </div>
       <p className="demo-note">
         Each simulated experiment draws participants with replacement from the {scores.length} ERP CORE participants, and for each one draws 2 × N of
-        their artefact-free frequent trials without replacement (at most {Math.floor(noise.nMin / 2)} per condition, so every participant can supply
+        their artifact-free frequent trials without replacement (at most {Math.floor(noise.nMin / 2)} per condition, so every participant can supply
         them), splits them into two pseudo-conditions, and adds the effect plus a participant-specific deviation (normal, with the SD set above). The
         score is the mean amplitude from 300 to 600 ms at Pz; the test is a two-sided paired t-test at α = .05. Curves: 300 experiments per point;
         the readout: 2000. The vertical lines mark the current settings.

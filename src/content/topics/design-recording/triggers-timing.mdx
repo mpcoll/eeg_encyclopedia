@@ -1,0 +1,244 @@
+---
+description: "Event codes and their timing: how trigger pulses become events in the recording (and how codes get lost or merged, with MNE-Python’s find_events), the chain of delays between the program’s request and light leaving the screen, why variable delays blur ERPs, and how to measure and correct the delay with a photodiode."
+status: review
+updated: 2026-12-10
+---
+import TTStimChannel from '../../../components/demos/design/TTStimChannel.tsx';
+import TTDelayChain from '../../../components/demos/design/TTDelayChain.tsx';
+import TTPhotodiode from '../../../components/demos/design/TTPhotodiode.tsx';
+import TTDelayChainFig from '../../../components/figures/design/TTDelayChainFig.astro';
+
+<TLDR>
+An ERP is only as good as the time stamps it is averaged on. The trigger in the recording marks the
+moment the stimulus program sent a code, not the moment the stimulus reached the participant, and the
+two differ by a delay that has a constant part (which shifts every latency) and a variable part (which
+blurs the average and lowers its peaks). Send codes long enough and far enough apart that the amplifier
+sees each one, trigger as close as possible to the screen flip, and measure the real delay with a
+photodiode (or a microphone for sounds) in the actual setup, then correct the events for it and report it.
+</TLDR>
+
+## From a code to an event
+
+Most EEG systems record event codes on a **trigger channel** (often called the stim channel), sampled
+together with the EEG. The stimulus computer writes a number, usually 1 to 255 on an 8-bit port (a
+parallel port or a USB-to-TTL device), holds it for a few milliseconds and sets it back to 0. Each
+sample of the trigger channel holds the value present at that moment, and the events are recovered
+afterwards by finding where the value changes. Some systems instead send codes as timestamped
+messages, or store them as annotations in the file; the same questions about timing apply.
+
+Three things can go wrong between the code and the event:
+
+- **The pulse is shorter than a sample.** A 1 ms pulse sampled at 256 Hz (a sample every 3.9 ms) may fall
+  between two samples and never be recorded.
+- **Two codes are too close.** If a second code (a response, or a second marker for the same stimulus)
+  arrives while the first is still on the line, the channel shows a step from one code to the other, or
+  their bitwise OR if they come from different sources wired to the same port. Whether that step is read
+  as a new event depends on the reading software.
+- **Codes collide with the hardware’s own bits.** Some amplifiers use the upper bits of the trigger
+  word for status information, which has to be masked before reading the codes.
+
+<Demo title="How MNE-Python reads a trigger channel" caption="Simulated trigger channel, read with a port of mne.find_events (MNE-Python 1.13) that gives the same events and errors as MNE on 768 test cases. At the default (512 Hz, two 5 ms pulses 20 ms apart, codes 12 and 4) both codes are found. Bring the second code to 3 ms after the first: the channel steps from 12 to 4, and with consecutive=‘increasing’ (the default) the step down is not an event, so code 4 is lost. With consecutive=True it is an event, but only one sample after the first, and MNE raises an error about events shorter than shortest_event unless that is set to 1. Shorten the pulses to 1 ms: at 128 or 256 Hz neither code is recorded; at 1024 Hz both are. With the second code ORed onto the line, 12 OR 4 = 12 and the second code disappears even with consecutive=True.">
+  <TTStimChannel client:visible />
+</Demo>
+
+Practical rules follow from the demo: make every pulse last at least a few samples at the lowest
+sampling rate you might use (5 to 10 ms is common), leave at least as long between codes, keep stimulus
+and response codes on separate bits or ensure they never overlap, and check the event list of every
+recording against the design ([Checking the events](../../preprocessing/import-inspection/#events-and-annotations)
+has a demo on the ERP CORE recordings).
+
+## From the request to the stimulus
+
+The trigger and the stimulus take different paths. The diagram follows a visual stimulus from the
+program’s request to light leaving the screen.
+
+<Figure title="The delay chain of a visual stimulus">
+  <TTDelayChainFig />
+  <Fragment slot="caption">Schematic. A trigger sent when the program asks for the stimulus (A) is followed by a delay that varies from trial to trial, because the frame starts only at the next vertical blank. A trigger sent when the flip completes (B) leaves only delays that are roughly constant: the monitor’s own processing, the time for the pixels to change, and the scan-out from the top of the screen to the stimulus position. Dropped frames and compositors that add a frame change the delay from one trial or one machine to the next.</Fragment>
+</Figure>
+
+Each part of the chain has its own size:
+
+- **Waiting for the next frame.** A new image appears only at the start of a refresh cycle, so a request at a random moment waits between 0 and one frame (16.7 ms at 60 Hz). Triggering after the flip, rather than when the drawing is requested, removes this part.
+- **The monitor.** Flat panels buffer and process the image before showing it, and their pixels take some milliseconds to change. Even in a carefully configured setup, a delay of a few milliseconds remains <Cite id="bridges2020" />.
+- **The position on the screen.** The image is drawn from top to bottom over one refresh, so a stimulus lower on the screen appears later <Cite id="bridges2020" />.
+- **The operating system.** Some compositors delay the image by a further frame; Bridges and colleagues found a one-frame delay imposed by macOS 10.13 and later <Cite id="bridges2020" />.
+- **The trigger itself.** A USB device or a software call takes some time, and that time can vary.
+
+## A classic result
+
+<ClassicResult cite="bridges2020" title="The timing mega-study">
+#### The study
+Bridges and colleagues measured the timing of a range of experiment generators (including PsychoPy,
+Psychtoolbox, Presentation, E-Prime and several online systems) on Windows, macOS and Linux, with a
+Black Box Toolkit: a photodiode on the screen, a microphone, and triggers through a USB-to-TTL device.
+They recorded more than 110,000 trials and separated the constant part of the error (accuracy) from its
+trial-to-trial variability (precision) <Cite id="bridges2020" />.
+
+#### What they found
+The best lab-based packages had a mean precision under 1 ms. A constant lag of about 4 ms between the
+trigger and the pixels changing remained even in the best configurations, and the lag depended on where
+on the screen the stimulus was. macOS 10.13 and later imposed a delay of one frame. Online systems
+were less precise than lab-based ones. The authors stress that EEG analyses “can be dramatically
+impacted by a variability of only 10 ms in the trigger pulses”, and advise researchers to make their
+own timing validation measurements.
+
+#### Why it matters for EEG
+Delays that are constant shift every latency and can be corrected afterwards. Delays that vary blur
+the average and cannot be undone by a single shift. The demo below simulates both.
+</ClassicResult>
+
+<Demo title="What the delay does to the average" caption="Simulated: 500 trials of a P1 (5 µV at 100 ms) and N1 (−6 µV at 165 ms), each shown with a delay drawn from the chain above. Trigger at flip (the default, a 60 Hz display with a 4 ms lag): the delay is 3.8 ± 0.2 ms, and the trigger-locked average is the true response shifted by 4 ms (P1 4.97 µV at 104 ms). Trigger before flip: the wait for the next frame adds 0 to 16.7 ms, the delay is 11.8 ± 4.8 ms, and the P1 is both later and smaller (4.71 µV at 111 ms; N1 −5.83 µV at 177 ms). Extra frame, or the stimulus at the bottom of the screen: 20.4 ms, constant. Slow monitor: 34.1 ms, P1 at 134 ms. Busy computer: 12.2 ± 7.2 ms, P1 4.49 µV. Shifting the events by the mean delay restores the latencies but not the amplitude; correcting each trial with its photodiode onset restores both.">
+  <TTDelayChain client:visible />
+</Demo>
+
+## Measuring the delay with a photodiode
+
+The only way to know the delay is to measure it in the setup that collects the data: same computer,
+same monitor and settings, same software and the same experiment script. A photodiode (or a
+phototransistor) taped to the screen gives a voltage that rises when the area under it turns bright; a
+small patch in a corner that turns white with each stimulus (and black otherwise) is enough. Record it
+on an auxiliary channel of the EEG amplifier, so that it shares the clock of the EEG and the triggers, or
+on a separate timing device. For sounds, a microphone at the headphones or a sound-to-TTL device does
+the same job; sound cards buffer audio and can add a delay of their own that varies from trial to trial.
+
+The analysis is a threshold crossing: find where the photodiode signal rises above a threshold,
+match each crossing to the nearest preceding trigger, and look at the distribution of the differences.
+
+<Demo title="Finding onsets in a photodiode signal" caption="Simulated photodiode recording: 40 stimuli whose true delays (trigger before flip, 60 Hz, 10 ms display lag) average 18.4 ± 5.1 ms. At the default (1024 Hz, pixel time constant 2 ms, steady backlight, threshold halfway between dark and white) all 40 onsets are found and the measured delays are 20.1 ± 5.1 ms: the spread is right, and the mean is 1.8 ms late because the signal takes time to reach the threshold. Raise the time constant to 8 ms and the bias grows to 5.9 ms; a threshold of 0.2 brings it back to 2.1 ms, while one of 0.9 makes it 18 ms. Switch the backlight to PWM at 240 Hz: the light flickers within each stimulus and 932 extra onsets are found, until a refractory period of 150 ms removes them all. With noise at 0.15, the noise crosses the threshold as well.">
+  <TTPhotodiode client:visible />
+</Demo>
+
+What to look at in the result:
+
+- **The mean** is the constant delay to correct. Shift the events by it, as the ERP CORE authors did for their LCD monitor, whose delay they measured at 26 ms with a photosensor <Cite id="kappenman2021" /> (see [Epoching](../../preprocessing/epoching-baseline/#from-events-to-epochs)).
+- **The spread** is the part that a single shift cannot fix. A standard deviation of a few milliseconds is harmless for most ERP components; one of 5 ms or more (one frame at 60 Hz has an SD of 4.8 ms if the wait is uniform) widens and lowers early components ([Averaging](../../analysis/erp-averaging/#what-averaging-assumes) has a demo of latency jitter). If the photodiode is recorded in every session, each trial can be corrected with its own onset.
+- **Missing or extra onsets** mean dropped frames, a flickering backlight (pulse-width modulation), or a threshold that is too low or too high. A refractory period longer than the flicker and shorter than the interval between stimuli handles flicker.
+- **Position.** Put the photodiode where the stimulus is, or account for the scan-out time between the patch and the stimulus.
+
+Millisecond timing errors are easy to introduce and hard to notice without such a measurement, and
+they can contribute to failures to replicate <Cite id="plant2016" />. Re-measure after any change to the
+computer, the monitor, the graphics driver or the operating system.
+
+<TheMath>
+If the delay $d$ of each trial is drawn from a distribution $p(d)$ and the response is $s(t)$, the
+trigger-locked average converges to
+
+$$
+\bar{x}(t) = \int p(d)\, s(t - d)\, \mathrm{d}d = (p * s)(t),
+$$
+
+the response convolved with the distribution of delays. A constant delay $d_0$ (where $p$ is a spike)
+only shifts the response by $d_0$. A spread of delays also smooths it: the latency moves by the mean
+delay, and peaks become lower and wider.
+
+When the wait for the next frame is uniform between 0 and one refresh period $T$, its mean is $T/2$ and
+its standard deviation is
+
+$$
+\sigma_d = \frac{T}{\sqrt{12}},
+$$
+
+4.8 ms at 60 Hz ($T = 16.7$ ms) and 2.0 ms at 144 Hz. For a Gaussian component of width $\sigma_c$
+and Gaussian delays with SD $\sigma_d$, the peak of the average is reduced by the factor
+$\sigma_c / \sqrt{\sigma_c^2 + \sigma_d^2}$; for a P1 with $\sigma_c = 15$ ms and $\sigma_d = 4.8$ ms that
+is a loss of about 5%, close to the simulated loss from 4.97 to 4.71 µV.
+</TheMath>
+
+## Decisions you’ll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **When to send the trigger** | Right after the flip that shows the stimulus, from the presentation software’s own timing | Triggers sent at the request include the variable wait for the next frame |
+| **Pulse width and spacing** | At least a few samples at the lowest sampling rate used (5 to 10 ms is common), with as much gap between codes | Longer pulses limit how close codes can be |
+| **Code scheme** | One code per condition, stimulus and response codes that cannot overlap or merge; documented | Rich codes help analysis but need more bits or more events |
+| **Display** | A monitor with a fixed refresh, no frame interpolation or ‘game’ processing, at its native resolution | Fast gaming monitors still need to be measured |
+| **Timing verification** | Photodiode (and microphone for sounds) in the real setup, before the study and after any change; ideally in every session <Cite id="bridges2020" /> | Recording a photodiode in every session needs a free auxiliary channel and a patch on the screen |
+| **Correction** | Shift events by the measured mean delay; per trial from photodiode onsets when recorded | A mean shift cannot remove trial-to-trial variability |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Assuming the trigger marks the stimulus.** It marks when the code was sent. Measure the delay and correct for it.
+- **Triggering when the stimulus is requested** rather than when it appears, adding up to one frame of variable delay.
+- **Pulses shorter than a sample**, or codes so close that they merge. Codes then go missing without any error message.
+- **Response and stimulus codes on the same bits.** When they overlap, the OR of the two is recorded and one code is lost.
+- **Measuring the timing once on a different machine** and assuming it holds for the setup used. Operating system updates, drivers and monitor settings change it <Cite id="bridges2020" />.
+- **A photodiode patch at the top of the screen and the stimulus in the middle**, which ignores the scan-out time.
+- **Online or wireless setups without a measurement**: their timing is less precise <Cite id="bridges2020" />.
+- **Shifting the events after cutting the epochs and computing the baseline** with the uncorrected times. Correct the events first.
+</Pitfalls>
+
+## MNE-Python code
+
+The demos above each have a code panel. The snippet below reads the events, finds photodiode onsets on
+an auxiliary channel, and replaces each trigger time with the matched onset.
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+events = mne.find_events(raw, stim_channel="STI 014", min_duration=0.002)
+fs = raw.info["sfreq"]
+
+# Photodiode on an auxiliary channel: threshold halfway between dark and bright
+pd = raw.get_data(picks="PHOTO")[0]
+lo, hi = np.percentile(pd, [5, 95])
+above = pd >= lo + 0.5 * (hi - lo)
+onsets = np.flatnonzero(above[1:] & ~above[:-1]) + 1
+# Refractory period: ignore crossings within 150 ms of the previous one (backlight flicker)
+keep = np.r_[True, np.diff(onsets) > 0.150 * fs]
+onsets = onsets[keep] + raw.first_samp
+
+# Match each stimulus trigger to the first onset within 100 ms after it
+stim = events[np.isin(events[:, 2], [11, 12, 13, 14, 15])]
+idx = np.searchsorted(onsets, stim[:, 0])
+ok = (idx < len(onsets)) & ((onsets[np.minimum(idx, len(onsets) - 1)] - stim[:, 0]) < 0.100 * fs)
+lags_ms = (onsets[idx[ok]] - stim[ok, 0]) / fs * 1000
+print(f"delay {lags_ms.mean():.1f} ± {lags_ms.std(ddof=1):.1f} ms, "
+      f"range {lags_ms.min():.1f}–{lags_ms.max():.1f}, {np.sum(~ok)} triggers without onset")
+
+corrected = stim[ok].copy()
+corrected[:, 0] = onsets[idx[ok]]          # per-trial correction
+# or, without a photodiode in this session: stim[:, 0] += round(mean_delay_s * fs)
+epochs = mne.Epochs(raw, corrected, tmin=-0.2, tmax=0.8, baseline=(None, 0), preload=True)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks that events be described with their exact timing, synchronized with the data through
+a trigger channel or a marker file, along with the software (type, version and operating system) used
+for stimulus presentation, the order and timing of conditions and stimuli, and how task-relevant events
+were determined <Cite id="pernet2020" />. Report:
+
+- the presentation software and version, operating system, monitor (model, refresh rate, resolution) and audio device;
+- how triggers were sent (port or device) and when (at the flip, at the request), the pulse width and the code scheme;
+- how the delay between trigger and stimulus was measured (photodiode, microphone, timing device), its mean, standard deviation and range, and when it was measured;
+- the correction applied (a constant shift, or per-trial onsets), and the number of trials without a matching onset.
+
+> *"Stimuli were presented with PsychoPy (version …) on Windows 10 and a 60 Hz LCD monitor (model …).
+> Triggers (5 ms TTL pulses) were sent through a USB-to-TTL interface immediately after the screen
+> flip. The delay between trigger and stimulus onset, measured with a photodiode at the stimulus location
+> before data collection, was 12.3 ± 0.4 ms (range 11.5–13.1 ms, 200 trials); event times were shifted by
+> 12 ms before epoching."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bridges2020', 'plant2016', 'pernet2020', 'kappenman2021']}
+  notes={{
+    bridges2020: 'Timing of lab-based and online experiment software measured with a photodiode and microphone, over 110,000 trials.',
+    plant2016: 'Why millisecond timing errors matter, and why they go unnoticed.',
+    pernet2020: 'COBIDAS MEEG: what to report about events, timing and stimulus software.',
+    kappenman2021: 'ERP CORE: a worked example of measuring and correcting a monitor delay.',
+  }}
+/>

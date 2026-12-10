@@ -169,8 +169,14 @@ def write_bids(raw, root, complete):
         meta = json.loads(ev.fpath.read_text())
         meta["value"]["Levels"] = EVENT_LEVELS
         meta["onset"]["Description"] += (" Stimulus onsets are the trigger times: the LCD monitor showed the stimulus "
-                                         "26 ms later (measured with a photosensor), so add 0.026 s for stimulus-locked analyses.")
+                                         "26 ms later, so add 0.026 s for stimulus-locked analyses.")
         ev.fpath.write_text(json.dumps(meta, indent=4))
+        # channels.tsv: MNE-BIDS writes the Nyquist frequency as high_cutoff; the hardware low-pass is 204.8 Hz
+        ch = bp.copy().update(suffix="channels", extension=".tsv").fpath
+        lines = ch.read_text().strip().split("\n")
+        col = lines[0].split("\t").index("high_cutoff")
+        fixed = [lines[0]] + ["\t".join(v if j != col else "204.8" for j, v in enumerate(r.split("\t"))) for r in lines[1:]]
+        ch.write_text("\n".join(fixed) + "\n")
         # participants.tsv: fill from the ERP CORE demographics (age 22, male, right-handed)
         p = root / "participants.tsv"
         rows = [r.split("\t") for r in p.read_text().strip().split("\n")]
@@ -214,7 +220,12 @@ def validate(root, deno, validator):
         if not s["example"] and it.get("issueMessage") and not sub:
             s["example"] = it["issueMessage"].strip()[:200]
     order = {"error": 0, "warning": 1}
-    return {"validator": rep.get("summary", {}).get("schemaVersion"), "issues": sorted(summary.values(), key=lambda s: (order.get(s["severity"], 2), s["code"] or ""))}
+    try:
+        from importlib.metadata import version
+        vv = version("bids_validator_deno")
+    except Exception:
+        vv = "?"
+    return {"validator": f"bids-validator {vv} (schema {rep.get('summary', {}).get('schemaVersion')})", "issues": sorted(summary.values(), key=lambda s: (order.get(s["severity"], 2), s["code"] or ""))}
 
 
 def snapshot(root, max_rows=14):

@@ -1,8 +1,17 @@
 ---
 /** One trial of an ERP experiment on a time line, with the design decisions attached to each part. */
-const W = 480, H = 250;
-const x0 = 20, x1 = 460;
-const ms = (t: number) => x0 + ((t + 900) / 2600) * (x1 - x0); // −900 ms .. 1700 ms
+const W = 480, H = 240;
+// Not to scale: each part of the trial gets room for its label. Breakpoints in ms -> x.
+const bp: [number, number][] = [[-900, 20], [-200, 130], [0, 200], [200, 270], [1000, 380], [1700, 460]];
+const ms = (t: number) => {
+  for (let i = 1; i < bp.length; i++) {
+    if (t <= bp[i][0]) {
+      const [ta, xa] = bp[i - 1], [tb, xb] = bp[i];
+      return xa + ((t - ta) / (tb - ta)) * (xb - xa);
+    }
+  }
+  return bp[bp.length - 1][1];
+};
 const yLine = 118;
 const segs = [
   { a: -900, b: -200, label: 'jittered interval', cls: 'seg-iti' },
@@ -12,10 +21,10 @@ const segs = [
   { a: 1000, b: 1700, label: 'blink / rest', cls: 'seg-iti' },
 ];
 const notes = [
-  { t: -550, y: 40, lines: ['jitter the interval:', 'overlap smears'] },
-  { t: 100, y: 40, lines: ['same physical stimuli', 'across conditions'] },
-  { t: 600, y: 200, lines: ['response hand', 'counterbalanced'] },
-  { t: 1350, y: 200, lines: ['tell people when', 'to blink'] },
+  { x: 76, y: 38, lines: ['jitter the interval:', 'overlap smears'] },
+  { x: 268, y: 38, lines: ['same physical stimuli', 'across conditions'] },
+  { x: 312, y: 202, lines: ['response hand', 'counterbalanced'] },
+  { x: 424, y: 202, lines: ['tell people when', 'to blink'] },
 ];
 ---
 <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Time line of one trial: a jittered interval, the baseline, the stimulus with its trigger at 0 ms, the response window, and a blink period, with the epoch from −200 to 800 ms marked below." class="ed-trial">
@@ -32,7 +41,7 @@ const notes = [
   {notes.map((n) => (
     <g>
       {n.lines.map((l, j) => (
-        <text x={ms(n.t)} y={n.y + j * 16} class="t-note" text-anchor="middle">{l}</text>
+        <text x={n.x} y={n.y + j * 16} class="t-note" text-anchor="middle">{l}</text>
       ))}
     </g>
   ))}
