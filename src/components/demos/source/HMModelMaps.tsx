@@ -74,7 +74,7 @@ export default function HMModelMaps() {
           options={[
             { value: 'crown', label: 'Gyral crown' },
             { value: 'wall', label: 'Sulcal wall' },
-            { value: 'deep', label: 'Deep (medial temporal)' },
+            { value: 'deep', label: 'Medial surface' },
           ]}
           value={(presets && (Object.keys(presets) as Preset[]).find((p) => presets[p] === src)) || ('' as Preset)}
           onChange={(p) => presets && setK(presets[p])}

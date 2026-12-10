@@ -134,3 +134,65 @@ for lb in labels:
         print(f"{lb.name}: mean {change[idx].mean():.1f}%")
 `;
 }
+
+export type MultiFilter = 'single' | 'null' | 'dual';
+
+/** NumPy multiple-constraint LCMV (MNE-Python has no nulling or multi-source beamformer). */
+export function multiSourceCode(rho: number, filter: MultiFilter, srcs: [number, number]): string {
+  const partner = {
+    single: `partner = None  # no extra constraint: the ordinary LCMV filter`,
+    null: `partner = np.full(len(pos), src2)  # zero gain at the right Heschl's gyrus, for every location`,
+    dual: `# Each location is paired with the source of the other hemisphere nearest its mirror image (x -> -x)
+mirror = pos * [-1, 1, 1]
+nlh = len(src[0]["vertno"])
+partner = np.empty(len(pos), int)
+partner[:nlh] = nlh + np.argmin(((mirror[:nlh, None] - pos[None, nlh:]) ** 2).sum(-1), axis=1)
+partner[nlh:] = np.argmin(((mirror[nlh:, None] - pos[None, :nlh]) ** 2).sum(-1), axis=1)`,
+  }[filter];
+  return `${preamble()}
+# Two sources in Heschl's gyri (ico-4 indices), 20 nA·m RMS each, with correlation rho
+src1, src2 = ${srcs[0]}, ${srcs[1]}
+rho, amp = ${rho.toFixed(2)}, 20.0
+g1, g2 = G[:, src1], G[:, src2]
+C = N + amp**2 * (np.outer(g1, g1) + np.outer(g2, g2) + rho * (np.outer(g1, g2) + np.outer(g2, g1)))
+pos = np.concatenate([s["rr"][s["vertno"]] for s in src])  # source positions (m, MRI coordinates: x = 0 is the midline)
+
+# MNE-Python (1.13) has no nulling or multi-source beamformer, so build the filters with NumPy,
+# with make_lcmv's conventions: whiten with the noise covariance (rank n - 1 after the average
+# reference), load the whitened data covariance with 5% of its mean eigenvalue
+lam, U = np.linalg.eigh(N)
+Wh = (U[:, 1:] / np.sqrt(lam[1:])).T  # whitener, drops the average-reference null direction
+Gw, Cw = Wh @ G, Wh @ C @ Wh.T
+Cinv = np.linalg.inv(Cw + 0.05 * np.trace(Cw) / n * np.eye(n - 1))
+CG = Cinv @ Gw
+
+def filters(idx):
+    """Rows of W = (G_i^T C^-1 G_i)^-1 G_i^T C^-1 for the locations idx: unit gain at idx[k], zero at the others."""
+    A = Gw[:, idx].T @ CG[:, idx]
+    if len(idx) > 1 and np.linalg.det(A) / np.prod(np.diag(A)) <= 1e-9:
+        return None  # the constraints coincide (a location paired with itself)
+    return np.linalg.solve(A, CG[:, idx].T)
+
+${partner}
+db, noise_gain, single_gain = np.full(len(pos), np.nan), np.full(len(pos), np.nan), np.empty(len(pos))
+for j in range(len(pos)):
+    single_gain[j] = (CG[:, j] @ CG[:, j]) / (Gw[:, j] @ CG[:, j]) ** 2  # noise through the single-source filter
+    W = filters([j] if partner is None else [j, partner[j]])
+    if W is not None:
+        w = W[0]
+        noise_gain[j] = w @ w  # whitened noise has identity covariance
+        db[j] = 10 * np.log10((w @ Cw @ w) / noise_gain[j])  # power over noise, dB
+k = np.nanargmax(db)
+print(f"left {db[src1]:.2f} dB, right {db[src2]:.2f} dB, peak {db[k]:.2f} dB at source {k}")
+ratio = noise_gain / single_gain
+print(f"noise passed vs single-source: median {np.nanmedian(ratio):.2f}x over the cortex")
+${filter === 'dual' ? `close = np.linalg.norm(pos - pos[partner], axis=1) < 0.02
+print(f"median {np.nanmedian(ratio[close]):.2f}x for mirror pairs closer than 2 cm")
+
+# Both outputs of the dual-source filter for the true pair, and their correlation once the noise
+# passed by the filters is subtracted
+w1, w2 = filters([src1, src2])
+c = np.array([[w1 @ Cw @ w1, w1 @ Cw @ w2], [w2 @ Cw @ w1, w2 @ Cw @ w2]])
+s = c - np.array([[w1 @ w1, w1 @ w2], [w2 @ w1, w2 @ w2]])
+print(f"estimated correlation {s[0, 1] / np.sqrt(s[0, 0] * s[1, 1]):.2f} (raw outputs {c[0, 1] / np.sqrt(c[0, 0] * c[1, 1]):.2f})")` : ''}`;
+}

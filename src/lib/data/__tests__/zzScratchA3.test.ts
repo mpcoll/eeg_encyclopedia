@@ -30,7 +30,7 @@ it('hm', () => {
   for (const p of hm.pairs) {
     const s = fitStats(hm, mesh.pos, mesh.ico3, p);
     const sel = nearestFitted(hm, mesh.pos, mesh.ico3)[nearestIco3(mesh, 1253)];
-    out.push(`${p}: mean ${fmt(s.mean, 2)} median ${fmt(s.median, 2)} max ${fmt(s.max, 2)} outward ${Math.round(100 * s.outward)}% radial ${fmt(s.radial, 2)} gof ${fmt(s.gof, 3)} sel ${fmt(s.err[sel], 2)}`);
+    out.push(`${p}: mean ${fmt(s.mean, 2)} median ${fmt(s.median, 2)} max ${fmt(s.max, 2)} outward ${Math.round(100 * s.outward)}% radial ${fmt(s.radial, 2)} gof ${fmt(s.gof, 3)} sel ${fmt(s.err[sel], 2)} at ${vertexPlace(mesh, mesh.ico3[hm.fitIdx[sel]])} k${hm.fitIdx[sel]}`);
   }
   console.log(out.join('\n'));
 });

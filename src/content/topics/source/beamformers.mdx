@@ -1,11 +1,12 @@
 ---
-description: "Beamformers for EEG source analysis: spatial filters with unit gain at one location and minimum output variance, the LCMV beamformer for time-domain data and DICS for oscillatory power, the data covariance and how many samples it needs, regularization, weight normalization and the depth bias of unit-gain filters, the failure with correlated sources, and contrasts between conditions, with a real-data DICS map of movement-related mu and beta desynchronization."
+description: "Beamformers for EEG source analysis: spatial filters with unit gain at one location and minimum output variance, the LCMV beamformer for time-domain data and DICS for oscillatory power, the data covariance and how many samples it needs, regularization, weight normalization and the depth bias of unit-gain filters, the failure with correlated sources and the nulling and multi-source beamformers that avoid it, and contrasts between conditions, with a real-data DICS map of movement-related mu and beta desynchronization."
 status: review
 updated: 2026-12-10
 ---
 import BFCorrelation from '../../../components/demos/source/BFCorrelation.tsx';
 import BFSettings from '../../../components/demos/source/BFSettings.tsx';
 import BFRealDics from '../../../components/demos/source/BFRealDics.tsx';
+import BFMultiSource from '../../../components/demos/source/BFMultiSource.tsx';
 
 <TLDR>
 A <Term id="beamformer">beamformer</Term> estimates the activity at one location with a spatial filter
@@ -17,7 +18,8 @@ activity at that location. Scanning the filter over every location gives a map. 
 at a frequency, which makes it the usual way to map oscillatory power. Beamformers need a data
 covariance estimated from enough samples (or regularization), filters normalized so that deep cortex is
 not favoured, and a contrast between conditions computed with a common filter. They fail when sources are
-strongly correlated, as the two auditory cortices often are.
+strongly correlated, as the two auditory cortices often are, unless the filter also constrains the
+partner location (nulling and multi-source beamformers), which costs extra noise.
 </TLDR>
 
 ## A filter for each location
@@ -53,10 +55,71 @@ lowers the output at both sources and distorts their time courses <Cite id="seki
   <BFCorrelation client:visible />
 </Demo>
 
-The usual remedies all change the question. One can drop the electrodes over one hemisphere and
-beamform each half separately, or build filters that pass two locations at once (a dual-source
-beamformer). Both require knowing where to look; neither is needed when the sources are uncorrelated.
-If correlated sources are expected, a minimum-norm estimate or dipole fitting is often the better tool.
+One simple remedy is to drop the electrodes over one hemisphere and beamform each half separately,
+which only works when the correlated sources are in different hemispheres and each half still sees
+its own. The more general remedy is to give the filter more constraints.
+
+## Nulling and multi-source beamformers
+
+The single-source filter cancels a correlated partner because nothing stops it from using that
+partner’s signal. Constraining the filter’s gain at the partner’s location removes that freedom.
+
+**Nulling beamformers** add zero-gain constraints at the locations of interfering sources: the filter
+passes its own location with unit gain and has no gain at the interferers. Dalal, Sekihara and Nagarajan
+defined a suppression region containing the interfering coherent sources, reduced its leadfields with a
+singular value decomposition to a few columns, and built a beamformer that rejects them. With bilateral
+auditory evoked fields, an unmodified beamformer misplaced the source medially, while suppressing the
+temporal cortex on one side gave focal activity in the opposite superior temporal plane
+<Cite id="dalal2006" />. Hui and colleagues added nulling constraints at the other regions of a network
+so that cross-talk does not create spurious interactions, with eigenvector constraints for extended
+regions <Cite id="hui2010" />.
+
+**Dual- and multi-source beamformers** pass several locations jointly, so correlated activity is
+reconstructed rather than cancelled. Brookes and colleagues’ dual-source beamformer used a modified
+source model to image two temporally correlated sources, including the auditory steady-state response
+of the left and right auditory cortices, and is most useful when one of the two locations can be fixed
+in advance <Cite id="brookes2007" />. The dual-core beamformer computes the amplitude weighting and
+orientations automatically and searches for correlated pairs with a modified Powell algorithm
+<Cite id="diwakar2011a" />; its enhanced version also returns each source’s time course and their
+correlation, which earlier dual-source beamformers could not <Cite id="diwakar2011b" />. Moiseev and
+colleagues derived localizers from multiple-constraint minimum-variance (MCMV) beamformers, which are
+insensitive to source correlations, showed that they estimate several positions and orientations
+without bias, and proposed an iterative search for when the locations are not known
+<Cite id="moiseev2011" />.
+
+The two families share their filter. With the leadfields of the constrained locations as the columns of
+$\mathbf{G}$, the multiple-constraint LCMV filter
+$\mathbf{W} = (\mathbf{G}^\top\mathbf{C}^{-1}\mathbf{G})^{-1}\mathbf{G}^\top\mathbf{C}^{-1}$
+has unit gain at each location and zero gain at the others, so each of its rows is a nulling filter <Cite id="hui2010" />. A nulling beamformer keeps one
+row and reports one location; a multi-source beamformer keeps all of them, and the covariance of their
+outputs estimates how the sources are correlated.
+
+<Demo title="Nulling and dual-source beamformers" dataset="fsaverage" caption="Simulated data as in the previous demo: one source in each Heschl’s gyrus, 20 nA·m RMS each, correlation 0.95, background noise, 64 electrodes, exact covariances, 5% regularization. The single-source LCMV finds the two sources at only 1.06 and 1.26 dB above the noise. The nulling filter has zero gain at the right Heschl’s gyrus for every location: the left source gets back its full 5.09 dB, the value it has when the sources are uncorrelated, at any correlation. The right Heschl’s gyrus is the null and has no estimate, and the map around it is blanked. The dual-source filter passes each location together with the source nearest its mirror image (the two Heschl’s gyrus sources are exactly mirror partners) and recovers both, at 5.09 and 5.61 dB, at ρ = 0.95 and at ρ = 1. The correlation of its two outputs at the true pair is 0.67, and 0.95 once the noise they pass is subtracted. At the left source itself both constrained filters pass less noise than the single-source filter, which the correlated partner distorts (×0.71). Show the extra noise to see the cost elsewhere. Over most of the cortex the second constraint passes little extra noise (median ×1.04), because mirror partners are far apart. For the 919 sources whose mirror partner is less than 2 cm away, on the medial surfaces, it doubles the noise (median ×2.03, 3 dB), and right at the midline it passes more than a hundred times as much.">
+  <BFMultiSource client:visible />
+</Demo>
+
+The price of the extra constraints:
+
+- **You must know the locations, or search for them.** A filter for every pair of the 5124 sources
+  of this template means about 13 million pairs, and more for triplets. In practice one fixes a seed
+  location <Cite id="brookes2007" />, restricts the search (here, mirror pairs in the two hemispheres),
+  or runs an optimizer <Cite id="diwakar2011a" /> or an iterative search <Cite id="moiseev2011" />. The
+  partner has to be right. In the demo at ρ = 0.95, pairing the left source with a location about 1 cm
+  from the right one gives a median of 1.27 dB, barely more than the single-source filter.
+- **More constraints pass more noise.** Each constraint uses up a degree of freedom that the filter
+  would otherwise spend on suppressing noise and other sources. Hui and colleagues measured a higher
+  white-noise gain for the nulling beamformer than for the LCMV beamformer <Cite id="hui2010" />. The
+  cost is small for distant locations with dissimilar leadfields and large for nearby ones, as the
+  demo’s medial surfaces show.
+- **Software.** MNE-Python (checked in version 1.13) has no nulling or multi-source beamformer:
+  `make_lcmv` and `make_dics` build one filter per location (`pick_ori` and `inversion` only handle the
+  three orientations of that location). Its tools for correlated sources are RAP-MUSIC and TRAP-MUSIC
+  ([MUSIC](../music/)) and the [minimum-norm family](../minimum-norm/). Filters like those in the demo
+  take a few lines of NumPy on the forward model (see the demo’s code panel). Other toolboxes differ;
+  check their documentation.
+
+If correlated sources are expected and their locations are not known, a minimum-norm estimate or
+dipole fitting is often the better tool.
 
 ## The data covariance, regularization and weight normalization
 
@@ -148,6 +211,34 @@ $$
 the power relative to the noise passing through the same filter: Van Veen's neural activity index
 <Cite id="vanveen1997" />. In the demos it is shown in dB, $10\log_{10}(P/P_\text{noise})$.
 
+**Multiple constraints.** For $k$ locations with whitened leadfields
+$\mathbf{G} = [\mathbf{g}_1 \cdots \mathbf{g}_k]$ ($n \times k$), minimize the total output variance
+$\operatorname{tr}(\mathbf{W}\mathbf{C}\mathbf{W}^\top)$ subject to $\mathbf{W}\mathbf{G} = \mathbf{I}_k$:
+
+$$
+\mathbf{W} = (\mathbf{G}^\top\mathbf{C}^{-1}\mathbf{G})^{-1}\mathbf{G}^\top\mathbf{C}^{-1} .
+$$
+
+Row $i$ has unit gain at location $i$ and zero gain at the others. The **nulling** variant passes one
+target $\mathbf{g}$ and rejects interferers $\mathbf{H} = [\mathbf{h}_1 \cdots \mathbf{h}_m]$:
+minimize $\mathbf{w}^\top\mathbf{C}\,\mathbf{w}$ subject to $\mathbf{w}^\top[\mathbf{g}\ \mathbf{H}] =
+[1\ 0 \cdots 0]$, which gives
+
+$$
+\mathbf{w} = \mathbf{C}^{-1}\mathbf{A}\,(\mathbf{A}^\top\mathbf{C}^{-1}\mathbf{A})^{-1}\mathbf{e}_1, \qquad \mathbf{A} = [\mathbf{g}\ \mathbf{H}],
+$$
+
+the first row of the multiple-constraint filter for $[\mathbf{g}\ \mathbf{H}]$ <Cite id="hui2010" />.
+If the data are $\mathbf{C} = \mathbf{G}\mathbf{S}\mathbf{G}^\top + \mathbf{N}$, with $\mathbf{S}$ the
+covariance of the sources at the constrained locations and $\mathbf{N}$ everything else, then
+$\mathbf{W}\mathbf{C}\mathbf{W}^\top = \mathbf{S} + \mathbf{W}\mathbf{N}\mathbf{W}^\top$: the
+correlated sources no longer cancel, and subtracting the noise passed by the filters (the identity in
+whitened units, $\mathbf{W}\mathbf{W}^\top$) leaves their covariance. Regularization does not affect
+$\mathbf{W}\mathbf{G} = \mathbf{I}$. The noise passed by row $i$ is
+$[(\mathbf{G}^\top\mathbf{C}^{-1}\mathbf{G})^{-1}\mathbf{G}^\top\mathbf{C}^{-2}\mathbf{G}
+(\mathbf{G}^\top\mathbf{C}^{-1}\mathbf{G})^{-1}]_{ii}$, which grows as the columns of $\mathbf{G}$
+become similar: the cost of constraining nearby locations.
+
 **DICS.** Replace $\mathbf{C}$ by the cross-spectral density $\mathbf{C}(f)$ at frequency $f$, averaged
 over the bins of a band. With real-valued filters (built from $\operatorname{Re}\,\mathbf{C}(f)$), the
 power $\mathbf{w}^\top\mathbf{C}(f)\mathbf{w}$ equals $\mathbf{w}^\top\operatorname{Re}\,\mathbf{C}(f)\,
@@ -196,10 +287,11 @@ normalization), which is why the settings must be reported <Cite id="westner2022
   source-space connectivity (with leakage correction, see [Source-space
   connectivity](../source-connectivity/)).
 - **It fails when:** sources are strongly correlated (bilateral auditory responses, evoked responses in
-  general), the covariance comes from few samples without regularization, filters are not normalized
+  general) and their partner locations are not constrained, the covariance comes from few samples without regularization, filters are not normalized
   (deep bias), conditions are compared with separate filters, or the electrode positions and head model
   are poor.
-- **Alternatives:** minimum-norm estimates (dSPM, sLORETA, eLORETA) for evoked responses and correlated
+- **Alternatives:** nulling or multi-source beamformers when the correlated partners are known or can be
+  searched for (above); minimum-norm estimates (dSPM, sLORETA, eLORETA) for evoked responses and correlated
   sources ([Minimum-norm family](../minimum-norm/)); [dipole fitting](../dipole-fitting/) for a few focal
   sources; [sparse methods](../sparse-bayesian/). Side by side on [Compare: inverse
   methods](../compare-inverse/).
@@ -215,12 +307,16 @@ normalization), which is why the settings must be reported <Cite id="westner2022
 | Noise covariance (EEG) | From a baseline or empty period, for whitening; with one channel type, an identity is also acceptable | Whitening matters most when channel types are mixed (MEG) <Cite id="westner2022" /> |
 | Contrast | Active vs baseline (or condition A vs B) with one common filter, as a log ratio | Separate filters add differences that are not in the brain |
 | Orientation | Fixed normal to the cortex with an individual MRI; free (and the orientation of maximum power) otherwise | The template’s normals are only approximate |
+| Correlated sources expected | A minimum-norm estimate or RAP/TRAP-MUSIC; a dual-source (multiple-constraint) or nulling beamformer if the partner location is known (for example the opposite auditory cortex) | Each constraint passes more noise, the partner must be right, and MNE-Python has no built-in version <Cite id="hui2010" /> <Cite id="moiseev2011" /> |
 | Rank | Pass the true rank (channels − 1 after the average reference, minus interpolations and ICA removals) | A wrong rank inverts noise as if it were signal <Cite id="westner2022" /> |
 </Decisions>
 
 <Pitfalls>
 - **Correlated sources.** Bilateral auditory and visual responses, and evoked responses in general, can
   partly or wholly cancel. A missing source in a beamformer map is not evidence of its absence.
+- **Treating a multi-source beamformer as a free fix.** It removes the cancellation only for the
+  locations it constrains, and only if they are the right ones; nearby constraints multiply the noise.
+  Report how the constrained locations were chosen.
 - **Too few samples.** Without regularization a covariance from fewer samples than channels cannot be
   inverted, and one from a few times more is still noisy enough to move the peak.
 - **Interpreting a single-condition map.** Unit-gain maps peak in deep cortex for any data; even
@@ -332,6 +428,8 @@ datasets with fewer than 128 channels “be fully justified and interpreted with
 - the noise covariance (or none) used for whitening;
 - regularization (value and convention), the rank used, the weight normalization (unit-gain,
   unit-noise-gain, neural activity index) and the orientation choice;
+- for nulling or multi-source filters, the constrained locations and how they were chosen (seed,
+  mirror pairs, search), and the implementation (MNE-Python has none built in);
 - the forward model (head model, source space, electrode positions: individual or template);
 - how the maps were compared (log ratio, percentage change, statistics in source space).
 
@@ -346,12 +444,18 @@ participants.”
 ## Key references
 
 <References
-  ids={['vanveen1997', 'gross2001', 'sekihara2001', 'sekihara2002', 'brookes2008', 'westner2022', 'pfurtscheller1999', 'pernet2020']}
+  ids={['vanveen1997', 'gross2001', 'sekihara2001', 'sekihara2002', 'dalal2006', 'hui2010', 'brookes2007', 'diwakar2011a', 'diwakar2011b', 'moiseev2011', 'brookes2008', 'westner2022', 'pfurtscheller1999', 'pernet2020']}
   notes={{
     vanveen1997: 'The classic result: the LCMV spatial filter and the neural activity index, with the effects of covariance estimation and correlated sources.',
     gross2001: 'DICS: beamforming the cross-spectral density to map oscillatory power and coherence.',
     sekihara2001: 'The weight-normalized (Borgiotti–Kaplan, unit-noise-gain) beamformer.',
     sekihara2002: 'How correlated sources reduce beamformer output and distort time courses.',
+    dalal2006: 'A nulling beamformer that suppresses a region of coherent interfering sources, applied to bilateral auditory responses.',
+    hui2010: 'The nulling beamformer for cortical interactions: the filter formula, eigenvector constraints and its higher noise gain.',
+    brookes2007: 'The dual-source beamformer: a modified source model for two temporally correlated sources.',
+    diwakar2011a: 'The dual-core beamformer: automatic weighting and orientation, with a search for correlated pairs.',
+    diwakar2011b: 'The enhanced dual-core beamformer: separate time courses and the correlation of correlated sources.',
+    moiseev2011: 'Multiple-constraint minimum-variance (MCMV) localizers for correlated sources, with an iterative search.',
     brookes2008: 'Covariance window length, bandwidth and regularization: power underestimation and loss of resolution.',
     westner2022: 'A unified account of beamformers as implemented in Brainstorm, FieldTrip, MNE and SPM, with pitfalls.',
     pfurtscheller1999: 'Event-related desynchronization and synchronization: the mu and beta changes mapped in the real-data demo.',

@@ -6,7 +6,8 @@
  * (identity whitening) unless one is given; the power of a real filter w for a CSD C is wᵀ Re(C) w,
  * because the imaginary part of a Hermitian matrix is antisymmetric and drops out.
  */
-import { filterPower, makeLcmv, type GainMatrix, type LinearInverse } from './inverse';
+import { avgRefRows, filterPower, makeLcmv, makeWhitener, projectCov, whitenGain, type GainMatrix, type LinearInverse } from './inverse';
+import { eigSym } from './linalg';
 import { gaussian, rng } from './random';
 
 export interface DicsOptions {
@@ -133,4 +134,259 @@ export function backgroundNoiseCov(gain: GainMatrix, nBg = 200, amp = 3, sensorS
   all /= n * n;
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) C[a * n + b] += -rowMean[a] - rowMean[b] + all;
   return C;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Multi-source (multiple-constraint) LCMV and nulling beamformers.
+ *
+ * With G = [g_1 … g_k] (whitened leadfields of k locations) and the whitened, regularized data
+ * covariance C, the filters W = (Gᵀ C⁻¹ G)⁻¹ Gᵀ C⁻¹ (k × channels) satisfy W G = I: row i passes
+ * location i with unit gain and has zero gain at the other k − 1 locations. A nulling beamformer is
+ * one such row, used for location i alone; a dual-source beamformer uses both rows of a pair.
+ * Whitening, average reference and regularization follow makeLcmv in inverse.ts (MNE's
+ * conventions), so with no extra constraint the row is exactly the single-source LCMV filter.
+ * ------------------------------------------------------------------------------------------- */
+
+export interface MultiPrep {
+  /** Whitened dimension (channels − 1 with the average reference). */
+  r: number;
+  nChan: number;
+  nSrc: number;
+  /** Whitener, r × nChan. */
+  W: Float64Array;
+  /** Whitened leadfield, r × nSrc. */
+  Gw: Float64Array;
+  /** C⁻¹ G (whitened, regularized), r × nSrc. */
+  CinvG: Float64Array;
+  /** Whitened data covariance without regularization, r × r (for output power). */
+  Cw: Float64Array;
+}
+
+export function prepareMulti(gain: GainMatrix, dataCov: ArrayLike<number>, noiseCov: ArrayLike<number>, opts: { reg?: number } = {}): MultiPrep {
+  const reg = opts.reg ?? 0.05;
+  const { nChan, nSrc } = gain;
+  const g: GainMatrix = { G: avgRefRows(gain.G, nChan, nSrc), nChan, nSrc };
+  const wh = makeWhitener(noiseCov, nChan, { avgRef: true });
+  const r = wh.rank;
+  const Gw = whitenGain(wh, g);
+  const Cd = projectCov(dataCov, nChan);
+  const WC = new Float64Array(r * nChan);
+  for (let a = 0; a < r; a++)
+    for (let c = 0; c < nChan; c++) {
+      let s = 0;
+      for (let d = 0; d < nChan; d++) s += wh.W[a * nChan + d] * Cd[d * nChan + c];
+      WC[a * nChan + c] = s;
+    }
+  const Cw = new Float64Array(r * r);
+  for (let a = 0; a < r; a++)
+    for (let b = 0; b < r; b++) {
+      let s = 0;
+      for (let c = 0; c < nChan; c++) s += WC[a * nChan + c] * wh.W[b * nChan + c];
+      Cw[a * r + b] = s;
+    }
+  let tr = 0;
+  for (let a = 0; a < r; a++) tr += Cw[a * r + a];
+  const Creg = Float64Array.from(Cw);
+  for (let a = 0; a < r; a++) Creg[a * r + a] += (reg * tr) / nChan; // as makeLcmv
+  const { values, vectors: U } = eigSym(Creg, r);
+  const Cinv = new Float64Array(r * r);
+  for (let k = 0; k < r; k++) {
+    const f = 1 / values[k];
+    for (let a = 0; a < r; a++) {
+      const ua = U[a * r + k] * f;
+      for (let b = 0; b < r; b++) Cinv[a * r + b] += ua * U[b * r + k];
+    }
+  }
+  const CinvG = new Float64Array(r * nSrc);
+  for (let a = 0; a < r; a++)
+    for (let b = 0; b < r; b++) {
+      const c = Cinv[a * r + b];
+      const ob = b * nSrc;
+      const oa = a * nSrc;
+      for (let j = 0; j < nSrc; j++) CinvG[oa + j] += c * Gw[ob + j];
+    }
+  return { r, nChan, nSrc, W: wh.W, Gw, CinvG, Cw };
+}
+
+/** Solve the small system A x = b (k × k, Gaussian elimination with partial pivoting). */
+function solveSmall(A: Float64Array, b: Float64Array, k: number): Float64Array | null {
+  const M = Float64Array.from(A);
+  const x = Float64Array.from(b);
+  for (let c = 0; c < k; c++) {
+    let p = c;
+    for (let i = c + 1; i < k; i++) if (Math.abs(M[i * k + c]) > Math.abs(M[p * k + c])) p = i;
+    if (Math.abs(M[p * k + c]) < 1e-300) return null;
+    if (p !== c) {
+      for (let j = 0; j < k; j++) [M[c * k + j], M[p * k + j]] = [M[p * k + j], M[c * k + j]];
+      [x[c], x[p]] = [x[p], x[c]];
+    }
+    for (let i = c + 1; i < k; i++) {
+      const f = M[i * k + c] / M[c * k + c];
+      for (let j = c; j < k; j++) M[i * k + j] -= f * M[c * k + j];
+      x[i] -= f * x[c];
+    }
+  }
+  for (let c = k - 1; c >= 0; c--) {
+    let s = x[c];
+    for (let j = c + 1; j < k; j++) s -= M[c * k + j] * x[j];
+    x[c] = s / M[c * k + c];
+  }
+  return x;
+}
+
+/**
+ * Whitened unit-gain weights of the k locations idx (k × r, row i: unit gain at idx[i], zero at
+ * the others). Null when the constraints are (nearly) collinear, e.g. a location paired with itself.
+ */
+export function multiWeightsWhite(prep: MultiPrep, idx: number[]): Float64Array | null {
+  const { r, nSrc, Gw, CinvG } = prep;
+  const k = idx.length;
+  const A = new Float64Array(k * k);
+  for (let a = 0; a < k; a++)
+    for (let b = 0; b < k; b++) {
+      let s = 0;
+      for (let c = 0; c < r; c++) s += Gw[c * nSrc + idx[a]] * CinvG[c * nSrc + idx[b]];
+      A[a * k + b] = s;
+    }
+  // collinearity check: the Gram matrix of the constraints in the C⁻¹ metric
+  let diag = 1;
+  for (let a = 0; a < k; a++) diag *= A[a * k + a];
+  if (k > 1) {
+    const L = Float64Array.from(A);
+    let det = 1; // determinant via elimination
+    for (let c = 0; c < k; c++) {
+      const piv = L[c * k + c];
+      det *= piv;
+      if (Math.abs(piv) < 1e-300) break;
+      for (let i = c + 1; i < k; i++) {
+        const f = L[i * k + c] / piv;
+        for (let j = c; j < k; j++) L[i * k + j] -= f * L[c * k + j];
+      }
+    }
+    if (!(det / diag > 1e-9)) return null;
+  }
+  const out = new Float64Array(k * r);
+  for (let i = 0; i < k; i++) {
+    const e = new Float64Array(k);
+    e[i] = 1;
+    const x = solveSmall(A, e, k);
+    if (!x) return null;
+    for (let c = 0; c < r; c++) {
+      let s = 0;
+      for (let b = 0; b < k; b++) s += CinvG[c * nSrc + idx[b]] * x[b];
+      out[i * r + c] = s;
+    }
+  }
+  return out;
+}
+
+/** Channel-space unit-gain weights (k × nChan): the whitened weights times the whitener. */
+export function multiWeights(prep: MultiPrep, idx: number[]): Float64Array | null {
+  const w = multiWeightsWhite(prep, idx);
+  if (!w) return null;
+  const { r, nChan, W } = prep;
+  const k = idx.length;
+  const out = new Float64Array(k * nChan);
+  for (let i = 0; i < k; i++)
+    for (let a = 0; a < r; a++) {
+      const wa = w[i * r + a];
+      for (let c = 0; c < nChan; c++) out[i * nChan + c] += wa * W[a * nChan + c];
+    }
+  return out;
+}
+
+function quad(Cw: Float64Array, r: number, x: Float64Array, xo: number, y: Float64Array, yo: number): number {
+  let s = 0;
+  for (let a = 0; a < r; a++) {
+    let t = 0;
+    for (let b = 0; b < r; b++) t += Cw[a * r + b] * y[yo + b];
+    s += x[xo + a] * t;
+  }
+  return s;
+}
+
+export interface ConstrainedMap {
+  /** Output power over the noise passed by the same filter, dB (NaN where the constraints collide). */
+  db: Float32Array;
+  /** Noise power passed by the unit-gain filter (whitened noise has identity covariance), (nA·m)². */
+  noiseGain: Float64Array;
+}
+
+/**
+ * Scan every location j with the filter that passes j and has zero gain at partners(j) (none = the
+ * single-source LCMV). The ratio of output power to noise power is independent of the weight
+ * normalization, so it equals the unit-noise-gain map of makeLcmv when there are no partners.
+ */
+export function constrainedMap(prep: MultiPrep, partners: (j: number) => number[]): ConstrainedMap {
+  const { r, nSrc, Cw } = prep;
+  const db = new Float32Array(nSrc);
+  const noiseGain = new Float64Array(nSrc);
+  for (let j = 0; j < nSrc; j++) {
+    const idx = [j, ...partners(j)];
+    const w = multiWeightsWhite(prep, idx);
+    if (!w) {
+      db[j] = NaN;
+      noiseGain[j] = NaN;
+      continue;
+    }
+    let nn = 0;
+    for (let a = 0; a < r; a++) nn += w[a] * w[a];
+    db[j] = 10 * Math.log10(quad(Cw, r, w, 0, w, 0) / nn);
+    noiseGain[j] = nn;
+  }
+  return { db, noiseGain };
+}
+
+/**
+ * Both outputs of the dual-source filter for locations i and j: unit-gain powers (nA·m)², the
+ * power over noise of each (dB), the correlation of the two outputs (which includes the noise
+ * passed by the filters, so it underestimates the source correlation) and the correlation after
+ * subtracting the noise covariance passed by the filters (whitened noise: identity).
+ */
+export function pairEstimate(prep: MultiPrep, i: number, j: number): { p: [number, number]; db: [number, number]; rho: number; rhoSource: number } | null {
+  const { r, Cw } = prep;
+  const w = multiWeightsWhite(prep, [i, j]);
+  if (!w) return null;
+  const p1 = quad(Cw, r, w, 0, w, 0);
+  const p2 = quad(Cw, r, w, r, w, r);
+  const c12 = quad(Cw, r, w, 0, w, r);
+  let n1 = 0;
+  let n2 = 0;
+  for (let a = 0; a < r; a++) {
+    n1 += w[a] * w[a];
+    n2 += w[r + a] * w[r + a];
+  }
+  let n12 = 0;
+  for (let a = 0; a < r; a++) n12 += w[a] * w[r + a];
+  return {
+    p: [p1, p2],
+    db: [10 * Math.log10(p1 / n1), 10 * Math.log10(p2 / n2)],
+    rho: c12 / Math.sqrt(p1 * p2),
+    rhoSource: (c12 - n12) / Math.sqrt((p1 - n1) * (p2 - n2)),
+  };
+}
+
+/**
+ * Mirror partner of every source: the source of the other hemisphere nearest to its mirror image
+ * (x → −x) in the positions given (nSrc × 3, hemisphere 0 = sources 0..nLh−1).
+ */
+export function mirrorPartners(pos: ArrayLike<number>, nLh: number, nSrc: number): Int32Array {
+  const out = new Int32Array(nSrc);
+  for (let j = 0; j < nSrc; j++) {
+    const x = -pos[3 * j];
+    const y = pos[3 * j + 1];
+    const z = pos[3 * j + 2];
+    const [lo, hi] = j < nLh ? [nLh, nSrc] : [0, nLh];
+    let best = lo;
+    let bd = Infinity;
+    for (let q = lo; q < hi; q++) {
+      const d = (pos[3 * q] - x) ** 2 + (pos[3 * q + 1] - y) ** 2 + (pos[3 * q + 2] - z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    out[j] = best;
+  }
+  return out;
 }

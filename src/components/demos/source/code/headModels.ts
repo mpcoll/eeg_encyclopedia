@@ -57,8 +57,8 @@ ref = 10 * G["bem25"][:, k]  # 10 nA.m, the reference model
 for name, g in G.items():
     m = 10 * g[:, k]
     i = np.argmax(np.abs(m))
-    print(f"{name:6s} peak {m[i]:6.2f} uV at {ch_names[i]:4s}  x{np.linalg.norm(m) / np.linalg.norm(ref):.2f}  "
-          f"r = {m @ ref / np.linalg.norm(m) / np.linalg.norm(ref):.3f}")
+    print(f"{name:6s} peak {m[i]:6.2f} uV at {ch_names[i]:4s}  x{np.linalg.norm(m) / np.linalg.norm(ref):.3g}  "
+          f"r = {m @ ref / np.linalg.norm(m) / np.linalg.norm(ref):.4g}")
     print(f"       median column norm {np.median(np.linalg.norm(g, axis=0)):.3f}")`;
 }
 
@@ -68,9 +68,9 @@ export function wrongModelCode(o: { truth: string; assumed: string }): string {
 
 
 true_model, fit_model = ${MODEL(o.truth)}, ${MODEL(o.assumed)}
-# Noise-free data: each "time point" is a different 10 nA.m source (every 4th ico-3 source, as in
+# Noise-free data: each "time point" is a different 10 nA.m source (every 16th ico-3 source, as in
 # the browser), simulated with the true model
-idx = np.arange(0, 1284, 4)
+idx = np.arange(0, 1284, 16)
 evoked = mne.EvokedArray(leadfield(true_model)[:, idx] * 10 * 1e-6, ${sph ? 'info_mri' : 'info'}, tmin=0.0)
 cov = mne.make_ad_hoc_cov(info)
 dip, _ = mne.fit_dipole(evoked, cov, fit_model, ${sph ? 'ident' : 'trans'}, n_jobs=4)  # free position and orientation

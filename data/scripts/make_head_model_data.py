@@ -38,7 +38,7 @@ BRAIN = 0.3
 PAIRS = [  # (true, assumed)
     ("bem25", "bem80"), ("bem25", "bem15"), ("bem50", "sphere"),
 ]
-FIT_IDX = np.arange(0, 1284, 4)  # dipole fits at every 4th ico-3 source (321), to keep the run short
+FIT_IDX = np.arange(0, 1284, 16)  # dipole fits at every 16th ico-3 source (81): BEM fits take ~25 s each here
 
 
 def main():
@@ -109,7 +109,11 @@ def main():
         if only and f"{true}_{assumed}" != only:
             continue
         key = f"{true}_{assumed}"
-        f = CACHE / f"fit_{key}_sub4.npz"
+        f = CACHE / f"fit_{key}_sub16.npz"
+        f4 = CACHE / f"fit_{key}_sub4.npz"  # older, denser run: every 4th source (a superset)
+        if not f.exists() and f4.exists():
+            z4 = np.load(f4)
+            np.savez(f, pos=z4["pos"][::4], gof=z4["gof"][::4])
         if not f.exists():
             # 10 nA·m sources; every "time point" is a different source (noise-free).
             data = G[true][:, FIT_IDX] * 10.0 * 1e-6  # µV -> V
