@@ -1,7 +1,7 @@
 ---
 /** Two ways to model single trials across participants: two-stage (first level per participant,
  * second level across participants' coefficients) and one mixed model with partial pooling. */
-const W = 640, H = 290;
+const W = 660, H = 290;
 // three participants: intercept, slope, colour class; trials at fixed x with deterministic noise
 const parts = [
   { a: 0.62, b: -0.5, cls: 'p1', n: 9 },
@@ -32,7 +32,7 @@ const box = (x0: number, y0: number, w: number, h: number) => ({
   sy: (y: number) => y0 + h - y * h,
 });
 const small = [0, 1, 2].map((j) => box(16 + j * 118, 44, 104, 92));
-const big = box(408, 44, 216, 160);
+const big = box(408, 44, 236, 160);
 const line = (bx: ReturnType<typeof box>, a: number, b: number) => `M${bx.sx(-0.95).toFixed(1)},${bx.sy(a - 0.95 * b).toFixed(1)}L${bx.sx(0.95).toFixed(1)},${bx.sy(a + 0.95 * b).toFixed(1)}`;
 const slopeAxis = { x0: 40, x1: 330, y: 214 };
 const sx2 = (b: number) => slopeAxis.x0 + ((b + 0.7) / 0.8) * (slopeAxis.x1 - slopeAxis.x0);
@@ -41,10 +41,13 @@ const sx2 = (b: number) => slopeAxis.x0 + ((b + 0.7) / 0.8) * (slopeAxis.x1 - sl
   <text x="16" y="18" class="t-head">Two-stage (LIMO): first level, one regression per participant</text>
   {small.map((bx, j) => (
     <g>
+      <clipPath id={`st-clip-${j}`}><rect x={bx.sx(-1)} y={bx.sy(1)} width={104} height={92} /></clipPath>
       <rect x={bx.sx(-1)} y={bx.sy(1)} width={104} height={92} class="box" />
-      {pts[j].map((q) => <circle cx={bx.sx(q.x)} cy={bx.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />)}
-      <path d={line(bx, fit[j].a, fit[j].b)} class={`l ${parts[j].cls}`} />
-      <text x={bx.sx(0)} y={bx.sy(1) - 5} class="t-col" text-anchor="middle">participant {j + 1} ({parts[j].n} trials)</text>
+      <g clip-path={`url(#st-clip-${j})`}>
+        {pts[j].map((q) => <circle cx={bx.sx(q.x)} cy={bx.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />)}
+        <path d={line(bx, fit[j].a, fit[j].b)} class={`l ${parts[j].cls}`} />
+      </g>
+      <text x={bx.sx(0)} y={bx.sy(1) - 6} class="t-col" text-anchor="middle">participant {j + 1}: {parts[j].n} trials</text>
     </g>
   ))}
   <text x="16" y="168" class="t-col">x: predictor (e.g. RT) · y: amplitude in a window, or at one time point</text>
@@ -58,13 +61,16 @@ const sx2 = (b: number) => slopeAxis.x0 + ((b + 0.7) / 0.8) * (slopeAxis.x1 - sl
   <text x="16" y={H - 14} class="t-note">every participant counts once, whatever their number of trials</text>
 
   <text x="408" y="18" class="t-head">Mixed model: all trials at once</text>
-  <rect x={big.sx(-1)} y={big.sy(1)} width={216} height={160} class="box" />
-  {pts.map((ps, j) => ps.map((q) => <circle cx={big.sx(q.x)} cy={big.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />))}
-  {fit.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls} dashed`} />)}
-  {shrunk.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls}`} />)}
-  <path d={line(big, ga, gb)} class="g" />
+  <clipPath id="st-clip-big"><rect x={big.sx(-1)} y={big.sy(1)} width={236} height={160} /></clipPath>
+  <rect x={big.sx(-1)} y={big.sy(1)} width={236} height={160} class="box" />
+  <g clip-path="url(#st-clip-big)">
+    {pts.map((ps, j) => ps.map((q) => <circle cx={big.sx(q.x)} cy={big.sy(q.y)} r="2.6" class={`d ${parts[j].cls}`} />))}
+    {fit.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls} dashed`} />)}
+    <path d={line(big, ga, gb)} class="g" />
+    {shrunk.map((f, j) => <path d={line(big, f.a, f.b)} class={`l ${parts[j].cls}`} />)}
+  </g>
   <text x="408" y="222" class="t-col">thick: fixed effect (group line)</text>
-  <text x="408" y="238" class="t-col">solid: each participant’s line, pulled towards it</text>
+  <text x="408" y="238" class="t-col">solid: each participant, pulled towards it</text>
   <text x="408" y="254" class="t-col">dashed: the same participant fitted alone</text>
   <text x="408" y={H - 14} class="t-note">participant 2 (4 trials) moves most</text>
 </svg>
@@ -79,7 +85,7 @@ const sx2 = (b: number) => slopeAxis.x0 + ((b + 0.7) / 0.8) * (slopeAxis.x1 - sl
   .d { stroke: none; }
   .l { fill: none; stroke-width: 1.6; }
   .dashed { stroke-dasharray: 4 3; opacity: 0.7; }
-  .g { fill: none; stroke: var(--fig-ink); stroke-width: 3; }
+  .g { fill: none; stroke: var(--fig-ink); stroke-width: 3.5; opacity: 0.55; }
   .p1 { fill: var(--fig-pos); stroke: var(--fig-pos); }
   .p2 { fill: var(--fig-accent); stroke: var(--fig-accent); }
   .p3 { fill: var(--fig-neg); stroke: var(--fig-neg); }

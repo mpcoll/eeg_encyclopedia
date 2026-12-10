@@ -75,7 +75,8 @@ export default function DCNetwork() {
           { y: spectra.tdtf.map((m) => m[k]), color: 'var(--c-pitfall)', dashed: true },
         ]}
         yDomain={[0, 1]}
-        height={220}
+        height={240}
+        width={560}
         xLabel="Frequency (Hz)"
         yLabel="PDC, DTF"
       />

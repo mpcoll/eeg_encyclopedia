@@ -114,6 +114,8 @@ export default function STPooling() {
   const PP = 'var(--accent)';
   const CP = 'var(--c-decide)';
   const sd = Math.sqrt(view.fit.D[3]);
+  const allV = [...full.slopes, ...view.none, ...view.partial];
+  const yDom: [number, number] = [Math.max(-25, Math.min(-12, Math.floor(Math.min(...allV)) - 1)), Math.min(20, Math.max(6, Math.ceil(Math.max(...allV)) + 1))];
   return (
     <div>
       {controls}
@@ -130,10 +132,10 @@ export default function STPooling() {
           { y: view.fit.beta[2], color: PP },
           { y: view.pooled.beta[2], color: CP, dashed: true },
         ]}
-        yDomain={[-20, 15]}
+        yDomain={yDom}
         yLabel="µV per 100 ms"
         xLabel="participants"
-        height={250}
+        height={280}
         label="Per-participant RT slopes: no pooling, partial pooling and all trials"
       />
       <Legend
@@ -150,8 +152,8 @@ export default function STPooling() {
           {fmt(view.fit.se[2], 2)}), complete pooling <b>{fmt(view.pooled.beta[2], 3)}</b> (naive SE {fmt(view.pooled.se[2], 2)}) µV per 100 ms
         </span>
         <span>
-          mixed model: SD of the slopes across participants <b>{fmt(sd, 2)}</b>, residual SD {fmt(Math.sqrt(view.fit.sigma2), 3)} µV; {Math.min(...view.nTr)} to{' '}
-          {Math.max(...view.nTr)} trials per participant
+          mixed model: SD of the slopes across participants <b>{fmt(sd, 2)}</b>, residual SD {fmt(Math.sqrt(view.fit.sigma2), 3)} µV;{' '}
+          {Math.min(...view.nTr) === Math.max(...view.nTr) ? Math.min(...view.nTr) : `${Math.min(...view.nTr)} to ${Math.max(...view.nTr)}`} trials per participant
         </span>
         {k !== 'all' && (
           <span>

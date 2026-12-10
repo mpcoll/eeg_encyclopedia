@@ -94,11 +94,15 @@ export function volumeCode(o: { nSources: number; snr: number; density: number }
   return `import numpy as np
 import mne
 import networkx as nx
+from mne.datasets import eegbci
 
 # Template forward model: fsaverage, 3-layer BEM, the 64 EEGBCI electrodes, fixed orientations
 fs_dir = mne.datasets.fetch_fsaverage()
 subjects_dir = fs_dir.parent
-info = mne.create_info(EEGBCI_64_CHANNELS, 160.0, "eeg")  # list of the 64 channel names
+# The 64 EEGBCI electrodes, in the order of the recordings
+raw = mne.io.read_raw_edf(eegbci.load_data(1, [1])[0])
+eegbci.standardize(raw)
+info = mne.create_info(raw.ch_names, 160.0, "eeg")
 info.set_montage("standard_1005")
 src = mne.setup_source_space("fsaverage", "ico4", subjects_dir=subjects_dir, add_dist=False)
 bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
@@ -120,7 +124,7 @@ X = X - X.mean(axis=0)
 S = X @ X.conj().T                                   # cross-spectra summed over samples
 coh = np.abs(S) / np.sqrt(np.outer(S.diagonal().real, S.diagonal().real))
 im = np.einsum("it,jt->ijt", X, X.conj()).imag
-wpli = np.abs(im.sum(-1)) / np.abs(im).sum(-1)
+wpli = np.abs(im.sum(-1)) / np.maximum(np.abs(im).sum(-1), 1e-300)  # diagonal: 0
 
 def graph_at(Wm, density):
     n = len(Wm); iu = np.triu_indices(n, 1); k = int(round(density * len(iu[0])))

@@ -70,7 +70,7 @@ export default function TRFBackward() {
         <Slider label="Eye-movement-like interference" value={interf} min={0} max={40} step={1} unit="dB" onChange={setInterf} />
         <Slider label="Lag shown" value={lagMs} min={0} max={250} step={31.25} format={(v) => Math.round(fit.pat.lagsMs[fit.pat.lagsMs.reduce((b, x, i) => (Math.abs(x - v) < Math.abs(fit.pat.lagsMs[b] - v) ? i : b), 0)]).toString()} unit="ms" onChange={setLagMs} />
       </div>
-      <div className="demo-pair" style={{ marginTop: '0.8rem', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
+      <div className="demo-pair" style={{ marginTop: '0.8rem' }}>
         <HeadMap values={interpolate(S, scaled(w))} vmax={1} unit="relative" electrodes={el} title={`Decoder weights, EEG ${Math.round(fit.pat.lagsMs[lagIdx])} ms after`} />
         <HeadMap values={interpolate(S, scaled(p))} vmax={1} unit="relative" electrodes={el} title="Haufe pattern" />
         <HeadMap values={interpolate(S, scaled(ts))} vmax={1} unit="relative" electrodes={el} title="Speech source (true)" />

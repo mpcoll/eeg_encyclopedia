@@ -19,7 +19,7 @@ const q = 12;
 const v = [(X[0] - P[0]) / Math.hypot(X[0] - P[0], X[1] - P[1]), (X[1] - P[1]) / Math.hypot(X[0] - P[0], X[1] - P[1])];
 const corner = `M ${P[0] - u[0] * q} ${P[1] - u[1] * q} L ${P[0] - u[0] * q + v[0] * q} ${P[1] - u[1] * q + v[1] * q} L ${P[0] + v[0] * q} ${P[1] + v[1] * q}`;
 ---
-<svg viewBox="0 0 760 330" role="img"
+<svg viewBox="0 0 860 340" role="img"
   aria-label="Complex plane at one moment. Two arrows start at the origin: y(t), the analytic value of the other signal, and x(t). The x arrow is split into a component along y, labelled the part of x in phase or in antiphase with y, which is what a shared zero-lag source would add and what orthogonalization removes, and a component at a right angle to y, labelled the orthogonalized x. Its length, the imaginary part of x times the conjugate of y divided by the length of y, is the orthogonalized envelope of x at that moment. On the right, three notes: this is done at every time point; the envelope of the remainder is correlated with the envelope of y; and the roles of x and y are then swapped and the two correlations averaged.">
   <defs>
     <marker id="ae-og-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -36,9 +36,9 @@ const corner = `M ${P[0] - u[0] * q} ${P[1] - u[1] * q} L ${P[0] - u[0] * q + v[
     </marker>
   </defs>
   <line x1="40" y1={O[1]} x2="440" y2={O[1]} class="axis" />
-  <line x1={O[0]} y1="40" x2={O[0]} y2="315" class="axis" />
+  <line x1={O[0]} y1="48" x2={O[0]} y2="320" class="axis" />
   <text x="446" y={O[1] + 5} class="t tiny">Re</text>
-  <text x={O[0] + 6} y="40" class="t tiny">Im</text>
+  <text x={O[0] + 6} y="56" class="t tiny">Im</text>
   <text x="40" y="28" class="t lab">One moment t, in the complex plane</text>
   <path d={`M ${O[0]} ${O[1]} L ${Y[0]} ${Y[1]}`} class="ref" marker-end="url(#ae-og-i)" />
   <text x={Y[0] + 8} y={Y[1] + 4} class="t small">y(t)</text>
@@ -47,10 +47,10 @@ const corner = `M ${P[0] - u[0] * q} ${P[1] - u[1] * q} L ${P[0] - u[0] * q + v[
   <path d={`M ${O[0]} ${O[1]} L ${P[0]} ${P[1]}`} class="par" marker-end="url(#ae-og-p)" />
   <path d={`M ${P[0]} ${P[1]} L ${X[0]} ${X[1]}`} class="perp" marker-end="url(#ae-og-k)" />
   <path d={corner} class="corner" />
-  <text x={(O[0] + P[0]) / 2 + 6} y={(O[1] + P[1]) / 2 + 26} class="t small">in phase with y: removed</text>
+  <text x={(O[0] + P[0]) / 2 + 20} y={O[1] + 30} class="t small">in phase with y: removed</text>
   <text x={(P[0] + X[0]) / 2 + 12} y={(P[1] + X[1]) / 2} class="t small">at 90° to y: kept</text>
   <text x={(P[0] + X[0]) / 2 + 12} y={(P[1] + X[1]) / 2 + 18} class="t tiny">length |Im(x ȳ)| / |y|</text>
-  <g transform="translate(490 70)">
+  <g transform="translate(480 80)">
     <text x="0" y="0" class="t lab">Then</text>
     <text x="0" y="34" class="t small">1. Repeat at every time point: the kept</text>
     <text x="18" y="54" class="t small">lengths form the orthogonalized envelope of x.</text>

@@ -99,7 +99,7 @@ export default function TRFForward() {
             yDomain={[cvMin - pad, cvMax + pad]}
             vlines={[
               { x: logL[fitted.best], label: 'best' },
-              { x: logL[li] },
+              { x: logL[li], label: 'shown' },
             ]}
             xLabel="log10 λ"
             yLabel="r (prediction vs EEG)"
