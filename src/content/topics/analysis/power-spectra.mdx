@@ -48,6 +48,10 @@ The Fourier transform of N samples at a sampling rate f<sub>s</sub> returns valu
 spaced by f<sub>s</sub>/N = 1/T. Zero-padding (appending zeros before the transform) gives more
 closely spaced **bins**, but it does not add information: it interpolates the same smooth curve, and
 two peaks that the data cannot separate stay merged. Resolution is set by T, not by the number of bins.
+The COBIDAS MEEG report makes the same distinction for reporting: the frequency resolution is the
+smallest interval at which two oscillatory components can be told apart, and should not be confused
+with the increments at which values are reported, for example after zero-padding or oversampling
+<Cite id="pernet2018" />.
 
 The window determines the shape of that curve. A rectangular window (no tapering) has the narrowest
 main peak but high side lobes that fall off slowly, so a strong rhythm can bury a weak one several
@@ -81,18 +85,29 @@ gives more tapers and lower variance. The tapers are designed to minimize leakag
 multitapers give a good balance of bias and variance for a given resolution
 <Cite id="percival1993,babadi2014" />. For a long resting recording, Welch and multitaper give very
 similar results once their resolutions are matched; the comparison of estimators is on
-[Compare: spectral estimators](../compare-spectral/).
+[Compare: spectral estimators](../compare-spectral/). Both kinds of averaging smooth the spectrum, and
+the COBIDAS MEEG report warns that this smoothing can blend closely spaced narrow peaks, which should
+be considered and reported <Cite id="pernet2018" />.
 
-<Demo title="Power spectra of resting EEG" dataset="eegbci" caption="Eyes-open and eyes-closed resting EEG, 60 s each, 20 participants. Default (Welch, 2 s Hann segments, 50% overlap, O1): bins every 0.5 Hz, 59 segments per recording, mean alpha (8–12 Hz) power 13.4 µV²/Hz with eyes open and 148 µV²/Hz with eyes closed, a ratio of 11.1; relative alpha is 9% and 58% of 1–40 Hz power. The periodogram of the same recordings has bins every 0.017 Hz and stays ragged even averaged over 20 participants, although its band means (13.7 and 162) are close to Welch's. The median average gives lower alpha (9.7 and 124), as power across segments is more skewed than its bias correction assumes: alpha waxes and wanes. Multitaper with MNE's default bandwidth uses 7 tapers and smooths over only 0.13 Hz, so it remains noisy. Extend the axis to 80 Hz to see the 60 Hz line noise.">
+<Demo title="Power spectra of resting EEG" dataset="eegbci" caption="Eyes-open and eyes-closed resting EEG, 60 s each, 20 participants. Default (Welch, 2 s Hann segments, 50% overlap, O1): bins every 0.5 Hz, 59 segments per recording, mean alpha power (8 to <13 Hz, the COBIDAS MEEG band) 13.1 µV²/Hz with eyes open and 136 µV²/Hz with eyes closed, a ratio of 10.4; relative alpha is 11% and 65% of 1–40 Hz power. The periodogram of the same recordings has bins every 0.017 Hz and stays ragged even averaged over 20 participants, although its band means (12.9 and 135) are close to Welch's. The median average gives lower alpha (9.7 and 114), as power across segments is more skewed than its bias correction assumes: alpha waxes and wanes. Multitaper with MNE's default bandwidth uses 7 tapers and smooths over only 0.13 Hz, so it remains noisy. Extend the axis to 80 Hz to see the 60 Hz line noise.">
   <PSExplorer client:visible />
 </Demo>
 
 ## Axes, units and band power
 
+- **Band edges.** This site uses the canonical bands of the COBIDAS MEEG report, which follows the
+  IFCN glossary <Cite id="kane2017" /> with a slightly adjusted alpha–beta transition: delta 0.1 to
+  &lt;4 Hz, theta 4 to &lt;8 Hz, alpha 8 to &lt;13 Hz, beta 13 to 30 Hz and gamma &gt;30 to 80 Hz
+  <Cite id="pernet2018" />. Each bin belongs to one band only (here the 13 Hz bin is beta). Whatever
+  bands you use, the report recommends stating their boundaries explicitly. The full table, its
+  variants and individualized bands are in
+  [Frequency bands and individual alpha frequency](../bands-alpha/).
 - **Decibels or linear power.** On a linear axis the spectrum is dominated by the largest values (the
   low frequencies and the alpha peak); on a dB axis, multiplicative differences such as "twice as much
   power" look the same at every frequency. Statistics on band power are usually done on log power,
-  whose distribution across people is closer to normal.
+  whose distribution across people is closer to normal. The COBIDAS MEEG report asks that spectra
+  be shown with labelled axes and units, and suggests a logarithmic scale for data with a large range
+  of power <Cite id="pernet2018" />.
 - **Linear or logarithmic frequency.** A logarithmic frequency axis spreads out the low frequencies
   and, on a log-log plot, turns the 1/f-like background into a roughly straight line. Separating that
   background from oscillatory peaks is the subject of [Periodic vs aperiodic activity](../aperiodic/).
@@ -101,8 +116,7 @@ similar results once their resolutions are matched; the comparison of estimators
   brain and the electrode, including skull thickness, electrode impedance and the reference, so it
   varies a lot between people. Relative power divides by the power in a broad range (e.g. 1–40 Hz)
   and removes overall amplitude differences, but then a change in any band changes every band's
-  relative power. Which bands to use, and individualized bands, are discussed in
-  [Frequency bands and individual alpha frequency](../bands-alpha/).
+  relative power.
 
 <TheMath>
 For N samples $x_n$ at sampling rate $f_s$ (period $\Delta t = 1/f_s$), with a window $w_n$, the
@@ -155,7 +169,7 @@ closed and was reduced when the eyes were opened or the participant was mentally
 located it over the occipital lobes and showed that it was blocked by visual attention, which
 convinced the wider physiological community that it was genuine.
 
-<Demo title="Alpha blocking in modern data" dataset="eegbci" caption="Modern data, not Berger's recordings: the PhysioNet eyes-open and eyes-closed baselines (60 s each). Participant 1 shows a regular rhythm of about 10 waves per second at O1 with the eyes closed, which largely disappears with the eyes open. Averaged over 20 participants, the occipital (O1, O2) Welch spectrum has a large alpha peak with the eyes closed. Alpha power is higher with the eyes closed in 20 of 20 participants, by a median factor of 7.8, but the size of the effect varies widely, from ×1.02 (participant 6) to ×55 (participant 4).">
+<Demo title="Alpha blocking in modern data" dataset="eegbci" caption="Modern data, not Berger's recordings: the PhysioNet eyes-open and eyes-closed baselines (60 s each). Participant 1 shows a regular rhythm of about 10 waves per second at O1 with the eyes closed, which largely disappears with the eyes open. Averaged over 20 participants, the occipital (O1, O2) Welch spectrum has a large alpha peak with the eyes closed. Alpha power is higher with the eyes closed in 20 of 20 participants, by a median factor of 7.2 (alpha 8 to &lt;13 Hz), but the size of the effect varies widely, from ×1.02 (participant 6) to ×51 (participant 4).">
   <PSClassicBerger client:visible />
 </Demo>
 
@@ -186,6 +200,8 @@ is weak, intermittent or mixed with other activity.
 - **It falls short when:** the activity is transient (bursts), non-stationary, or locked to events: a
   spectrum averages it with everything else. Power at a frequency does not prove an oscillation: the
   1/f background and non-sinusoidal waveforms also produce power <Cite id="donoghue2020,cole2017" />.
+  The COBIDAS MEEG report reserves the word *oscillation* for a spectral peak, described by its peak
+  frequency, bandwidth and power, not for an increase of power in a band <Cite id="pernet2018" />.
 </Choosing>
 
 <Decisions>
@@ -197,6 +213,7 @@ is weak, intermittent or mixed with other activity.
 | **Overlap** | 50% with a Hann window | More overlap adds little; none wastes the tapered edges of each segment. |
 | **Averaging** | Mean; median if some segments contain artefacts you could not remove | The median is less efficient on clean data. |
 | **Multitaper bandwidth** | Set it explicitly (e.g. 1–2 Hz); MNE's default (time-half-bandwidth 4) gives only 8/T Hz, 0.13 Hz for 60 s | Wider: more tapers, lower variance, coarser resolution. |
+| **Band edges** | The COBIDAS MEEG bands (e.g. alpha 8 to &lt;13 Hz), stated explicitly, each bin in one band | Other conventions differ by 1–2 Hz; individualized bands follow each person's alpha peak. |
 | **Units** | Density in µV²/Hz, shown in dB; log-transform band power for statistics | State whether band power is a mean density or an integral, absolute or relative. |
 </Decisions>
 
@@ -248,7 +265,7 @@ spectrum_mt = raw.compute_psd(method="multitaper", fmin=1.0, fmax=45.0, picks="e
                               bandwidth=1.0, normalization="full")
 
 # 3) Band power: absolute (mean density, µV²/Hz), its log, and relative to 1-45 Hz
-alpha = (freqs >= 8) & (freqs <= 12)
+alpha = (freqs >= 8) & (freqs < 13)                       # COBIDAS MEEG alpha band: 8 to <13 Hz
 alpha_abs = psd[:, alpha].mean(axis=1) * 1e12             # µV²/Hz
 alpha_db = 10 * np.log10(alpha_abs)                       # dB re 1 µV²/Hz
 df = freqs[1] - freqs[0]
@@ -263,23 +280,37 @@ alpha_rel = psd[:, alpha].sum(axis=1) * df / (psd.sum(axis=1) * df)
 </CodeToggle>
 
 <Reporting>
-Report the estimator (periodogram, Welch or multitaper) and the software; for Welch, the segment
-length, window, overlap and averaging (mean or median); for multitaper, the bandwidth (or
-time-half-bandwidth product) and the number of tapers; the resulting frequency resolution; the
-amount of data that entered each spectrum and how artefacts were handled; the units (µV²/Hz, dB) and
-how band power was defined (mean density or integral, absolute or relative, band edges). See
-<Cite id="keil2014" narrative /> and <Cite id="pernet2020" narrative /> for reporting guidelines.
+Follow the COBIDAS MEEG report <Cite id="pernet2018" /> (summarized in <Cite id="pernet2020" narrative />;
+see also <Cite id="keil2014" narrative />). For spectra it asks for:
 
-> *"Power spectral density was estimated with Welch's method (MNE-Python 1.13) from 60 s of
-> artefact-free eyes-closed EEG per participant, using 2 s Hann-windowed segments with 50% overlap
-> (frequency resolution 0.5 Hz, 59 segments, mean across segments). Alpha power was the mean density
-> between 8 and 12 Hz, log-transformed (dB re 1 µV²/Hz) before statistical analysis."*
+- **The recording conditions.** For resting state, the instructions, whether the eyes were open or
+  closed (and, if open, whether there was a fixation point), and the participant's position (seated
+  or lying down).
+- **The data that entered each spectrum.** The reference, how artefacts were handled, and for resting
+  state the duration of artefact-free data per participant; whether the spectra were computed before
+  or after segmentation into epochs.
+- **The algorithm and its parameters.** The estimator (periodogram, Welch or multitaper) and the
+  software; the number of data points per segment, the window (e.g. Hann), the overlap, any
+  zero-padding and the averaging (mean or median); for multitaper, the bandwidth (or
+  time-half-bandwidth product) and the number of tapers.
+- **Resolution and smoothing.** The frequency resolution, distinguished from the spacing of the bins,
+  and any spectral smoothing.
+- **Exact band boundaries and units.** For example alpha 8 to &lt;13 Hz; µV²/Hz or dB; whether band
+  power is a mean density or an integral, absolute or relative. Figures need labelled axes with units.
+
+> *"Participants rested for 60 s, seated, with their eyes closed. EEG was re-referenced to the average
+> of 64 electrodes and high-pass filtered at 0.5 Hz; 60 s of artefact-free data per participant entered
+> the analysis. Power spectral density was estimated with Welch's method (MNE-Python 1.13) on the
+> continuous data, using segments of 320 samples (2 s at 160 Hz) with a Hann window, 50% overlap, no
+> zero-padding and the mean across the 59 segments (frequency resolution 0.5 Hz, no further smoothing).
+> Alpha power was the mean density from 8 to &lt;13 Hz (COBIDAS MEEG band definitions), expressed in
+> dB re 1 µV²/Hz before statistical analysis."*
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['welch1967', 'harris1978', 'thomson1982', 'slepian1978', 'percival1993', 'babadi2014', 'berger1929', 'adrian1934', 'donoghue2020', 'cole2017', 'keil2014', 'pernet2020', 'gramfort2013', 'schalk2004', 'goldberger2000']}
+  ids={['welch1967', 'harris1978', 'thomson1982', 'slepian1978', 'percival1993', 'babadi2014', 'berger1929', 'adrian1934', 'donoghue2020', 'cole2017', 'keil2014', 'pernet2018', 'pernet2020', 'kane2017', 'gramfort2013', 'schalk2004', 'goldberger2000']}
   notes={{
     welch1967: 'Averaging windowed, overlapping segment periodograms: the method behind most EEG spectra.',
     harris1978: 'The classic reference on windows, leakage and resolution.',
@@ -292,7 +323,9 @@ how band power was defined (mean density or integral, absolute or relative, band
     donoghue2020: 'Why spectral peaks must be separated from the aperiodic background.',
     cole2017: 'Non-sinusoidal waveforms add power at harmonics that are not separate oscillations.',
     keil2014: 'Guidelines for reporting EEG and MEG studies, including spectral analyses.',
-    pernet2020: 'COBIDAS-MEEG recommendations for reporting.',
+    pernet2018: 'The full COBIDAS MEEG report: the source of the band definitions and reporting items on this page.',
+    pernet2020: 'The published summary of the COBIDAS MEEG recommendations.',
+    kane2017: 'The IFCN glossary of EEG terms, on which the COBIDAS MEEG bands are based.',
     gramfort2013: 'MNE-Python, used for the code on this page.',
     schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demos (cite with Goldberger et al., 2000).',
     goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
