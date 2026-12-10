@@ -5,6 +5,10 @@ status: review
 import NODipoleMap from '../../../components/demos/foundations/NODipoleMap.tsx';
 import NOSynchrony from '../../../components/demos/foundations/NOSynchrony.tsx';
 import NOClassicPatch from '../../../components/demos/foundations/NOClassicPatch.tsx';
+import FigPyramidalDipole from '../../../components/figures/foundations/NOPyramidalDipole.astro';
+import FigOpenClosed from '../../../components/figures/foundations/NOOpenClosed.astro';
+import FigCorticalFolds from '../../../components/figures/foundations/NOCorticalFolds.astro';
+import FigHeadLayers from '../../../components/figures/foundations/NOHeadLayers.astro';
 
 <TLDR>
 Scalp EEG mostly reflects the **synaptic currents of cortical pyramidal neurons**. Their long, parallel
@@ -24,6 +28,18 @@ currents create the potentials that electrodes record. Synaptic currents are the
 the extracellular field, although spikes and other membrane currents also shape it
 <Cite id="buzsaki2012" />.
 
+<Figure title="From a synapse to a current dipole" maxWidth="560px">
+  <FigPyramidalDipole />
+  <Fragment slot="caption">Schematic, not to scale. An excitatory synapse on the apical dendrite lets
+  positive ions into the cell: the extracellular space there loses positive charge and becomes a
+  **sink** (−). The current flows down inside the dendrite and leaves the cell further along the
+  membrane, near the cell body: a **source** (+). Return currents through the extracellular fluid
+  (dashed) close the loop <Cite id="buzsaki2012" />. Seen from centimetres away, the sink–source pair
+  is a current dipole $\mathbf{Q}$ that points in the direction of the current inside the cell, from
+  its negative to its positive pole. Where the sinks and sources lie along the cell decides the
+  dipole's direction, so the same cell can make the surface negative or positive.</Fragment>
+</Figure>
+
 Two properties make **pyramidal neurons** the main generators of the EEG <Cite id="buzsaki2012" />:
 
 - **Geometry.** A pyramidal cell has a long apical dendrite, perpendicular to the cortical surface,
@@ -38,6 +54,17 @@ Two properties make **pyramidal neurons** the main generators of the EEG <Cite i
   sometimes strong ones <Cite id="murakami2006" />, but their strongest fields last less than 2 ms and
   nearby neurons rarely fire within such short windows, so spikes contribute mainly when they are
   synchronized, and then mostly to high frequencies <Cite id="buzsaki2012" />.
+
+<Figure title="Open and closed fields" maxWidth="560px">
+  <FigOpenClosed />
+  <Fragment slot="caption">Schematic. Left: in parallel pyramidal cells, the sinks (−) along the
+  apical dendrites and the sources (+) near the cell bodies are separated along the same axis, so the
+  return currents (dashed) of all the cells add up and spread far from the cells: an open field.
+  Right: when dendrites of similar size radiate in all directions and are active together, the
+  contributions of opposite sides cancel and the field stays within the dendritic tree (dotted circle):
+  a closed field. A strictly closed field is rare, because activating a single dendrite of such a
+  cell still produces a small dipole <Cite id="buzsaki2012" />.</Fragment>
+</Figure>
 
 Seen from the scalp, centimetres away, a patch of active cortex looks like a **current dipole**: a
 source and a sink very close together. Its strength is the dipole moment $Q$, in nanoampere-metres
@@ -68,6 +95,8 @@ of alpha power after a stimulus is called event-related *desynchronization* for 
 
 ## Position and orientation: radial and tangential sources
 
+<Figure title="Pyramidal cells stand side by side, perpendicular to the surface" src="/images/foundations/cajal-cortex-1899.png" alt="Three drawings of human cerebral cortex by Santiago Ramón y Cajal. Left and middle: cell bodies stained with the Nissl method, arranged in layers. Right: Golgi-stained neurons, many with a long dendrite running straight up towards the cortical surface at the top." maxWidth="460px" caption="Drawings of human cortex by Santiago Ramón y Cajal (1899), surface at the top. Left: visual cortex of an adult and middle: motor cortex of an adult, both with the Nissl stain, which shows cell bodies. Right: cortex of a 1½-month-old infant with the Golgi stain, which shows whole neurons: the apical dendrites of the pyramidal cells run in parallel towards the surface. This arrangement is what lets their currents add up." credit="Santiago Ramón y Cajal, Comparative study of the sensory areas of the human cortex (1899), pp. 314, 361 and 363. Public domain, via Wikimedia Commons (File:Cajal cortex drawings.png)." />
+
 The cortex is folded. On the crown of a gyrus, pyramidal cells point towards the scalp and form a
 **radial** dipole; on the walls of a sulcus they lie parallel to the scalp and form a **tangential**
 one; the two walls of a sulcus face each other, so their activity partly cancels. The orientation
@@ -76,6 +105,17 @@ tangential source produces a positive and a negative extreme on either side of i
 directly above it <Cite id="nunez2006" />. MEG has the opposite sensitivity: in a spherical head,
 radial sources produce no magnetic field outside the head <Cite id="hamalainen1993" /> (see
 [What EEG can and cannot see](../what-eeg-sees/)).
+
+<Figure title="Radial and tangential sources in folded cortex" maxWidth="560px">
+  <FigCorticalFolds />
+  <Fragment slot="caption">Schematic, not to scale. Pyramidal cells (purple) point their apical
+  dendrites towards the nearest cortical surface, so their dipoles are perpendicular to it: radial on
+  the crown of a gyrus, tangential on the walls of a sulcus, where the two walls point in opposite
+  directions. Above the scalp: the shape of the potential each produces along a line of electrodes,
+  one extreme above a radial source, and two extremes of opposite sign on either side of a tangential
+  one, with almost nothing directly above it <Cite id="nunez2006" />. The demo below computes the full
+  maps.</Fragment>
+</Figure>
 
 <Demo title="One dipole, one scalp map" caption="Model: a 10 nA·m dipole in MNE’s four-shell sphere, recorded by 64 electrodes. By default, a radial dipole on the crown of a gyrus, 1.5 cm below the scalp and 35° left of the vertex, gives one positive maximum at C3 (+2.87 µV) and a weak negative region far away (TP10, −0.33 µV). Choose ‘No skull’: the same dipole gives +6.3 µV and a more focal map. Click ‘Wall of a sulcus’: a tangential dipole pointing forward gives a positive extreme in front of it (FC1, +1.42 µV), a negative one behind it (CP3, −1.39 µV) and almost nothing directly above it. Click ‘Deep source’ (5 cm below the vertex): the map is broad and the maximum drops to 1.4 µV. Finally, change the reference with the gyral dipole: C3 reads +2.18 µV against Cz, +3.09 µV against the left mastoid and +2.77 µV against the average, but the range across electrodes stays 3.2 µV, because the reference shifts every value by the same amount.">
   <NODipoleMap client:visible />
@@ -90,6 +130,18 @@ conductivities (the <Term id="leadfield">leadfield</Term>). The skull conducts f
 brain and scalp, so currents spread sideways before they reach the scalp, and each source is smeared
 over several centimetres <Cite id="nunez2006" />. Toggle the head model in the demo above: without a
 skull, the same dipole gives a stronger and more focal map.
+
+<Figure title="The tissues between the cortex and the electrodes" maxWidth="560px">
+  <FigHeadLayers />
+  <Fragment slot="caption">Layers not to scale. Bars: the conductivities a meta-analysis of 56 studies
+  recommends when no individual values are available, in siemens per metre, on a log scale: scalp
+  0.41, whole skull 0.02, CSF 1.71, grey matter 0.47 and white matter 0.22 <Cite id="mccann2019" />.
+  The skull is made of two compact layers around a spongy one (dotted), which conducts better than the
+  compact bone. Reported values vary widely between studies, particularly for the skull and for the
+  ratio of brain to skull conductivity (weighted mean 50) <Cite id="mccann2019" />; the demos on this
+  site use MNE's default sphere model, and the four-shell model in
+  [What EEG can and cannot see](../what-eeg-sees/) lets you change the ratio.</Fragment>
+</Figure>
 
 Three practical consequences follow:
 

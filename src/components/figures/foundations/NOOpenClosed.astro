@@ -2,7 +2,7 @@
 /** Schematic: open field (aligned pyramidal cells, sinks and sources separated along one axis,
  *  return currents spread far) vs closed field (radially symmetric dendrites, contributions
  *  cancel outside the dendritic field). Not to scale. */
-const w = [95, 165];
+const w = [125, 180];
 const loops = w.flatMap((d) => [
   { d: `M140,240 C${140 - d},280 ${140 - d},40 140,80`, x: 140 - 0.75 * d },
   { d: `M140,240 C${140 + d},280 ${140 + d},40 140,80`, x: 140 + 0.75 * d },
@@ -32,8 +32,8 @@ const star = Array.from({ length: 8 }, (_, k) => {
       <path d={`M${x},206 l-11,20 l22,0 z`} class="soma" />
     </g>
   ))}
-  <text x="140" y="80" class="t sign mid neg-t">− − −</text>
-  <text x="140" y="262" class="t sign mid pos-t">+ + +</text>
+  <text x="140" y="72" class="t sign mid neg-t">− − −</text>
+  <text x="140" y="266" class="t sign mid pos-t">+ + +</text>
 
   <!-- closed field -->
   <circle cx="420" cy="165" r="98" class="boundary" />

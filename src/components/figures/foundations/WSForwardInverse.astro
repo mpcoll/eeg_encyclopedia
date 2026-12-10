@@ -55,8 +55,8 @@ const MY = 214;
   {icons.map((ic) => (
     <line x1={IX + 66} y1={ic.y} x2={MX - 112} y2={MY + (ic.y - MY) * 0.12} class="fwd" marker-end="url(#ws-fi-arr)" />
   ))}
-  <text x="268" y="80" class="lab">Forward</text>
-  <text x="268" y="106" class="lab sub">one map each</text>
+  <text x="300" y="60" class="lab">Forward</text>
+  <text x="300" y="88" class="lab sub">one map each</text>
 
   <!-- the scalp map -->
   <circle cx={MX} cy={MY} r="98" class="map" />
@@ -86,6 +86,6 @@ const MY = 214;
   .stop-neg { stop-color: var(--fig-neg); stop-opacity: 0.55; }
   .outline { fill: none; stroke: var(--fig-ink); stroke-width: 2.5; }
   .lab { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
-  .sub { font-weight: 400; font-size: 22px; }
+  .sub { font-weight: 400; font-size: 24px; }
   .letter { fill: var(--fig-ink); font: 700 24px var(--font-sans); }
 </style>

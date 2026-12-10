@@ -5,7 +5,7 @@
  *  produces (one extreme vs two of opposite sign). Not to scale. */
 const glyph = (x: number, y: number, rot: number) =>
   `translate(${x},${y}) rotate(${rot})`;
-const crown = [60, 100, 140, 420, 460, 500].map((x) => ({ x, y: 204, rot: 0 }));
+const crown = [60, 100, 140, 420, 460, 500].map((x) => ({ x, y: 212, rot: 0 }));
 const leftWall = [258, 300].map((y) => ({ x: 206, y, rot: 90 }));
 const rightWall = [258, 300].map((y) => ({ x: 354, y, rot: -90 }));
 const cells = [...crown, ...leftWall, ...rightWall];

@@ -4,20 +4,20 @@
 const CX = 160; // head centre x in each cell
 const HY = 470; // head centre y (only the top of the head is in view)
 const R = { scalp: 400, skull: 382, brain: 366 };
-const D = 210; // dipole depth (y) in the cell
+const D = 175; // dipole depth (y) in the cell
 
 /** A point on the scalp at horizontal position x. */
 const scalpY = (x: number) => HY - Math.sqrt(R.scalp ** 2 - (x - CX) ** 2);
 
-// EEG, tangential dipole pointing right: volume-current loops from the head to the tail of the arrow.
-const tanLoops = [118, 75].flatMap((c) => [
-  `M 190 ${D - 4} C 245 ${c + 30}, 75 ${c + 30}, 130 ${D - 4}`.replace(/\s+/g, ' '),
-  `M 190 ${D + 4} C 245 ${2 * D - c - 30}, 75 ${2 * D - c - 30}, 130 ${D + 4}`.replace(/\s+/g, ' '),
+// EEG, tangential dipole pointing right: volume-current lobes from the head of the arrow round to its tail.
+const tanLoops = [40, 93].flatMap((h) => [
+  `M 192 ${D - 3} C ${190 + h * 1.2} ${D - h}, ${130 - h * 1.2} ${D - h}, 128 ${D - 3}`,
+  `M 192 ${D + 3} C ${190 + h * 1.2} ${D + h}, ${130 - h * 1.2} ${D + h}, 128 ${D + 3}`,
 ]);
-// EEG, radial dipole pointing up: loops from the top of the arrow round to the bottom.
-const radLoops = [235, 300].flatMap((c) => [
-  `M 164 ${D - 27} C ${c} ${D - 70}, ${c} ${D + 70}, 164 ${D + 27}`,
-  `M 156 ${D - 27} C ${320 - c} ${D - 70}, ${320 - c} ${D + 70}, 156 ${D + 27}`,
+// EEG, radial dipole pointing up: lobes from the top of the arrow round to its bottom, on each side.
+const radLoops = [55, 105].flatMap((w) => [
+  `M 164 ${D - 28} C ${160 + w} ${D - 28 - w * 0.45}, ${160 + w} ${D + 28 + w * 0.45}, 164 ${D + 28}`,
+  `M 156 ${D - 28} C ${160 - w} ${D - 28 - w * 0.45}, ${160 - w} ${D + 28 + w * 0.45}, 156 ${D + 28}`,
 ]);
 const fieldR = [36, 72, 160];
 const cells = [
@@ -53,7 +53,7 @@ const sensors = [60, 160, 260];
         {c.kind === 'eeg-tan' && (
           <g>
             {tanLoops.map((d) => <path d={d} class="cur" marker-end="url(#ws-em-cur)" />)}
-            <line x1="132" y1={D} x2="190" y2={D} class="dip" marker-end="url(#ws-em-dip)" />
+            <line x1="130" y1={D} x2="190" y2={D} class="dip" marker-end="url(#ws-em-dip)" />
             <circle cx="60" cy={scalpY(60)} r="9" class="neg-fill" />
             <circle cx="260" cy={scalpY(260)} r="9" class="pos-fill" />
             <text x="60" y={scalpY(60) - 16} class="sign neg-text">−</text>
@@ -74,8 +74,8 @@ const sensors = [60, 160, 260];
             {sensors.map((x, i) => (
               <rect x={x - 12} y="34" width="24" height="14" rx="3" class={i === 0 ? 'neg-fill' : i === 2 ? 'pos-fill' : 'sensor'} />
             ))}
-            <text x="44" y="47" class="note end">in</text>
-            <text x="276" y="47" class="note">out</text>
+            <text x="42" y="48" class="note end">in</text>
+            <text x="278" y="48" class="note">out</text>
           </g>
         )}
 
@@ -128,7 +128,7 @@ const sensors = [60, 160, 260];
   .sign { font: 700 30px var(--font-sans); text-anchor: middle; }
   .head { fill: var(--fig-ink); font: 600 24px var(--font-sans); text-anchor: middle; }
   .row { fill: var(--fig-ink); font: 600 24px var(--font-sans); }
-  .note { fill: var(--fig-ink); font: 500 22px var(--font-sans); }
+  .note { fill: var(--fig-ink); font: 500 24px var(--font-sans); }
   .end { text-anchor: end; }
   .sep { stroke: var(--border); stroke-width: 2; }
 </style>
