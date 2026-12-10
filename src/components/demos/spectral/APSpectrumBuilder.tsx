@@ -114,7 +114,7 @@ export default function APSpectrumBuilder() {
   const [logLog, setLogLog] = useState(true);
   const [mode, setMode] = useState<Mode>('spectra');
   const [n, setN] = useState(20);
-  const [seed, setSeed] = useState(1);
+  const [seed, setSeed] = useState(3);
   const cur: SpectrumParams = { offset, exponent, kneeHz, cf, height, bw };
   const paired = mode === 'conditions';
   const names = mode === 'groups' ? ['Group A', 'Group B'] : mode === 'conditions' ? ['Condition A', 'Condition B'] : ['reference', 'current'];

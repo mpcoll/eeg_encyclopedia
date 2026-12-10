@@ -40,12 +40,18 @@ Three numbers describe the aperiodic part:
   40 Hz, a straight line in log-log is often adequate.
 
 The consequence for analysis is that **an oscillation is a peak above the aperiodic component, not
-power in a band**. Power in 8–12 Hz is the sum of whatever alpha peak there is and of the aperiodic
+power in a band**. The COBIDAS MEEG report, the OHBM best-practice recommendations for EEG and MEG,
+makes the same point as a reporting rule: the term *oscillation* describes "a spectral peak within a
+frequency band of interest, and not a general increase in MEEG power within a canonical frequency
+band", and an oscillation is defined by its peak frequency, bandwidth and power <Cite id="pernet2018" />.
+The report adds that a single isolated peak is not by itself proof of a self-sustained oscillation (it
+may be a damped resonance). Power in the alpha band (8 to &lt;13 Hz in the report's band definitions;
+see [frequency bands](../bands-alpha/)) is the sum of whatever alpha peak there is and of the aperiodic
 background at those frequencies. If the background changes (between groups, conditions or ages),
 band power changes too, even when no oscillation does. And a band can have power with no oscillation
 at all <Cite id="donoghue2022" />.
 
-<Demo title="Build a spectrum" caption="Simulated spectra without noise, in log10 power. Grey: a reference with offset 2, exponent 1.5 and an alpha peak 0.6 log10 units high at 10 Hz. Blue: the current spectrum, by default identical except for a flatter exponent of 1.1. The alpha peak above the aperiodic component is unchanged (bottom panel: the two periodic parts overlap), yet power rises in every band: theta ×1.98, alpha ×2.49, beta ×3.27, and the theta/beta ratio falls from 6.77 to 4.11. A band analysis would report more alpha and a lower theta/beta ratio. Click ‘Same as reference’ and raise the peak height to 1.0 instead: alpha band power nearly doubles (×1.92) while theta and beta barely change. Add a knee (e.g. 8 Hz, with exponent 2) to see the spectrum flatten below it on log-log axes. The last line fits specparam (the browser version used in the next demo) to the current spectrum: it recovers the parameters that built it. Choose ‘Two groups’ or ‘Two conditions’ to simulate participants who scatter around the reference (A) and the current settings (B), with specparam fitted to each person. With the default flatter exponent and 20 per group, a band analysis finds more power in B in every band (alpha 7.98 vs 19.7 µV²/Hz, t(38) = 6.0, p < .001), while the power above each person’s 1/f does not differ (alpha 0.30 vs 0.31, p = .82): the groups differ in their aperiodic exponent (1.50 vs 1.11), not in their oscillations. With the same people in two conditions, the spurious band-power difference is even more significant (t(19) = 17.9). The reverse also happens: with a steeper exponent of 2, a knee at 8 Hz and a larger alpha peak of 1.0, B has less alpha band power than A although its alpha peak is larger. New samples change the numbers, and a band with no oscillation occasionally reaches p < .05 by chance.">
+<Demo title="Build a spectrum" caption="Simulated spectra without noise, in log10 power. Grey: a reference with offset 2, exponent 1.5 and an alpha peak 0.6 log10 units high at 10 Hz. Blue: the current spectrum, by default identical except for a flatter exponent of 1.1. The alpha peak above the aperiodic component is unchanged (bottom panel: the two periodic parts overlap), yet power rises in every band (COBIDAS MEEG band edges: theta 4 to <8, alpha 8 to <13, beta 13–30 Hz): theta ×1.95, alpha ×2.5, beta ×3.27, and the theta/beta ratio falls from 7.03 to 4.21. A band analysis would report more alpha and a lower theta/beta ratio. Click ‘Same as reference’ and raise the peak height to 1.0 instead: alpha band power nearly doubles (×1.89) while theta and beta barely change. Add a knee (e.g. 8 Hz, with exponent 2) to see the spectrum flatten below it on log-log axes. The last line fits specparam (the browser version used in the next demo) to the current spectrum: it recovers the parameters that built it. Choose ‘Two groups’ or ‘Two conditions’ to simulate participants who scatter around the reference (A) and the current settings (B), with specparam fitted to each person. With the default flatter exponent and 20 per group, a band analysis finds more power in B in every band (alpha 8.91 vs 20.9 µV²/Hz, t(38) = 5.6, p < .001), while power above each person’s 1/f does not differ in any band (alpha 0.30 vs 0.28, p = .51): the groups differ in their aperiodic exponent (1.51 vs 1.11), not in their oscillations. With the same people in two conditions, the spurious band-power difference is even more significant (t(19) = 19.7) and still no band differs above the 1/f. The reverse also happens: with a steeper exponent of 2, a knee at 8 Hz and a larger alpha peak of 1.0, B has less alpha band power than A (8.91 vs 3.04 µV²/Hz) although its alpha peak is larger (0.29 vs 0.44 above the 1/f). New samples change the numbers: the aperiodic fit is itself an estimate, and with three bands tested, a band with no rhythm occasionally differs above the 1/f by chance (theta did in 2 of the first 8 group samples).">
   <APSpectrumBuilder client:visible />
 </Demo>
 
@@ -227,7 +233,7 @@ performance. The authors interpreted this as electrophysiological support for th
 hypothesis of ageing. Later, <Cite id="donoghue2020" narrative /> used specparam to revisit age-related
 changes in EEG and working memory as one of their demonstrations.
 
-<Demo title="Age-related flattening, simulated" caption="Simulated spectra, not the original recordings; the parameters are illustrative, not taken from the study. Two groups of 20: in the older group the exponent is 0.4 lower, as a rotation of the spectrum around 20 Hz (less power below 20 Hz, more above); individual differences are rotations too, and the alpha peaks are the same in both groups. In the default sample, alpha band power (8–12 Hz) is lower in the older group (0.88 vs 1.02 log10, t(38) = −3.8) although their alpha oscillations are not: specparam's alpha peak power does not differ reliably (0.61 vs 0.66, t = −1.6), while the exponent does (1.09 vs 1.42, t = −5.7). Set the exponent difference to 0 and the alpha difference to −0.2 for the opposite case: band power differs by a similar amount (t = −3.9), but specparam now attributes it to the peak (t = −7.7). A straight log-log line over 2–40 Hz, which includes the alpha peak, gives larger exponents than specparam (1.50 and 1.18 in the default sample). New samples vary: with 20 per group the band-power difference is not always significant.">
+<Demo title="Age-related flattening, simulated" caption="Simulated spectra, not the original recordings; the parameters are illustrative, not taken from the study. Two groups of 20: in the older group the exponent is 0.4 lower, as a rotation of the spectrum around 20 Hz (less power below 20 Hz, more above); individual differences are rotations too, and the alpha peaks are the same in both groups. In the default sample, alpha band power (8 to <13 Hz) is lower in the older group (0.85 vs 0.99 log10, t(38) = −3.8) although their alpha oscillations are not: specparam's alpha peak power does not differ reliably (0.61 vs 0.66, t = −1.6), while the exponent does (1.09 vs 1.42, t = −5.7). Set the exponent difference to 0 and the alpha difference to −0.2 for the opposite case: band power differs by the same amount (t = −3.8), but specparam now attributes it to the peak (t = −7.7). A straight log-log line over 2–40 Hz, which includes the alpha peak, gives larger exponents than specparam (1.50 and 1.18 in the default sample). New samples vary: with 20 per group the band-power difference is not always significant.">
   <APClassic client:visible />
 </Demo>
 
@@ -356,26 +362,39 @@ for measure in ("exponent", "offset", "alpha_pw"):
 </CodeToggle>
 
 <Reporting>
-Report the spectral estimate (method, segment length, window, overlap, amount of data), the software
-and version (e.g. specparam 2.0), the fit range, the aperiodic mode, all peak settings (width limits,
-maximum number, minimum height, threshold), how peaks were assigned to bands, the goodness of fit (and
-any exclusion rule based on it), and show representative fits, including poor ones.
+Start from the COBIDAS MEEG report's recommendations for frequency-domain analyses <Cite id="pernet2018" />:
+
+- the spectral estimation method and its parameters (segment length, window, overlap, zero-padding,
+  smoothing, frequency resolution) and the software and version;
+- the reference (the channels or method used for re-referencing), since spectra depend on it;
+- for resting-state data, whether the eyes were open or closed (with or without a fixation point),
+  the participant's position, the instructions given, and the amount of artefact-free data;
+- the exact edges of any frequency band you report;
+- the word *oscillation* only for a spectral peak, described by its peak frequency, bandwidth and power;
+- labelled axes with units in spectral figures, with a logarithmic power axis when the range is large.
+
+COBIDAS does not discuss spectral parameterization itself. For specparam (or another model), also
+report the software and version (e.g. specparam 2.0), the fit range, the aperiodic mode, all peak
+settings (width limits, maximum number, minimum height, threshold), how peaks were assigned to bands,
+the goodness of fit (and any exclusion rule based on it), and show representative fits, including poor
+ones.
 
 > *"Power spectra (Welch's method, 2 s Hann windows, 50% overlap, 0.5 Hz resolution) of 60 s of resting
-> EEG were parameterized with specparam 2.0 between 2 and 40 Hz, using the fixed aperiodic mode, peak
+> EEG (eyes closed; average reference) were parameterized with specparam 2.0 between 2 and 40 Hz, using the fixed aperiodic mode, peak
 > width limits of 1–8 Hz, at most 6 peaks, a minimum peak height of 0.1 (log10 power) and a peak
 > threshold of 2 SD. R² ranged from 0.81 to 0.99; no fits were excluded (criterion, set in advance: R² < 0.8). Alpha was
-> the highest-power peak between 8 and 13 Hz; participants without such a peak were assigned a power of 0."*
+> the highest-power peak from 8 to &lt;13 Hz (COBIDAS MEEG band edges); participants without such a peak were assigned a power of 0."*
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['donoghue2020', 'donoghue2020b', 'donoghue2022', 'gerster2022', 'wen2016', 'gao2017', 'voytek2015', 'he2014', 'miller2009', 'schalk2004', 'goldberger2000']}
+  ids={['donoghue2020', 'donoghue2020b', 'donoghue2022', 'pernet2018', 'gerster2022', 'wen2016', 'gao2017', 'voytek2015', 'he2014', 'miller2009', 'schalk2004', 'goldberger2000']}
   notes={{
     donoghue2020: 'The specparam (FOOOF) algorithm, its validation and applications.',
     donoghue2020b: 'Why band ratios such as theta/beta mix periodic and aperiodic activity.',
     donoghue2022: 'Practical recommendations for studying oscillations, including checking that a peak exists.',
+    pernet2018: 'The full COBIDAS MEEG report (OHBM best practices): band definitions, the definition of an oscillation as a spectral peak, and what to report for spectral analyses.',
     gerster2022: 'FOOOF and IRASA compared on real and simulated spectra, with recommendations.',
     wen2016: 'IRASA, the main model-free alternative.',
     gao2017: 'The excitation/inhibition interpretation of the exponent.',

@@ -135,7 +135,7 @@ export default function APClassic() {
 
   const Y = 'var(--accent)';
   const O = 'var(--c-pitfall)';
-  const tTxt = (s: { t: number }) => `t(${2 * n - 2}) = ${s.t.toFixed(1)}`;
+  const tTxt = (s: { t: number }) => `t(${2 * n - 2}) = ${s.t.toFixed(1).replace("-", "−")}`;
   return (
     <div>
       {controls}
