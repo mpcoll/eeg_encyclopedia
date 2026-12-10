@@ -3762,6 +3762,39 @@ const core: Record<string, Reference> = {
     doi: '10.1093/comjnl/7.4.308',
   },
   /* end source/dipole-fitting + source/music */
+  /* design-recording/experimental-design + design-recording/triggers-timing */
+  bridges2020: {
+    authors: 'Bridges, D., Pitiot, A., MacAskill, M. R., & Peirce, J. W.',
+    short: 'Bridges et al.',
+    year: 2020,
+    title: 'The timing mega-study: comparing a range of experiment generators, both lab-based and online',
+    source: 'PeerJ',
+    volume: '8',
+    pages: 'e9414',
+    doi: '10.7717/peerj.9414',
+  },
+  plant2016: {
+    authors: 'Plant, R. R.',
+    short: 'Plant',
+    year: 2016,
+    title: 'A reminder on millisecond timing accuracy and potential replication failure in computer-based psychology experiments: An open letter',
+    source: 'Behavior Research Methods',
+    volume: '48',
+    issue: '1',
+    pages: '408–411',
+    doi: '10.3758/s13428-015-0577-0',
+  },
+  paul2021: {
+    authors: 'Paul, M., Govaart, G. H., & Schettino, A.',
+    short: 'Paul et al.',
+    year: 2021,
+    title: 'Making ERP research more transparent: Guidelines for preregistration',
+    source: 'International Journal of Psychophysiology',
+    volume: '164',
+    pages: '52–63',
+    doi: '10.1016/j.ijpsycho.2021.02.016',
+  },
+  /* end design-recording/experimental-design + design-recording/triggers-timing */
 };
 
 export const references: Record<string, Reference> = core;

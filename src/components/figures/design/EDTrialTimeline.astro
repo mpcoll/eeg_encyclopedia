@@ -1,0 +1,54 @@
+---
+/** One trial of an ERP experiment on a time line, with the design decisions attached to each part. */
+const W = 480, H = 250;
+const x0 = 20, x1 = 460;
+const ms = (t: number) => x0 + ((t + 900) / 2600) * (x1 - x0); // −900 ms .. 1700 ms
+const yLine = 118;
+const segs = [
+  { a: -900, b: -200, label: 'jittered interval', cls: 'seg-iti' },
+  { a: -200, b: 0, label: 'baseline', cls: 'seg-base' },
+  { a: 0, b: 200, label: 'stimulus', cls: 'seg-stim' },
+  { a: 200, b: 1000, label: 'response window', cls: 'seg-resp' },
+  { a: 1000, b: 1700, label: 'blink / rest', cls: 'seg-iti' },
+];
+const notes = [
+  { t: -550, y: 40, lines: ['jitter the interval:', 'overlap smears'] },
+  { t: 100, y: 40, lines: ['same physical stimuli', 'across conditions'] },
+  { t: 600, y: 200, lines: ['response hand', 'counterbalanced'] },
+  { t: 1350, y: 200, lines: ['tell people when', 'to blink'] },
+];
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Time line of one trial: a jittered interval, the baseline, the stimulus with its trigger at 0 ms, the response window, and a blink period, with the epoch from −200 to 800 ms marked below." class="ed-trial">
+  {segs.map((s) => (
+    <g>
+      <rect x={ms(s.a)} y={yLine - 16} width={ms(s.b) - ms(s.a)} height="32" class={`seg ${s.cls}`} />
+      <text x={(ms(s.a) + ms(s.b)) / 2} y={yLine + 5} class="t-seg" text-anchor="middle">{s.label}</text>
+    </g>
+  ))}
+  <line x1={ms(0)} y1={yLine - 34} x2={ms(0)} y2={yLine + 40} class="trig" />
+  <text x={ms(0)} y={yLine - 38} class="t-trig" text-anchor="middle">trigger, 0 ms</text>
+  <path d={`M${ms(-200)},${yLine + 30} v8 H${ms(800)} v-8`} class="epoch" />
+  <text x={(ms(-200) + ms(800)) / 2} y={yLine + 54} class="t-epoch" text-anchor="middle">epoch −200 to 800 ms</text>
+  {notes.map((n) => (
+    <g>
+      {n.lines.map((l, j) => (
+        <text x={ms(n.t)} y={n.y + j * 16} class="t-note" text-anchor="middle">{l}</text>
+      ))}
+    </g>
+  ))}
+</svg>
+
+<style>
+  .ed-trial { font-family: var(--font-sans); }
+  .seg { stroke: var(--fig-ink); stroke-width: 1; }
+  .seg-iti { fill: var(--bg-muted); }
+  .seg-base { fill: var(--fig-csf); }
+  .seg-stim { fill: var(--fig-scalp); }
+  .seg-resp { fill: var(--fig-brain-gray); }
+  .t-seg { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .trig { stroke: var(--fig-pos); stroke-width: 2; }
+  .t-trig { fill: var(--fig-pos); font-size: 13px; font-weight: 600; }
+  .epoch { fill: none; stroke: var(--fig-accent); stroke-width: 1.6; }
+  .t-epoch { fill: var(--fig-accent); font-size: 13px; font-weight: 600; }
+  .t-note { fill: var(--fig-muted); font-size: 13px; }
+</style>

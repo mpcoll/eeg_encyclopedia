@@ -1,0 +1,260 @@
+{
+ "about": "EEG-BIDS dataset written with MNE-BIDS from one raw ERP CORE recording, with defaults only and with the metadata added by hand; text files shown in full, long TSV/VMRK files truncated.",
+ "mne_bids": "0.21.0",
+ "mne": "1.13.2",
+ "licence": "CC BY-SA 4.0 (ERP CORE)",
+ "attribution": "ERP CORE by Emily S. Kappenman and Steven J. Luck, doi:10.18115/D5JW4R (Kappenman et al., 2021, NeuroImage 225:117465). Raw P3 recording of participant 13, unchanged values.",
+ "versions": {
+  "defaults": {
+   "files": [
+    {
+     "path": "README",
+     "bytes": 689,
+     "text": "References\n----------\nAppelhoff, S., Sanderson, M., Brooks, T., Vliet, M., Quentin, R., Holdgraf, C., Chaumon, M., Mikulan, E., Tavabi, K., H\u00f6chenberger, R., Welke, D., Brunner, C., Rockhill, A., Larson, E., Gramfort, A. and Jas, M. (2019). MNE-BIDS: Organizing electrophysiological data into the BIDS format and facilitating their analysis. Journal of Open Source Software 4: (1896).https://doi.org/10.21105/joss.01896\n\nPernet, C. R., Appelhoff, S., Gorgolewski, K. J., Flandin, G., Phillips, C., Delorme, A., Oostenveld, R. (2019). EEG-BIDS, an extension to the brain imaging data structure for electroencephalography. Scientific Data, 6, 103.https://doi.org/10.1038/s41597-019-0104-8"
+    },
+    {
+     "path": "dataset_description.json",
+     "bytes": 327,
+     "text": "{\n    \"Name\": \"[Unspecified]\",\n    \"BIDSVersion\": \"1.9.0\",\n    \"DatasetType\": \"raw\",\n    \"Authors\": [\n        \"[Unspecified1]\",\n        \"[Unspecified2]\"\n    ],\n    \"GeneratedBy\": [\n        {\n            \"Name\": \"MNE-BIDS\",\n            \"Version\": \"0.21.0\",\n            \"CodeURL\": \"https://mne.tools/mne-bids/\"\n        }\n    ]\n}"
+    },
+    {
+     "path": "participants.json",
+     "bytes": 777,
+     "text": "{\n    \"participant_id\": {\n        \"Description\": \"Unique participant identifier\"\n    },\n    \"age\": {\n        \"Description\": \"Age of the participant at time of testing\",\n        \"Units\": \"years\"\n    },\n    \"sex\": {\n        \"Description\": \"Sex of the participant\",\n        \"Levels\": {\n            \"F\": \"female\",\n            \"M\": \"male\",\n            \"O\": \"other\"\n        }\n    },\n    \"handedness\": {\n        \"Description\": \"Handedness of the participant\",\n        \"Levels\": {\n            \"R\": \"right\",\n            \"L\": \"left\",\n            \"A\": \"ambidextrous\"\n        }\n    },\n    \"weight\": {\n        \"Description\": \"Body weight of the participant\",\n        \"Units\": \"kg\"\n    },\n    \"height\": {\n        \"Description\": \"Body height of the participant\",\n        \"Units\": \"m\"\n    }\n}"
+    },
+    {
+     "path": "participants.tsv",
+     "bytes": 76,
+     "text": "participant_id\tage\tsex\thandedness\tweight\theight\nsub-013\tn/a\tn/a\tn/a\tn/a\tn/a"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_space-CapTrak_coordsystem.json",
+     "bytes": 1057,
+     "text": "{\n    \"EEGCoordinateSystem\": \"CapTrak\",\n    \"EEGCoordinateUnits\": \"m\",\n    \"EEGCoordinateSystemDescription\": \"The X-axis goes from the left preauricular point (LPA) through the right preauricular point (RPA). The Y-axis goes orthogonally to the X-axis through the nasion (NAS). The Z-axis goes orthogonally to the XY-plane through the vertex of the head. This corresponds to a \\\"RAS\\\" orientation with the origin of the coordinate system approximately between the ears. See Appendix VIII in the BIDS specification.\",\n    \"AnatomicalLandmarkCoordinates\": {\n        \"NAS\": [\n            5.383374011326547e-09,\n            0.11404662483597017,\n            2.1455351384425114e-11\n        ],\n        \"LPA\": [\n            -0.08248999847728919,\n            -3.913088162527112e-09,\n            9.395539901646544e-13\n        ],\n        \"RPA\": [\n            0.08249001337835624,\n            3.8600762586327164e-09,\n            -9.484218965738478e-13\n        ]\n    },\n    \"AnatomicalLandmarkCoordinateSystem\": \"CapTrak\",\n    \"AnatomicalLandmarkCoordinateUnits\": \"m\"\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_space-CapTrak_electrodes.json",
+     "bytes": 34,
+     "text": "{\n    \"SpatialReference\": \"n/a\"\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_space-CapTrak_electrodes.tsv",
+     "bytes": 2033,
+     "text": "name\tx\ty\tz\nFP1\t-0.03090258833242555\t0.11458517879242798\t0.02786657432908913\nF3\t-0.05180903841183724\t0.08668789888287941\t0.07871409302883386\nF7\t-0.07187662505917264\t0.07310352742670875\t0.025790455878913307\nFC3\t-0.06185233708120759\t0.057133285360774055\t0.09376582882952159\nC3\t-0.0671487229331174\t0.023358230537446293\t0.1045106810602483\nC5\t-0.08208529873125733\t0.01929362757100219\t0.06948966772818678\nP3\t-0.0550382318026169\t-0.044210304662340896\t0.09990897692200876\nP7\t-0.07445796452347851\t-0.04212316495850575\t0.04127363138738122\nP9\t-0.07504185370163166\t-0.04461433356810092\t0.002842148832062047\nPO7\t-0.05694862114459298\t-0.06592324642051975\t0.047907438021991204\nPO3\t-0.03862460152585547\t-0.0673615830694722\t0.08241555265208235\nO1\t-0.03157355787465608\t-0.08056835212663661\t0.05478964562404762\nOz\t-0.0020602461029908406\t-0.0827829905012281\t0.06073663060773575",
+     "more_lines": 20
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_channels.tsv",
+     "bytes": 2032,
+     "text": "name\ttype\tunits\tlow_cutoff\thigh_cutoff\tdescription\tsampling_frequency\tstatus\tstatus_description\nFP1\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nF3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nF7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nFC3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nC3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nC5\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP9\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nPO7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nPO3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nO1\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nOz\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a",
+     "more_lines": 20
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.eeg",
+     "bytes": 50958336,
+     "binary": true
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.json",
+     "bytes": 511,
+     "text": "{\n    \"TaskName\": \"P3\",\n    \"Manufacturer\": \"Brain Products\",\n    \"PowerLineFrequency\": 60.0,\n    \"SamplingFrequency\": 1024.0,\n    \"SoftwareFilters\": \"n/a\",\n    \"RecordingDuration\": 376.9990234375,\n    \"RecordingType\": \"continuous\",\n    \"EEGReference\": \"n/a\",\n    \"EEGGround\": \"n/a\",\n    \"EEGPlacementScheme\": \"based on the extended 10/20 system\",\n    \"EEGChannelCount\": 30,\n    \"EOGChannelCount\": 3,\n    \"ECGChannelCount\": 0,\n    \"EMGChannelCount\": 0,\n    \"MiscChannelCount\": 0,\n    \"TriggerChannelCount\": 0\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.vhdr",
+     "bytes": 1253,
+     "text": "Brain Vision Data Exchange Header File Version 1.0\n; Written using pybv 0.8.1\n\n[Common Infos]\nCodepage=UTF-8\nDataFile=sub-013_task-P3_eeg.eeg\nMarkerFile=sub-013_task-P3_eeg.vmrk\nDataFormat=BINARY\n; Data orientation: MULTIPLEXED=ch1,pt1, ch2,pt1 ...\nDataOrientation=MULTIPLEXED\nNumberOfChannels=33\n; Sampling interval in microseconds\nSamplingInterval=976.5625\n\n[Binary Infos]\nBinaryFormat=IEEE_FLOAT_32\n\n[Channel Infos]\n; Each entry: Ch<Channel number>=<Name>,<Reference channel name>,\n; <Resolution in \"Unit\">,<Unit>, Future extensions..\n; Fields are delimited by commas, some fields might be omitted (empty).\n; Commas in channel names are coded as \"\\1\".\nCh1=FP1,,0.1,\u00b5V\nCh2=F3,,0.1,\u00b5V\nCh3=F7,,0.1,\u00b5V\nCh4=FC3,,0.1,\u00b5V\nCh5=C3,,0.1,\u00b5V\nCh6=C5,,0.1,\u00b5V\nCh7=P3,,0.1,\u00b5V\nCh8=P7,,0.1,\u00b5V\nCh9=P9,,0.1,\u00b5V\nCh10=PO7,,0.1,\u00b5V\nCh11=PO3,,0.1,\u00b5V\nCh12=O1,,0.1,\u00b5V\nCh13=Oz,,0.1,\u00b5V\nCh14=Pz,,0.1,\u00b5V\nCh15=CPz,,0.1,\u00b5V\nCh16=FP2,,0.1,\u00b5V\nCh17=Fz,,0.1,\u00b5V\nCh18=F4,,0.1,\u00b5V\nCh19=F8,,0.1,\u00b5V\nCh20=FC4,,0.1,\u00b5V\nCh21=FCz,,0.1,\u00b5V\nCh22=Cz,,0.1,\u00b5V\nCh23=C4,,0.1,\u00b5V\nCh24=C6,,0.1,\u00b5V\nCh25=P4,,0.1,\u00b5V\nCh26=P8,,0.1,\u00b5V\nCh27=P10,,0.1,\u00b5V\nCh28=PO8,,0.1,\u00b5V\nCh29=PO4,,0.1,\u00b5V\nCh30=O2,,0.1,\u00b5V\nCh31=HEOG_left,,0.1,\u00b5V\nCh32=HEOG_right,,0.1,\u00b5V\nCh33=VEOG_lower,,0.1,\u00b5V\n\n[Comment]"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.vmrk",
+     "bytes": 12726,
+     "text": "Brain Vision Data Exchange Marker File, Version 1.0\n; Exported using pybv 0.8.1\n\n[Common Infos]\nCodepage=UTF-8\nDataFile=sub-013_task-P3_eeg.eeg\n\n[Marker Infos]\n; Each entry: Mk<Marker number>=<Type>,<Description>,<Position in data points>,\n;             <Size in data points>, <Channel number (0 = marker is related to all channels)>\n;             <Date (YYYYMMDDhhmmssuuuuuu)>\n; Fields are delimited by commas, some fields might be omitted (empty).\n; Commas in type or description text are coded as \"\\1\".\nMk1=Stimulus,S202,1764,1,0",
+     "more_lines": 400
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_events.json",
+     "bytes": 767,
+     "text": "{\n    \"onset\": {\n        \"Description\": \"Onset (in seconds) of the event from the beginning of the first datapoint. Negative onsets account for events before the first stored data point.\",\n        \"Units\": \"s\"\n    },\n    \"duration\": {\n        \"Description\": \"Duration of the event in seconds from onset. Must be zero, positive, or 'n/a' if unavailable. A zero value indicates an impulse event. \",\n        \"Units\": \"s\"\n    },\n    \"sample\": {\n        \"Description\": \"The event onset time in number of sampling points.First sample is 0.\"\n    },\n    \"value\": {\n        \"Description\": \"The event code (also known as trigger code or event ID) associated with the event.\"\n    },\n    \"trial_type\": {\n        \"Description\": \"The type, category, or name of the event.\"\n    }\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_events.tsv",
+     "bytes": 18782,
+     "text": "onset\tduration\ttrial_type\tvalue\tsample\n1.7216796875\t0.0\tresponse/incorrect\t202\t1763\n4.9619140625\t0.0\tresponse/incorrect\t202\t5081\n9.384765625\t0.0\tstimulus/frequent/41\t41\t9610\n9.75390625\t0.0\tresponse/correct\t201\t9988\n10.8837890625\t0.0\tstimulus/frequent/42\t42\t11145\n11.2177734375\t0.0\tresponse/correct\t201\t11487\n12.466796875\t0.0\tstimulus/frequent/45\t45\t12766\n12.76171875\t0.0\tresponse/correct\t201\t13068\n14.0498046875\t0.0\tstimulus/frequent/42\t42\t14387\n14.3779296875\t0.0\tresponse/correct\t201\t14723\n15.515625\t0.0\tstimulus/frequent/41\t41\t15888\n15.8173828125\t0.0\tresponse/correct\t201\t16197\n16.9814453125\t0.0\tstimulus/frequent/42\t42\t17389",
+     "more_lines": 388
+    },
+    {
+     "path": "sub-013/sub-013_scans.tsv",
+     "bytes": 51,
+     "text": "filename\tacq_time\neeg/sub-013_task-P3_eeg.vhdr\tn/a"
+    }
+   ],
+   "validation": {
+    "validator": "1.2.7",
+    "issues": [
+     {
+      "severity": "warning",
+      "code": "JSON_KEY_RECOMMENDED",
+      "count": 8,
+      "fields": [
+       "HEDVersion",
+       "License",
+       "SourceDatasets",
+       "FiducialsCoordinates",
+       "FiducialsCoordinateSystem",
+       "FiducialsCoordinateUnits",
+       "FiducialsCoordinateSystemDescription",
+       "AnatomicalLandmarkCoordinateSystemDescription"
+      ],
+      "files": [
+       "/dataset_description.json",
+       "/sub-013/eeg/sub-013_space-CapTrak_coordsystem.json"
+      ],
+      "example": ""
+     },
+     {
+      "severity": "warning",
+      "code": "SIDECAR_KEY_RECOMMENDED",
+      "count": 49,
+      "fields": [
+       "ManufacturersModelName",
+       "SoftwareVersions",
+       "DeviceSerialNumber",
+       "TaskDescription",
+       "Instructions",
+       "CogAtlasID",
+       "CogPOID",
+       "InstitutionName",
+       "InstitutionAddress",
+       "InstitutionalDepartmentName",
+       "CapManufacturer",
+       "CapManufacturersModelName",
+       "MISCChannelCount",
+       "HeadCircumference",
+       "HardwareFilters",
+       "SubjectArtefactDescription",
+       "StimulusPresentation"
+      ],
+      "files": [
+       "/sub-013/eeg/sub-013_task-P3_eeg.eeg",
+       "/sub-013/eeg/sub-013_task-P3_eeg.vhdr",
+       "/sub-013/eeg/sub-013_task-P3_eeg.vmrk",
+       "/sub-013/eeg/sub-013_task-P3_events.tsv"
+      ],
+      "example": ""
+     }
+    ]
+   }
+  },
+  "completed": {
+   "files": [
+    {
+     "path": "README",
+     "bytes": 506,
+     "text": "ERP CORE: active visual oddball (P3), participant 13\n=====================================================\n\nOne recording from the ERP CORE (Kappenman et al., 2021), converted to EEG-BIDS with MNE-BIDS as an example.\nRecorded with a BioSemi ActiveTwo system (30 scalp electrodes, 3 EOG electrodes), single-ended, 1024 Hz.\nElectrode positions were not digitized (no electrodes.tsv): the cap followed the 10-10 system.\n\nLicense: CC BY-SA 4.0. Original data and documentation: https://doi.org/10.18115/D5JW4R"
+    },
+    {
+     "path": "dataset_description.json",
+     "bytes": 749,
+     "text": "{\n    \"Name\": \"ERP CORE active visual oddball (P3), participant 13 (example)\",\n    \"BIDSVersion\": \"1.9.0\",\n    \"DatasetType\": \"raw\",\n    \"License\": \"CC-BY-SA-4.0\",\n    \"Authors\": [\n        \"Emily S. Kappenman\",\n        \"Jaclyn L. Farrens\",\n        \"Wendy Zhang\",\n        \"Andrew X. Stewart\",\n        \"Steven J. Luck\"\n    ],\n    \"HowToAcknowledge\": \"Cite Kappenman et al. (2021), NeuroImage 225:117465.\",\n    \"ReferencesAndLinks\": [\n        \"https://doi.org/10.1016/j.neuroimage.2020.117465\",\n        \"https://doi.org/10.18115/D5JW4R\"\n    ],\n    \"DatasetDOI\": \"doi:10.18115/D5JW4R\",\n    \"GeneratedBy\": [\n        {\n            \"Name\": \"MNE-BIDS\",\n            \"Version\": \"0.21.0\",\n            \"CodeURL\": \"https://mne.tools/mne-bids/\"\n        }\n    ]\n}"
+    },
+    {
+     "path": "participants.json",
+     "bytes": 777,
+     "text": "{\n    \"participant_id\": {\n        \"Description\": \"Unique participant identifier\"\n    },\n    \"age\": {\n        \"Description\": \"Age of the participant at time of testing\",\n        \"Units\": \"years\"\n    },\n    \"sex\": {\n        \"Description\": \"Sex of the participant\",\n        \"Levels\": {\n            \"F\": \"female\",\n            \"M\": \"male\",\n            \"O\": \"other\"\n        }\n    },\n    \"handedness\": {\n        \"Description\": \"Handedness of the participant\",\n        \"Levels\": {\n            \"R\": \"right\",\n            \"L\": \"left\",\n            \"A\": \"ambidextrous\"\n        }\n    },\n    \"weight\": {\n        \"Description\": \"Body weight of the participant\",\n        \"Units\": \"kg\"\n    },\n    \"height\": {\n        \"Description\": \"Body height of the participant\",\n        \"Units\": \"m\"\n    }\n}"
+    },
+    {
+     "path": "participants.tsv",
+     "bytes": 71,
+     "text": "participant_id\tage\tsex\thandedness\tweight\theight\nsub-013\t22\tM\tR\tn/a\tn/a"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_channels.tsv",
+     "bytes": 2032,
+     "text": "name\ttype\tunits\tlow_cutoff\thigh_cutoff\tdescription\tsampling_frequency\tstatus\tstatus_description\nFP1\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nF3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nF7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nFC3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nC3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nC5\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nP9\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nPO7\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nPO3\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nO1\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a\nOz\tEEG\t\u00b5V\t0.0\t512.0\tElectroEncephaloGram\t1024.0\tgood\tn/a",
+     "more_lines": 20
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.eeg",
+     "bytes": 50958336,
+     "binary": true
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.json",
+     "bytes": 1160,
+     "text": "{\n    \"TaskName\": \"P3\",\n    \"Manufacturer\": \"BioSemi\",\n    \"PowerLineFrequency\": 60.0,\n    \"SamplingFrequency\": 1024.0,\n    \"SoftwareFilters\": \"n/a\",\n    \"RecordingDuration\": 376.9990234375,\n    \"RecordingType\": \"continuous\",\n    \"EEGReference\": \"CMS/DRL: recorded single-ended, each electrode relative to the CMS electrode (at PO1), with the DRL electrode (at PO2) closing the loop; no reference electrode. Re-reference offline.\",\n    \"EEGGround\": \"DRL electrode at PO2 (the CMS/DRL pair takes the place of a ground electrode)\",\n    \"EEGPlacementScheme\": \"based on the extended 10/20 system\",\n    \"EEGChannelCount\": 30,\n    \"EOGChannelCount\": 3,\n    \"ECGChannelCount\": 0,\n    \"EMGChannelCount\": 0,\n    \"MiscChannelCount\": 0,\n    \"TriggerChannelCount\": 0,\n    \"TaskDescription\": \"Active visual oddball: letters A-E, one of them is the target in each block; press one button for the target and another for the other letters.\",\n    \"ManufacturersModelName\": \"ActiveTwo\",\n    \"HardwareFilters\": {\n        \"Anti-aliasing filter\": {\n            \"type\": \"fifth-order sinc\",\n            \"half-power cutoff (Hz)\": 204.8\n        }\n    },\n    \"CapManufacturer\": \"n/a\"\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.vhdr",
+     "bytes": 1253,
+     "text": "Brain Vision Data Exchange Header File Version 1.0\n; Written using pybv 0.8.1\n\n[Common Infos]\nCodepage=UTF-8\nDataFile=sub-013_task-P3_eeg.eeg\nMarkerFile=sub-013_task-P3_eeg.vmrk\nDataFormat=BINARY\n; Data orientation: MULTIPLEXED=ch1,pt1, ch2,pt1 ...\nDataOrientation=MULTIPLEXED\nNumberOfChannels=33\n; Sampling interval in microseconds\nSamplingInterval=976.5625\n\n[Binary Infos]\nBinaryFormat=IEEE_FLOAT_32\n\n[Channel Infos]\n; Each entry: Ch<Channel number>=<Name>,<Reference channel name>,\n; <Resolution in \"Unit\">,<Unit>, Future extensions..\n; Fields are delimited by commas, some fields might be omitted (empty).\n; Commas in channel names are coded as \"\\1\".\nCh1=FP1,,0.1,\u00b5V\nCh2=F3,,0.1,\u00b5V\nCh3=F7,,0.1,\u00b5V\nCh4=FC3,,0.1,\u00b5V\nCh5=C3,,0.1,\u00b5V\nCh6=C5,,0.1,\u00b5V\nCh7=P3,,0.1,\u00b5V\nCh8=P7,,0.1,\u00b5V\nCh9=P9,,0.1,\u00b5V\nCh10=PO7,,0.1,\u00b5V\nCh11=PO3,,0.1,\u00b5V\nCh12=O1,,0.1,\u00b5V\nCh13=Oz,,0.1,\u00b5V\nCh14=Pz,,0.1,\u00b5V\nCh15=CPz,,0.1,\u00b5V\nCh16=FP2,,0.1,\u00b5V\nCh17=Fz,,0.1,\u00b5V\nCh18=F4,,0.1,\u00b5V\nCh19=F8,,0.1,\u00b5V\nCh20=FC4,,0.1,\u00b5V\nCh21=FCz,,0.1,\u00b5V\nCh22=Cz,,0.1,\u00b5V\nCh23=C4,,0.1,\u00b5V\nCh24=C6,,0.1,\u00b5V\nCh25=P4,,0.1,\u00b5V\nCh26=P8,,0.1,\u00b5V\nCh27=P10,,0.1,\u00b5V\nCh28=PO8,,0.1,\u00b5V\nCh29=PO4,,0.1,\u00b5V\nCh30=O2,,0.1,\u00b5V\nCh31=HEOG_left,,0.1,\u00b5V\nCh32=HEOG_right,,0.1,\u00b5V\nCh33=VEOG_lower,,0.1,\u00b5V\n\n[Comment]"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_eeg.vmrk",
+     "bytes": 12726,
+     "text": "Brain Vision Data Exchange Marker File, Version 1.0\n; Exported using pybv 0.8.1\n\n[Common Infos]\nCodepage=UTF-8\nDataFile=sub-013_task-P3_eeg.eeg\n\n[Marker Infos]\n; Each entry: Mk<Marker number>=<Type>,<Description>,<Position in data points>,\n;             <Size in data points>, <Channel number (0 = marker is related to all channels)>\n;             <Date (YYYYMMDDhhmmssuuuuuu)>\n; Fields are delimited by commas, some fields might be omitted (empty).\n; Commas in type or description text are coded as \"\\1\".\nMk1=Stimulus,S202,1764,1,0",
+     "more_lines": 400
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_events.json",
+     "bytes": 3304,
+     "text": "{\n    \"onset\": {\n        \"Description\": \"Onset (in seconds) of the event from the beginning of the first datapoint. Negative onsets account for events before the first stored data point. Stimulus onsets are the trigger times: the LCD monitor showed the stimulus 26 ms later (measured with a photosensor), so add 0.026 s for stimulus-locked analyses.\",\n        \"Units\": \"s\"\n    },\n    \"duration\": {\n        \"Description\": \"Duration of the event in seconds from onset. Must be zero, positive, or 'n/a' if unavailable. A zero value indicates an impulse event. \",\n        \"Units\": \"s\"\n    },\n    \"sample\": {\n        \"Description\": \"The event onset time in number of sampling points.First sample is 0.\"\n    },\n    \"value\": {\n        \"Description\": \"The event code (also known as trigger code or event ID) associated with the event.\",\n        \"Levels\": {\n            \"11\": \"Stimulus: letter A in a block whose target is A (rare target)\",\n            \"12\": \"Stimulus: letter B in a block whose target is A (frequent non-target)\",\n            \"13\": \"Stimulus: letter C in a block whose target is A (frequent non-target)\",\n            \"14\": \"Stimulus: letter D in a block whose target is A (frequent non-target)\",\n            \"15\": \"Stimulus: letter E in a block whose target is A (frequent non-target)\",\n            \"21\": \"Stimulus: letter A in a block whose target is B (frequent non-target)\",\n            \"22\": \"Stimulus: letter B in a block whose target is B (rare target)\",\n            \"23\": \"Stimulus: letter C in a block whose target is B (frequent non-target)\",\n            \"24\": \"Stimulus: letter D in a block whose target is B (frequent non-target)\",\n            \"25\": \"Stimulus: letter E in a block whose target is B (frequent non-target)\",\n            \"31\": \"Stimulus: letter A in a block whose target is C (frequent non-target)\",\n            \"32\": \"Stimulus: letter B in a block whose target is C (frequent non-target)\",\n            \"33\": \"Stimulus: letter C in a block whose target is C (rare target)\",\n            \"34\": \"Stimulus: letter D in a block whose target is C (frequent non-target)\",\n            \"35\": \"Stimulus: letter E in a block whose target is C (frequent non-target)\",\n            \"41\": \"Stimulus: letter A in a block whose target is D (frequent non-target)\",\n            \"42\": \"Stimulus: letter B in a block whose target is D (frequent non-target)\",\n            \"43\": \"Stimulus: letter C in a block whose target is D (frequent non-target)\",\n            \"44\": \"Stimulus: letter D in a block whose target is D (rare target)\",\n            \"45\": \"Stimulus: letter E in a block whose target is D (frequent non-target)\",\n            \"51\": \"Stimulus: letter A in a block whose target is E (frequent non-target)\",\n            \"52\": \"Stimulus: letter B in a block whose target is E (frequent non-target)\",\n            \"53\": \"Stimulus: letter C in a block whose target is E (frequent non-target)\",\n            \"54\": \"Stimulus: letter D in a block whose target is E (frequent non-target)\",\n            \"55\": \"Stimulus: letter E in a block whose target is E (rare target)\",\n            \"201\": \"Response: correct button press.\",\n            \"202\": \"Response: incorrect button press.\"\n        }\n    },\n    \"trial_type\": {\n        \"Description\": \"The type, category, or name of the event.\"\n    }\n}"
+    },
+    {
+     "path": "sub-013/eeg/sub-013_task-P3_events.tsv",
+     "bytes": 18782,
+     "text": "onset\tduration\ttrial_type\tvalue\tsample\n1.7216796875\t0.0\tresponse/incorrect\t202\t1763\n4.9619140625\t0.0\tresponse/incorrect\t202\t5081\n9.384765625\t0.0\tstimulus/frequent/41\t41\t9610\n9.75390625\t0.0\tresponse/correct\t201\t9988\n10.8837890625\t0.0\tstimulus/frequent/42\t42\t11145\n11.2177734375\t0.0\tresponse/correct\t201\t11487\n12.466796875\t0.0\tstimulus/frequent/45\t45\t12766\n12.76171875\t0.0\tresponse/correct\t201\t13068\n14.0498046875\t0.0\tstimulus/frequent/42\t42\t14387\n14.3779296875\t0.0\tresponse/correct\t201\t14723\n15.515625\t0.0\tstimulus/frequent/41\t41\t15888\n15.8173828125\t0.0\tresponse/correct\t201\t16197\n16.9814453125\t0.0\tstimulus/frequent/42\t42\t17389",
+     "more_lines": 388
+    },
+    {
+     "path": "sub-013/sub-013_scans.tsv",
+     "bytes": 51,
+     "text": "filename\tacq_time\neeg/sub-013_task-P3_eeg.vhdr\tn/a"
+    }
+   ],
+   "validation": {
+    "validator": "1.2.7",
+    "issues": [
+     {
+      "severity": "warning",
+      "code": "JSON_KEY_RECOMMENDED",
+      "count": 2,
+      "fields": [
+       "HEDVersion",
+       "SourceDatasets"
+      ],
+      "files": [
+       "/dataset_description.json"
+      ],
+      "example": ""
+     },
+     {
+      "severity": "warning",
+      "code": "SIDECAR_KEY_RECOMMENDED",
+      "count": 37,
+      "fields": [
+       "SoftwareVersions",
+       "DeviceSerialNumber",
+       "Instructions",
+       "CogAtlasID",
+       "CogPOID",
+       "InstitutionName",
+       "InstitutionAddress",
+       "InstitutionalDepartmentName",
+       "CapManufacturersModelName",
+       "MISCChannelCount",
+       "HeadCircumference",
+       "SubjectArtefactDescription",
+       "StimulusPresentation"
+      ],
+      "files": [
+       "/sub-013/eeg/sub-013_task-P3_eeg.eeg",
+       "/sub-013/eeg/sub-013_task-P3_eeg.vhdr",
+       "/sub-013/eeg/sub-013_task-P3_eeg.vmrk",
+       "/sub-013/eeg/sub-013_task-P3_events.tsv"
+      ],
+      "example": ""
+     }
+    ]
+   }
+  }
+ }
+}

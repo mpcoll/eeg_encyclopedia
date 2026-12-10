@@ -501,4 +501,31 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'source/music',
   },
   /* end source/dipole-fitting + source/music */
+  /* design-recording/experimental-design + design-recording/triggers-timing */
+  'statistical-power': {
+    term: 'Statistical power',
+    definition: 'The probability that a study finds a statistically significant effect when the effect exists. In EEG it depends on the effect size, the number of participants, the number of trials per participant and how much the effect varies between participants.',
+    see: 'design-recording/experimental-design',
+  },
+  'hillyard-principle': {
+    term: 'Hillyard principle',
+    definition: 'Luck’s name for the rule of comparing ERPs elicited by physically identical stimuli, varying only the psychological condition (for example which location is attended), so that a difference cannot come from the stimuli themselves.',
+    see: 'design-recording/experimental-design',
+  },
+  'stim-channel': {
+    term: 'Stim (trigger) channel',
+    definition: 'A channel recorded with the EEG that holds the integer code on the trigger input at each sample, 0 between events. mne.find_events() turns its steps into events.',
+    see: 'design-recording/triggers-timing',
+  },
+  photodiode: {
+    term: 'Photodiode',
+    definition: 'A light sensor placed on the screen over a patch that changes with the stimulus and recorded as an extra channel, so that the time the light actually appears can be measured on every trial.',
+    see: 'design-recording/triggers-timing',
+  },
+  'timing-accuracy-precision': {
+    term: 'Timing accuracy and precision',
+    definition: 'Accuracy is the constant error (lag) between the trigger and the stimulus; it can be corrected by shifting every event. Precision is the trial-to-trial variability (jitter); it cannot be corrected afterwards unless each trial’s onset was measured.',
+    see: 'design-recording/triggers-timing',
+  },
+  /* end design-recording/experimental-design + design-recording/triggers-timing */
 };

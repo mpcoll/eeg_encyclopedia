@@ -1,0 +1,61 @@
+---
+/** The path from the program's request to light leaving the screen, and where a trigger can be sent. */
+const stages = [
+  { title: 'Program asks for the stimulus', detail: 'any time in the refresh cycle', cost: '' },
+  { title: 'Wait for the vertical blank', detail: 'the new frame starts at the next one', cost: '0 to 1 frame (varies)' },
+  { title: 'Scan-out, top to bottom', detail: 'lower stimuli appear later', cost: 'up to 1 frame (by position)' },
+  { title: 'Display processing', detail: 'scaling, overdrive, buffering', cost: 'input lag (constant)' },
+  { title: 'Pixels change', detail: 'liquid crystal response', cost: 'response time (constant)' },
+  { title: 'Light at the eye', detail: 'measure it with a photodiode', cost: '' },
+];
+const W = 420, boxW = 230, boxH = 50, gap = 20, x0 = 96, y0 = 6;
+const H = y0 + stages.length * boxH + (stages.length - 1) * gap + 8;
+const yOf = (i: number) => y0 + i * (boxH + gap);
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Chain from the program's request to light at the eye: waiting for the vertical blank (0 to 1 frame), scan-out from top to bottom (up to 1 frame), display processing (input lag), pixel response, light. A trigger sent at the request varies by up to a frame; a trigger sent when the flip returns has a constant offset." class="tt-chain">
+  <defs>
+    <marker id="ttc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="fill-ink" />
+    </marker>
+  </defs>
+  {stages.map((s, i) => {
+    const y = yOf(i);
+    return (
+      <g>
+        <rect x={x0} y={y} width={boxW} height={boxH} rx="7" class={i === stages.length - 1 ? 'box box-key' : 'box'} />
+        <text x={x0 + 10} y={y + 21} class="t-title">{s.title}</text>
+        <text x={x0 + 10} y={y + 40} class="t-detail">{s.detail}</text>
+        {s.cost && s.cost.split(' (').map((part, j) => (
+          <text x={x0 + boxW + 8} y={y + 21 + j * 18} class={s.cost.includes('varies') ? 't-risk' : 't-note'}>{j === 0 ? part : `(${part}`}</text>
+        ))}
+        {i < stages.length - 1 && (
+          <line x1={x0 + boxW / 2} y1={y + boxH} x2={x0 + boxW / 2} y2={y + boxH + gap - 1} class="arrow" marker-end="url(#ttc-arrow)" />
+        )}
+      </g>
+    );
+  })}
+  <g>
+    <rect x="4" y={yOf(0) + 12} width="80" height="26" rx="13" class="pill pill-bad" />
+    <text x="44" y={yOf(0) + 30} class="t-pill" text-anchor="middle">trigger A</text>
+    <line x1="84" y1={yOf(0) + 25} x2={x0 - 2} y2={yOf(0) + 25} class="arrow" marker-end="url(#ttc-arrow)" />
+    <rect x="4" y={yOf(2) - 13} width="80" height="26" rx="13" class="pill pill-good" />
+    <text x="44" y={yOf(2) + 5} class="t-pill" text-anchor="middle">trigger B</text>
+    <line x1="84" y1={yOf(2)} x2={x0 - 2} y2={yOf(2)} class="arrow" marker-end="url(#ttc-arrow)" />
+  </g>
+</svg>
+
+<style>
+  .tt-chain { font-family: var(--font-sans); }
+  .box { fill: var(--bg-muted); stroke: var(--fig-ink); stroke-width: 1.2; }
+  .box-key { stroke: var(--fig-accent); stroke-width: 2; }
+  .t-title { fill: var(--fig-ink); font-size: 14px; font-weight: 600; }
+  .t-detail { fill: var(--fig-ink); font-size: 13px; opacity: 0.8; }
+  .t-risk { fill: var(--fig-pos); font-size: 12.5px; }
+  .t-note { fill: var(--fig-muted); font-size: 12.5px; }
+  .pill { stroke-width: 1.5; fill: var(--bg-elev); }
+  .pill-bad { stroke: var(--fig-pos); }
+  .pill-good { stroke: var(--fig-accent); }
+  .t-pill { fill: var(--fig-ink); font-size: 13px; font-weight: 600; }
+  .arrow { stroke: var(--fig-ink); stroke-width: 1.4; }
+  .fill-ink { fill: var(--fig-ink); }
+</style>
