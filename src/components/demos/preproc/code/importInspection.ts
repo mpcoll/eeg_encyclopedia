@@ -175,3 +175,75 @@ p = 2 * stats.t.sf(np.abs(tval), 98)
 print(f"{len(a)} rare, {len(b)} frequent epochs; significant channels: {100 * (p < 0.05).mean():.1f}%")
 `;
 }
+
+/** Check the events of one whole recording: codes and counts, intervals, stimulus-response pairing. */
+export function eventCheckCode(p: { subject: number; problem: 'none' | 'drop' | 'dup'; shift: boolean }): string {
+  const problem =
+    p.problem === 'drop'
+      ? `
+# SIMULATED problem (not in the data): 5 stimulus codes lost (stimuli 24, 72, 119, 153 and 188)
+lost = np.flatnonzero(stim)[[23, 71, 118, 152, 187]]
+sample, code = np.delete(sample, lost), np.delete(code, lost)
+`
+      : p.problem === 'dup'
+        ? `
+# SIMULATED problem (not in the data): the same 5 stimulus codes recorded twice, 3 samples apart
+dup = np.flatnonzero(stim)[[23, 71, 118, 152, 187]]
+sample, code = np.insert(sample, dup + 1, sample[dup] + 3), np.insert(code, dup + 1, code[dup])
+`
+        : '';
+  const shift = p.shift
+    ? `
+# Stimulus codes 26 ms later for the LCD monitor delay (README_P3.txt), then back in time order
+stim = (code >= 11) & (code <= 55)
+sample = np.where(stim, sample + int(round(0.026 * sfreq)), sample)
+order = np.argsort(sample, kind="stable")
+sample, code = sample[order], code[order]
+`
+    : '';
+  return `${erpcoreRawLoader([p.subject])}
+
+mne.set_log_level("error")
+
+raw = load_erpcore_raw(${p.subject})  # the whole recording, 1024 Hz
+events, event_id = mne.events_from_annotations(raw)
+code_of = {v: int(k) for k, v in event_id.items() if k.isdigit()}
+keep = np.isin(events[:, 2], list(code_of))
+sample = events[keep, 0]
+code = np.array([code_of[e] for e in events[keep, 2]])
+sfreq = raw.info["sfreq"]
+# P3_Event_Code_Scheme.xlsx: 11-55 = stimulus (tens: target letter, ones: letter shown), 201/202 = response
+stim = (code >= 11) & (code <= 55)
+${problem}${shift}
+stim = (code >= 11) & (code <= 55)
+resp = np.isin(code, [201, 202])
+t = sample / sfreq
+
+# 1. Codes and counts against the design
+print("codes outside the scheme:", sorted(set(code[~stim & ~resp].tolist())))
+target, shown = code[stim] // 10, code[stim] % 10
+print(f"{stim.sum()} stimuli, {(target == shown).sum()} rare; per block (target A-E):", np.bincount(target, minlength=6)[1:])
+print("responses: 201 x", (code == 201).sum(), "| 202 x", (code == 202).sum())
+
+# 2. Intervals between successive stimulus codes
+isi = np.diff(t[stim])
+within = isi[isi < 2]  # breaks: 2 s or more (README_P3.txt)
+outside = (within < 1.4 - 0.005) | (within > 1.6 + 0.005)
+print(f"within blocks: {within.min():.3f}-{within.max():.3f} s; {outside.sum()} outside 1.4-1.6 s")
+doubled = (isi >= 2 * 1.4 - 0.005) & (isi <= 2 * 1.6 + 0.005)  # one stimulus code missing?
+print(f"breaks: {(isi >= 2).sum()}; about twice the interval: {doubled.sum()}")
+
+# 3. Pair each stimulus with the next event, if that event is a response
+k = np.flatnonzero(stim)
+nxt = np.minimum(k + 1, len(code) - 1)
+answered = (k + 1 < len(code)) & resp[nxt]
+rt = np.where(answered, t[nxt] - t[k], np.nan)
+after_stim = np.r_[False, stim[:-1]]
+extra = resp & ~after_stim
+print(f"stimuli without a response: {(~answered).sum()}")
+print(f"responses not following a stimulus: {extra.sum()} ({(extra & (np.arange(len(code)) < k[0])).sum()} before the first stimulus)")
+print(f"median RT {1000 * np.nanmedian(rt):.0f} ms; < 200 ms: {(rt < 0.2).sum()}; > 1000 ms: {(rt > 1.0).sum()}")
+usable = answered & (code[nxt] == 201) & (rt >= 0.2) & (rt <= 1.0)
+rare = target == shown
+print(f"correct response 200-1000 ms after: rare {(usable & rare).sum()} of {rare.sum()}, frequent {(usable & ~rare).sum()} of {(~rare).sum()}")`;
+}

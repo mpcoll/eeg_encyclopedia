@@ -6,6 +6,7 @@ import IIRawBrowser from '../../../components/demos/preproc/IIRawBrowser.tsx';
 import IIChannelSpectra from '../../../components/demos/preproc/IIChannelSpectra.tsx';
 import IIMontageCheck from '../../../components/demos/preproc/IIMontageCheck.tsx';
 import IIClassicDelorme from '../../../components/demos/preproc/IIClassicDelorme.tsx';
+import IIEventCheck from '../../../components/demos/preproc/IIEventCheck.tsx';
 
 <TLDR>
 Before filtering, re-referencing or cleaning anything, **load the recording and look at it**. Check that
@@ -83,6 +84,35 @@ epoching than after. The ERP CORE files, used on this page, store event codes as
 ERP CORE documentation shifts stimulus codes 26 ms later to account for the delay of the monitor,
 measured with a photosensor <Cite id="kappenman2021" /> (see
 [triggers and timing](../../design-recording/triggers-timing/)).
+
+The demo below runs these checks on the event lists of the 40 ERP CORE oddball recordings. The design,
+from the paper: the letters A to E in random order, each with probability .2, one of them the target
+for a block of trials, and responses accepted 200 to 1000 ms after the stimulus <Cite id="kappenman2021" />.
+The code scheme shipped with the data gives each stimulus a code whose tens digit is the target letter
+of the block and whose ones digit is the letter shown, so a rare stimulus is 11, 22, 33, 44 or 55;
+responses are 201 (correct) and 202 (incorrect). The paper's main text does not give the number of
+trials or the timing; the 40 recordings agree on them: 200 stimuli in five blocks of 40, 8 targets per
+block, 1.4 to 1.6 s from one stimulus to the next within a block, and breaks between blocks, which the
+ERP CORE documentation defines as 2 s or more between successive stimulus codes. These are the expected
+values below.
+
+<Demo title="Checking the events" dataset="erpcore" caption="Real event lists of the 40 ERP CORE recordings; the lost and doubled codes are simulated. At the default (participant 1, codes as recorded) every check passes: 200 stimuli, 40 per block with 8 targets each, 1.399–1.600 s between stimuli within blocks, 4 breaks, a median response time of 472 ms; the two responses before the first stimulus are not tied to any stimulus. Choose Intervals and Lost codes: 195 stimuli, 39 per block, and 9 breaks instead of 4, five of them about twice the usual interval. Choose Doubled codes: 205 stimuli, 5 intervals of 3 ms and 5 stimuli without a response. Back to None, then Response times and participant 6: 40 responses faster than 200 ms, and only 5 of 40 rare stimuli followed by a correct response in the window; the authors excluded this participant (P3_Subject_Summary.xlsx, shipped with the data). Participant 13 with the 26 ms shift: the median response time falls from 298 to 271 ms, and the responses faster than 200 ms go from 6 to 21.">
+  <IIEventCheck client:visible />
+</Demo>
+
+Each problem leaves its own trace. A **lost code** removes a trial and leaves an interval about twice the
+usual one; a rule that calls every interval of 2 s or more a break counts it as a break, so check the
+number of breaks, not only the short intervals. A **doubled code** adds a trial and an interval of a few
+milliseconds, and the first copy loses its response. **Responses** vary most between participants:
+stimuli without a response, responses faster than the window, extra key presses. Count the trials that
+remain per condition now, not after epoching: the ERP CORE authors excluded participants whose accuracy
+was below 75% or who kept fewer than half of the trials of a condition <Cite id="kappenman2021" />.
+
+A **constant delay** between the code and the stimulus passes every one of these checks: the codes,
+the counts and the intervals are unchanged. Only a measurement with a photosensor on the screen finds it.
+Correcting it, as the ERP CORE scripts do, moves every stimulus 26 ms later, which shortens the response
+times by 26 ms and changes which responses fall in the 200–1000 ms window. Its effect on the ERP is shown
+in [epoching and baseline](../epoching-baseline/).
 
 ## Scroll through the recording
 
@@ -235,18 +265,24 @@ their spatial layout, and acquisition type: continuous vs epoched, sampling rate
 bandwidth (low-pass and high-pass)”* <Cite id="pernet2020" />. They define a bad channel as one *“that
 is producing a consistently artifactual or low-quality signal”*, and stress that reporting how missing
 data, such as bad channels or intervals with artifacts, were treated is crucial <Cite id="pernet2020" />.
+About events, they note that *“in addition to the identity of the events, it is essential to have exact
+timing information synchronized to the MEEG signals”* <Cite id="pernet2020" />.
 Report:
 
 - the recording system, the number and layout of electrodes, the reference and ground, the sampling rate
   and the hardware filters;
 - the source of the electrode positions (template or digitized);
+- the event codes and how their timing was verified (a photosensor, for instance), any delay corrected,
+  and the number of trials per condition before and after exclusions;
 - how bad channels and segments were identified (visual inspection, an algorithm, both), how many, and
   what was done with them;
 - the software and its version.
 
 > *"EEG was recorded with a BioSemi ActiveTwo system from 30 scalp electrodes (10-20 positions) and three
 > EOG electrodes, at 1024 Hz, with no hardware high-pass filter. Each recording was inspected visually
-> and with per-channel power spectra (MNE-Python 1.13); channels with persistent noise were marked as
+> and with per-channel power spectra (MNE-Python 1.13); event codes were checked against the design
+> (200 stimuli per participant) and shifted 26 ms later to correct the monitor delay measured with a
+> photosensor; channels with persistent noise were marked as
 > bad and interpolated (numbers per participant in Table S1), and breaks between blocks were excluded."*
 </Reporting>
 
