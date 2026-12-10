@@ -20,6 +20,41 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'The average voltage response time-locked to an event. Averaging keeps activity that is consistent in time and phase across trials.',
     see: 'analysis/erp-averaging',
   },
+  sme: {
+    term: 'Standardized measurement error (SME)',
+    definition: 'The standard error of a score measured from one participant’s averaged ERP (e.g. a mean amplitude), i.e. how much the score would vary if the session were repeated. For a mean amplitude it is the SD of the single-trial scores divided by √N.',
+    see: 'analysis/erp-averaging',
+  },
+  jackknife: {
+    term: 'Jackknife (ERP latency)',
+    definition: 'Scoring a latency on leave-one-out grand averages (each omits one participant) instead of on noisy single-participant averages. The test statistic is then divided by n − 1 (t) or (n − 1)² (F) to undo the reduced variance of the subsamples.',
+    see: 'analysis/erp-measurement',
+  },
+  'collapsed-localizer': {
+    term: 'Collapsed localizer',
+    definition: 'Choosing an ERP measurement window and electrodes from the average of all conditions combined, so that the choice cannot favour a difference between them.',
+    see: 'analysis/erp-measurement',
+  },
+  'latency-jitter': {
+    term: 'Latency jitter',
+    definition: 'Trial-to-trial variation in the timing of a component. Averaging jittered trials gives a smaller, wider component with the same area.',
+    see: 'analysis/erp-averaging',
+  },
+  'erp-component': {
+    term: 'ERP component',
+    definition: 'A functional brain process with a characteristic scalp distribution and latency (e.g. N170, P3b) that contributes to the ERP. Several components overlap in time, so a peak in the waveform is not the same thing as a component.',
+    see: 'analysis/erp-components',
+  },
+  'difference-wave': {
+    term: 'Difference wave',
+    definition: 'The ERP of one condition minus the ERP of another (e.g. deviant − standard). Activity common to both cancels, leaving what differs; the difference is noisier than either average.',
+    see: 'analysis/difference-waves',
+  },
+  'lateralized-component': {
+    term: 'Lateralized component',
+    definition: 'An ERP measured as contralateral minus ipsilateral activity, relative to a responding hand (LRP) or an attended hemifield (N2pc, CDA), averaged over both sides so that asymmetries unrelated to the task cancel.',
+    see: 'analysis/difference-waves',
+  },
   nyquist: {
     term: 'Nyquist frequency',
     definition: 'Half the sampling rate: the highest frequency a sampled signal can represent without aliasing.',

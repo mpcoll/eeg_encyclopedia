@@ -1,0 +1,356 @@
+---
+description: How difference waves isolate the activity that differs between conditions, what the subtraction assumes, and how the contralateral-minus-ipsilateral logic of the LRP, N2pc and CDA removes everything that is not lateralized.
+status: review
+---
+import DWSubtraction from '../../../components/demos/erp/DWSubtraction.tsx';
+import DWLateralized from '../../../components/demos/erp/DWLateralized.tsx';
+import DWClassicCDA from '../../../components/demos/erp/DWClassicCDA.tsx';
+import DWRealData from '../../../components/demos/erp/DWRealData.tsx';
+
+<TLDR>
+A <Term id="difference-wave">difference wave</Term> subtracts the ERP of one condition from the
+ERP of another. Everything the two conditions share cancels, so what remains is what changed, but
+only if the conditions differ in nothing except the activity of interest. Lateralized components
+(LRP, N2pc, CDA) apply the same logic across hemispheres: contralateral minus ipsilateral,
+averaged over left and right so that asymmetries unrelated to the task cancel. A difference wave
+is noisier than either of its parents, and it cannot tell you whether the difference is a new
+component or a change in an old one.
+</TLDR>
+
+## Intuition
+
+The ERP at any electrode is a sum of <Term id="erp-component">components</Term> that overlap in
+time and space (see the [ERP component atlas](../erp-components/)). Measuring one of them directly
+in the waveform is hard: a peak at 200 ms contains the tail of the N1, the rise of the P2 and
+whatever else is active at that moment. If a second condition contains all of those components
+but not the one of interest, subtracting it removes the overlap <Cite id="luck2014" />.
+
+Many ERP effects are defined this way. The mismatch negativity (MMN) is the response to a rare
+deviant sound minus the response to the frequent standard <Cite id="naatanen1978" />; the N400
+effect is unrelated minus related words; the ERN is error minus correct responses. ERP CORE, an
+open set of seven optimized paradigms recorded in 40 young adults, measured every one of its
+components on difference waves, and notes that some of them (the N2pc and the LRP) are only well
+defined there <Cite id="kappenman2021" />.
+
+<Demo title="What a difference wave recovers" caption="Simulated averages: both conditions contain the same P1, N1, P2 and slow positivity; condition A adds a −2 µV negativity at 200 ms. With 100 trials per condition, A − B recovers it: the most negative point is −2.18 µV at 196 ms, and the mean from 150 to 250 ms is −1.27 µV (truth −1.25 µV). The baseline noise of A − B (0.97 µV) is about √2 times that of each parent (0.65 and 0.78 µV). Now set the specific component to 0 and delay the N1 in A by 20 ms: A − B shows a positive-then-negative wave (−2.67 µV at 212 ms) although nothing new happened in A. Reset the latency and make the N1 30% larger in A instead: a negativity at 168 ms (−1.86 µV) that looks like a component of its own. Fewer trials make every difference noisier.">
+  <DWSubtraction client:visible />
+</Demo>
+
+## What the subtraction assumes
+
+A difference wave isolates a component only under three conditions.
+
+1. **Pure insertion.** Condition A must equal condition B plus the process of interest, with
+   everything else unchanged. In cognitive neuroscience this assumption has a long history of
+   failing: adding a process can change how the others run <Cite id="friston1996" />. In ERP terms,
+   any shared component that differs in amplitude between conditions appears in the difference as
+   if it were a new component.
+2. **Same timing.** If a shared component is a little later in one condition, the subtraction
+   leaves a biphasic wave, positive on one side of the component's peak and negative on the other,
+   that can be mistaken for two effects.
+3. **Same stimuli, or a reason why they do not matter.** Physical differences between conditions
+   produce sensory differences. ERP CORE's P3 paradigm avoids this by making the same letter a
+   target in some blocks and a non-target in others <Cite id="kappenman2021" />.
+
+The MMN shows why these assumptions matter. Deviants are rare, so the neurons that respond to them
+are less adapted than those that respond to the standard. Part of the deviant − standard
+difference could therefore be a larger N1 rather than a separate comparison process, and one
+review argued that the MMN is essentially a latency- and amplitude-modulated N1
+<Cite id="may2010" />. The subtraction cannot settle this. Control conditions can: for example,
+comparing the deviant with the same tone presented in a sequence that controls for refractoriness
+<Cite id="jacobsen2001" />.
+
+### The cost: noise
+
+The noise of two independent averages adds. With equal trial numbers and noise, the difference is
+about √2 ≈ 1.41 times noisier than each parent, and with unequal numbers it is dominated by the
+condition with fewer trials: in an oddball design with 20% deviants, the deviant average sets the
+noise of the MMN (see [averaging and SNR](../erp-averaging/)). This matters most for peak
+amplitude and latency, which are biased by noise; mean amplitude is not
+<Cite id="luck2014" />. See [measuring ERPs](../erp-measurement/).
+
+## Lateralized components: contralateral minus ipsilateral
+
+Each hemisphere receives input from the opposite visual field and controls the opposite hand.
+Activity tied to one side of space or one hand is therefore larger over the contralateral
+hemisphere, while most other activity is the same over both. Subtracting the ipsilateral from the
+contralateral electrode removes everything that is symmetrical. The result is a
+<Term id="lateralized-component">lateralized component</Term>, and it is averaged over left- and
+right-side trials so that any asymmetry that does not depend on the side cancels too.
+
+- **Lateralized readiness potential (LRP).** Before a hand response, motor cortex contralateral
+  to the hand becomes more negative. The LRP is measured at C3 and C4 (or nearby sites) with a
+  *double subtraction*: C3 − C4 for right-hand responses and C4 − C3 for left-hand responses, then
+  averaged <Cite id="coles1989,gratton1988,dejong1988" />. Its onset shows when the brain started
+  to prepare a particular hand, and its appearance on trials where the wrong hand was briefly
+  activated showed that partial information about a stimulus reaches the motor system before
+  identification is complete <Cite id="gratton1988,coles1989" />. See <Cite id="smulders2012" narrative /> for a
+  review.
+- **N2pc.** In a visual search display with a target on one side and distractors on both sides,
+  posterior electrodes contralateral to the target (e.g. PO7/PO8) become more negative about 200
+  to 300 ms after the display: a negativity at the time of the N2, posterior and contralateral
+  <Cite id="luck1994,eimer1996" />. Because the display is balanced, the sensory input to the two
+  hemispheres is similar and the difference reflects where attention was directed.
+- **Contralateral delay activity (CDA).** When participants remember items from one side of a
+  bilateral display, a sustained negativity appears over posterior electrodes contralateral to the
+  remembered side and lasts through the retention interval <Cite id="vogel2004,luria2016" />. See the
+  classic result below.
+
+<Demo title="Double subtraction: the LRP" caption="Simulated response-locked grand averages at C3 and C4. Each contains a bilateral readiness potential, a motor lateralization of −3 µV contralateral to the hand and a hemispheric asymmetry (C3 1.5 µV more negative than C4 for both hands). With the defaults, C3 − C4 for right-hand trials alone gives −2.61 µV from −100 to 0 ms, too large because it includes the asymmetry, while the LRP averaged over hands gives −1.94 µV, the true value (−1.94 µV). Set the asymmetry to 0 and both estimates agree. Then restore it and tie the stimulus side to the response hand: the lateralized visual response no longer cancels, and the LRP shows a −1.97 µV dip 300 ms before the response that has nothing to do with the motor system.">
+  <DWLateralized client:visible />
+</Demo>
+
+The double subtraction cancels asymmetries that are the same for both hands, such as a hemisphere
+that is more negative overall. It does not cancel activity that is lateralized relative to
+something correlated with the hand. In a task where a left-side stimulus always calls for a
+left-hand response, a lateralized visual response to the stimulus survives in the LRP; the
+stimulus side has to be counterbalanced across hands, as in the flankers task, where the target
+is at fixation.
+
+## On real data
+
+[ERP CORE](https://doi.org/10.18115/D5JW4R) <Cite id="kappenman2021" /> provides each participant's
+averages for all seven of its components, processed by the authors (ICA-corrected, artifactual
+trials removed, referenced to the average of P9 and P10). The demo below uses three of them:
+
+- **N2pc**, from a simple visual search for a pink or blue target square among distractors, at
+  PO7/PO8;
+- **LRP**, from a flankers task with left- and right-hand responses, at C3/C4, response-locked;
+- **MMN**, from a passive auditory oddball in which 80 dB standards and 70 dB deviants were
+  played while participants watched a silent video, at FCz. The standards are those preceded by
+  another standard.
+
+The shaded windows are the measurement windows the authors recommend for future studies.
+
+<Demo title="N2pc, LRP and MMN in ERP CORE" dataset="erpcore" caption="CAPTION_REAL">
+  <DWRealData client:visible />
+</Demo>
+
+<TheMath>
+For conditions A and B with $n_A$ and $n_B$ trials and single-trial noise variance $\sigma^2$, the
+noise variance of the difference of the averages is
+
+$$
+\operatorname{Var}\left[\bar{x}_A(t) - \bar{x}_B(t)\right] = \frac{\sigma^2}{n_A} + \frac{\sigma^2}{n_B},
+$$
+
+so with $n_A = n_B = n$ its SD is $\sqrt{2}\,\sigma/\sqrt{n}$, and with $n_A = n/4$ (20% deviants
+among $n$ standards) it is $\sqrt{5}\,\sigma/\sqrt{n}$, dominated by the deviants.
+
+For the LRP, write each average as a bilateral part $b$, a hemispheric asymmetry $a$ that is the
+same for both hands, and a motor part $m$ that appears only contralateral to the hand:
+
+$$
+C3_{R} = b + \tfrac{a}{2} + m, \quad C4_{R} = b - \tfrac{a}{2}, \qquad
+C3_{L} = b + \tfrac{a}{2}, \quad C4_{L} = b - \tfrac{a}{2} + m.
+$$
+
+Then $C3_R - C4_R = m + a$, $C4_L - C3_L = m - a$, and
+
+$$
+\mathrm{LRP} = \tfrac{1}{2}\left[(C3 - C4)_{R} + (C4 - C3)_{L}\right] = m.
+$$
+
+The single subtraction for one hand is off by $\pm a$. A term that is contralateral to the
+*stimulus* rather than the hand cancels only if stimulus side and hand are uncorrelated.
+
+Mean amplitude is linear, so the mean of A − B in a window equals the mean of A minus the mean of
+B: measuring the difference or the parents gives the same answer. Peak amplitude and peak latency
+are not linear, and give different answers on the difference wave and on the parents.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="vogel2004" title="A lateralized ERP that tracks memory capacity">
+
+#### The study
+
+Visual working memory holds only three or four objects at a time, and individuals range from
+about 1.5 to 5 <Cite id="vogel2004" />. Vogel and Machizawa used a bilateral version of the
+change-detection task: an arrow cued one side, a brief array of coloured squares appeared on both
+sides of fixation, and after a short retention interval participants reported whether an item on
+the cued side had changed <Cite id="vogel2004,luria2016" />. Both hemifields always contained
+items, so sensory input to the two hemispheres was balanced; only the side held in memory
+differed.
+
+#### What they found
+
+Contralateral minus ipsilateral posterior activity showed a negative slow wave that persisted
+through the retention interval, now called the contralateral delay activity. Its amplitude grew
+with the number of items to remember and approached a limit for arrays at or above capacity. The
+limit depended on each person's capacity: the CDA of low-capacity individuals reached its plateau
+sooner than that of high-capacity individuals, so the increase in amplitude with set size predicted
+capacity measured from behaviour <Cite id="vogel2004" />.
+
+<Demo title="The pattern, simulated" caption="Simulated participants, not the original data: each holds the number of items shown, up to their own capacity (1.5 to 5 items, mean 3), and each item held adds −0.4 µV to the CDA. With 30 participants, the mean CDA grows from −0.39 µV for one item to −1.12 µV for four, and barely changes beyond (−1.16 µV for six). The increase from 2 to 4 items correlates with behavioural capacity (r = 0.71). Switch to ‘every item shown’: the CDA grows in proportion to set size and the correlation disappears (r = 0.02), because the increase no longer depends on the person. Raise the measurement noise to 1 µV: the correlation drops to 0.35 with 30 participants.">
+  <DWClassicCDA client:visible />
+</Demo>
+
+#### Why it matters for this method
+
+The CDA is visible only because of the subtraction: the sustained activity is small compared with
+the bilateral sensory responses and slow potentials it rides on, and those are the same over both
+hemispheres. The individual-differences result uses a second difference, between set sizes, which
+removes each participant's overall CDA amplitude and keeps how it changes with load.
+
+#### Later critique
+
+The relation held up: a meta-analysis of 12 samples (286 participants) found a correlation of
+r = 0.60 between the set-size increase in CDA and capacity, smaller than in many single studies but
+very consistent <Cite id="luria2016" />. Two questions remain. The subtraction hides the parent
+waveforms: a CDA means only that the contralateral side is more negative than the ipsilateral
+side, not which of them changed, and few studies examine the two separately
+<Cite id="luria2016" />. And it has been proposed that the CDA arises from asymmetric modulation of
+lateralized alpha activity, as in the [baseline-shift account](../../foundations/evoked-induced-ongoing/)
+<Cite id="mazaheri2008" />; Luria and colleagues review evidence that the two have different time
+courses and explain different variance in behaviour, and conclude that the mechanism is unknown
+<Cite id="luria2016" />.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the two conditions differ only in the process of interest (pure insertion), with
+  the same timing of everything else; for lateralized components, that everything except the
+  process of interest is symmetrical or counterbalanced across sides.
+- **Use it when:**
+  - the component of interest overlaps others in the parent waveforms (MMN, N2pc, LRP, ERN, N400
+    effect);
+  - you need a component's latency or onset, which can only be measured where it is not mixed
+    with others <Cite id="kappenman2021" />;
+  - a lateralized process must be separated from the much larger bilateral activity.
+- **It falls short when:**
+  - the conditions differ in more than one process, or in the latency of a shared component;
+  - one condition has few trials, so the difference is dominated by its noise;
+  - you want to know whether an effect is a new component or a modulated old one; the subtraction
+    cannot tell, and needs control conditions or a topographic or source analysis.
+- **Alternatives:**
+  - For mean amplitude, a condition × electrode analysis of the parent waveforms tests the same
+    thing, because mean amplitude is linear.
+  - Regression-based ERPs and mass univariate statistics (in [Statistics](../../statistics/))
+    model all conditions at once.
+  - Measures compared in [Compare: ERP measurement methods](../compare-erp-measures/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Which conditions to subtract** | Conditions with physically identical stimuli that differ only in their role (e.g. the same letter as target or non-target) <Cite id="kappenman2021" /> | Physical differences add sensory differences to the effect; matching them may need extra blocks or counterbalancing. |
+| **Electrode and window** | Chosen before looking at the data: from prior work (e.g. ERP CORE's sites and windows) or a <Term id="collapsed-localizer">collapsed localizer</Term> <Cite id="luck2017,kappenman2021" /> | A window picked from the observed difference wave inflates the effect and the false-positive rate. |
+| **Trial numbers** | Similar numbers per condition where the design allows; otherwise report them and use mean amplitude | Equalizing counts (`epochs.equalize_event_counts`) throws away data; unequal counts bias peak measures. |
+| **Lateralized averaging** | Average contra − ipsi over left and right trials with equal weight; use symmetric pairs (C3/C4 for the LRP, PO7/PO8 for N2pc and CDA) | Weighting by trial counts lets any imbalance between sides reintroduce hemispheric asymmetries. |
+| **Time-locking and baseline** | Response-locked for the LRP (ERP CORE: −800 to −600 ms baseline); stimulus-locked for N2pc and CDA (−200 to 0 ms) <Cite id="kappenman2021" /> | A baseline right before the response would include the start of the LRP itself. |
+| **Low-pass before peak measures** | ERP CORE applied a 20 Hz low-pass only before peak and latency measures <Cite id="kappenman2021" /> | Filtering reduces noise in peak measures but smears onsets; mean amplitude needs no extra filtering. |
+</Decisions>
+
+<Pitfalls>
+- **Choosing the window from the difference wave.** Picking the electrode and time range where A − B
+  looks largest, then testing A − B there, guarantees an effect in noise alone
+  <Cite id="luck2017" />. COBIDAS MEEG calls this double dipping and asks that windows be justified
+  a priori, from prior literature, independent data or orthogonal contrasts <Cite id="pernet2020" />.
+- **Calling a difference a new component.** A larger or later shared component (e.g. N1) appears in
+  the difference as a negativity of its own. Show the parent waveforms, and use control conditions
+  if the interpretation depends on it <Cite id="may2010,jacobsen2001" />.
+- **Reading a biphasic difference as two effects.** A latency shift produces a positive-negative
+  pair. Check the parents and consider a latency measure instead.
+- **Peaks of differences with unequal trial counts.** Peak amplitude grows with noise, so a
+  condition with fewer trials looks larger <Cite id="luck2014" />. Use mean amplitude, or compare
+  peaks only between differences with similar noise.
+- **Single-hand LRPs and uncounterbalanced designs.** C3 − C4 for one hand includes hemispheric
+  asymmetries; a stimulus side tied to the response hand leaks visual lateralization into the LRP.
+- **Forgetting what contralateral − ipsilateral hides.** A negative CDA or N2pc only says that the
+  contralateral side is more negative. Plot both parent waveforms <Cite id="luria2016" />.
+- **Combining with the wrong weights.** `mne.combine_evoked(..., weights="nave")` averages
+  conditions weighted by trial count; a difference needs `weights=[1, -1]`.
+</Pitfalls>
+
+## MNE-Python code
+
+The LRP of one ERP CORE participant, from MNE's copy of the flankers task (about 120 MB on first
+use). The page's demos have their own code panels.
+
+<CodeToggle>
+
+```python
+import mne
+
+# One participant of ERP CORE, flankers task (Kappenman et al., 2021)
+raw = mne.io.read_raw_fif(
+    mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+    preload=True,
+)
+raw.set_eeg_reference(["P9", "P10"])  # the reference ERP CORE used for the LRP
+raw.filter(l_freq=0.1, h_freq=30.0)
+
+# Response-locked epochs, baseline -800 to -600 ms (as in ERP CORE).
+# ERP CORE kept only correct responses; this example uses all of them.
+events, event_id = mne.events_from_annotations(raw)
+epochs = mne.Epochs(
+    raw, events, event_id={k: v for k, v in event_id.items() if k.startswith("response")},
+    tmin=-0.8, tmax=0.2, baseline=(-0.8, -0.6), picks=["C3", "C4"],
+    reject=dict(eeg=150e-6), preload=True,
+)
+left = epochs["response/left"].average()
+right = epochs["response/right"].average()
+
+
+def uv(evoked, ch):
+    return evoked.get_data(picks=ch)[0] * 1e6
+
+
+single = uv(right, "C3") - uv(right, "C4")  # one hand only
+lrp = ((uv(right, "C3") - uv(right, "C4")) + (uv(left, "C4") - uv(left, "C3"))) / 2
+
+w = (right.times >= -0.1) & (right.times <= 0.0)  # ERP CORE measurement window
+print(f"trials: left {left.nave}, right {right.nave}")
+print(f"mean -100 to 0 ms: LRP {lrp[w].mean():.2f} µV, C3 - C4 (right hand) {single[w].mean():.2f} µV")
+# trials: left 200, right 198
+# mean -100 to 0 ms: LRP -2.73 µV, C3 - C4 (right hand) -2.29 µV
+
+# A condition difference (e.g. incompatible - compatible), with explicit weights
+# diff = mne.combine_evoked([evoked_a, evoked_b], weights=[1, -1])
+```
+
+</CodeToggle>
+
+<Reporting>
+Report which conditions were subtracted and in which direction (e.g. deviant − standard), the
+number of trials in each condition after rejection, the electrodes (for lateralized components, the
+electrode pairs and how contralateral and ipsilateral were defined and averaged over sides), the
+time-locking event and baseline, and the measurement window with its justification. COBIDAS MEEG
+asks that recording sites and latency windows be stated explicitly, that windows and regions of
+interest be justified a priori rather than chosen from the grand-average difference, and that
+baselines be equal across conditions <Cite id="pernet2020" />. Show the parent waveforms as well as
+the difference, and consider sharing the grand averages, which COBIDAS notes take only a few
+kilobytes.
+
+> *"The LRP was computed from response-locked averages at C3 and C4 (−800 to 200 ms, baseline −800
+> to −600 ms) by subtracting ipsilateral from contralateral activity separately for left- and
+> right-hand responses and averaging the two (Coles, 1989). Mean amplitude was measured from −100 to
+> 0 ms, a window taken from Kappenman et al. (2021). After artifact rejection, participants
+> contributed on average N left-hand and N right-hand trials (range …)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['luck2014', 'kappenman2021', 'coles1989', 'smulders2012', 'luck1994', 'eimer1996', 'vogel2004', 'luria2016', 'naatanen1978', 'may2010', 'jacobsen2001', 'friston1996', 'luck2017', 'gratton1988', 'dejong1988', 'mazaheri2008', 'pernet2020']}
+  notes={{
+    luck2014: 'The standard textbook; explains why difference waves are needed and what they assume.',
+    kappenman2021: 'ERP CORE: seven components, all measured on difference waves, with recommended electrodes and windows.',
+    coles1989: 'Introduces the LRP as a marker of response preparation and the logic of the double subtraction.',
+    smulders2012: 'Review of the LRP: computation, interpretation and pitfalls.',
+    luck1994: 'Early characterization of the N2pc in visual search, proposed to reflect the filtering of distractors.',
+    eimer1996: 'Finds the N2pc with a single non-target and argues that it reflects the selection of task-relevant stimuli.',
+    vogel2004: 'The classic result above: the CDA tracks individual memory capacity.',
+    luria2016: 'Review and meta-analysis of the CDA, including what the subtraction hides.',
+    naatanen1978: 'The original description of the mismatch negativity.',
+    may2010: 'Argues that the MMN is a modulated N1, a direct challenge to reading the difference as a new component.',
+    jacobsen2001: 'A control condition for refractoriness in MMN designs.',
+    friston1996: 'The general case against assuming pure insertion in subtraction designs.',
+    luck2017: 'How choosing windows from the data inflates ERP effects, and how to avoid it.',
+    gratton1988: 'Early use of the LRP to track partial response activation.',
+    dejong1988: 'Early use of the LRP to show the use of partial stimulus information.',
+    mazaheri2008: 'The asymmetric-amplitude account of slow ERPs, proposed as a mechanism for the CDA.',
+    pernet2020: 'COBIDAS MEEG: reporting sites and windows, and avoiding double dipping.',
+  }}
+/>

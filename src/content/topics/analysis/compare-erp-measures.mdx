@@ -1,0 +1,159 @@
+---
+description: "Compare: ERP measurement methods. Peak, mean amplitude, area and adaptive mean; peak, fractional-peak, fractional-area, centroid and jackknifed latencies, on simulated participants with a known true ERP and on ERP CORE data: bias, precision (SME), reliability, sensitivity to the window and to overlapping components, and how to choose."
+status: review
+updated: 2026-12-10
+---
+import CMArena from '../../../components/demos/erp/CMArena.tsx';
+import CMJackknife from '../../../components/demos/erp/CMJackknife.tsx';
+import CMClassicNoise from '../../../components/demos/erp/CMClassicNoise.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+Every ERP score trades **bias**, **precision** and **sensitivity** to the component, and all of them
+depend on the measurement window. **Mean amplitude** is the only common amplitude measure that noise
+does not bias: its expected value is the same with 5 trials or 500, so groups or conditions with
+different noise levels or trial counts can be compared. **Peak amplitude** and **positive area** are
+inflated by noise, by an amount that shrinks as trials are added. For latency, the **50% fractional
+area latency** is about half as variable as the peak latency; the **50% fractional peak latency**
+needs clean waveforms or the **jackknife**. No measure is immune to overlapping components or to a
+badly chosen window: fix windows and electrodes in advance, and report the standardized measurement
+error (SME) or the reliability of the scores you use.
+</TLDR>
+
+## What differs
+
+An ERP score reduces a waveform to one number. The definitions and their implementation are on
+[Measuring ERPs](../erp-measurement/); this page compares how the measures behave when the waveform
+is noisy, when the window is chosen differently and when another component overlaps the one of
+interest.
+
+<div class="compare-table">
+
+| Amplitude | Peak amplitude | Mean amplitude | Positive area | Adaptive mean |
+|---|---|---|---|---|
+| **Summarizes** | the largest point in the window | the average voltage in the window | the integral of the positive part of the waveform (µV·ms) | the average of a short window centred on the peak |
+| **Bias from noise** | positive: noise adds to the maximum | none | positive: negative noise is discarded, positive noise is kept | small, positive (the centre is a peak) |
+| **Changes with the number of trials** | yes: larger with fewer trials | no | yes | slightly |
+| **Window too wide** | can pick a neighbouring deflection or noise | dilutes the component with baseline | dilutes, and integrates more positive noise | can move to another peak |
+| **Window too narrow** | misses a shifted peak | misses part of the component | misses part of the component | — |
+| **Overlapping components** | shifted, and its size changes | adds their voltage | adds their positive part | as peak amplitude |
+| **Linear** (score of the average = average of the scores) | no | yes | no | no |
+
+</div>
+
+<div class="compare-table">
+
+| Latency | Peak latency | 50% fractional peak latency | 50% fractional area latency | Centroid latency |
+|---|---|---|---|---|
+| **Summarizes** | the time of the largest point | the time the rising edge first reaches half the peak (an onset) | the time that divides the area in the window into two halves (a midpoint) | the voltage-weighted mean time |
+| **Noise** | very variable: one noisy point decides | biased late on noisy averages, sometimes undefined | about half as variable as the peak latency | as fractional area, more biased toward the window centre |
+| **Window** | must contain the peak | must contain the rise | pulled toward the window centre; a narrow window makes it insensitive | as fractional area |
+| **Best used** | on clean, sharply peaked waveforms | with the jackknife, or on clean waveforms | on single participants, with an a priori window | a robust alternative to the peak |
+
+</div>
+
+Four properties decide which score to use:
+
+- **Bias**: the difference between the expected score of a noisy average and the score of the
+  noise-free average. A bias that is the same in every condition cancels in a comparison; a bias that
+  depends on the noise level or the number of trials does not.
+- **Precision**: how much the score of one participant would vary if the session were repeated. For
+  any score measured from an average, the **standardized measurement error** (SME) estimates this
+  standard error <Cite id="luck2021" />; for mean amplitude it is simply the SD of single-trial mean
+  amplitudes divided by √N.
+- **Sensitivity**: how much the score changes when the component changes. A mean amplitude over a
+  window twice as wide as the component changes about half as much as the component does. Dividing
+  the SME by the sensitivity puts every measure on the scale of the component itself, which is what
+  determines effect sizes and power.
+- **Reliability**: the share of the variance across participants that is not measurement error.
+  It depends on the precision and on how much participants truly differ, so it is a property of a
+  measure in a given sample, not of the measure alone <Cite id="clayson2017,thigpen2017" />.
+
+<TheMath>
+**Why the peak is biased.** If $s(t)$ is the noise-free average and $e(t)$ zero-mean noise,
+$\max_t\,[s(t) + e(t)] \ge s(t^\ast) + e(t^\ast)$ at the true peak time $t^\ast$, so
+
+$$
+\mathbb{E}\big[\max_t (s + e)\big] \;\ge\; \max_t s(t).
+$$
+
+The excess grows with the noise SD in the average, $\sigma/\sqrt N$, and with the number of
+independent noise values in the window. The same holds for the positive area, because
+$\max(s+e, 0)$ is a convex function of $e$.
+
+**Why the mean amplitude is not.** The mean over a window is linear: the mean amplitude of an average
+of N trials equals the average of the N single-trial mean amplitudes, so its expected value does not
+depend on N, and its standard error is <Cite id="luck2021" />
+
+$$
+\mathrm{SME} = \frac{\mathrm{SD}(\text{single-trial mean amplitudes})}{\sqrt{N}} .
+$$
+
+For other scores, the SME is obtained by bootstrapping trials <Cite id="luck2021" />.
+
+**From SME to effect size.** Across participants, the observed variance of a score is the variance
+of the true scores plus the mean squared SME <Cite id="luck2021" />:
+
+$$
+\mathrm{Var}_\text{observed} = \mathrm{Var}_\text{true} + \overline{\mathrm{SME}^2},
+\qquad
+d = \frac{\Delta}{\sqrt{\mathrm{Var}_\text{true} + \overline{\mathrm{SME}^2}}},
+\qquad
+r = \frac{\mathrm{Var}_\text{true}}{\mathrm{Var}_\text{observed}} .
+$$
+
+Halving the SME (four times as many trials) increases $d$ only as much as measurement error
+contributes to the observed variance. The reliability $r$ is usually estimated by correlating scores
+from two halves of the trials and correcting with the Spearman–Brown formula, $r = 2r_h/(1 + r_h)$.
+
+**Jackknife.** With $n$ participants, $J_i$ is the score (or condition difference) measured on the
+grand average of all participants but $i$. The test statistic is
+$t = \bar J / \mathrm{SE}_J$ with $\mathrm{SE}_J = \sqrt{\tfrac{n-1}{n}\sum_i (J_i - \bar J)^2}$,
+which equals the ordinary one-sample $t$ of the $J_i$ divided by $n - 1$
+<Cite id="miller1998,ulrich2001" />.
+</TheMath>
+
+## The arena
+
+Each simulated participant has the same P3: a 10 µV Gaussian peaking at 400 ms, in EEG-like noise
+whose power falls with frequency. The demo averages a chosen number of noisy trials, measures every
+score on 300 such averages and compares them with the score of the noise-free average. The table
+gives, for each measure, the bias and SD caused by noise, the sensitivity (how much the score
+changes for a 1 µV larger or 1 ms later P3) and their ratio, which says how large a true change the
+measure can resolve.
+
+<Demo title="Eight measures, known truth" caption="TODO">
+  <CMArena client:visible />
+</Demo>
+
+TODO lessons
+
+## Latency differences: single participants or the jackknife
+
+TODO
+
+<Demo title="Detecting a latency difference" caption="TODO">
+  <CMJackknife client:visible />
+</Demo>
+
+TODO
+
+## A classic result
+
+<ClassicResult cite="clayson2013" title="Noise biases peak amplitude, not mean amplitude">
+#### The study
+TODO
+
+#### What they found
+TODO
+
+#### Why it matters for choosing a measure
+TODO
+
+#### Later work
+TODO
+</ClassicResult>
+
+<Demo title="More noise, same ERP" caption="TODO">
+  <CMClassicNoise client:visible />
+</Demo>

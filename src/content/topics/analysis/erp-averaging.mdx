@@ -1,0 +1,394 @@
+---
+description: Why averaging time-locked trials reveals event-related potentials, how the residual noise shrinks with the number of trials, what breaks the assumptions, how to measure data quality and how many trials you need.
+status: review
+---
+import ERAvgSqrtN from '../../../components/demos/erp/ERAvgSqrtN.tsx';
+import ERAvgJitter from '../../../components/demos/erp/ERAvgJitter.tsx';
+import ERAvgClassicDawson from '../../../components/demos/erp/ERAvgClassicDawson.tsx';
+
+<TLDR>
+Averaging many epochs time-locked to an event keeps the activity that is the same on every trial and
+shrinks the rest: the residual noise falls as $1/\sqrt{N}$, so halving it takes four times as many
+trials. This rests on two assumptions, the same response on every trial and noise unrelated to the
+event, and neither holds exactly. Report the number of trials that entered each average and a
+data-quality measure such as the standardized measurement error.
+</TLDR>
+
+## Signal plus noise
+
+An <Term id="erp">event-related potential</Term> is a few microvolts; the ongoing EEG it rides on is
+typically several times larger (see [Evoked, induced and ongoing activity](../../foundations/evoked-induced-ongoing/)).
+On a single trial the response is buried. The averaging model treats each
+<Term id="epoch">epoch</Term> as the sum of a response $s(t)$ that is identical on every trial and
+noise $n_i(t)$ that differs from trial to trial:
+
+$$
+x_i(t) = s(t) + n_i(t), \qquad \bar x(t) = \frac{1}{N}\sum_{i=1}^{N} x_i(t) = s(t) + \frac{1}{N}\sum_{i=1}^{N} n_i(t).
+$$
+
+The response is the same in every term, so it survives the average unchanged. The noise terms have
+random signs at any given latency and partly cancel: if they are independent with standard deviation
+$\sigma$, the noise left in the average, the **residual noise**, has standard deviation
+$\sigma/\sqrt{N}$. The signal-to-noise ratio of the average therefore grows as $\sqrt{N}$.
+
+<Demo title="Averaging N trials" caption="Simulated: a P1–N1–P3 waveform (P3 of 8 µV at 350 ms) plus independent 1/f noise of 15 µV RMS on every trial. With the default 16 trials, the average follows the true signal (dashed) with 4.13 µV of residual noise; the prediction σ/√N is 3.75 µV and the ± average, which estimates the residual noise from the data alone, has 3.46 µV. Step through the number of trials: each step doubles it and divides the residual noise by about 1.4 (2.65, 1.93 and 1.28 µV at 32, 64 and 128 trials), so the P3 emerges slowly. Reaching 1 µV would take about 225 trials. Raise the noise to 30 µV: the residual noise doubles (8.25 µV), and four times as many trials would be needed to bring it back. Draw new random trials to see how much the residual noise itself varies around σ/√N.">
+  <ERAvgSqrtN client:visible />
+</Demo>
+
+Two consequences follow. First, the returns diminish: going from 16 to 64 trials halves the residual
+noise, and halving it again takes 256. Second, the noise in a single trial matters as much as the
+number of trials: a recording with half the noise needs a quarter of the trials for the same
+precision, which is why preprocessing that reduces noise (filtering, artefact correction, rejecting
+the worst trials) and averaging work together.
+
+## What averaging assumes
+
+### The same response on every trial
+
+Averaging returns the **mean** of the single-trial responses. When the response varies, that mean can
+look unlike any single trial. The most consequential variation is
+<Term id="latency-jitter">latency jitter</Term>: if a component peaks earlier on some trials and later
+on others, the average is the single-trial waveform smeared by the distribution of latencies. Its peak
+is lower and its duration longer, but its area is unchanged. Components whose timing depends on
+processing on that trial are the most exposed: the latency of the P3 follows the time taken to evaluate
+the stimulus, measured trial by trial <Cite id="kutas1977" />. A smaller P3 average in one condition
+can therefore mean more variable timing rather than a smaller response.
+
+<Demo title="Latency jitter smears the average" caption="Simulated: a single P3-like component (8 µV, 118 ms wide at half maximum) whose latency varies from trial to trial, 60 trials with 5 µV of noise. With 40 ms of jitter (SD), the noise-free average (left) peaks at 5.9 µV, 74% of the single-trial amplitude, and is 162 ms wide, while the mean amplitude from 0.15 to 0.65 s is unchanged (2.00 vs 2.01 µV). At 100 ms of jitter the peak drops to 2.93 µV (37%) and the width grows to 342 ms. Tick Woody alignment: the aligned average peaks at 9.86 µV, more than the true 8 µV, because the alignment also lines up the noise. Then untick ‘P3 present’, so the trials contain only noise: the plain average stays small (largest value 2 µV in the window), but Woody alignment produces a 5.88 µV ‘P3’ shaped like its template. Raise the noise to 10 µV and the spurious ‘P3’ reaches 11.8 µV.">
+  <ERAvgJitter client:visible />
+</Demo>
+
+Three remedies exist. Measure **mean amplitude in a window wide enough** to contain the whole
+component on all trials, which is insensitive to jitter, rather than the peak (see
+[Measuring ERPs](../erp-measurement/)). **Time-lock to a better event**: components tied to the
+response, such as the error-related negativity or the lateralized readiness potential, are averaged
+relative to the button press (response-locked averaging) rather than the stimulus. Or **estimate each
+trial's latency and realign**: the Woody filter shifts each trial to best match a template,
+re-averages and iterates <Cite id="woody1967" />. Realignment has a cost the demo makes plain: with
+noisy single trials, it also aligns the noise to the template, which inflates the amplitude of a
+component that is there and creates one that is not.
+<Cite id="wastell1977" narrative /> concluded that, with a good initial template, iterations beyond the
+first are of doubtful validity for most participants.
+
+Amplitude can vary as well. Responses habituate over repeated stimuli or change with fatigue and
+strategy, and the average then describes the session as a whole. A difference between two averages
+can also come from a difference in how variable the responses are, or from a subset of trials, rather
+than from a shift of a typical response. Single-trial analyses and regression approaches can model
+this variability instead of averaging it away.
+
+### Noise unrelated to the event
+
+Averaging only removes what is not time-locked. Anything that has a fixed timing relative to the
+event is treated as signal:
+
+- **Overlapping responses.** With short or regular intervals between events, the response to the
+  previous (or next) stimulus falls inside the epoch at a consistent latency and becomes part of the
+  average. <Cite id="woldorff1993" narrative /> modelled this overlap as a convolution of the
+  adjacent responses with the distribution of stimulus intervals, and showed that randomizing the
+  stimulus sequence does not always remove it. Jittering the interval spreads the overlap; it does
+  not remove it from short-interval designs.
+- **Event-locked artefacts.** Blinks after a target, eye movements towards a lateral stimulus, or
+  muscle activity before a response are time-locked and survive averaging. They must be removed or
+  rejected before averaging (see the [artefact gallery](../../preprocessing/artifact-gallery/)).
+- **Periodic noise with a fixed phase relation to the events**, such as line noise when stimuli are
+  presented at an interval that is a multiple of its period, does not cancel either.
+
+### Noise of the same size on every trial
+
+The $\sigma/\sqrt{N}$ rule uses the average noise variance. A few very noisy trials (a movement, an
+electrode pop) can contribute more noise than many clean ones, so averaging all trials can be worse
+than averaging the clean ones. This is the reason for trial rejection, and the motivation for robust
+averages such as the median or trimmed means <Cite id="leonowicz2005" />.
+
+## How large is the residual noise?
+
+In a real recording the true response is unknown, so the residual noise has to be estimated from the
+data. Three estimates are common:
+
+- **The prestimulus baseline of the average.** Its RMS is a rough estimate of residual noise, if the
+  baseline is free of responses to earlier events and you remember that baseline correction has
+  already set its mean to zero.
+- **The ± average** <Cite id="schimmel1967" />: invert every other trial before averaging. The
+  response cancels, the noise does not, and the result has the same residual noise as the ordinary
+  average if the noise is stationary.
+- **The standardized measurement error (<Term id="sme">SME</Term>)** <Cite id="luck2021" />: the
+  standard error of the score you will actually analyse, for each participant. For a mean amplitude it
+  is the standard deviation of the single-trial mean amplitudes divided by $\sqrt{N}$; for peak or
+  latency scores, which are not linear in the trials, it is estimated by bootstrapping trials. Its
+  root mean square over participants tells how much measurement error adds to the between-participant
+  variance, and so how much it shrinks effect sizes.
+
+A related question is how **reliable** a score is: whether participants keep their rank order when
+the score is recomputed from different trials. Internal consistency is estimated by correlating
+scores computed from two halves of the trials and correcting for the halved trial count. It depends
+on both the measurement error and the true differences between people, so the same SME can give high
+reliability in a heterogeneous sample and low reliability in a homogeneous one
+<Cite id="clayson2021" />.
+
+## How many trials?
+
+There is no universal number. Published recommendations of a minimum number of trials for a "stable"
+component ignore the other factors that determine statistical power: the size of the effect, the
+number of participants and the noise level. <Cite id="boudewyn2018" narrative /> simulated
+experiments by resampling trials and participants from real data and found that doubling the number of
+trials recommended by earlier studies more than doubled power under many conditions; the number of
+trials and the number of participants trade off. The COBIDAS MEEG recommendations make the same point
+about power, and add that rejected trials reduce the number available, so that more events and
+participants than has been common practice are often required <Cite id="pernet2020" />.
+
+In practice, estimate the single-trial noise and the effect size from pilot data or a comparable open
+dataset, compute the SME you would obtain with a given number of trials, and plan the session
+accordingly, allowing for the trials you will lose to artefacts and errors.
+
+### Unequal numbers of trials
+
+Conditions often end up with different numbers of trials: rare targets in an oddball task, errors
+versus correct responses, or rejection that hits one condition harder. Mean amplitude is unbiased by
+the number of trials (only its noise changes), but **peak amplitude is not**: the largest value of a
+noisier average is larger, because the peak picks up the positive noise.
+<Cite id="thomas2004" narrative /> showed that peak amplitude decreased as more trials were averaged,
+in real and simulated P3 data, while the mean amplitude of the 300–900 ms window stayed stable.
+Comparing peaks across conditions with very different trial counts therefore builds in a difference.
+Either use measures that are unbiased by noise, such as mean amplitude, or equalize the number of
+trials by random subsampling, at the cost of discarding data.
+
+### Combining averages: weighted or unweighted
+
+When averages are combined (two conditions into one, or the trials of several sessions), there are two
+choices. The **weighted** average weights each average by its number of trials; it equals the average
+of all the trials pooled and has the smallest residual noise. The **unweighted** average gives each
+average the same weight, so that each condition contributes equally whatever its trial count. With 100
+standards and 20 targets, the weighted average of the two is 83% standards. Choose based on the
+question; for a grand average across participants, the usual choice is one equal weight per
+participant.
+
+### Mean, median or trimmed mean
+
+The mean is the most precise average when the noise is Gaussian. The **median** at each time point
+resists outlying trials, but has about 25% more residual noise with Gaussian noise, and it is not
+linear: the median of a difference is not the difference of the medians, and median ERPs cannot be
+combined by simple averaging. **Trimmed and Winsorized means**, which discard or clip a fraction of
+the most extreme values at each time point, sit between the two <Cite id="leonowicz2005" />. In most
+pipelines, removing bad trials and averaging the rest remains the standard; robust averages are useful
+when contamination is sporadic and hard to detect.
+
+<TheMath>
+**Residual noise.** With $x_i(t) = s(t) + n_i(t)$, $\mathbb{E}[n_i(t)] = 0$, $\mathrm{Var}[n_i(t)] = \sigma^2$
+and independent trials,
+
+$$
+\mathbb{E}[\bar x(t)] = s(t), \qquad \mathrm{Var}[\bar x(t)] = \frac{\sigma^2}{N}.
+$$
+
+The ± average $\tilde x(t) = \frac{1}{N}\sum_i (-1)^i x_i(t)$ (with $N$ even) removes $s(t)$ exactly and
+has the same variance $\sigma^2/N$.
+
+**Latency jitter.** If trial $i$ contains $s(t - \tau_i)$ with latencies drawn from a density $p(\tau)$,
+the expected average is the convolution
+
+$$
+\mathbb{E}[\bar x(t)] = \int s(t-\tau)\,p(\tau)\,d\tau = (s * p)(t),
+$$
+
+which preserves the area $\int s\,dt$. For a Gaussian component of standard deviation $\sigma_s$ and
+amplitude $A$, and Gaussian jitter of standard deviation $\sigma_j$, the average is Gaussian with
+standard deviation $\sqrt{\sigma_s^2 + \sigma_j^2}$ and peak $A\,\sigma_s/\sqrt{\sigma_s^2+\sigma_j^2}$.
+
+**Standardized measurement error** of a mean-amplitude score $\bar y = \frac{1}{N}\sum_i y_i$, where
+$y_i$ is the mean voltage of trial $i$ in the measurement window <Cite id="luck2021" />:
+
+$$
+\mathrm{SME} = \frac{\mathrm{SD}(y_1,\dots,y_N)}{\sqrt{N}}.
+$$
+
+The variance of the observed scores across participants is the true-score variance plus the mean of
+the squared SMEs, so effect sizes shrink as $\mathrm{RMS}(\mathrm{SME})$ grows.
+
+**Split-half reliability.** With $r_h$ the correlation across participants between scores from two
+halves of the trials, the Spearman–Brown formula estimates the reliability of the full-length score as
+$r = 2r_h/(1+r_h)$.
+
+**Combining averages.** For averages $\bar x_A$ and $\bar x_B$ of $N_A$ and $N_B$ trials,
+the weighted average $(N_A\bar x_A + N_B\bar x_B)/(N_A+N_B)$ has noise variance $\sigma^2/(N_A+N_B)$;
+the unweighted average $(\bar x_A + \bar x_B)/2$ has $\frac{\sigma^2}{4}\left(\frac{1}{N_A}+\frac{1}{N_B}\right)$,
+which is larger unless $N_A = N_B$.
+
+**Median.** For Gaussian noise and large $N$, the sample median has variance
+$\frac{\pi}{2}\frac{\sigma^2}{N}$: its standard error is $\sqrt{\pi/2} \approx 1.25$ times that of the
+mean.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="dawson1954" title="Summation: how the evoked potential was found in the EEG">
+
+#### The question
+
+Peripheral nerve stimulation produces a brain response, but recorded from the human scalp it was too
+small to see against the ongoing EEG. George Dawson, working at the National Hospital, Queen Square,
+in London, looked for a way to extract it <Cite id="fustes2022" />.
+
+#### What was done
+
+Dawson first used **superimposition** <Cite id="dawson1947" />: with electrodes over the parietal
+scalp, he stimulated the ulnar or median nerve at the wrist repeatedly, triggered the oscilloscope
+sweep from the stimulus and photographed many sweeps on the same film. Activity time-locked to the
+stimulus overlapped from sweep to sweep and stood out, while the random background spread over the
+film. He then built devices that **summed** the sweeps. In 1951 he demonstrated a version built from
+a bank of 25 condensers <Cite id="fustes2022" />. In 1954 he described an electromechanical summator,
+in which a motor-driven rotary switch distributed successive moments of each response to a set of
+capacitors, so that each capacitor accumulated the voltage at one latency over many stimuli; the
+capacitors were then read out in sequence onto an oscilloscope <Cite id="dawson1954,fustes2022" />.
+
+#### What was found
+
+Superimposed photographs of 50 successive ulnar-nerve stimulations showed a consistent response
+whose first positive peak came about 28 ms after the stimulus <Cite id="fustes2022" />. Summation made
+such small evoked potentials measurable as waveforms rather than as darker bands on a photograph.
+
+<Demo title="Superimposition and summation, simulated" caption="Simulated, not Dawson’s recordings: a 3 µV response peaking 28 ms after the stimulus, followed by a smaller negative wave, in 15 µV RMS of background EEG with most of its power at low frequencies. With 50 sweeps, the superimposed traces (left) form a band of background activity in which the response cannot be made out, while the average (right) shows a positive peak at 25 ms with 1.93 µV of residual noise: the response is visible but distorted by slow residual noise. With 100 and 200 sweeps the residual noise falls to 1.09 and 0.73 µV. With a single sweep, both displays show only the background.">
+  <ERAvgClassicDawson client:visible />
+</Demo>
+
+#### Why it matters for this method
+
+Every ERP is computed with Dawson's principle: keep what is time-locked, let the rest cancel. The
+technique soon moved to digital computers, and it made possible responses far smaller than the
+somatosensory one; Jewett and Williston used averaging in 1970 to record auditory brainstem responses
+from the scalp <Cite id="fustes2022" />. The limits came into view as the technique spread: the
+± average to estimate the noise left in an average <Cite id="schimmel1967" />, and the Woody filter
+to deal with responses whose latency varies <Cite id="woody1967" />.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** a response that is the same on every trial, time-locked to an event you can mark, and
+  noise that is unrelated to the event and comparable across trials.
+- **Use it when:** you study responses with a consistent timing relative to an event: sensory,
+  cognitive and motor ERPs, with enough trials per condition to bring the residual noise well below
+  the effect of interest.
+- **It fails when:** the activity is not phase-locked (induced oscillations cancel in the average; see
+  [Evoked and induced power](../evoked-induced/)); the latency varies widely across trials (the
+  average is smeared); responses to successive events overlap; or the effect of interest is in the
+  trial-to-trial variability itself.
+- **Alternatives:** response-locked averaging for response-related components; latency estimation
+  and realignment (Woody), with care; single-trial and regression-based analyses, which model trial
+  variability and overlapping responses; time-frequency analysis for non-phase-locked activity
+  ([Time-frequency analysis](../tf-introduction/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Time-locking event** | The event the component is tied to: stimulus onset for sensory and most cognitive components, the response for response-related ones | The wrong event smears the component (latency jitter) and lowers its amplitude. |
+| **Number of trials** | Plan from the SME and effect size expected in pilot or open data, not from a fixed minimum <Cite id="boudewyn2018" />; plan for losses to artefacts and errors | More trials: smaller residual noise (as $1/\sqrt{N}$), longer sessions, more fatigue and habituation. |
+| **Averaging estimator** | Mean of the trials that survive artefact rejection | Median and trimmed means resist outliers but are noisier with clean data and are not linear. |
+| **Unequal trial counts** | Measures unbiased by noise (mean amplitude); equalize counts by random subsampling if peaks are measured | Equalizing discards data; unequal counts bias peak amplitude <Cite id="thomas2004" />. |
+| **Combining conditions** | Weighted by number of trials for the most precise pooled average; unweighted when each condition should count equally | The weighted average is dominated by the frequent condition. |
+| **Data quality** | Report the number of trials per condition and participant after rejection, and the SME of the analysed scores <Cite id="luck2021" /> | The SME is specific to a score and window; report the one you analyse. |
+| **Baseline** | A prestimulus interval free of responses to earlier events, the same length in all conditions | See [Epoching and baseline correction](../../preprocessing/epoching-baseline/). |
+</Decisions>
+
+<Pitfalls>
+- **Reading a smaller average peak as a smaller response.** Latency jitter lowers and widens the
+  average; use mean amplitude in a wide window, or check single-trial latencies.
+- **Comparing peaks across conditions with different numbers of trials.** The noisier average has
+  the larger peak <Cite id="thomas2004" />.
+- **Iterating Woody alignment on noisy data.** It fits noise to the template and produces the
+  expected waveform even when there is none <Cite id="wastell1977" />.
+- **Assuming that averaging removes artefacts.** Blinks, eye movements and muscle activity that are
+  locked to the event survive averaging and look like components.
+- **Ignoring overlap at short intervals.** Responses to neighbouring events are part of the average
+  and can differ between conditions <Cite id="woldorff1993" />.
+- **Quoting a single minimum number of trials.** The number needed depends on the component, the
+  noise, the effect and the number of participants <Cite id="boudewyn2018" />.
+- **Equating a clean-looking average with good data.** Smoothness depends on filtering; report a
+  quantitative measure of residual noise such as the SME.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+
+# epochs: an mne.Epochs object, cleaned of artefacts, with event types e.g. "standard" and "target"
+
+# 1) The ERP of each condition: the mean of its trials at every time point
+evokeds = {cond: epochs[cond].average() for cond in epochs.event_id}
+print({cond: ev.nave for cond, ev in evokeds.items()})    # trials in each average: report them
+
+# A robust alternative: the median at every time point
+target_median = epochs["target"].average(method="median")
+
+# 2) Equal numbers of trials (random subsampling), e.g. before comparing peak amplitudes
+eq_epochs, dropped = epochs.copy().equalize_event_counts(method="random", rng=0)
+
+# 3) Combining averages: weighted by trial count, or each average counted once
+pooled = mne.combine_evoked(list(evokeds.values()), weights="nave")
+equal = mne.combine_evoked(list(evokeds.values()), weights="equal")
+difference = mne.combine_evoked([evokeds["target"], evokeds["standard"]], weights=[1, -1])
+
+# 4) Residual noise: the ± average (invert every other trial, then average)
+x = epochs["target"].get_data(picks="Pz")[:, 0]           # (n_trials, n_times), volts
+m = len(x) - len(x) % 2
+pm = (x[:m:2] - x[1:m:2]).sum(axis=0) / m
+print(f"± average RMS: {np.sqrt(np.mean(pm**2)) * 1e6:.2f} µV")
+
+# 5) Standardized measurement error of a mean amplitude (Luck et al., 2021)
+win = (epochs.times >= 0.3) & (epochs.times <= 0.6)
+y = x[:, win].mean(axis=1) * 1e6                          # single-trial mean amplitudes, µV
+print(f"mean amplitude {y.mean():.2f} µV, SME {y.std(ddof=1) / np.sqrt(len(y)):.2f} µV")
+```
+
+</CodeToggle>
+
+<Reporting>
+The COBIDAS MEEG recommendations <Cite id="pernet2020" /> ask for how many segments were removed
+during artefact handling, and where relative to event onset, and for the segment length and baseline,
+with equal baselines across conditions and groups. They also recommend justifying the sample size by
+power, which depends on the balance between trials and participants. For averaging, report:
+
+- **What the epochs were time-locked to** (stimulus or response, and the event codes), and the epoch
+  and baseline intervals.
+- **The number of trials in each average**: per condition, as the mean and range (or minimum) across
+  participants, after rejection; the rejection criteria; and any exclusion of participants with too
+  few trials.
+- **How the trials were averaged** (mean, median or a robust estimator) and, if averages were
+  combined, whether they were weighted by trial count; whether trial counts were equalized.
+- **Data quality**: the SME of the analysed score (mean or RMS across participants) or another
+  quantitative estimate of residual noise <Cite id="luck2021" />.
+
+> *"Epochs from −200 to 800 ms were time-locked to stimulus onset and baseline-corrected using the
+> 200 ms prestimulus interval. Epochs with artefacts were rejected (criteria …), leaving on average
+> 151 standard trials (range 120–160) and 37 target trials (range 29–40) per participant; participants
+> with fewer than 25 target trials were excluded. ERPs were computed as the mean of the remaining
+> trials in MNE-Python (version …). Data quality was quantified as the standardized measurement error
+> of the P3 mean amplitude (300–600 ms, Pz): RMS across participants 1.1 µV for targets and 0.5 µV for
+> standards."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['dawson1947', 'dawson1954', 'fustes2022', 'schimmel1967', 'woody1967', 'wastell1977', 'kutas1977', 'woldorff1993', 'thomas2004', 'leonowicz2005', 'boudewyn2018', 'luck2021', 'clayson2021', 'pernet2020', 'gramfort2013']}
+  notes={{
+    dawson1947: 'Superimposition of many sweeps reveals the somatosensory response on the human scalp.',
+    dawson1954: 'The classic result above: summing sweeps to detect small evoked potentials.',
+    fustes2022: 'A short history of Dawson’s superimposition and summation techniques.',
+    schimmel1967: 'The ± average: an estimate of the noise left in an average.',
+    woody1967: 'Aligning trials with variable latency to a template: the Woody filter.',
+    wastell1977: 'An evaluation of the Woody filter, cautioning against repeated iterations.',
+    kutas1977: 'Single-trial P3 latencies track stimulus evaluation time: why late components jitter.',
+    woldorff1993: 'How overlapping responses at short intervals distort averages, and how to correct them.',
+    thomas2004: 'Peak amplitude depends on the number of trials averaged; mean amplitude does not.',
+    leonowicz2005: 'Median, trimmed and Winsorized means as robust alternatives to the mean.',
+    boudewyn2018: 'How the number of trials, the number of participants and the effect size together determine power.',
+    luck2021: 'The standardized measurement error: a data-quality measure for averaged ERP scores.',
+    clayson2021: 'Data quality versus reliability, at the group and the participant level.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (Table 2 and Issue 3: what to report and power).',
+    gramfort2013: 'MNE-Python, used for the code on this page.',
+  }}
+/>

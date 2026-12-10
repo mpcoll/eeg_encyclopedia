@@ -1,0 +1,395 @@
+---
+description: "How to turn an ERP waveform into numbers: peak, local peak, mean amplitude and area; peak, fractional peak and fractional area latency; jackknife scoring of latencies; and choosing measurement windows and electrodes without biasing the result."
+status: review
+updated: 2026-12-10
+---
+import EMExplorer from '../../../components/demos/erp/EMExplorer.tsx';
+import EMJackknife from '../../../components/demos/erp/EMJackknife.tsx';
+import EMClassicWindows from '../../../components/demos/erp/EMClassicWindows.tsx';
+
+<TLDR>
+An ERP analysis ends with one number per participant and condition: an **amplitude** or a
+**latency** measured in a **time window** at chosen **electrodes**. For amplitudes, the **mean
+amplitude** in a window is the default: it is unbiased by noise, so conditions with different
+numbers of trials can be compared, while **peak amplitude** grows with noise. For latencies,
+**fractional area latency** and **fractional peak latency** are more robust than the peak, and
+latencies are best scored on leave-one-out grand averages (**jackknifing**). Above all, choose the
+window and electrodes **before looking at the condition difference**: chosen from the data, any
+experiment can produce a significant but bogus effect.
+</TLDR>
+
+## From a waveform to a number
+
+An averaged <Term id="erp">ERP</Term> has hundreds of time points at dozens of electrodes, but a
+hypothesis is usually about one <Term id="erp-component">component</Term>: is the P3 larger for
+rare stimuli, is the N2pc later in a harder search? Testing it needs a **score**: a single value per
+participant and condition that captures the size or timing of the component. Scoring involves three
+choices: the **measure** (how to summarize the waveform), the **time window** in which it is
+computed, and the **electrodes** (one site, or the mean of a cluster). This page covers the measures
+and how to choose windows and electrodes; the bias and reliability of the measures are compared in
+depth on [Compare: ERP measurement methods](../compare-erp-measures/), and how many trials an
+average needs is on [Averaging and SNR](../erp-averaging/).
+
+Every measure is computed relative to the **baseline**, the mean voltage before the event that was
+subtracted from each epoch (see [Epoching and baseline correction](../../preprocessing/epoching-baseline/)).
+A condition difference in the baseline period, for example anticipatory activity or the tail of the
+previous trial's response, shifts every amplitude measure, so look at the baseline before measuring
+<Cite id="luck2014" />.
+
+<Demo title="Measuring one ERP" caption="Simulated average of 40 trials (noise SD 15 µV per trial) at a parietal site: an N1, a P2 and a P3. Grey dashed: the noise-free waveform. With the default P3 window (300–600 ms), this average gives a peak of PEAK µV at PEAKLAT ms against a true 8.0 µV at 400 ms, a mean amplitude of MEAN µV (true MEANT), and a 50% area latency of FAL ms (true FALT). Press New noise sample a few times: the peak latency jumps around, the area latency moves much less. The lower plot averages 400 simulated averages for each number of trials: with 5 trials the peak amplitude is on average BIAS5 µV too large, with 320 trials BIAS320 µV; the mean amplitude stays at its true value whatever the number of trials. Move the window: the mean amplitude changes a lot, the peak much less. Then switch to the N1, where peak amplitude is biased towards more negative values.">
+  <EMExplorer client:visible />
+</Demo>
+
+## Amplitude measures
+
+**Peak amplitude** is the most positive (or most negative) point in the window. It is intuitive,
+but noise inflates it: in a noisy waveform, the largest point is usually a point where noise happens
+to add to the signal, so the peak is on average farther from zero than the true peak, and the more so
+the noisier the average <Cite id="luck2014,clayson2013" />. A condition with fewer trials, or a group
+with noisier data, then has larger peaks for no other reason. Peak latency inherits the same
+problem: the noise decides which point is highest. <Cite id="clayson2013" narrative /> compared
+measures on real and simulated data with increasing noise and concluded that the evidence was
+strongly against using peak amplitude.
+
+**Local peak amplitude** is a refinement: the largest point that is also larger than its
+neighbours and than the mean of the few points (e.g. 3) on each side <Cite id="luck2014" />. It
+prevents a "peak" at the edge of the window when the waveform is still rising or falling there, but
+it remains biased by noise.
+
+**Mean amplitude** is the average voltage in the window. Noise is as likely to push it up as down,
+so it is **unbiased**: averaging over more or fewer trials changes its precision but not its expected
+value, and conditions with different trial numbers can be compared <Cite id="luck2017,luck2014" />.
+It is also linear, so the mean amplitude of a grand average equals the average of the participants'
+mean amplitudes, which is not true of peaks. Its weakness is that it depends on the window: a window
+that is too wide includes neighbouring components, one that is too narrow or misplaced misses part
+of the component, and any overlapping component of either polarity is added in.
+
+**Area** is the integral of the voltage over the window. The **signed area** is the mean amplitude
+times the window length and behaves like it; the **positive** (or **negative**) area integrates only
+the part of the waveform with the component's polarity, which makes it insensitive to whether the
+waveform crosses zero but brings back a bias with noise, because rectified noise is always positive.
+
+## Latency measures
+
+**Peak latency** is the time of the peak. Besides its sensitivity to noise, it describes a single
+point and can jump between two humps of a broad component.
+
+**Fractional peak latency** (a "relative criterion") is the time, before the peak, at which the
+waveform first reaches a fraction of the peak amplitude, usually 50%. It estimates the **onset** of a
+component relative to its own size, which makes it independent of amplitude differences between
+conditions. It is commonly used for onsets of difference waves such as the lateralized readiness
+potential <Cite id="miller1998,kiesel2008" />.
+
+**Fractional area latency** is the time at which the area under the component reaches a fraction of
+its total in the window <Cite id="hansen1980,luck2014" />. At 50% it splits the area into two equal
+halves, a kind of median latency; at smaller fractions it estimates the onset. Because it uses every
+point in the window, it is much less sensitive to noise than the peak. It depends on the window,
+though: the window must contain the whole component and as little of anything else with the same
+polarity as possible.
+
+In single-participant averages all latency measures are noisy, and the fractional measures can fail
+outright when a participant's component is small. In simulations covering the N1, P3, N2pc and
+difference waves, <Cite id="kiesel2008" narrative /> found that fractional peak and fractional area
+latency, scored with the jackknife procedure described next, were the most accurate and the most
+powerful methods, without inflating the false-positive rate.
+
+## Jackknifing latencies
+
+Jackknifing measures each latency on a **grand average of all participants but one**, which is far
+cleaner than any single participant's average <Cite id="miller1998" />. With $n$ participants, this
+gives $n$ leave-one-out scores per condition. They vary much less than single-participant scores,
+because each pair of subsamples shares $n - 2$ participants, so an ordinary $t$ or $F$ computed on
+them is too large. <Cite id="ulrich2001" narrative /> showed that dividing $t$ by $n - 1$ (or $F$ by
+$(n - 1)^2$) corrects it, for any design with within- and between-participant factors.
+<Cite id="smulders2010" narrative /> proposed an alternative: transform the leave-one-out scores
+back into estimates of each participant's latency, which can then go into any ordinary analysis
+without correction (see the math below).
+
+<Demo title="Jackknife vs single-participant scoring" caption="Simulated: 16 participants, each with their own P3 latency (SD 30 ms) and amplitude, 40 trials per condition; in condition B the P3 is 20 ms later. Latencies are measured at 50% of the peak (onset). In this experiment the single-participant onsets give a mean difference of SINGLEMEAN ms, t(15) = SINGLET, while the jackknife finds JKDIFF ms on the grand averages, corrected t(15) = JKT. Over 300 simulated experiments, single-participant scoring finds the difference in SIG1% of them and the jackknife in SIGJ%. Switch to 50% area latency: single-participant scoring improves (SIG1FAL%), because the area measure is less noisy, and the jackknife still does at least as well (SIGJFAL%). Set the true shift to 0: both methods find a difference in about 5% of experiments, so the correction keeps the false-positive rate where it should be. The right panel shows the single-participant differences and the estimates retrieved from the jackknife scores with Smulders’ transform.">
+  <EMJackknife client:visible />
+</Demo>
+
+The jackknife answers a question about the grand averages: is the latency of the average waveform
+different between conditions? It is not a way to obtain reliable latencies for each participant from
+noisy data. Retrieved single-participant estimates have the same mean difference and the same test
+statistic, but each one is still as uncertain as the data allow.
+
+## Choosing the window and the electrodes
+
+Amplitude and latency measures depend on where and when they are taken, and that choice is where
+most of an analyst's freedom lies. If the window and electrodes are chosen by looking at the observed
+condition difference, the analysis is circular: noise that happens to separate the conditions at
+some time and place is selected, then tested, and the test is biased towards significance
+<Cite id="kriegeskorte2009,luck2017" />. The COBIDAS MEEG recommendations state that region-of-interest
+choices in time or space, including peak and window-average analyses, should be justified a priori,
+from previous studies, independent data or orthogonal contrasts <Cite id="pernet2020" />. The
+options, roughly in order of preference <Cite id="luck2017" />:
+
+- **A priori parameters** from previous studies with similar stimuli and tasks, ideally
+  preregistered. ERP CORE provides recommended windows and sites for seven common components
+  <Cite id="kappenman2021" />.
+- **A <Term id="collapsed-localizer">collapsed localizer</Term>**: average all conditions together
+  (giving each condition the same weight), find the component's timing and scalp distribution in that
+  average, and use them for every condition. The choice cannot favour a difference between conditions,
+  as long as the conditions do not differ in the timing or distribution of the component itself.
+- **A functional localizer**: a separate condition or task that elicits the component, such as faces
+  vs objects for the N170.
+- **Window-independent measures**, or showing that the effect holds over a range of reasonable
+  windows.
+- **Mass univariate analysis** with a correction for multiple comparisons across time points and
+  electrodes, when no prior information exists (see
+  [cluster-based permutation tests](../../statistics/cluster-permutation/)).
+- **Replication** with the same parameters, in a new sample.
+
+The same logic applies to electrodes. Averaging over a small cluster of neighbouring electrodes
+where the component is large reduces noise compared with a single site. Picking the electrode where
+the condition difference is largest has the same problem as picking the window.
+
+## The math
+
+<TheMath>
+For an averaged waveform $x(t)$ sampled at $t_i$ and a window $W = [t_0, t_1]$ containing $m$
+samples, and a component of polarity $s$ ($+1$ positive, $-1$ negative):
+
+- **Peak amplitude and latency:** $i^* = \arg\max_{i \in W} s\,x(t_i)$; amplitude $x(t_{i^*})$,
+  latency $t_{i^*}$.
+- **Mean amplitude:** $\bar x_W = \frac{1}{m} \sum_{i \in W} x(t_i)$.
+- **Area:** $A = \int_{t_0}^{t_1} g(x(t))\,dt$ with $g(x) = x$ (signed), $\max(x, 0)$ (positive),
+  $\min(x, 0)$ (negative) or $|x|$; computed with the trapezoidal rule.
+- **Fractional area latency:** with $r(t) = \max(s\,x(t), 0)$ and $C(\tau) = \int_{t_0}^{\tau} r(t)\,dt$,
+  the latency is the $\tau$ at which $C(\tau) = f \cdot C(t_1)$, for a fraction $f$ (e.g. 0.5).
+- **Fractional peak latency:** the last time before $t_{i^*}$ at which $s\,x(t)$ rises through
+  $f \cdot s\,x(t_{i^*})$, interpolated linearly between samples.
+
+**Why peak amplitude is biased.** With noise $\varepsilon$, $\max_i (x_i + \varepsilon_i) \ge x_{i^*} + \varepsilon_{i^*}$,
+whose expectation is $x_{i^*}$: the expected maximum of a noisy waveform exceeds the true maximum,
+and the gap grows with the noise SD (which shrinks as $1/\sqrt{N}$ with $N$ trials). Mean amplitude
+is linear in the data, so $\mathrm{E}[\bar x_W + \bar\varepsilon_W] = \bar x_W$.
+
+**Jackknife** <Cite id="miller1998,ulrich2001,smulders2010" />. Let $J_i$ be the score (e.g. a
+latency difference between conditions) measured on the grand average without participant $i$, and
+$\bar J$ their mean. The jackknife standard error is
+
+$$
+SE_J = \sqrt{\frac{n-1}{n} \sum_{i=1}^{n} (J_i - \bar J)^2},
+$$
+
+and $t_J = \bar J / SE_J$ with $n - 1$ degrees of freedom. This equals the ordinary one-sample $t$ of
+the $J_i$ divided by $n - 1$; for $F$ tests, $F_c = F/(n-1)^2$. Smulders' transform retrieves an
+estimate of each participant's score,
+
+$$
+\hat s_i = n \bar J - (n - 1) J_i ,
+$$
+
+which for a linear measure gives back exactly the single-participant scores, and for a nonlinear one
+(peak or fractional latency) estimates them from the much cleaner subsample averages.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="luck2017" title="Significant effects in any ERP experiment">
+
+#### The question
+
+How easy is it to find a significant but bogus effect in an ERP experiment when the measurement
+window and electrodes are chosen after looking at the data? <Cite id="luck2017" narrative /> answered
+with a demonstration on real data in which the null hypothesis was known to be true.
+
+#### What was done
+
+They took 12 control participants from a published visual oddball study (letters and digits, 80%
+frequent and 20% rare category, 800 trials each). They described an analysis of a "repetition"
+effect: within the frequent category, 128 stimuli were said to be exact repetitions of the previous
+stimulus and 512 non-repetitions. In fact there was no such manipulation: the frequent trials of each
+participant had been split at random into sets of 128 and 512. Guided by where the grand averages
+appeared to differ, they measured the P1 as the mean voltage from 50 to 150 ms and the P2 from 150 to
+250 ms (at central and parietal sites), and analysed them with standard multi-factor ANOVAs.
+
+#### What was found
+
+The analysis produced a significant trial type × hemisphere interaction for the P1 (p = .011), a
+significant effect at right-hemisphere sites (p = .031), and a significant main effect of "repetition"
+on the P2 (p = .026): a publishable story about the rapid detection of repetitions, built entirely on
+noise. Point-by-point t-tests at every time point and electrode showed many uncorrected
+"differences", none of which survived a Bonferroni correction. They also noted that two three-way
+ANOVAs give an experimentwise false-positive rate of about 50% even with a priori windows, because
+each tests seven effects. In an informal survey of the ERP papers published in *Psychophysiology* in
+the first half of 2015, 4 of 14 gave no or only a vague justification for their windows and sites.
+
+<Demo title="Choosing the window after looking, simulated" caption="Simulated null experiments in the spirit of the study, not its data: 12 participants whose trials are split at random into 512 and 128 trials, 10 electrodes with a P2 at 200 ms, and a paired t-test on the mean amplitude in a 100 ms window. The three strategies differ only in how the window and electrode are chosen. With the window and electrode fixed a priori (electrode 1, 150–250 ms), APRIORI% of 500 null experiments are significant; with the collapsed localizer, COLLAPSED%; with the window and electrode where the grand-average difference is largest, DIFFERENCE%. Set the electrodes to 1: choosing the window from the difference still gives ONEELEC%. More participants or less noise do not help: the false-positive rate is a property of the choice, not of the data quality.">
+  <EMClassicWindows client:visible />
+</Demo>
+
+#### Why it matters for this method
+
+Choosing a window and sites by eye is an implicit test of hundreds of time points and electrodes, so
+it carries the false-positive rate of hundreds of uncorrected tests while reporting only one
+<Cite id="luck2017" />. The cure is in the choice of window, not in the measure: a priori windows,
+collapsed localizers, mass univariate tests with correction, and replication. The paper also made the
+case for mean amplitude: because it is unbiased, the different trial counts of the two "conditions"
+were not themselves a source of bias.
+
+#### Later developments
+
+The Society for Psychophysiological Research guidelines require measurement windows and sites to be
+well justified <Cite id="keil2014" />, and the COBIDAS MEEG recommendations ask for a priori
+justification and explicit reporting of latency windows <Cite id="pernet2020" />. ERP CORE published
+recommended windows and sites for seven components, measured in 40 participants, which other studies
+can adopt as a priori parameters <Cite id="kappenman2021" />.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the component of interest dominates the chosen window and electrodes, with little
+  overlap from other components, and the baseline does not differ between conditions.
+- **Mean amplitude:** the default for amplitudes, especially when conditions or groups differ in the
+  number of trials or in noise.
+- **Peak or local peak amplitude:** only when the window cannot be defined well and the peak is large
+  relative to the noise; never to compare conditions with different trial counts.
+- **Fractional area latency (50%):** the default for the latency of a well-isolated component;
+  smaller fractions (e.g. 25%) for onsets.
+- **Fractional peak latency:** for onsets, especially of difference waves such as the LRP or N2pc.
+- **Jackknifing:** for any latency measure, whenever single-participant averages are noisy.
+- **It fails when:** components overlap so that no window isolates one (consider difference waves,
+  see [Difference waves and lateralized components](../difference-waves/), or a regression approach),
+  or when the window or electrodes were chosen from the condition difference.
+- **Alternatives:** mass univariate analysis with cluster-based correction when there is no prior
+  window; see [Compare: ERP measurement methods](../compare-erp-measures/) for bias and reliability.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Amplitude measure** | Mean amplitude <Cite id="luck2014,clayson2013" /> | Peak amplitude is less window-dependent but biased by noise and trial count. |
+| **Latency measure** | 50% fractional area latency; fractional peak latency for onsets <Cite id="kiesel2008" /> | Peak latency is simple but noisy and can jump between humps. |
+| **Single participants or jackknife** | Jackknife for latencies, with $t/(n-1)$ or Smulders’ retrieval <Cite id="ulrich2001,smulders2010" /> | Single-participant latencies fail when components are small; jackknife scores are not individual scores. |
+| **Window** | A priori (previous studies, ERP CORE) or from a collapsed localizer <Cite id="luck2017,kappenman2021" /> | Narrow windows miss latency variability, wide ones include other components. |
+| **Electrodes** | A small cluster where the component is largest in the collapsed average | Single sites are noisier; large clusters dilute focal components. |
+| **Polarity and area** | Positive (negative) area for fractional latencies; signed values for amplitudes | Rectified measures are biased by noise like peaks. |
+| **Baseline** | The same pre-stimulus interval for all conditions, inspected for differences | A baseline difference shifts every amplitude measure. |
+</Decisions>
+
+<Pitfalls>
+- **Choosing the window or electrodes from the condition difference.** Even one look at the
+  difference wave makes the test circular; see the classic result above.
+- **Comparing peak amplitudes across conditions with different trial counts.** The condition with
+  fewer trials has larger peaks on average. Equalizing trial counts by discarding trials wastes data;
+  using mean amplitude solves it.
+- **Measuring the peak of a grand average and calling it the typical participant's peak.** Peaks and
+  latencies are nonlinear: the grand-average peak is smaller and broader than the average of
+  participants' peaks when latencies vary.
+- **Running ordinary t-tests on jackknife scores.** Without the $n-1$ correction, the t-values are
+  inflated by a factor of about $n - 1$.
+- **A window that cuts the component.** Mean amplitude and fractional area latency then depend on how
+  much of the component falls inside, which may differ between conditions if latency differs.
+- **Ignoring the baseline.** Anticipatory activity or overlap from the previous trial in the baseline
+  period shifts the whole waveform.
+- **Too many factors in one ANOVA.** Each main effect and interaction is a test: a three-way ANOVA has
+  seven of them, with a familywise false-positive rate above 30% <Cite id="luck2017" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from scipy import stats
+from scipy.integrate import cumulative_trapezoid
+
+# evokeds[cond]: list of mne.Evoked, one per participant (same channels and times), e.g. from
+# mne.read_evokeds() for each participant's -ave.fif file. Here: a P3 at Pz, rare vs frequent.
+picks = ["Pz"]
+tmin, tmax = 0.300, 0.600  # a priori window (e.g. ERP CORE), not chosen from the difference
+
+
+def mean_amplitude(evk):
+    """Mean voltage in the window, averaged over the picked electrodes, in µV."""
+    return evk.copy().pick(picks).crop(tmin, tmax).data.mean() * 1e6
+
+
+def peak_amplitude(evk, mode="pos"):
+    ch, lat, amp = evk.copy().pick(picks).get_peak(tmin=tmin, tmax=tmax, mode=mode, return_amplitude=True)
+    return amp * 1e6, lat
+
+
+def frac_area_latency(evk, frac=0.5, sign=1):
+    """Time at which the area of the component's polarity reaches frac of its total."""
+    e = evk.copy().pick(picks).crop(tmin, tmax)
+    x, t = sign * e.data.mean(axis=0), e.times
+    cum = cumulative_trapezoid(np.maximum(x, 0), t, initial=0)
+    return np.interp(frac * cum[-1], cum, t)  # cum is non-decreasing
+
+
+# 1) Mean amplitude per participant, paired t-test
+amp = {c: np.array([mean_amplitude(e) for e in evokeds[c]]) for c in evokeds}
+print(stats.ttest_rel(amp["rare"], amp["frequent"]))
+
+# 2) Collapsed localizer: window from the average of both conditions, equal weights
+collapsed = mne.combine_evoked([mne.grand_average(evokeds["rare"]),
+                                mne.grand_average(evokeds["frequent"])], weights="equal")
+_, peak_lat = collapsed.copy().pick(picks).get_peak(tmin=0.25, tmax=0.70, mode="pos")
+print(f"collapsed P3 peak at {peak_lat * 1e3:.0f} ms")
+
+# 3) Jackknife latency difference (Miller et al., 1998; Ulrich & Miller, 2001; Smulders, 2010)
+n = len(evokeds["rare"])
+def loo(evks, i):
+    return mne.grand_average([e for j, e in enumerate(evks) if j != i])
+J = np.array([frac_area_latency(loo(evokeds["rare"], i)) - frac_area_latency(loo(evokeds["frequent"], i))
+              for i in range(n)])
+t_jk = stats.ttest_1samp(J, 0).statistic / (n - 1)
+p_jk = 2 * stats.t.sf(abs(t_jk), n - 1)
+retrieved = n * J.mean() - (n - 1) * J  # per-participant estimates for further analyses
+print(f"latency difference {J.mean() * 1e3:.1f} ms, corrected t({n - 1}) = {t_jk:.2f}, p = {p_jk:.3g}")
+```
+
+</CodeToggle>
+
+The `np.interp` shortcut in `frac_area_latency` gives the same result as the explicit search in the
+demos' code whenever the cumulative area increases strictly around the crossing.
+
+<Reporting>
+The COBIDAS MEEG recommendations ask authors to name the recording site of each reported response,
+to state the latency windows used to quantify components explicitly, and to justify region-of-interest
+choices in time and space a priori <Cite id="pernet2020" />. For each measure, report:
+
+- **The measure and its definition:** mean amplitude, peak or local peak (with the number of
+  neighbouring points), signed or rectified area, fractional area or fractional peak latency (with the
+  fraction), and how undefined values were handled.
+- **The window and electrodes, and how they were chosen:** previous studies (cited), a collapsed or
+  functional localizer, or a data-driven method with its correction for multiple comparisons.
+- **The baseline interval** and the reference.
+- **Single-participant or jackknife scoring**, and the correction applied ($t/(n-1)$, $F/(n-1)^2$ or
+  Smulders’ retrieval).
+- **The number of trials per condition** after rejection, since noise affects several measures
+  <Cite id="clayson2013" />.
+
+> *"P3 amplitude was measured as the mean voltage from 300 to 600 ms at Pz, relative to a −200 to
+> 0 ms baseline, using the window and site recommended by ERP CORE (Kappenman et al., 2021). P3
+> latency was measured as the 50% fractional area latency of the positive area in the same window,
+> scored on leave-one-out grand averages (jackknife; Miller et al., 1998); t-values were divided by
+> n − 1 (Ulrich & Miller, 2001). After artefact rejection, participants contributed on average 154
+> rare (range 120–160) and 620 frequent trials (range 560–640)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['luck2014', 'luck2017', 'clayson2013', 'kiesel2008', 'miller1998', 'ulrich2001', 'smulders2010', 'hansen1980', 'kriegeskorte2009', 'kappenman2021', 'keil2014', 'pernet2020']}
+  notes={{
+    luck2014: 'The standard textbook; its chapter on quantification covers every measure on this page and the problem of choosing windows.',
+    luck2017: 'A demonstration on real data that analysis choices made after looking produce significant but bogus effects, with concrete remedies.',
+    clayson2013: 'Simulations of how noise biases peak amplitude and latency measures, and why mean amplitude is robust.',
+    kiesel2008: 'A systematic comparison of latency measures with single-participant and jackknife scoring across several components.',
+    miller1998: 'Introduced jackknife scoring of ERP latencies (LRP onsets).',
+    ulrich2001: 'The t/(n − 1) and F/(n − 1)² corrections for jackknife scores in any factorial design.',
+    smulders2010: 'A transform that turns jackknife scores back into single-participant estimates.',
+    hansen1980: 'The origin of the fractional area latency measure.',
+    kriegeskorte2009: 'Circular analysis (double dipping) in neuroscience, beyond ERPs.',
+    kappenman2021: 'ERP CORE: open data and recommended windows and sites for seven common components.',
+    keil2014: 'The Society for Psychophysiological Research publication guidelines for EEG and MEG studies.',
+    pernet2020: 'COBIDAS MEEG: what to report, including windows, sites and a priori justification.',
+  }}
+/>
