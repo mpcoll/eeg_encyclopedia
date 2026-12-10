@@ -71,7 +71,7 @@ export default function MUReal() {
         <Segmented label="Component" options={PARS} value={par} onChange={setPar} />
         <Segmented label="Dipoles" options={[1, 2, 3].map((n) => ({ value: String(n), label: String(n) }))} value={String(nDip)} onChange={(v) => setNDip(Number(v))} />
       </div>
-      <div className="demo-pair">
+      <div>
         <div>
           <div className="demo-panel-title">First RAP-MUSIC scan (orange: first pick, blue: later picks)</div>
           <BrainView
@@ -88,13 +88,15 @@ export default function MUReal() {
             ariaLabel="RAP-MUSIC scan of a real ERP on the template cortex"
           />
         </div>
+      </div>
+      <div className="demo-pair" style={{ alignItems: 'start' }}>
         <div>
           <div className="demo-panel-title">
             {meas ? `${meas.difference}, mean ${meas.window_ms[0]}–${meas.window_ms[1]} ms (µV)` : 'Loading…'}
           </div>
           {tpl && avg && res && <ScalpMap mesh={tpl.mesh} channels={avg.meta.channels_mne} values={res.map} unit="µV" />}
         </div>
-      </div>
+        <div>
       {res && tpl && (
         <div className="demo-readout">
           <span>
@@ -110,6 +112,8 @@ export default function MUReal() {
           </span>
         </div>
       )}
+        </div>
+      </div>
       {res && (
         <LinePlot
           x={res.eig.map((_, i) => i + 1)}

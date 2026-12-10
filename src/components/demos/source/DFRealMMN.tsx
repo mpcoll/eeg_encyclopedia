@@ -137,41 +137,43 @@ export default function DFRealMMN() {
           onChange={setWin}
         />
       </div>
-      <div className="demo-pair">
-        <div>
-          <div className="demo-panel-title">Fitted dipoles{cloud ? ' and bootstrap fits (dots)' : ''}</div>
-          <GlassBrain
-            mesh={tpl?.mesh ?? null}
-            vol={vol}
-            values={res?.scan}
-            range={[Math.max(0, top - 0.05), top]}
-            valueLabel="GOF of one dipole"
-            formatValue={(v) => pct(v)}
-            dipoles={dipoles}
-            cloud={cloud}
-          />
-        </div>
+      <div>
+        <div className="demo-panel-title">Fitted dipoles{cloud ? ' and bootstrap fits (dots)' : ''}</div>
+        <GlassBrain
+          mesh={tpl?.mesh ?? null}
+          vol={vol}
+          values={res?.scan}
+          range={[Math.max(0, top - 0.05), top]}
+          valueLabel="GOF of one dipole"
+          formatValue={(v) => pct(v)}
+          dipoles={dipoles}
+          cloud={cloud}
+        />
+      </div>
+      <div className="demo-pair" style={{ alignItems: 'start' }}>
         <div>
           <div className="demo-panel-title">MMN, deviants − standards (µV, average reference)</div>
           {tpl && avg && y && <ScalpMap mesh={tpl.mesh} channels={avg.meta.channels_mne} values={y} unit="µV" />}
         </div>
-      </div>
-      {res && (
-        <div className="demo-readout">
-          <span>
-            GOF <b>{pct(res.fit.gof)}</b> (noise ceiling from the ± average: {pct(res.ceiling)})
-          </span>
-          {res.fit.pos.map((p, i) => (
-            <span key={i}>
-              Dipole {res.fit.pos.length > 1 ? i + 1 : ''} at <b>{p.map((v) => mm(v)).join(', ')} mm</b>, {momentNorm(res.fit.moments[i], 1).toFixed(1)} nA·m: {tpl ? nearestLabel(tpl.mesh, p) : ''}
+        <div>
+        {res && (
+          <div className="demo-readout">
+            <span>
+              GOF <b>{pct(res.fit.gof)}</b> (noise ceiling from the ± average: {pct(res.ceiling)})
             </span>
-          ))}
+            {res.fit.pos.map((p, i) => (
+              <span key={i}>
+                Dipole {res.fit.pos.length > 1 ? i + 1 : ''} at <b>{p.map((v) => mm(v)).join(', ')} mm</b>, {momentNorm(res.fit.moments[i], 1).toFixed(1)} nA·m: {tpl ? nearestLabel(tpl.mesh, p) : ''}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="demo-controls" style={{ marginTop: '0.4rem' }}>
+          <button type="button" className="demo-button" onClick={runBoot} disabled={busy || !res}>
+            {busy ? 'Resampling…' : `Bootstrap the participants (${model === 'one' ? 60 : 30} resamples)`}
+          </button>
         </div>
-      )}
-      <div className="demo-controls" style={{ marginTop: '0.4rem' }}>
-        <button type="button" className="demo-button" onClick={runBoot} disabled={busy || !res}>
-          {busy ? 'Resampling…' : `Bootstrap the participants (${model === 'one' ? 60 : 30} resamples)`}
-        </button>
+        </div>
       </div>
       {res && (
         <LinePlot

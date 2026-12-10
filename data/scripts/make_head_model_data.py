@@ -24,6 +24,8 @@ import json
 from pathlib import Path
 
 import mne
+import os
+
 import numpy as np
 
 from make_source_model_data import MONTAGES, UNIT, fit_sphere
@@ -102,7 +104,10 @@ def main():
 
     cov = mne.make_ad_hoc_cov(info)
     fits = {}
+    only = os.environ.get("HM_ONLY")  # e.g. "bem25_bem15": fit this pair only, write nothing (parallel helper)
     for true, assumed in PAIRS:
+        if only and f"{true}_{assumed}" != only:
+            continue
         key = f"{true}_{assumed}"
         f = CACHE / f"fit_{key}_sub4.npz"
         if not f.exists():
@@ -123,6 +128,8 @@ def main():
         print(f"  fit {key}: error mean {err.mean():.1f} median {np.median(err):.1f} max {err.max():.1f} mm; "
               f"radial mean {radial.mean():+.1f} mm, outward {np.mean(radial > 0) * 100:.0f}%; gof median {np.median(z['gof']):.1f}%")
 
+    if only:
+        return
     meta = {
         "about": "Head-model comparison at the fsaverage ico-3 sources (normal orientation), 64 electrodes (see data/scripts/make_head_model_data.py)",
         "channels": chans,

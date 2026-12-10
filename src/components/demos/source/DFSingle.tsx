@@ -173,7 +173,7 @@ export default function DFSingle() {
             Depth below the scalp: true <b>{mm(result.depthTrue)} mm</b>, fitted <b>{mm(result.depthFit)} mm</b>
           </span>
           <span>
-            Moment <b>{result.q.toFixed(1)} nA·m</b> (patch: {TOTAL} nA·m in total, {result.sum.netNorm.toFixed(1)} nA·m net over {result.verts.length} vertices)
+            Moment <b>{result.q.toFixed(1)} nA·m</b> (patch: {TOTAL} nA·m in total, {result.sum.netNorm.toFixed(1)} nA·m net over {result.verts.length} {result.verts.length === 1 ? 'source' : 'sources'})
           </span>
           <span>
             Nearest cortex to the fit: <b>{result.label}</b>

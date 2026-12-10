@@ -139,8 +139,7 @@ export default function DFTwoSources() {
           onChange={(v) => setSnr(v > 40 ? Infinity : v)}
         />
       </div>
-      <div className="demo-pair">
-        <div>
+      <div>
           <div className="demo-panel-title">
             {k === 1 ? 'One dipole, and the GOF of a single dipole at each position' : `${k} dipoles fitted together`}
           </div>
@@ -154,29 +153,32 @@ export default function DFTwoSources() {
             dipoles={dipoles}
             truth={truth}
           />
-        </div>
+      </div>
+      <div className="demo-pair" style={{ alignItems: 'start' }}>
         <div>
           <div className="demo-panel-title">Scalp map (µV)</div>
           {tpl && current && <ScalpMap mesh={tpl.mesh} channels={tpl.mesh.montages[montage]} values={current.y} unit="µV" />}
         </div>
-      </div>
-      {!current && <p className="demo-note">Fitting…</p>}
-      {current && fit && errs && (
-        <div className="demo-readout">
-          <span>
-            GOF with 1, 2, 3 dipoles: <b>{current.byK.map((f) => pct(f.gof)).join(', ')}</b>
-            {Number.isFinite(snr) && <> (noise ceiling {pct(current.ceiling)})</>}
-          </span>
-          <span>
-            {k} dipole{k > 1 ? 's' : ''}: distance from each true source to the nearest dipole <b>{errs.map((e) => mm(e) + ' mm').join(' and ')}</b>
-          </span>
-          {k === 1 && (
+        <div>
+        {!current && <p className="demo-note">Fitting…</p>}
+        {current && fit && errs && (
+          <div className="demo-readout">
             <span>
-              The single dipole sits at <b>{fit.pos[0].map((v) => mm(v)).join(', ')} mm</b> (x, y, z): {nearestLabel(tpl!.mesh, fit.pos[0])}
+              GOF with 1, 2, 3 dipoles: <b>{current.byK.map((f) => pct(f.gof)).join(', ')}</b>
+              {Number.isFinite(snr) && <> (noise ceiling {pct(current.ceiling)})</>}
             </span>
-          )}
+            <span>
+              {k} dipole{k > 1 ? 's' : ''}: distance from each true source to the nearest dipole <b>{errs.map((e) => mm(e) + ' mm').join(' and ')}</b>
+            </span>
+            {k === 1 && (
+              <span>
+                The single dipole sits at <b>{fit.pos[0].map((v) => mm(v)).join(', ')} mm</b> (x, y, z): {nearestLabel(tpl!.mesh, fit.pos[0])}
+              </span>
+            )}
+          </div>
+        )}
         </div>
-      )}
+      </div>
       {current && (
         <div className="demo-controls" style={{ marginTop: '0.4rem' }}>
           <button type="button" className="demo-button" onClick={runStarts}>
