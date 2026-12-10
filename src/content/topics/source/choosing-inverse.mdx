@@ -1,0 +1,360 @@
+---
+description: "Choosing an EEG inverse method: a decision guide based on what you want from the sources (location, regional time courses, oscillatory power or connectivity), how many sources you expect and whether they are correlated, how many electrodes you have, and whether you have an individual MRI and measured electrode positions. With rules of thumb, what to check first, and how to justify the choice in a paper."
+status: review
+updated: 2026-12-10
+---
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+Choose the method for the **signal and the question**, not for the prettiest map. For one dominant
+focal source, **sLORETA or eLORETA** (or a **dipole fit** in an early time window). For a few focal
+sources, possibly correlated, a **sparse method** (MxNE) or a multi-dipole model. For extended or
+unknown activity, and for time courses in regions of interest, **dSPM or depth-weighted MNE**. For
+oscillatory power from regions that are not synchronized, a **beamformer** (LCMV, or DICS in the
+frequency domain). For connectivity, any of these with leakage-robust measures, and a second method as a
+check. Before any of this: with fewer than about 64 electrodes, template anatomy or guessed electrode
+positions, the forward model limits the result more than the choice of method does.
+</TLDR>
+
+## Before choosing a method
+
+Three things matter more than the inverse method, and they come first:
+
+1. **Electrodes.** Localization error grows as the electrode count falls and as coverage of the lower
+   head shrinks <Cite id="lantz2003,song2015" />. With 19 or 32 electrodes, a source estimate is at best
+   a coarse, lobar indication; see [Low-density EEG](../low-density/).
+2. **The forward model.** An individual MRI with a BEM or FEM head model and digitized electrode positions
+   beats a template head with standard positions; the skull conductivity and the coregistration matter
+   too <Cite id="vorwerk2014" />. See [Head models](../head-models/) and
+   [Coregistration](../coregistration/).
+3. **The noise covariance.** All minimum-norm methods and the sparse methods weight channels by it; a
+   beamformer needs a data covariance from enough samples. See
+   [The inverse problem](../inverse-problem/).
+
+Once these are fixed, the method decides what kind of mistakes you will make. The
+[Compare: inverse methods](../compare-inverse/) page shows them on simulated data with a known truth.
+
+## Decision guide
+
+<Demo title="Which inverse method?" caption="A starting point, not a rule. Whatever you choose, fix the method and its parameters before looking at the results, and check the main conclusion with a second method.">
+  <DecisionGuide
+    client:visible
+    start="elec"
+    nodes={{
+      elec: {
+        q: 'How many electrodes do you have, and do they cover the whole head, including the lower rows?',
+        help: 'The lower rows (around the ears and the neck, below the 10-20 positions) constrain sources at the base of the brain.',
+        options: [
+          { label: '64 or more, evenly spread', to: 'aim' },
+          { label: '32 to 63, or concentrated on the top of the head', to: 'aim_mid' },
+          { label: 'Fewer than 32', to: 'r_low' },
+        ],
+      },
+      aim_mid: {
+        q: 'Will a coarse result (hemisphere, lobe, a few large regions) answer your question?',
+        options: [
+          { label: 'Yes', to: 'aim' },
+          { label: 'No, I need sublobar precision', to: 'r_low' },
+        ],
+      },
+      aim: {
+        q: 'What do you want from the sources?',
+        options: [
+          { label: 'Where a response comes from', to: 'nsrc' },
+          { label: 'Time courses in chosen regions of interest', to: 'r_roi' },
+          { label: 'Power in a frequency band (alpha, beta, gamma)', to: 'osc' },
+          { label: 'Connectivity between regions', to: 'r_conn' },
+        ],
+      },
+      nsrc: {
+        q: 'What do you expect the active cortex to look like at the time of interest?',
+        options: [
+          { label: 'One dominant, focal source (early sensory response, epileptic spike)', to: 'known' },
+          { label: 'A few focal sources (2 to 5)', to: 'corr' },
+          { label: 'Extended activity, or I do not know', to: 'r_dspm' },
+        ],
+      },
+      known: {
+        q: 'Do you want a single location with a confidence region, or a map?',
+        options: [
+          { label: 'A single location and orientation', to: 'r_dipole' },
+          { label: 'A map', to: 'r_sloreta' },
+        ],
+      },
+      corr: {
+        q: 'Could the sources be correlated in time?',
+        help: 'Bilateral sensory responses (auditory, visual) are strongly correlated: both hemispheres respond to the same stimulus at the same time.',
+        options: [
+          { label: 'Yes, or I do not know', to: 'r_sparse' },
+          { label: 'No, and I have many trials', to: 'r_lcmv' },
+        ],
+      },
+      osc: {
+        q: 'Are the regions you care about likely to oscillate independently of each other?',
+        help: 'For example, one motor cortex desynchronizing in a unilateral movement, or occipital alpha against a frontal theta source. Bilateral alpha is often synchronized.',
+        options: [
+          { label: 'Yes, or there is one region of interest', to: 'r_dics' },
+          { label: 'No, or I do not know', to: 'r_osc_mne' },
+        ],
+      },
+      r_low: {
+        result: 'Consider staying at the sensors',
+        href: '../low-density/',
+        body: 'With few or unevenly spread electrodes, peaks are centimetres from the truth and deep sources are invisible. Scalp-level analyses (topographies, component measures) are often more honest. If a source analysis is needed, use a noise-normalized minimum-norm method (dSPM, sLORETA or eLORETA) and report results only at the level of large regions.',
+        caveats: [
+          'COBIDAS MEEG asks that source reconstruction with fewer than 128 channels be fully justified and interpreted with caution.',
+          'Never report a peak vertex or a small region from a sparse montage.',
+        ],
+        alternatives: [{ label: 'Sensor-space statistics', why: 'with a sentence on the likely generators, citing the literature.' }],
+      },
+      r_dipole: {
+        result: 'Dipole fit',
+        href: '../dipole-fitting/',
+        body: 'An equivalent current dipole summarizes a focal source with a location, an orientation and a time course. Fit it where one source dominates (the peak of an early response, the rising phase of a spike) and check the goodness of fit and the residual.',
+        caveats: [
+          'You choose the number of dipoles; a wrong number gives confident, wrong locations.',
+          'An extended source gives a dipole deeper than the active cortex.',
+        ],
+        alternatives: [
+          { label: 'sLORETA or eLORETA', href: '../minimum-norm/', why: 'a map, without choosing the number of sources.' },
+        ],
+      },
+      r_sloreta: {
+        result: 'sLORETA or eLORETA',
+        href: '../minimum-norm/',
+        body: 'Both put the peak of a single source exactly on it, at any depth, without noise. With one dominant source this is the most useful property a linear method can have; in the arena they were exact for the superficial, the deep and the extended sources.',
+        caveats: [
+          'The blob is broad (tens of square centimetres): do not read extent from it.',
+          'With two or more sources, peaks can merge or the weaker one can vanish.',
+        ],
+        alternatives: [
+          { label: 'Dipole fit', href: '../dipole-fitting/', why: 'a single location with an orientation.' },
+          { label: 'dSPM', href: '../minimum-norm/', why: 'if you want statistics against the noise level.' },
+        ],
+      },
+      r_sparse: {
+        result: 'A sparse method (MxNE), checked against dSPM',
+        href: '../sparse-bayesian/',
+        body: 'MxNE and Gamma-MAP explain the data with a few sources and handle correlated and nearby sources well: in the arena, MxNE found both correlated auditory sources and both sources 3 cm apart. A multi-dipole model is the parametric alternative.',
+        caveats: [
+          'The regularization decides how many sources appear; report it and show how the result changes with it.',
+          'Extended activity is shrunk to a few points that look precise.',
+        ],
+        alternatives: [
+          { label: 'dSPM or sLORETA', href: '../minimum-norm/', why: 'as a check that the sparse sources sit inside the distributed blobs.' },
+          { label: 'RAP-MUSIC', href: '../music/', why: 'if the sources have distinct time courses.' },
+        ],
+      },
+      r_lcmv: {
+        result: 'LCMV beamformer',
+        href: '../beamformers/',
+        body: 'With uncorrelated sources and a well-estimated data covariance, LCMV gives the sharpest peaks of all linear methods: in the arena, the map of two independent sources covered 0.4 cm² above half maximum.',
+        caveats: [
+          'Correlated sources cancel: if the sources turn out to be correlated, LCMV can miss all of them.',
+          'The data covariance needs many more samples than channels; regularize it and report the window.',
+        ],
+        alternatives: [
+          { label: 'MxNE', href: '../sparse-bayesian/', why: 'robust to correlation.' },
+          { label: 'dSPM', href: '../minimum-norm/', why: 'as a check that does not depend on the data covariance.' },
+        ],
+      },
+      r_dspm: {
+        result: 'dSPM (or depth-weighted MNE)',
+        href: '../minimum-norm/',
+        body: 'Minimum-norm methods make the fewest assumptions about the sources: no number, no independence. dSPM divides each source by its noise level, giving maps you can threshold and compare across time; depth-weighted MNE keeps units of current.',
+        caveats: [
+          'Peaks of dSPM can be displaced, inward for superficial sources; plain MNE pulls deep sources to the surface.',
+          'Blur is large: neighbouring regions share signal.',
+        ],
+        alternatives: [
+          { label: 'sLORETA or eLORETA', href: '../minimum-norm/', why: 'if one source is expected to dominate.' },
+          { label: 'Two methods side by side', href: '../compare-inverse/', why: 'when the location is the finding.' },
+        ],
+      },
+      r_roi: {
+        result: 'MNE, dSPM or eLORETA, with an ROI extraction method',
+        href: '../roi-extraction/',
+        body: 'For time courses, a linear method with a predictable, data-independent spatial filter is easiest to interpret: the same operator applies to every condition and participant. Average within each ROI with sign flipping (or take the first principal component), and compare conditions within an ROI rather than ROIs with each other.',
+        caveats: [
+          'Each ROI time course contains leakage from its neighbours, and from distant regions for deep ROIs; see Resolution analysis.',
+          'Define ROIs before looking at the data.',
+        ],
+        alternatives: [{ label: 'LCMV', href: '../beamformers/', why: 'for uncorrelated sources, with a common filter across conditions.' }],
+      },
+      r_dics: {
+        result: 'A beamformer: DICS, or LCMV on band-pass filtered data',
+        href: '../beamformers/',
+        body: 'Beamformers are the usual choice for oscillatory power: the cross-spectral density in the band is estimated from many cycles, and independent oscillators come out focal. Use a common filter for the conditions you compare, and contrast them (e.g. post- versus pre-stimulus) rather than reading absolute power.',
+        caveats: [
+          'Synchronized sources (bilateral alpha, for example) suppress each other.',
+          'Report the band, the time windows and the regularization.',
+        ],
+        alternatives: [{ label: 'eLORETA or MNE on band-limited data', href: '../minimum-norm/', why: 'no independence assumption.' }],
+      },
+      r_osc_mne: {
+        result: 'eLORETA or MNE on band-limited data',
+        href: '../minimum-norm/',
+        body: 'Apply the linear operator to the filtered (or time-frequency) data and compute power at each source. It makes no assumption about independence between regions, so synchronized sources survive, at the price of more blur.',
+        caveats: ['Normalize or contrast conditions: depth and blur shape absolute power maps.'],
+        alternatives: [{ label: 'DICS', href: '../beamformers/', why: 'if the regions turn out to be independent.' }],
+      },
+      r_conn: {
+        result: 'Any linear method, with leakage-robust connectivity, and a second method as a check',
+        href: '../source-connectivity/',
+        body: 'Every inverse method leaks signal between regions, which creates spurious zero-lag connectivity. Use measures insensitive to zero-lag coupling (imaginary coherency, weighted phase-lag index) or orthogonalize the time courses, and use few, large regions. LCMV and eLORETA are common choices.',
+        caveats: [
+          'Connectivity depends on the inverse method and the software more than localization does (Mahjoory et al., 2017).',
+          'Leakage-robust measures also remove true zero-lag interactions.',
+        ],
+        alternatives: [{ label: 'Repeat with another method', href: '../compare-inverse/', why: 'report the connections that survive both.' }],
+      },
+    }}
+  />
+</Demo>
+
+## Rules of thumb
+
+<div class="compare-table">
+
+| Expected signal | First choice | Check with | Avoid |
+|---|---|---|---|
+| One focal source | sLORETA, eLORETA, or a dipole fit | dSPM | plain MNE without depth weighting (surface bias) |
+| A few focal, possibly correlated sources | MxNE or a multi-dipole model | dSPM, sLORETA | LCMV |
+| A few focal, uncorrelated sources, many trials | LCMV | MxNE, dSPM | a single dipole |
+| Extended or unknown activity | dSPM, depth-weighted MNE | eLORETA | sparse methods (they return points) |
+| Regional time courses | MNE, dSPM, eLORETA with ROI extraction | LCMV | comparing amplitudes between ROIs |
+| Band power from independent sources | DICS or LCMV on filtered data | eLORETA | absolute power maps without a contrast |
+| Connectivity | LCMV or eLORETA, leakage-robust measures | a second method | zero-lag measures on raw source time courses |
+
+</div>
+
+## A classic result
+
+<ClassicResult cite="bradley2016" title="The best method for one source is not the best for two">
+#### The study
+Bradley and colleagues simulated EEG from two to four cortical sources of equal strength, or two sources
+with strength ratios from 1:1 to 4:1, added noise, and reconstructed the sources with distributed methods:
+sLORETA, minimum-norm least squares (MNLS) and LORETA with a p-norm of 1, 1.5 or 2. They scored each method
+by its precision (the share of the reconstructed activity that corresponded to simulated activity) and
+its recall (the share of the simulated sources reconstructed) <Cite id="bradley2016" />.
+
+#### What they found
+sLORETA performed best when only one source was present; with two or more sources, LORETA with p = 1.5
+performed better. When one source was made weaker, every method had more difficulty reconstructing it.
+Their advice: sLORETA if only the strongest source is of interest, LORETA with p = 1.5 if two or more
+sources are <Cite id="bradley2016" />.
+
+#### Why it matters for choosing
+The best method depends on how many sources there are, which is exactly what you do not know. The arena on
+[Compare: inverse methods](../compare-inverse/) shows the same pattern for the methods of MNE-Python:
+sLORETA and eLORETA are exact for one source, and with two nearby sources at low SNR they show only one.
+
+#### Later critique
+Like every simulation study, it holds for its head model, noise level and source configurations, and it
+did not test beamformers or sparse methods. Its lasting point is the question it asks: how many sources
+does your method assume, and what happens when the brain disagrees?
+</ClassicResult>
+
+<Pitfalls>
+- **Picking the method whose map looks best.** The most focal map is not the most accurate: LCMV and MxNE
+  give sub-centimetre blobs whether or not the truth is focal.
+- **Choosing after seeing the results.** Fix the method, its parameters and the regions of interest in
+  advance; report other methods as checks <Cite id="mahjoory2017" />.
+- **Spending effort on the method and none on the forward model.** Template anatomy, guessed electrode
+  positions or a sparse montage limit every method <Cite id="vorwerk2014,song2015" />.
+- **Using a beamformer on correlated sources.** Bilateral sensory responses are the textbook case where
+  LCMV fails <Cite id="vanveen1997" />.
+- **Using a sparse method for extended activity.** A patch becomes a few points, and the result looks
+  more precise than the data allow.
+- **Keeping the defaults without knowing them.** λ², depth weighting, orientation constraints, beamformer
+  regularization and sparsity all change the result; report them.
+</Pitfalls>
+
+## MNE-Python code
+
+A robustness check: the main method and two others on the same evoked response, with the distance
+between their peaks and the correlation between their maps in the window of interest.
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.minimum_norm import apply_inverse, make_inverse_operator
+
+# evoked (average-referenced), fwd (fixed-orientation forward), noise_cov and data_cov from your pipeline
+src = fwd["src"]
+window = (0.11, 0.15)  # s, chosen in advance
+depth = dict(exp=0.8, limit=10, allow_fixed_depth=True)  # needed with a fixed-orientation forward
+
+
+def window_map(stc):
+    return np.abs(stc.copy().crop(*window).data).mean(axis=1)
+
+
+def peak_position(stc_map):
+    """Position (m) of the source with the largest value of a map over both hemispheres."""
+    i = int(np.argmax(stc_map))
+    n_lh = len(fwd["src"][0]["vertno"])
+    hemi, k = (0, i) if i < n_lh else (1, i - n_lh)
+    return src[hemi]["rr"][src[hemi]["vertno"][k]]
+
+
+maps = {}
+for method in ("dSPM", "eLORETA"):  # the main method first
+    inv = make_inverse_operator(evoked.info, fwd, noise_cov, loose=0.0, fixed=True,
+                                depth=None if method == "eLORETA" else depth)
+    maps[method] = window_map(apply_inverse(evoked, inv, 1.0 / 9.0, method))
+filters = mne.beamformer.make_lcmv(evoked.info, fwd, data_cov, reg=0.05, noise_cov=noise_cov,
+                                   weight_norm="unit-noise-gain")
+maps["LCMV"] = window_map(mne.beamformer.apply_lcmv(evoked, filters))
+
+main = "dSPM"
+for method, m in maps.items():
+    distance = 1000 * np.linalg.norm(peak_position(m) - peak_position(maps[main]))
+    r = np.corrcoef(m, maps[main])[0, 1]
+    print(f"{method:8s} peak {distance:5.1f} mm from the {main} peak, map r = {r:.2f}")
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks that “the source localization method with parameters used (for example, the
+regularization parameter) must be reported along with the software used (and which version)”, notes that
+“different source modelling methods can be advantageous for particular applications, so reporting the
+rationale for choosing a source model is also important”, and that “the source reconstruction of
+low-density (fewer than 128 channels) datasets should be fully justified and interpreted with caution”
+<Cite id="pernet2020" />. A justification has three parts:
+
+- **the signal**: what you expect (one focal source, several, extended; evoked or oscillatory;
+  correlated or not) and why, from the literature;
+- **the method and its parameters**, as fixed before the analysis;
+- **the limits**: electrode count and coverage, anatomy (individual or template), electrode positions
+  (digitized or standard), and what that means for the precision you claim.
+
+Example: “Because the early auditory response is expected to arise from two correlated sources in the
+left and right auditory cortices, we used mixed-norm estimates (MxNE; MNE-Python 1.13, α = 50%, depth
+weighting 0.8) rather than a beamformer. Results were checked with dSPM (λ² = 1/9); both placed the
+sources in Heschl’s gyrus. With 64 electrodes, a template head and standard positions, we interpret
+locations at the level of gyri.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bradley2016', 'mahjoory2017', 'lantz2003', 'song2015', 'vorwerk2014', 'hauk2022', 'vanveen1997', 'gramfort2012', 'michel2004', 'pernet2020']}
+  notes={{
+    bradley2016: 'The classic result: sLORETA is best for one source, LORETA (p = 1.5) for two or more.',
+    mahjoory2017: 'Inverse method and software change source power and especially connectivity on the same EEG.',
+    lantz2003: 'Localization of epileptic activity with 123, 63 and 31 electrodes: more electrodes, smaller errors.',
+    song2015: 'Electrode density and coverage of the lower head both matter for source localization.',
+    vorwerk2014: 'How much each head-model simplification costs.',
+    hauk2022: 'Resolution of linear methods: no method has good spread and cross-talk.',
+    vanveen1997: 'The LCMV beamformer and its assumption of uncorrelated sources.',
+    gramfort2012: 'Mixed-norm estimates for a few focal sources.',
+    michel2004: 'A practical review of EEG source imaging.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source modelling.',
+  }}
+/>

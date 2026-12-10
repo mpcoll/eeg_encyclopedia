@@ -136,7 +136,7 @@ for sweep in range(6):
     for i in range(len(pts)):
         others = pts[:i] + pts[i + 1:]
         pts[i] = max(range(len(pv)), key=lambda p: gof(others + [p]) if p not in others else -1)
-print(f"${o.nDipoles} dipoles on the grid: GOF {100 * gof(pts):.1f}% at", np.round(pv[pts] * 1e3), "mm (head coordinates)")
+print(f"${o.nDipoles} dipoles on the grid: GOF {100 * gof(pts):.1f}% at", np.round(pv[pts] * 1e3), "mm (MRI coordinates)")
 `;
 }
 

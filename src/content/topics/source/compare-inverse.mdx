@@ -1,0 +1,227 @@
+---
+description: "Compare: EEG inverse methods side by side. MNE, dSPM, sLORETA, eLORETA, LCMV beamformers, sparse methods (MxNE, Gamma-MAP), dipole fitting and MUSIC: what each assumes, what its maps look like, and where it fails, tested on simulated scenarios with a known truth (superficial, deep, two independent, correlated and nearby sources, an extended patch, three noise levels) and on the ERP CORE N170, where there is no truth and the methods disagree."
+status: review
+updated: 2026-12-10
+---
+import CIArena from '../../../components/demos/source/CIArena.tsx';
+import CIRealN170 from '../../../components/demos/source/CIRealN170.tsx';
+
+<TLDR>
+Every inverse method answers the same question with a different prior, and each prior is right for some
+brains and wrong for others. **Minimum-norm** estimates (MNE) are blurred and biased toward the surface.
+**dSPM, sLORETA and eLORETA** correct the depth bias and put single sources in the right place, but they
+blur even more. **LCMV beamformers** give sharp peaks when sources are uncorrelated and the data are
+plentiful, and lose correlated sources and extended patches. **Sparse methods** (MxNE, Gamma-MAP) return a
+few points: excellent for a few focal sources, misleading for extended activity. **Dipole fits and
+MUSIC** need the number of sources. On simulated data each method wins somewhere and fails somewhere; on
+real data, where nothing is known, they often disagree. Choose the method whose assumptions fit your
+signal, and check that the conclusion survives a second method.
+</TLDR>
+
+## What differs
+
+Each method is described on its own page; this one puts them side by side. All of them use the same
+forward model, and all of them except the beamformer and MUSIC use a noise covariance to weight the
+channels. What differs is what they assume about the sources.
+
+<div class="compare-table">
+
+| Method | Assumes about the sources | What the map looks like | Good at | Fails when |
+|---|---|---|---|---|
+| [MNE](../minimum-norm/) <Cite id="hamalainen1994" /> | Many weak sources, as little total current as possible | Smooth, blurred, peaks pulled toward the electrodes | ROI time courses, a stable baseline method | Deep sources: peaks land on the surface centimetres away |
+| [dSPM](../minimum-norm/) <Cite id="dale2000" /> | As MNE, then each source divided by its noise level | A statistic (SNR-like), broad blobs | Deciding where activity rises above noise | Values are not current; peaks can drift away from superficial sources |
+| [sLORETA](../minimum-norm/) <Cite id="pascualmarqui2002" /> | As MNE, standardized by the resolution matrix | Broad blobs whose peak sits on a single source | Locating one dominant source | Several sources: peaks merge, vanish or shift; blur as large as dSPM’s |
+| [eLORETA](../minimum-norm/) <Cite id="pascualmarqui2011" /> | Weights chosen for exact localization of single sources | Like sLORETA, in units of current | One dominant source; connectivity pipelines built on it | As sLORETA |
+| [LCMV](../beamformers/) <Cite id="vanveen1997" /> | Sources uncorrelated in time; data covariance well estimated | Very focal peaks | Uncorrelated focal sources, oscillations, long recordings | Correlated sources (bilateral responses) cancel; extended patches; few samples |
+| [MxNE, Gamma-MAP](../sparse-bayesian/) <Cite id="gramfort2012,wipf2009" /> | Few active sources (sparsity) | A handful of points | A few focal sources, even nearby or correlated | Extended activity shrinks to points; regularization decides how many |
+| [Dipole fit](../dipole-fitting/) | A known, small number of point sources | One arrow per dipole | Early sensory responses, epileptic spikes | Wrong number of dipoles; extended or many sources |
+| [MUSIC, RAP-MUSIC](../music/) | Few sources with distinct time courses; a signal subspace | A scan whose peaks are the sources | Several focal sources with different time courses | Synchronous sources; choosing the subspace dimension |
+
+</div>
+
+Two things matter for every method and are not in the table: the forward model (a wrong head model or
+wrong electrode positions move every method’s peaks, see [Head models](../head-models/) and
+[Coregistration](../coregistration/)) and the number of electrodes (see
+[Low-density EEG](../low-density/)). Resolution, the blur and leakage of linear methods, is analysed on
+[Resolution analysis](../resolution-analysis/).
+
+## The arena
+
+The arena runs six methods on the same simulated recordings: 3 s of 64-channel EEG on the template
+head, with one or two bursts of activity and a background of distributed cortical activity plus sensor
+noise. Every method gets the true noise covariance and its usual default settings, and each map is
+scored against the truth.
+
+<Demo title="Six methods, known truth" dataset="fsaverage" caption="Simulated data, fsaverage template, 64 electrodes. The default is two auditory sources, one in each superior temporal gyrus, whose time courses correlate at 0.98, at a sensor SNR of 3. MNE, dSPM, sLORETA, eLORETA and MxNE find both; LCMV finds neither, and its map is near half of its maximum over the whole cortex, because a beamformer suppresses activity correlated with its target. Choose two independent sources: LCMV finds both, with the most focal map of all (0.4 cm² above half maximum). Choose the extended patch: LCMV fails again (the 95 patch sources are perfectly correlated with each other), MxNE finds the right place but shrinks the patch to a few points, and MNE has the sharpest blob. Choose one deep source (insula): MNE’s peak is 44 mm away, on the surface; dSPM, sLORETA and eLORETA are exact. Choose one superficial source: dSPM’s peak is 34 mm away. Set the SNR to 1 with two sources 3 cm apart: MNE finds one of the two, as do sLORETA and eLORETA. Switch to unlimited data to see each method with a perfectly estimated covariance.">
+  <CIArena client:visible />
+</Demo>
+
+What the arena shows:
+
+- **Superficial versus deep.** MNE prefers sources near the electrodes; depth weighting helps it, and
+  noise normalization (dSPM, sLORETA, eLORETA) removes most of the bias for single sources, at the
+  price of broader maps. dSPM can overcorrect and push a superficial source’s peak inward.
+- **Zero localization error is a single-source property.** sLORETA and eLORETA put every single source
+  exactly, but with two nearby sources at low SNR they can show only one.
+- **Beamformers need uncorrelated sources and enough data.** LCMV is the sharpest method for one or two
+  uncorrelated sources, and fails for correlated sources and extended patches <Cite id="vanveen1997,sekihara2002" />.
+  With noisy, short recordings its covariance estimate is poor and its maps spread out.
+- **Sparse methods return points.** When the truth is a few points, MxNE is near perfect; when it is a
+  patch, MxNE still returns points. The result looks precise either way.
+- **Spatial extent is not measured by any of them.** The area above half maximum reflects the method
+  more than the source: about 10 to 80 cm² for a point source with the minimum-norm family, a fraction of
+  a square centimetre with LCMV and MxNE.
+
+## A classic result
+
+<ClassicResult cite="mahjoory2017" title="Same data, different pipelines, different sources">
+#### The study
+Mahjoory and colleagues took resting-state EEG from 65 participants, recorded in two studies, and
+reconstructed the sources with every combination of two anatomical templates (ICBM152 and Colin27),
+three head models (BEM, FEM and spherical harmonics), three inverse methods (weighted MNE, eLORETA and
+LCMV) and three software packages (Brainstorm, FieldTrip and their own toolbox). They then compared source
+power and functional and effective connectivity between pipelines <Cite id="mahjoory2017" />.
+
+#### What they found
+Source localizations were more stable across pipelines than functional connectivity, and effective
+connectivity was the least consistent. All results were relatively unaffected by the head model, while
+the inverse method and the software package induced considerable variability; in particular, LCMV
+beamformer solutions differed strongly from the eLORETA and weighted MNE solutions. The authors
+encouraged verification of results using more than one source imaging procedure <Cite id="mahjoory2017" />.
+
+#### Why it matters for this comparison
+With no ground truth, the choice of method is part of the result. A finding that appears with one method
+only is a finding about that method until shown otherwise.
+
+#### Later critique
+Consistency is not accuracy: pipelines can agree and all be wrong, as the minimum-norm family is for
+correlated sources in the arena. Without a ground truth, the study shows how much pipelines differ, not
+which one is right; that question needs simulations such as the arena above.
+</ClassicResult>
+
+<Demo title="The ERP CORE N170 with six methods" dataset={['erpcore', 'fsaverage']} caption="Real data: the N170 face effect (faces − cars, 110–150 ms, grand average of 37 participants) on 28 channels with the template head. Every method puts its peak in the right hemisphere, but not in the same place: MNE in the lateral occipital cortex, sLORETA, eLORETA and LCMV in the lingual gyrus, dSPM on the medial wall (not cortex: the cut through the corpus callosum and subcortical structures that template source spaces include). MxNE returns four points, in the left superior parietal cortex and precuneus and in the right lingual gyrus and isthmus of the cingulate. The maps of sLORETA and eLORETA correlate at 0.97; MNE and dSPM at only 0.72, LCMV and the others at 0.73 to 0.81. With 28 electrodes, template anatomy and template positions, none of these peaks is more than a hint; fMRI and intracranial studies place face-selective responses in the lateral fusiform gyrus and the lateral occipital cortex.">
+  <CIRealN170 client:visible />
+</Demo>
+
+<Pitfalls>
+- **Choosing the method after seeing the maps.** Fix it in advance, with its parameters, and report the
+  others as a robustness check <Cite id="mahjoory2017" />.
+- **Comparing values across methods.** MNE and eLORETA give current (nA·m), dSPM and sLORETA give
+  dimensionless statistics, LCMV a neural activity index or power, MxNE debiased amplitudes of a few
+  sources. Only maps of the same method are comparable.
+- **Reading extent from a map.** Blob size reflects the method’s blur (or its sparsity), not the size of
+  the active cortex.
+- **Beamforming correlated sources.** Bilateral auditory or visual responses are strongly correlated;
+  LCMV suppresses them unless the data are split by hemisphere or a dual-source beamformer is used
+  <Cite id="sekihara2002" />.
+- **Trusting the absence of a source.** Every method can miss sources: MNE misses deep ones, LCMV
+  correlated ones, sLORETA the weaker of two, MxNE whatever its regularization removed.
+- **Treating zero localization error as accuracy.** It holds for one noiseless source; see
+  [Resolution analysis](../resolution-analysis/).
+- **Ignoring the noise and data covariances.** They are part of every method: a wrong noise covariance
+  biases dSPM and sLORETA, a short recording ruins LCMV.
+</Pitfalls>
+
+## What the literature says
+
+Reviews of the methods <Cite id="baillet2001,michel2004,grech2008" /> agree that no method is best in
+general. <Cite id="bradley2016" narrative /> simulated EEG from two to four cortical sources and found that
+sLORETA performed best with one source but LORETA with a p = 1.5 norm did better with two or more; when
+one source was weaker, all methods had difficulty reconstructing it. <Cite id="hauk2011" narrative /> and
+<Cite id="hauk2022" narrative /> compared linear methods by their resolution matrices: noise normalization
+can bring point-spread peaks to zero error, but spatial dispersion and cross-talk remain poor for all
+methods, especially for deep sources. For beamformers, <Cite id="vanveen1997" narrative /> derived the
+LCMV filter under the assumption of uncorrelated sources, and <Cite id="sekihara2002" narrative /> showed
+how correlation between sources reduces their estimated intensity and distorts their time courses.
+<Cite id="wipf2009" narrative /> showed how MNE, beamformers and sparse methods can be written as choices
+of prior in one Bayesian framework, and <Cite id="gramfort2012" narrative /> introduced mixed-norm (MxNE)
+estimates that are sparse in space and smooth in time. On real data, pipelines disagree
+<Cite id="mahjoory2017" />.
+
+## Which one?
+
+The decision depends on the signal (evoked or oscillatory, focal or extended), the number of electrodes,
+the anatomy available and the question (where, when, or how regions interact). A step-by-step guide is
+on [Choosing an inverse method](../choosing-inverse/).
+
+## MNE-Python code
+
+Every method of the arena on the same evoked response, with one forward model and noise covariance.
+
+<CodeToggle>
+
+```python
+import mne
+from mne.minimum_norm import apply_inverse, make_inverse_operator
+
+# evoked (average-referenced), fwd (forward solution), noise_cov (from the baseline) and
+# data_cov (from the epochs, for the beamformer) come from your pipeline
+fwd_fixed = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)
+lambda2 = 1.0 / 9.0
+depth = dict(exp=0.8, limit=10, allow_fixed_depth=True)  # needed with a fixed-orientation forward
+stcs = {}
+for method in ("MNE", "dSPM", "sLORETA", "eLORETA"):
+    inv = make_inverse_operator(evoked.info, fwd_fixed, noise_cov, loose=0.0, fixed=True,
+                                depth=None if method == "eLORETA" else depth)
+    stcs[method] = apply_inverse(evoked, inv, lambda2, method)
+
+filters = mne.beamformer.make_lcmv(evoked.info, fwd_fixed, data_cov, reg=0.05, noise_cov=noise_cov,
+                                   weight_norm="unit-noise-gain")
+stcs["LCMV"] = mne.beamformer.apply_lcmv(evoked, filters)
+
+stcs["MxNE"] = mne.inverse_sparse.mixed_norm(evoked, fwd_fixed, noise_cov, alpha=50, loose=0.0,
+                                             depth=0.8)
+stcs["Gamma-MAP"] = mne.inverse_sparse.gamma_map(evoked, fwd_fixed, noise_cov, alpha=0.5, loose=0.0)
+
+dip = mne.fit_dipole(evoked.copy().crop(0.1, 0.1), noise_cov, bem, trans)[0]  # one dipole at 100 ms
+
+for name, stc in stcs.items():
+    peak_vertex, peak_time = stc.get_peak(vert_as_index=False)
+    print(f"{name:9s} peak at vertex {peak_vertex}, {1000 * peak_time:.0f} ms")
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. Each demo’s code panel reproduces that demo from scratch: the arena with
+the same scenario (exactly with unlimited data; with one recording, NumPy draws different noise), the
+N170 with the ERP CORE files from OSF.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask for “the source localization method with parameters used (for
+example, the regularization parameter)”, the software and version, and note that “different source
+modelling methods can be advantageous for particular applications, so reporting the rationale for
+choosing a source model is also important” <Cite id="pernet2020" />. In practice:
+
+- the method and why it fits the signal (e.g. ‘a few focal sources expected’, ‘uncorrelated oscillatory
+  sources’, ‘no assumption on the number of sources’);
+- its parameters: λ² or SNR, depth weighting, orientation constraint, LCMV regularization and the time
+  window of the data covariance, MxNE or Gamma-MAP regularization, number of dipoles;
+- the noise covariance (from which data, how regularized);
+- any second method used as a robustness check, and whether the conclusions held.
+
+Example: “Sources were estimated with dSPM (MNE-Python 1.13; λ² = 1/9, depth weighting 0.8, loose
+orientation 0.2) using a noise covariance from the −200 to 0 ms baseline. As a robustness check, we
+repeated the analysis with eLORETA and an LCMV beamformer (data covariance 0–500 ms, 5% regularization);
+the occipitotemporal peak was found by all three methods (Supplementary Fig. S4).”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['mahjoory2017', 'hauk2022', 'hauk2011', 'bradley2016', 'vanveen1997', 'sekihara2002', 'wipf2009', 'gramfort2012', 'grech2008', 'michel2004', 'pernet2020']}
+  notes={{
+    mahjoory2017: 'The classic result: source power and connectivity differ between inverse methods and software packages on the same EEG.',
+    hauk2022: 'Resolution metrics for MNE, dSPM, sLORETA, eLORETA and LCMV: zero peak error for some PSFs, but poor spread and cross-talk for all.',
+    hauk2011: 'Noise normalization changes point-spread functions but not cross-talk functions.',
+    bradley2016: 'Simulations with two to four cortical sources: sLORETA best for one source, worse for several.',
+    vanveen1997: 'The LCMV beamformer for EEG, derived assuming uncorrelated sources.',
+    sekihara2002: 'What correlated sources do to adaptive beamformers.',
+    wipf2009: 'MNE, beamformers and sparse methods as priors in one Bayesian framework.',
+    gramfort2012: 'Mixed-norm estimates (MxNE): sparse in space, smooth in time.',
+    grech2008: 'A review of EEG inverse methods.',
+    michel2004: 'A practical review of EEG source imaging.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source modelling.',
+  }}
+/>

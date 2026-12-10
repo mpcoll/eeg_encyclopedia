@@ -116,7 +116,7 @@ export default function CIRealN170() {
         Real data: the ERP CORE N170, faces − cars, grand average of the authors’ averages for 37 participants, mean over 110–150 ms, on the 28 scalp channels of the
         excerpt (average reference) and the fsaverage template with template electrode positions. Noise covariance: the baseline (−200 to 0 ms) of the participants’
         difference waves, divided by 37; LCMV’s data covariance: the same over 0–500 ms (an unusual choice, forced by having averages only). λ² = 1/9, depth 0.8; MxNE on
-        the 11 samples of the window, α = {ARENA_MXNE_ALPHA}%. r: correlation between the absolute maps of two methods over the 5124 sources. Click a row to show its map.
+        the 10 samples of the window, α = {ARENA_MXNE_ALPHA}%. r: correlation between the absolute maps of two methods over the 5124 sources. Click a row to show its map.
       </p>
       <CodeBlock code={realN170Code()} title="MNE-Python: the same six estimates" />
     </div>

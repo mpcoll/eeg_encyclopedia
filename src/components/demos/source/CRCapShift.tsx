@@ -24,7 +24,7 @@ function dist(pos: Float32Array, a: number, b: number) {
 export default function CRCapShift() {
   const [mesh, setMesh] = useState<SourceMesh | null>(null);
   const [kind, setKind] = useState<CapError>('backward');
-  const [d, setD] = useState(10);
+  const [d, setD] = useState(20);
   const [method, setMethod] = useState<MinNormMethod>('sLORETA');
   const [j, setJ] = useState(START);
   useEffect(() => {

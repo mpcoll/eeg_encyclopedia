@@ -1,0 +1,285 @@
+---
+description: How a head model turns brain currents into scalp potentials, from nested spheres to boundary and finite element models, why skull conductivity matters more than almost anything else, and what template anatomy and coregistration errors cost. With interactive demos comparing five head models on a template brain and replicating the effect of a wrong skull conductivity on dipole fits.
+status: review
+---
+import HMModelMaps from '../../../components/demos/source/HMModelMaps.tsx';
+import HMWrongModel from '../../../components/demos/source/HMWrongModel.tsx';
+
+<TLDR>
+A <Term id="head-model">head model</Term> describes the shapes and conductivities of the tissues between
+the cortex and the electrodes, and the <Term id="forward-model">forward model</Term> uses it to compute
+the scalp map of every source, the <Term id="leadfield">leadfield</Term>. The skull dominates: it
+conducts tens of times worse than the brain, and the value assumed for that ratio changes the strength
+and spread of every scalp map. Realistic models built from an MRI with the
+<Term id="bem">boundary element method</Term> (three layers) are the standard; the
+<Term id="fem">finite element method</Term> adds CSF, grey and white matter and anisotropy; spheres
+are fast but wrong near the base of the skull. A wrong skull conductivity moves fitted dipoles by
+centimetres, systematically towards or away from the scalp, while the fit still looks excellent. Use
+an individual MRI if you can, a realistic template if you cannot, state the conductivities, and check
+the coregistration.
+</TLDR>
+
+## What the head model has to capture
+
+Currents generated in the cortex flow through the whole head, and the potential they leave on the
+scalp depends on the geometry and the conductivity of everything in between (see
+[Volume conduction](../../foundations/neural-origins/)). In the quasi-static regime that applies to
+EEG, the potential $V$ obeys one equation, with the primary (neural) current $\mathbf{J}_p$ as its
+source and the conductivity $\sigma$ of each tissue as its coefficients <Cite id="hallez2007" />
+<Cite id="mosher1999" />. Everything a head model does is to specify $\sigma$ everywhere and solve that
+equation for each source of the [source space](../source-space/).
+
+The values matter as much as the shapes. A meta-analysis of 56 studies recommends, when individual
+values are unavailable: scalp 0.41, whole skull 0.02, CSF 1.71, grey matter 0.47 and white matter
+0.22 S/m, while noting a wide spread between studies, especially for the skull <Cite id="mccann2019" />.
+The skull is the bottleneck, and its conductivity relative to the brain, the
+<Term id="skull-conductivity">brain-to-skull conductivity ratio</Term>, has a history of its own:
+about 80 in the classic measurements <Cite id="rush1968" />, still the default in many programs; about
+15 in measurements on skull removed temporarily during surgery and in vivo <Cite id="oostendorp2000" />; 25 ± 7 (18 to 34
+across five patients) estimated in vivo from simultaneous scalp and intracranial recordings
+<Cite id="lai2005" />; and a weighted mean of 50 across studies <Cite id="mccann2019" />. It varies
+between people, and a scalp recording alone cannot measure it.
+
+<TheMath>
+With $\sigma(\mathbf{r})$ the conductivity and $\mathbf{J}_p$ the primary current, conservation of
+charge in the quasi-static approximation gives Poisson’s equation for the potential,
+
+$$
+\nabla\cdot\big(\sigma\,\nabla V\big) = \nabla\cdot\mathbf{J}_p,
+\qquad \sigma\,\frac{\partial V}{\partial n} = 0 \text{ on the scalp,}
+$$
+
+with the potential and the normal current continuous across every boundary between tissues. A dipole
+$\mathbf{q}$ at $\mathbf{r}_0$ is $\mathbf{J}_p = \mathbf{q}\,\delta(\mathbf{r}-\mathbf{r}_0)$. In a
+homogeneous infinite medium the solution is
+$V(\mathbf{r}) = \frac{\mathbf{q}\cdot(\mathbf{r}-\mathbf{r}_0)}{4\pi\sigma\lVert\mathbf{r}-\mathbf{r}_0\rVert^3}$;
+each jump of conductivity acts as a layer of secondary sources whose strength is proportional to the
+jump, which is why a less conductive skull weakens and spreads the scalp map. For nested spheres the
+solution is a series of Legendre polynomials; for compartments of uniform conductivity it reduces to
+integral equations on the boundaries (BEM); in general it is solved on a volume mesh (FEM)
+<Cite id="hallez2007" />. Because the equation is linear, the scalp potential is linear in
+$\mathbf{q}$: this is the leadfield.
+</TheMath>
+
+## Spheres, boundary elements, finite elements
+
+**Spherical models** treat the head as three or four concentric shells (brain, CSF, skull, scalp) and
+have analytical solutions, so they are instantaneous and need no MRI; MNE’s default has four shells at
+0.33, 1.0, 0.004 and 0.33 S/m. The head is not a sphere, though: it is flattened at the base, and the
+skull is thick and irregular there. Dipole fits in realistically shaped models of three participants
+with implanted sources were significantly more accurate than in spheres <Cite id="cuffin1996" />, and
+spheres gave their largest errors at the base of the brain, including the temporal lobes
+<Cite id="fuchs2002" />.
+
+**Boundary element models** (BEM) divide the head into nested compartments of uniform conductivity,
+typically brain (inside the inner skull), skull and scalp, and solve only on the triangulated surfaces
+between them <Cite id="hamalainen1989" />. The surfaces come from the participant’s MRI (MNE uses
+FreeSurfer’s watershed algorithm), and solvers such as MNE’s and OpenMEEG’s symmetric BEM
+<Cite id="gramfort2010" /> compute the leadfield in minutes. This is the standard realistic model for
+EEG; its limits are that every compartment is uniform and isotropic and the surfaces must be nested
+without touching.
+
+**Finite element models** (FEM) divide the whole head into small tetrahedra or cubes, each with its
+own conductivity, so they can separate CSF, grey and white matter, compact and spongy bone, and give
+white matter and skull direction-dependent conductivities. In a systematic comparison of refinements
+starting from three compartments, including the highly conductive CSF had the strongest effect on
+both the topography and the magnitude of EEG and MEG signals, distinguishing grey from white matter
+nearly as much, white-matter anisotropy clearly less, and splitting skull compacta from spongiosa the
+least <Cite id="vorwerk2014" />. Anisotropy matters most for deep sources surrounded by anisotropic
+tissue, and for EEG both skull and white-matter anisotropy affect the forward solution
+<Cite id="wolters2006" />. FEM needs a careful segmentation and more computation.
+
+<Demo title="One source, five head models" dataset="fsaverage" caption="Template anatomy: fsaverage, 1,284 ico-3 sources with orientations normal to the cortex, 64 electrodes at standard 10-10 positions, average reference, 10 nA·m. Four three-layer BEMs differ only in the skull conductivity (brain and scalp 0.3 S/m; brain-to-skull ratio 15, 25, 50 or 80), and a three-shell sphere fitted to the scalp uses the ratio-50 conductivities. Table: each model’s peak, the strength of its map relative to the 1:25 BEM, and its correlation with that map. PLACEHOLDER_MAPS">
+  <HMModelMaps client:visible />
+</Demo>
+
+## Individual or template anatomy, and coregistration
+
+A BEM needs the inner skull, outer skull and scalp surfaces of the participant, from a T1-weighted MRI
+(T2 or CT images delineate the skull better). Without an MRI, a template head such as fsaverage or an
+MNI-based model stands in, ideally scaled or warped to the participant’s head shape. A standardized
+three-layer BEM from the averaged MNI brain performed significantly better than spherical shells,
+especially in basal areas and the temporal lobe, and comparably to individual BEMs on epileptic spike
+data <Cite id="fuchs2002" />. For MEG, individually defined inner skull and scalp surfaces made BEM
+clearly better than spheres, whereas an individual cortical mesh was not detectably better than a
+canonical one warped to the participant <Cite id="henson2009" />.
+
+The model is only as good as the alignment of the electrodes with it. <Term id="coregistration">Coregistration</Term>
+matches digitized fiducials (nasion, preauricular points) and head-shape points to the MRI; without
+digitization, standard positions are placed on the template. In realistic simulations, tilting the
+electrode montage by only 5° backwards produced mean errors of 6.6 mm (up to 12.0 mm) for upper frontal
+sources <Cite id="akalinacar2013" />.
+
+## A classic result
+
+<ClassicResult cite="akalinacar2013" title="A wrong skull conductivity moves every source">
+#### The study
+<Cite id="akalinacar2013" narrative /> quantified how errors in the forward model translate into errors
+of equivalent-dipole localization. They built detailed head models of four participants from MRI
+(four- and five-layer BEMs, including CSF), simulated the scalp maps of 6,075 to 7,512 dipoles on a
+grid through the brain at 256 electrodes, without noise, and fitted a single dipole to each map with
+a model that differed from the truth in one respect: a sphere or a warped template instead of the
+individual head, a brain-to-skull conductivity ratio of 80:1 or 15:1 instead of the simulated 25:1,
+electrodes rotated by 5°, or fewer electrodes.
+
+#### What they found
+With the true ratio at 25:1, assuming the classic 80:1 gave localization errors of up to 31 mm, with a
+median of 12 mm, and the fitted dipoles moved towards the scalp; assuming 15:1 gave errors of up to
+13 mm (median 5 mm), with the dipoles moving towards the centre of the brain. For upper frontal
+sources, the mean error was 10.6 mm with the 80:1 ratio, 7.7 mm with a spherical model and 5.1 mm with
+a warped MNI template; the authors concluded that correct modelling of skull conductivity is
+important, “quite possibly outweighing the choice of head model” <Cite id="akalinacar2013" />.
+Conductivity boundaries act as layers of secondary sources: when the skull is assumed to conduct too
+poorly, the fit moves the dipole towards the skull to make up for the missing secondary sources.
+
+<Demo title="Dipole fits with the wrong skull conductivity" dataset="fsaverage" caption="Template anatomy, not the original models: fsaverage three-layer BEMs (brain and scalp 0.3 S/m) at the 1,284 ico-3 cortical sources, 64 electrodes, average reference. Each source’s noise-free map was simulated with the ‘real’ head and fitted with one dipole (free position and orientation, mne.fit_dipole) using the model chosen; colour: the localization error of each source; arrow: from the true source to the fit for the selected one. PLACEHOLDER_FITS">
+  <HMWrongModel client:visible />
+</Demo>
+
+#### Why it matters
+A goodness of fit near 100% says nothing about the head model: a dipole in the wrong place, at the
+wrong depth and with the wrong strength explains the data almost perfectly. The error is a bias, not
+noise, so averaging more trials or participants does not remove it; the same bias affects distributed
+methods, whose depth and spread depend on the leadfield. The skull conductivity of a given person is
+rarely known, so treat depth from EEG with caution and report the value assumed.
+
+#### Later developments
+Conductivity can be estimated per participant from EEG with known sources (somatosensory evoked
+responses, intracranial stimulation) or with electrical impedance tomography, and guidelines now
+recommend including CSF and distinguishing grey from white matter where FEM is available
+<Cite id="vorwerk2014" />. Recommended default values are summarized by the meta-analysis of
+<Cite id="mccann2019" narrative />.
+</ClassicResult>
+
+## Choosing a head model
+
+<Choosing>
+- **Assumes:** the tissues are compartments with known, uniform (BEM) or element-wise (FEM)
+  conductivities; electrodes are where the model thinks they are.
+- **Use a three-layer BEM when:** an MRI (individual or template) is available and the aim is
+  cortical source estimation; MNE, Brainstorm and FieldTrip all provide one.
+- **Use FEM when:** accuracy matters more than effort (presurgical work, deep sources, children, skull
+  defects or implants), and a good segmentation with CSF and grey/white matter is possible.
+- **A sphere is acceptable when:** a quick, rough model is enough, such as a first look at dipole
+  fits for superficial sources away from the base of the skull.
+- **It fails when:** the skull conductivity is far from the assumed value, the anatomy is not the
+  participant’s and is not adapted to their head, the electrode positions are wrong, or the head has
+  holes, implants or a very different skull (infants).
+</Choosing>
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Model** | Three-layer BEM (brain, skull, scalp) | Spheres are fast but err at the base of the brain; FEM is more accurate but needs segmentation and time. |
+| **Anatomy** | The participant’s MRI; else a template warped or scaled to the digitized head shape | A template’s skull thickness and brain shape are not the participant’s; errors are largest where the shapes differ. |
+| **Conductivities** | Brain 0.3 to 0.33, scalp 0.3 to 0.43 S/m; skull 0.006 to 0.02 S/m (brain-to-skull ratio 15 to 50), stated explicitly | MNE’s BEM default (0.3/0.006/0.3) is a ratio of 50; older software used 80. No single value is right for everyone. |
+| **BEM mesh density** | ico 4 (5,120 triangles per surface) | Coarser meshes are faster but less accurate for sources close to the inner skull. |
+| **Electrode positions** | Digitized positions coregistered with fiducials and head-shape points | Standard positions on a template are common but add centimetre-scale uncertainty. |
+| **Checking** | Plot the surfaces, the source space and the electrodes together before computing anything | Misaligned or intersecting surfaces give plausible-looking but wrong leadfields. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Not stating the conductivities.** Two programs with different defaults (ratio 80 vs 50) give
+  different depths for the same data. Report the values.
+- **Trusting goodness of fit.** A wrong head model still fits the data at 99% or more; the fit cannot
+  validate the model.
+- **Coregistration by eye.** A few degrees of rotation or a centimetre of shift moves sources by
+  similar amounts. Digitize, use fiducials and head-shape points, and inspect the alignment.
+- **Spheres for basal sources.** Temporal and orbitofrontal sources sit where the head is least
+  spherical.
+- **Templates without adaptation.** A template that is not scaled or warped to the participant’s head
+  puts the electrodes in the wrong relation to the brain.
+- **Ignoring the skull in special populations.** Infants and children have thinner, more conductive
+  skulls; craniotomy defects and implants create low-resistance paths that a three-layer BEM cannot
+  represent.
+- **Inverse crimes.** Simulating data with the same head model used to analyse them hides every one of
+  these errors; validate with a different, more detailed forward model.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+subjects_dir = mne.datasets.sample.data_path() / "subjects"  # FreeSurfer subjects directory
+subject = "sample"
+
+# 1. Surfaces of the inner skull, outer skull and scalp from the MRI (FreeSurfer's watershed)
+mne.bem.make_watershed_bem(subject, subjects_dir=subjects_dir, overwrite=True)  # needs FreeSurfer
+
+# 2. Three-layer BEM: brain, skull, scalp conductivities in S/m (here a brain:skull ratio of 50)
+surfs = mne.make_bem_model(subject, ico=4, conductivity=(0.3, 0.006, 0.3), subjects_dir=subjects_dir)
+bem = mne.make_bem_solution(surfs)
+
+# Alternative: a sphere fitted to the digitized head shape (no MRI needed)
+raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif")
+sphere = mne.make_sphere_model("auto", "auto", raw.info)  # four shells, 0.33/1.0/0.004/0.33 S/m
+
+# 3. Coregistration: align the digitized electrodes with the MRI (GUI), then save the transform
+# mne.gui.coregistration(subject=subject, subjects_dir=subjects_dir)
+trans = mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw-trans.fif"
+
+# 4. Check the alignment before anything else
+mne.viz.plot_alignment(raw.info, trans=trans, subject=subject, subjects_dir=subjects_dir,
+                       surfaces=dict(head=0.3, outer_skull=0.3, inner_skull=0.3), eeg=["original", "projected"])
+
+# 5. Forward model on a cortical source space
+src = mne.setup_source_space(subject, spacing="oct6", subjects_dir=subjects_dir, add_dist=False)
+fwd = mne.make_forward_solution(raw.info, trans=trans, src=src, bem=bem, eeg=True, meg=False)
+print(fwd)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations require “details on the forward model (head model, numerical method
+(boundary or finite element), and conductivity)” together with the software and version, and define
+fiducials as markers that “facilitate the localization and co-registration of sensors with other
+spatial data (for example, the participant’s own anatomical MRI image, an anatomical MRI template or a
+spherical model)” <Cite id="pernet2020" />. They also note that head models cannot be reconstructed
+from defaced or skull-stripped MRIs, which matters for data sharing <Cite id="pernet2020" />. Report:
+
+- the head model (sphere, BEM or FEM), its compartments and the software (and version) that built and
+  solved it;
+- the conductivity of each compartment (and the brain-to-skull ratio this implies);
+- the anatomy (individual MRI with its sequence, or the template and how it was adapted);
+- how electrode positions were obtained (digitized or standard) and coregistered, and how the
+  alignment was checked.
+
+> *"Forward models used a three-layer boundary element model (inner skull, outer skull and scalp, 5,120
+> triangles each, from FreeSurfer’s watershed algorithm applied to each participant’s T1-weighted MRI)
+> with conductivities of 0.3, 0.006 and 0.3 S/m (brain-to-skull ratio 50), computed in MNE-Python 1.13.
+> Electrode positions were digitized and coregistered to the MRI with the nasion, preauricular points and
+> 150 head-shape points; the alignment was inspected for every participant."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['akalinacar2013', 'vorwerk2014', 'mccann2019', 'hallez2007', 'hamalainen1989', 'gramfort2010', 'cuffin1996', 'fuchs2002', 'wolters2006', 'henson2009', 'rush1968', 'oostendorp2000', 'lai2005', 'mosher1999', 'pernet2020']}
+  notes={{
+    akalinacar2013: 'How errors in head model, skull conductivity, coregistration and electrode count move dipole fits (the classic result).',
+    vorwerk2014: 'Which tissue compartments matter most: CSF and grey/white matter first, anisotropy and skull layers less.',
+    mccann2019: 'Meta-analysis of tissue conductivities with recommended default values.',
+    hallez2007: 'Review of the forward problem: spheres, BEM, FEM and finite differences.',
+    hamalainen1989: 'The realistic boundary element model of the head used by MNE.',
+    gramfort2010: 'OpenMEEG, the symmetric boundary element method.',
+    cuffin1996: 'Realistically shaped models localize implanted sources better than spheres.',
+    fuchs2002: 'A standardized BEM from the MNI average head: better than spheres, comparable to individual models.',
+    wolters2006: 'Effects of skull and white-matter anisotropy on EEG and MEG forward solutions.',
+    henson2009: 'Bayesian comparison of head models and individual vs canonical meshes (MEG).',
+    rush1968: 'The classic estimate of a brain-to-skull conductivity ratio near 80.',
+    oostendorp2000: 'Fresh skull measurements suggesting a ratio near 15.',
+    lai2005: 'In vivo estimate of the ratio, 25 ± 7, from simultaneous scalp and intracranial recordings.',
+    mosher1999: 'Forward solutions for EEG and MEG in spheres and realistic heads.',
+    pernet2020: 'COBIDAS MEEG: what to report about the forward model.',
+  }}
+/>

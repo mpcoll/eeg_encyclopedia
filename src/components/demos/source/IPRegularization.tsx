@@ -121,7 +121,7 @@ export default function IPRegularization() {
           />
           <div className="demo-readout">
             <span>
-              residual <b>{fmt(cur.resid, 4)}</b> µV RMS (noise {fmt(norm(data.noise) / Math.sqrt(M), 4)})
+              residual <b>{fmt(cur.resid, 1)}</b> µV RMS (noise {fmt(norm(data.noise) / Math.sqrt(M), 1)})
             </span>
             <span>
               largest moment <b>{big >= 1000 ? big.toExponential(1) : fmt(big, 3)}</b> nA·m (true {fmt(truePeak, 1)})

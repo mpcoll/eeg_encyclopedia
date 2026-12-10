@@ -1,0 +1,333 @@
+---
+description: "Electrode positions for EEG source analysis: template positions versus digitized ones (electromagnetic digitizers, photogrammetry, 3D scanners), fiducials and the head coordinate frame, coregistration with the MRI by fiducials and iterative closest point, and how much a misplaced cap or random position errors move a source estimate, simulated on the fsaverage template and checked against MNE-Python with a BEM."
+status: review
+updated: 2026-12-10
+---
+import CRCapShift from '../../../components/demos/source/CRCapShift.tsx';
+import CRCortex from '../../../components/demos/source/CRCortex.tsx';
+import CRCoregSteps from '../../../components/figures/source/CRCoregSteps.astro';
+
+<TLDR>
+A forward model says what each source does at each electrode, so it is only as right as the
+electrode positions it was computed for. Positions come either from a **template** (the cap’s labels
+placed at standard 10-10 positions on a standard head) or from a **measurement** on each participant
+(electromagnetic digitizer, photogrammetry or a 3D scanner), and they are brought into the coordinate
+system of the MRI by <Term id="coregistration">coregistration</Term>: matching the
+<Term id="fiducials">fiducials</Term> (nasion and preauricular points), then fitting
+<Term id="head-shape-points">head-shape points</Term> to the scalp. Template caps sit a centimetre or so
+away from where the template says they are. In the simulations below, a cap slid by 10 mm moves the
+peak of a noise-free sLORETA estimate for about a quarter of the cortex, by 2 mm on average; slid by
+20 mm, for three quarters of it, by 9 mm on average, most for superficial sources. Systematic
+errors (a rotated cap, a swapped fiducial, a wrong channel map) matter more than small random ones;
+digitize when you can, and always look at the result.
+</TLDR>
+
+## Why the positions matter
+
+The [leadfield](../source-space/) holds, for every source, the potential it produces at every electrode.
+It is computed for a head model *and* a set of electrode positions. If the electrodes were really
+somewhere else, every column of the leadfield is wrong, and the inverse method looks for the sources
+that would explain the data at the wrong places. Because scalp potentials vary smoothly (the skull
+blurs them, see [Head models](../head-models/)), a few millimetres of error barely changes a column;
+what hurts is an error shared by many electrodes, such as a cap rotated on the head, because it moves
+the whole map at once.
+
+The positions enter in two places. The forward model needs them on the scalp of the head model, and
+the head model has to be aligned with the brain it contains. With an individual MRI both are done by
+coregistration. With a template brain (here, [fsaverage](../source-space/)) and template positions there
+is nothing to align, but the positions are a guess.
+
+## Where the positions come from
+
+**Template positions.** Most EEG studies know only the label of each electrode (Cz, PO8…). Software then
+places each label at its standard 10-10 position on a template head <Cite id="oostenveld2001" />. This
+is what MNE does with `set_montage("standard_1005")` (renamed `colin27_1005` in MNE 1.13) and what every
+demo on these pages does. A real cap does not land exactly there: heads differ in shape and size, caps
+come in a few sizes, stretch unevenly and are placed by hand. In one comparison, the manufacturer’s template positions had a median error of 13.8 mm (maximum 57.0 mm)
+and cap-specific template positions 10.9 mm, against 9.4 mm for positions from a structured-light 3D
+scanner <Cite id="homolle2019" />.
+
+**Measured positions.** The main options (reviewed by Koessler and colleagues <Cite id="koessler2007" />,
+before 3D scanners became common):
+
+- *Electromagnetic digitizers* (a stylus touched to each electrode, tracked by a magnetic field). The
+  common standard, but it adds several minutes to the preparation <Cite id="clausner2017" /> and is less accurate than often assumed: on
+  a 3D-printed replica head, mean errors of 6.8 mm <Cite id="dalal2014" />; a final coregistration error
+  of 6.1 mm in another comparison <Cite id="clausner2017" />.
+- *Photogrammetry* (many photographs of the head, a 3D model, electrodes found on it): a final
+  coregistration error of 0.8 mm with a single camera <Cite id="clausner2017" />.
+- *3D scanners* (structured light or infrared): median coregistration errors below 3.0 mm and electrode
+  localization below 1.4 mm for 128-electrode caps, in about half the time of an electromagnetic
+  digitizer <Cite id="taberna2019" />. With a structured-light scanner, the dipole localization error
+  averaged over the brain improved from 11.4 to 7.0 mm <Cite id="homolle2019" />.
+- *Electrodes visible on the MRI* (markers in the scanner): no extra device, but an MRI with the cap on.
+
+Whatever the device, it also records the fiducials and, ideally, a few dozen extra points on the scalp
+and face, which the next step needs. How to plan and run a digitization session belongs to
+[Electrode digitization](../../design-recording/digitization/).
+
+## Coregistration: from the digitizer to the MRI
+
+<Figure title="Coregistration in three steps" maxWidth="600px">
+  <CRCoregSteps />
+  <Fragment slot="caption">Schematic, heads seen from above, not to scale. (1) The digitizer records the three fiducials, every electrode and extra head-shape points. (2) The fiducials define the head coordinate frame used by MNE (and, with small differences in convention, by other software): the x axis runs from the left to the right preauricular point, the y axis passes through the nasion, and z points up. (3) The same fiducials are marked on the MRI; a rigid transform (rotation and translation) that brings one set of fiducials onto the other gives a first alignment, which the iterative closest point algorithm <Cite id="besl1992" /> refines by moving the head-shape points onto the MRI scalp. COBIDAS MEEG defines fiducials as markers “used to facilitate the localization and co-registration of sensors with other spatial data” <Cite id="pernet2020" />.</Fragment>
+</Figure>
+
+The result of coregistration is a single rigid transform, from head coordinates to MRI coordinates (in
+MNE, the `-trans.fif` file). The usual steps:
+
+1. **Mark the fiducials on the MRI** at the same anatomical points that were digitized. The definition
+   matters: the preauricular point, the tragus and the entrance of the ear canal are different points,
+   several millimetres apart, and a different choice at digitization and on the MRI shifts or tilts the whole montage.
+2. **Align the fiducials**: three points fix a rotation and a translation.
+3. **Refine with the head shape** (iterative closest point): repeatedly pair each digitized point with
+   the nearest point of the MRI scalp and update the transform to bring the pairs together
+   <Cite id="besl1992" />. Points on hair, on the cap or on soft tissue that moved are outliers: drop
+   points farther than a few millimetres from the scalp and fit again.
+4. **Look at it.** Electrodes should sit on the scalp all round the head, not float above the forehead
+   or sink into the occiput, and the nose should be where the nose is.
+
+Without an individual MRI there are two options. Template positions on the template head need no
+coregistration (MNE: `trans="fsaverage"`), at the cost of the template’s position errors.
+Digitized positions can be brought onto the template by aligning the fiducials and scaling the template
+to the participant’s head (MNE’s coregistration offers uniform or three-axis scaling), or by warping the
+template to the digitized head shape: in simulations, warped template models with accurately measured
+positions came closest to individual models <Cite id="akalinacar2013" />.
+
+## What a misplaced cap does
+
+The demo below asks the question directly. It simulates one source, records its scalp map with the
+electrodes where they really are, and then localizes it as an analysis would that assumes the template
+positions. To isolate the position error, the same head model is used to simulate and to invert: a
+four-shell sphere fitted to the template’s electrodes, computed as MNE computes it. (The offline check
+further down repeats the analysis with the template’s BEM and finds almost the same numbers.) There is
+no noise, so with the right positions sLORETA finds every source exactly; any error is the cap’s.
+
+<Demo title="Slide the cap" dataset="fsaverage" caption="Simulated data: one source normal to the cortex (black, in the left precentral gyrus 2.3 cm below C3), 64 electrodes, sLORETA with λ² = 1/9, no noise. With the cap slid 20 mm backward at the vertex (a mean error of 15.2 mm over the 64 electrodes), the peak jumps 11 mm, upward along the precentral gyrus. Move the slider back: at 10 mm (7.6 mm per electrode) the peak stays on the true source, because no other source’s scalp map fits the shifted data better. Slid 10 mm to the right instead, the peak moves 7.4 mm; with random errors of 5 mm per direction it moves 4 mm. Switch to dSPM: even with the right positions, its peak is 46 mm away, in the posterior cingulate (see Resolution analysis); a position error is then a small addition to a large bias. Click elsewhere on the cortex to see how the answer depends on the source.">
+  <CRCapShift client:visible />
+</Demo>
+
+A position error does not move estimates by a fixed amount. The source space is discrete (neighbouring
+sources are 5.4 mm apart here, median) and each source has a fixed orientation, so a small error often leaves the best
+match where it was, and a larger one makes it jump to another vertex whose position *and* orientation
+fit the distorted map better. The next demo does this for 1284 sources spread over the cortex.
+
+<Demo title="The whole cortex" dataset="fsaverage" caption="Simulated data: noise-free sources at 1284 places on the cortex, 64 electrodes, sLORETA. Slid 10 mm backward, the cap moves the peak for 28% of the sources, by 2.2 mm on average (90th percentile 8.2 mm); at 20 mm, for 76% of them, by 9.0 mm on average (90th percentile 18.9 mm). Superficial sources move most: at 10 mm, the third of the sources closest to the scalp move by 4.1 mm on average and the deepest third by 0.6 mm. Twisting is similar (2.9 mm at 10 mm). Random errors of 5 mm per direction (6.3 mm per electrode) move the peaks by 2.3 mm on average; of 10 mm, by 9.9 mm. The table repeats the analysis offline with MNE-Python and the template’s three-layer BEM instead of the sphere: the numbers agree within a few percent, so the sphere is a fair stand-in for this question. With dSPM, small errors move more peaks (18% at 5 mm), but every estimate is already 37 mm from its source on average.">
+  <CRCortex client:visible />
+</Demo>
+
+How big are real errors? The ones that matter are shared by many electrodes: a cap that sits too far
+back or is rotated, a fiducial marked at the tragus on the MRI and at the preauricular point by the
+digitizer, an individual head that is shorter or wider than the template. A rotation of 5° about the
+centre of this template head moves the vertex electrode by 8.6 mm. Random digitization errors of a few
+millimetres partly average out across electrodes.
+
+## The math
+
+<TheMath>
+The data are $\mathbf{x} = \mathbf{G}(\mathbf{r}_\text{true})\,\mathbf{s} + \mathbf{n}$, where
+$\mathbf{G}(\mathbf{r})$ is the leadfield for electrodes at positions $\mathbf{r}$. A linear inverse
+built for the assumed positions $\mathbf{r}_0$ applies $\mathbf{K}(\mathbf{r}_0)$, so the estimate of a
+unit source $j$ is
+
+$$
+\hat{\mathbf{s}} = \mathbf{K}(\mathbf{r}_0)\,\mathbf{g}_j(\mathbf{r}_\text{true}), \qquad
+\mathbf{g}_j(\mathbf{r}_\text{true}) = \mathbf{g}_j(\mathbf{r}_0) + \Delta\mathbf{g}_j ,
+$$
+
+the point-spread function of the correct model plus $\mathbf{K}(\mathbf{r}_0)\,\Delta\mathbf{g}_j$, which
+behaves like structured noise: it is not random, it is the same in every trial and it looks like the
+field of nearby sources. For small errors, $\Delta\mathbf{g}_j \approx \sum_e (\nabla_{\mathbf{r}_e}
+g_{ej})\cdot\delta\mathbf{r}_e$, so it is largest where the potential changes fastest along the scalp,
+above superficial sources.
+
+**Coregistration.** Fiducial alignment finds the rotation $\mathbf{R}$ and translation $\mathbf{t}$ that
+minimize $\sum_k \lVert \mathbf{R}\mathbf{p}_k + \mathbf{t} - \mathbf{q}_k \rVert^2$ for the digitized
+fiducials $\mathbf{p}_k$ and the MRI fiducials $\mathbf{q}_k$ (a closed-form solution via the singular
+value decomposition). Iterative closest point repeats the same fit with $\mathbf{q}_k$ replaced by the
+nearest point of the MRI scalp to $\mathbf{R}\mathbf{p}_k + \mathbf{t}$, until the pairs stop changing
+<Cite id="besl1992" />.
+
+**The demos.** The cap errors are rotations about the centre of the sphere fitted to the 86 template
+electrodes ($R = 9.9$ cm): by $d/R$ radians about the left–right axis (backward), the front–back axis
+(right) or the vertical axis (twist), so that an electrode at the vertex (or, for the twist, at ear
+level) moves $d$ along the scalp. Random errors move each electrode by independent normal amounts with
+standard deviation $d$ in each of the two directions along the scalp. The forward model is MNE’s default
+four-shell sphere (brain, CSF, skull and scalp at 0.90, 0.92, 0.97 and 1.00 of the radius; 0.33, 1.0,
+0.004 and 0.33 S/m) and the inverse uses white noise, the average reference, λ² = 1/9 and depth
+weighting 0.8 (limit 10).
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="wang2001" title="Random electrode errors matter less than noise">
+#### The study
+Khosla and colleagues had digitized the 31 electrodes of 10–20 caps on ten participants and found them, on
+average, about 4° from their standard positions on a spherical model, which moved dipoles fitted to
+auditory evoked potentials by about 8 mm <Cite id="khosla1999" />. Wang and Gotman asked how much such
+errors matter with a realistic head model. They built a BEM model from one MRI, placed 29 electrodes by
+the 10–20 system, generated 20 sets of random electrode displacements with a mean of 5 mm and fitted
+single dipoles at 200 locations evenly spread through the brain, with and without noise
+<Cite id="wang2001" />.
+
+#### What they found
+Without noise, the electrode errors moved the fitted dipoles by about 5 mm; with normal levels of noise,
+by about 2 mm. They concluded that, for realistic head models, “dipole estimation error due to electrode
+misplacement is negligible compared with errors caused by noise” <Cite id="wang2001" />.
+
+#### Why it matters for this method
+Random errors of a few millimetres, the kind a careful digitization leaves, are not the main threat. The
+whole-cortex demo agrees: random errors of 5 mm per direction move noise-free sLORETA peaks by 2.3 mm on
+average.
+
+#### Later critique
+The errors that matter are not random. Shifting all electrodes 5° in one direction, as a poor visual
+coregistration might, moved fitted dipoles by up to 12 mm in a realistic head model, most for
+superficial sources near the electrodes <Cite id="akalinacar2013" />. For beamformers, errors of the size
+left by an electromagnetic digitizer (6.8 mm on average) cost several decibels of output signal-to-noise
+ratio, enough to miss weak or deep sources <Cite id="dalal2014" />. And comparisons of digitizers on a
+mannequin found that electrode variability of about 1 cm could shift a single source by as much as 2 cm;
+Brodmann-area accuracy was above 80% with every digitizing method, but about 50% with template
+positions <Cite id="shirazi2019" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the positions given to the forward model are those of the electrodes on the head, in
+  the coordinate system of the head model.
+- **Use:** measured positions (photogrammetry, a 3D scanner, or an electromagnetic digitizer with care)
+  whenever an individual MRI is available or the claim is about specific gyri; template positions for
+  template-based analyses that claim no more than lobes or broad regions, with a cap placed carefully
+  by measured landmarks.
+- **It fails when:** the cap is rotated or slid, the fiducials are defined differently on the head and
+  on the MRI, channel names are mapped to the wrong positions, or a template is used for a cap that does
+  not follow the 10-10 layout.
+- **Alternatives:** warping or scaling the template head to digitized positions
+  <Cite id="akalinacar2013" />; reporting results at the level of lobes or large regions, which position
+  errors rarely change (see [Low-density EEG and reporting](../low-density/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Positions | Measured for every participant when an individual MRI is used | Template positions are off by about a centimetre <Cite id="homolle2019" /> |
+| Device | Photogrammetry or a 3D scanner | Electromagnetic digitizers are slower and err by about 6 mm <Cite id="dalal2014,clausner2017" /> |
+| Extra points | Fiducials plus 50–100 head-shape points (forehead, nose, scalp) | Points on hair or on the cap pull the fit outward |
+| Coregistration | Fiducials, then iterative closest point with outlier removal; check visually | Fiducial definitions must match between digitizer and MRI |
+| No MRI | Template head; scale or warp it to digitized positions if you have them <Cite id="akalinacar2013" /> | Template positions on the template need no coregistration but carry the template’s error |
+| Cap placement | Measure nasion–inion and preauricular distances; put Cz at their midpoints | A slid cap shifts every electrode the same way |
+</Decisions>
+
+<Pitfalls>
+- **Wrong channel map.** A cap whose labels do not match the positions in the file (a different
+  layout, swapped cables, an equidistant cap read as 10-10) gives errors of several centimetres. Use
+  the manufacturer’s layout file, not a generic 10-10 montage, for caps that do not follow 10-10.
+- **Left and right swapped.** LPA and RPA exchanged at digitization mirror the montage.
+- **Fiducials defined differently.** Tragus on the MRI, preauricular point at digitization: a shift or
+  tilt of the whole cap.
+- **Units.** Positions in millimetres read as metres, or the reverse, place electrodes far off the head.
+- **Head-shape points off the scalp.** Points digitized on top of the electrodes are several millimetres
+  above the skin; on hair, more. Either digitize the skin (face, forehead) or remove outliers before the
+  final fit.
+- **Not looking.** A coregistration that converged is not necessarily right. Plot the electrodes on the
+  scalp (MNE: `mne.viz.plot_alignment`).
+- **A slid cap.** The most common systematic error, and the one that moves estimates most
+  <Cite id="akalinacar2013" />: place the cap by measured landmarks and check Cz before recording.
+- **Mixing coordinate frames.** Digitizer, head, MRI and template (MNI) coordinates differ; every
+  position and transform has to say which frame it is in.
+</Pitfalls>
+
+## MNE-Python code
+
+The usual steps with an individual MRI (FreeSurfer subject `sub-01`) and digitized positions saved
+with the recording; then the template route without either. Each demo’s code panel reproduces that demo
+with its current settings.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+subjects_dir = "/path/to/freesurfer/subjects"
+raw = mne.io.read_raw_fif("sub-01_task-x_raw.fif")  # positions, fiducials and head shape in raw.info["dig"]
+# For other formats: mne.channels.read_dig_captrak(), read_dig_polhemus_isotrak(), read_custom_montage()
+# then raw.set_montage(montage)
+
+# --- Coregistration with an individual MRI --------------------------------------------------
+coreg = mne.coreg.Coregistration(raw.info, subject="sub-01", subjects_dir=subjects_dir,
+                                 fiducials="auto")  # MRI fiducials: from sub-01's fiducials file, or
+                                                    # estimated from MNI coordinates if there is none
+coreg.fit_fiducials(verbose=True)                   # 1. align the three fiducials
+coreg.fit_icp(n_iterations=20, nasion_weight=2.0)   # 2. head-shape points onto the MRI scalp
+coreg.omit_head_shape_points(distance=5.0 / 1000)   # 3. drop points more than 5 mm away ...
+coreg.fit_icp(n_iterations=20, nasion_weight=10.0)  #    ... and fit again
+dists = coreg.compute_dig_mri_distances() * 1e3
+print(f"head-shape points to scalp: median {np.median(dists):.1f} mm, max {dists.max():.1f} mm")
+mne.write_trans("sub-01-trans.fif", coreg.trans, overwrite=True)
+
+# 4. Look at it: electrodes on the scalp, nose where the nose is
+mne.viz.plot_alignment(raw.info, trans=coreg.trans, subject="sub-01", subjects_dir=subjects_dir,
+                       surfaces=dict(head=0.6, brain=1.0), eeg=["original", "projected"],
+                       dig=True, coord_frame="mri")
+# (or the interactive tool: mne coreg -s sub-01 -d /path/to/freesurfer/subjects)
+
+# --- No MRI: the fsaverage template --------------------------------------------------------
+fs_dir = mne.datasets.fetch_fsaverage()
+# a) template positions on the template head: no coregistration
+raw.set_montage("colin27_1005", match_case=False)  # "standard_1005" before MNE 1.13
+trans = "fsaverage"
+# b) digitized positions: fit the fiducials and scale fsaverage to the head shape
+coreg = mne.coreg.Coregistration(raw.info, subject="fsaverage", subjects_dir=fs_dir.parent,
+                                 fiducials="auto")
+coreg.set_scale_mode("3-axis").fit_fiducials().fit_icp(n_iterations=20)
+# mne.scale_mri("fsaverage", "sub-01_scaled", coreg.scale, subjects_dir=fs_dir.parent, annot=True)
+# then use subject="sub-01_scaled" with coreg.trans for the source space and BEM
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG requires that “details on the forward model (head model, numerical method (boundary or
+finite element), and conductivity), source model (distributed or focal) and the source localization
+method with parameters used (for example, the regularization parameter) must be reported along with
+the software used (and which version)”, and adds that “information on reconstruction quality is also
+crucial” <Cite id="pernet2020" />. Electrode positions and coregistration are part of the forward model.
+In practice:
+
+- whether positions were measured (device, number of electrodes, fiducials and head-shape points) or
+  taken from a template (which layout file; the manufacturer’s or a generic 10-10 montage);
+- how the cap was placed (cap size, landmarks measured);
+- the anatomical definition of the fiducials, on the head and on the MRI;
+- the coregistration procedure (fiducials, iterative closest point, outlier removal, scaling or
+  warping of a template) and its residual (median distance from the head-shape points to the scalp);
+- the software and version.
+
+Example: “Electrode positions, the nasion, both preauricular points (anterior to the tragus) and about
+100 head-shape points were recorded with a structured-light 3D scanner. Positions were coregistered with
+each participant’s T1-weighted MRI by aligning the fiducials and refining with iterative closest point
+after removing head-shape points more than 5 mm from the scalp (MNE-Python 1.13; median residual 1.8 mm,
+range 1.2–2.6 mm across participants).”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['wang2001', 'akalinacar2013', 'khosla1999', 'shirazi2019', 'dalal2014', 'homolle2019', 'clausner2017', 'taberna2019', 'koessler2007', 'besl1992', 'pernet2020']}
+  notes={{
+    wang2001: 'The classic result: random 5 mm errors in a realistic head model move dipoles by about 5 mm without noise, 2 mm with it.',
+    akalinacar2013: 'Template head models, skull conductivity, coregistration errors (a 5° tilt: up to 12 mm) and electrode counts, in one simulation study.',
+    khosla1999: 'Digitized 10–20 electrodes lie about 4° from their standard positions, moving dipoles by about 8 mm.',
+    shirazi2019: 'Five digitizing methods compared, and what their variability means for source locations and Brodmann areas.',
+    dalal2014: 'Electromagnetic digitizers err by about 7 mm, enough to cost beamformers several decibels.',
+    homolle2019: 'A structured-light 3D scanner against template and cap-specific positions.',
+    clausner2017: 'Photogrammetry with one camera: sub-millimetre coregistration.',
+    taberna2019: 'Automatic electrode detection on 3D scans of 128-electrode caps.',
+    koessler2007: 'A review of the ways to localize EEG electrodes.',
+    besl1992: 'The iterative closest point algorithm.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source modelling.',
+  }}
+/>

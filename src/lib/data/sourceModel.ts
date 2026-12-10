@@ -614,3 +614,54 @@ export function geodesicDistances(mesh: SourceMesh, from: number, maxDist = Infi
   }
   return dist;
 }
+
+/* ---------- Head-model comparison (public/data/src_headmodels.*, made by make_head_model_data.py) ---------- */
+
+export type HeadModelName = 'bem15' | 'bem25' | 'bem50' | 'bem80' | 'sphere';
+
+export interface HeadModels {
+  channels: string[];
+  /** Average-referenced fixed leadfields at the ico-3 sources (64 × 1284, row-major), µV per nA·m. */
+  G: Record<HeadModelName, Float64Array>;
+  nChan: number;
+  nSrc: number;
+  /** Human-readable description of each model. */
+  models: Record<HeadModelName, string>;
+  /** Dipole-fit results per 'true_assumed' pair: displacement (metres, MRI, nSrc × 3) and goodness of fit (%). */
+  fits: Record<string, { disp: Float64Array; gof: Float64Array }>;
+  pairs: string[];
+  sphereCentre: [number, number, number];
+  sphereRadii: number[];
+}
+
+/** Decode src_headmodels.{json,bin} (exported for tests). */
+export function decodeHeadModels(meta: any, buf: ArrayBuffer): HeadModels {
+  const B = meta.blocks as Record<string, BlockSpec>;
+  const G = {} as Record<HeadModelName, Float64Array>;
+  for (const k of meta.model_order as HeadModelName[]) G[k] = Float64Array.from(block<Float32Array>(buf, B[`G_${k}`]));
+  const fits: HeadModels['fits'] = {};
+  for (const p of meta.pairs as string[]) fits[p] = { disp: Float64Array.from(block<Float32Array>(buf, B[`disp_${p}`])), gof: Float64Array.from(block<Float32Array>(buf, B[`gof_${p}`])) };
+  const shape = B[`G_${meta.model_order[0]}`].shape;
+  return { channels: meta.channels, G, nChan: shape[0], nSrc: shape[1], models: meta.models, fits, pairs: meta.pairs, sphereCentre: meta.sphere_centre, sphereRadii: meta.sphere_radii };
+}
+
+let headModelsP: Promise<HeadModels> | null = null;
+/** Leadfields of one template under five head models, and dipole fits with the wrong model (cached). */
+export function loadHeadModels(): Promise<HeadModels> {
+  headModelsP ??= fetchPair('src_headmodels').then(([m, b]) => decodeHeadModels(m, b));
+  return headModelsP;
+}
+
+/** Index (0–1283) of the ico-3 source nearest to an ico-4 vertex. */
+export function nearestIco3(mesh: SourceMesh, v: number): number {
+  let best = 0;
+  let bd = Infinity;
+  mesh.ico3.forEach((u, k) => {
+    const d = (mesh.pos[3 * u] - mesh.pos[3 * v]) ** 2 + (mesh.pos[3 * u + 1] - mesh.pos[3 * v + 1]) ** 2 + (mesh.pos[3 * u + 2] - mesh.pos[3 * v + 2]) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = k;
+    }
+  });
+  return best;
+}

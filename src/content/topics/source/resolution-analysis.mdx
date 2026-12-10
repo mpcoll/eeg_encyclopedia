@@ -1,0 +1,310 @@
+---
+description: "Resolution analysis of EEG source estimates: the resolution matrix R = K·G, point-spread functions (how a point source is blurred and moved) and cross-talk functions (what leaks into the estimate at a location), peak localization error, spatial dispersion and overall amplitude, maps of these metrics across the cortex for MNE, dSPM, sLORETA, eLORETA and LCMV, why zero localization error is not the whole story, and how to run it in MNE-Python."
+status: review
+updated: 2026-12-10
+---
+import RAPsfCtf from '../../../components/demos/source/RAPsfCtf.tsx';
+import RAMetricMaps from '../../../components/demos/source/RAMetricMaps.tsx';
+import RAClassicHauk from '../../../components/demos/source/RAClassicHauk.tsx';
+
+<TLDR>
+A linear inverse method multiplies the data by a kernel $K$. Because the data are themselves the
+leadfield $G$ times the sources, the estimate is the true activity multiplied by one matrix, the
+<Term id="resolution-matrix">resolution matrix</Term> $R = KG$. Each **column** of $R$ is a
+<Term id="point-spread-function">point-spread function</Term> (PSF): what the method makes of one active
+point source. Each **row** is a <Term id="cross-talk-function">cross-talk function</Term> (CTF): which
+sources leak into the estimate at one location, and so into an ROI time course. Three numbers summarize
+each function: the <Term id="peak-localization-error">peak localization error</Term>, the
+<Term id="spatial-dispersion">spatial dispersion</Term> and the overall amplitude. sLORETA and eLORETA put
+the PSF peak exactly on every single source, but they blur as much as the others, and noise normalization
+leaves the shape of every CTF unchanged. Resolution depends on the method, the electrodes, the head model
+and the noise, so compute it for your own setup before reading a source map.
+</TLDR>
+
+## One matrix says everything about a linear method
+
+MNE, dSPM, sLORETA, eLORETA and the LCMV beamformer are all linear: once their kernel is computed, the
+estimate at every source is a weighted sum of the channels, $\hat{\mathbf{j}} = K\mathbf{x}$. With
+noiseless data from sources $\mathbf{j}$, $\mathbf{x} = G\mathbf{j}$, so
+
+$$
+\hat{\mathbf{j}} = KG\,\mathbf{j} = R\,\mathbf{j}.
+$$
+
+If $R$ were the identity, every source would be recovered exactly. With 64 electrodes and 5124 sources it
+cannot be: $R$ has rank at most 63. The idea comes from geophysics <Cite id="backus1968" /> and has been
+applied to EEG and MEG for decades <Cite id="hauk2011,hauk2022" />. Because the method is linear, $R$
+also answers questions about many sources at once: the estimate of several simultaneous sources is the
+sum of their PSFs.
+
+Two different questions are answered by $R$:
+
+- **The PSF (column $j$)** answers: if only source $j$ were active, what would the map look like? It
+  tells you how well a single source is localized and how far its activity spreads.
+- **The CTF (row $i$)** answers: what contributes to the estimate at location $i$? It is the
+  sensitivity map of the spatial filter for $i$, and so the leakage into a region of interest. For
+  ROI time courses and connectivity, this is the question that matters <Cite id="hauk2011" />.
+
+For the unweighted minimum-norm estimate, $R$ is symmetric and the two coincide. For everything else
+they differ, sometimes a lot.
+
+<Demo title="Point-spread and cross-talk of one source" dataset="fsaverage" caption="Simulated, from the template forward model: 64 electrodes, fixed orientations, a background noise covariance of distributed cortical activity plus sensor noise. For the source at the top of the left central sulcus, the sLORETA PSF peaks exactly at the source (error 0 mm) but spreads with a spatial dispersion of 38 mm; its CTF peaks 19 mm away (SD 30 mm), and it is the same CTF as MNE’s up to a scale factor (r = 1.000). dSPM moves the PSF peak 13 mm away and spreads it more (SD 47 mm). Choose the insula: without depth weighting, MNE puts the peak 30 mm away, on the lateral surface; dSPM and sLORETA put it on the insula, but the CTF still peaks 30 mm away for all three, with only 0.40 to 0.46 of its maximum at the insula itself. Choose LCMV: its PSF for the central source is 13 mm off, but its CTF peaks 5 mm from the source. Click anywhere on the cortex to pick another source.">
+  <RAPsfCtf client:visible />
+</Demo>
+
+The CTF readout makes the point of <Cite id="hauk2011" narrative /> concrete: dSPM and sLORETA divide each
+row of the MNE kernel by a number, so each row of $R$, each CTF, is MNE’s CTF times a constant. Noise
+normalization can move PSF peaks, but it cannot change which sources leak into a location.
+
+## Metrics: error, spread and amplitude
+
+A PSF or CTF is a whole map, and comparing thousands of them by eye is impossible. The usual summaries
+<Cite id="molins2008,hauk2011,hauk2022" /> are:
+
+- **Peak localization error (PLE):** the distance from the source to the peak of the absolute function.
+  Inferences about location are usually made from peaks, so this is the most quoted metric.
+- **Spatial dispersion (SD):** the root-mean-square distance from the source, weighted by the squared
+  function. It grows with blur, with distant secondary peaks (‘ghost sources’) and with a displaced peak.
+- **Overall amplitude:** the sum of absolute values of the function, relative to the largest over the
+  cortex. Low values mark sources that come out weak whatever their true strength, so that stronger
+  estimates elsewhere can hide them when both are active.
+
+<Demo title="Resolution across the cortex" dataset="fsaverage" caption="Simulated, from the template forward model, one value per ico-3 source (1284). With 64 electrodes, dSPM’s PSFs have a median peak error of 25 mm (90th percentile 36 mm). sLORETA and eLORETA have zero error at every source; switch the metric to spatial dispersion and their PSFs spread like the others. Switch to CTF: MNE, dSPM and sLORETA give the same peak errors and dispersions (they differ only in amplitude), the error is largest in the insula, the medial and the orbitofrontal cortex, and with 19 electrodes MNE’s CTFs have a median peak error of 33 mm. LCMV has zero PSF peak error at 57% of the sources with this data covariance. Computing 1284 functions takes a second or two per setting.">
+  <RAMetricMaps client:visible />
+</Demo>
+
+Three patterns are worth remembering. First, every metric is worse in deep and sulcal sources: the
+insula, the medial wall, the orbitofrontal and medial temporal cortex. Second, fewer electrodes mean
+broader functions for every method. Third, the methods trade one metric against another: depth weighting
+and noise normalization bring PSF peaks closer to deep sources but spread them, and none of them improves
+the CTFs much <Cite id="hauk2011,hauk2022" />.
+
+## What zero localization error means
+
+sLORETA was designed so that the PSF of every source peaks at that source <Cite id="pascualmarqui2002" />,
+and eLORETA has the same property with different weights <Cite id="pascualmarqui2011" />. The demos above
+show it: 0 mm everywhere. The guarantee holds for **one** source and **noiseless** data. It does not say
+that the estimate is focal (the spatial dispersion is as large as MNE’s or larger), that two simultaneous
+sources are resolved (their PSFs add, and the sum can peak between them or at one of them only), or that
+the estimate at a location is free of leakage from other locations (the CTF). As <Cite id="hauk2011" narrative /> point out, even
+trivial methods with otherwise poor properties can have zero localization error, so it cannot be the
+only criterion. Several sources and noise are tested on [Compare: inverse methods](../compare-inverse/).
+
+## The math
+
+<TheMath>
+**Resolution matrix.** For a linear estimate $\hat{\mathbf{j}} = K\mathbf{x}$ and data
+$\mathbf{x} = G\mathbf{j} + \mathbf{n}$,
+
+$$
+\hat{\mathbf{j}} = KG\,\mathbf{j} + K\mathbf{n} = R\,\mathbf{j} + K\mathbf{n}.
+$$
+
+The PSF of source $j$ is $R_{:,j} = K\mathbf{g}_j$; the CTF of location $i$ is
+$R_{i,:} = \mathbf{k}_i^\top G$, a weighted sum of the rows of $G$, i.e. of the leadfields. The noise term
+is ignored in PSFs and CTFs; it is handled by the regularization and the noise normalization.
+
+**Minimum norm.** With a whitened leadfield $\tilde{G}$ and a diagonal source prior $W$ (depth weighting),
+
+$$
+K_\text{MNE} = W\tilde{G}^\top(\tilde{G}W\tilde{G}^\top + \lambda^2 I)^{-1},
+\qquad
+R_\text{MNE} = W\tilde{G}^\top(\tilde{G}W\tilde{G}^\top + \lambda^2 I)^{-1}\tilde{G}.
+$$
+
+With $W = I$, $R_\text{MNE}$ is symmetric and PSF = CTF.
+
+**Noise normalization.** dSPM and sLORETA multiply the MNE kernel by a diagonal matrix $D$ from the left
+<Cite id="dale2000,pascualmarqui2002" />: $K = DK_\text{MNE}$, hence $R = DR_\text{MNE}$. Row $i$ of $R$
+is row $i$ of $R_\text{MNE}$ times $D_{ii}$: the CTF shapes are MNE’s; only the PSFs (columns) change
+<Cite id="hauk2011" />. For dSPM, $D_{ii}^{-2} = (K_\text{MNE}CK_\text{MNE}^\top)_{ii}$, the noise variance
+of the estimate; for sLORETA, $D_{ii}^{-2} = (R_\text{MNE})_{ii}$ (times the prior), the variance of the
+estimate when all sources are active.
+
+**Why sLORETA has zero peak error.** Take $W = I$. $R = R_\text{MNE}$ is symmetric positive semi-definite,
+so $|R_{ij}| \le \sqrt{R_{ii}R_{jj}}$ (Cauchy–Schwarz). The sLORETA PSF of source $j$ at location $i$ is
+$R_{ij}/\sqrt{R_{ii}}$, and
+
+$$
+\frac{|R_{ij}|}{\sqrt{R_{ii}}} \le \sqrt{R_{jj}} = \frac{R_{jj}}{\sqrt{R_{jj}}},
+$$
+
+so the largest value is at $i = j$, for any $\lambda$. Nothing in the argument concerns the width of the
+PSF, a second source or noise.
+
+**Metrics.** For a function $f$ (PSF or CTF) of source $j$, with $d_{ij}$ the distance between sources:
+
+$$
+\text{PLE}_j = d_{j,\arg\max_i |f_i|}, \qquad
+\text{SD}_j = \sqrt{\frac{\sum_i d_{ij}^2 f_i^2}{\sum_i f_i^2}}, \qquad
+\text{OA}_j = \sum_i |f_i|.
+$$
+
+These are MNE’s `peak_err`, `sd_ext` and (up to the normalization) `sum_amp`
+<Cite id="molins2008,hauk2022" />. Distances are straight lines between source positions, not distances
+along the cortex.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="hauk2011" title="Noise normalization fixes the peak, not the spread or the leakage">
+#### The study
+Hauk, Wakeman and Henson computed the resolution matrices of MNE, dSPM and sLORETA for 306-channel MEG in
+17 participants, with individual head models and noise covariances, sources fixed normal to the cortex,
+and no depth weighting. They scored every PSF and CTF on the dipole localization error, the spatial
+dispersion and the overall amplitude, and showed theoretically that noise normalization multiplies each
+row of the resolution matrix by a constant <Cite id="hauk2011" />.
+
+#### What they found
+For PSFs, the localization error improved with noise normalization and was zero for sLORETA, as designed.
+But the spatial dispersion was generally lower for the unnormalized MNE, and for a source in the insula
+dSPM and sLORETA, while peaking at the right place, spread activity of comparable amplitude to inferior
+frontal and superior temporal areas. The CTFs had the same shape for all three methods, “reflecting the
+general resolution limits of the inverse problem”, so that noise normalization “is of no consequence where
+linear estimation procedures are used as ‘spatial filters’”. Overall amplitude for the insula source was
+about 1/50 of the occipital one for MNE and 1/20 for dSPM and sLORETA <Cite id="hauk2011" />.
+
+#### Why it matters
+A method can be chosen to localize single sources well and still leak as much as any other into a region
+of interest. Which property you need depends on the question: localizing a few distinct sources (PSFs),
+or estimating activity in regions while other regions are active too (CTFs).
+
+#### Later critique
+The study used MEG, three methods and no depth weighting. <Cite id="hauk2022" narrative /> extended the
+comparison to depth-weighted MNE, eLORETA and two LCMV beamformers and reached the same
+conclusion: some methods reach low and even zero PLE for PSFs, but their spatial dispersion, and both
+metrics for CTFs, are far less optimal for all methods, in particular for deep cortical areas.
+</ClassicResult>
+
+<Demo title="The three sources of Hauk et al. (2011), in EEG" dataset="fsaverage" caption="Simulated, template forward model, 64 electrodes, no depth weighting as in the original. For the insula, MNE puts the PSF peak 30 mm away, dSPM 10 mm and sLORETA 0 mm, but all three spread with a dispersion of 41 to 44 mm. Choose the occipital source: MNE and sLORETA are exact and dSPM is 35 mm off; the dispersions are 23, 34 and 29 mm, so MNE is the most focal. Choose the central source: 18, 13 and 0 mm. The insula’s overall amplitude relative to the occipital source is 0.61 (MNE), 0.83 (dSPM) and 0.79 (sLORETA), much closer to 1 than the 1/50 to 1/20 of the MEG study, consistent with EEG’s sensitivity falling off less steeply with depth than MEG’s.">
+  <RAClassicHauk client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** a linear method (MNE family, LCMV with a fixed data covariance), a forward model and a
+  noise covariance that describe your recording. Resolution analysis describes the method on a
+  noiseless, perfectly modelled head; real errors (head model, positions, noise) come on top.
+- **Use:** before interpreting any source map, to know how far peaks can move and how much regions leak
+  into each other for your montage and method; to choose between methods for a question (PSFs for
+  localizing a few sources, CTFs for ROI time courses and connectivity); to choose ROIs that are
+  separable at all.
+- **It fails when:** the method is non-linear (dipole fits, MxNE, Gamma-MAP: no fixed $R$; use
+  simulations), the template does not match the participants, or the noise covariance used is not the
+  one of the data.
+- **Alternatives:** simulations with known sources and realistic noise (see
+  [Compare: inverse methods](../compare-inverse/)); resampling the data to estimate spatial confidence
+  intervals <Cite id="pernet2020" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Which functions | PSFs to judge localization, CTFs to judge ROI estimates and connectivity | They coincide only for the unweighted MNE <Cite id="hauk2011" /> |
+| Which metrics | Peak localization error and spatial dispersion, plus overall amplitude | Any single number hides part of the map; look at some maps too <Cite id="hauk2011" /> |
+| Model | Your own forward model, montage, source space and noise covariance | Template results describe a typical head, not yours |
+| LCMV | The data covariance you actually use | Beamformer resolution changes with the data covariance |
+| Orientation | Same as your analysis (fixed, loose or free) | With free orientation, combine the three components per location |
+| Where to look | The ROIs of your hypothesis, then the whole cortex | Whole-cortex maps show where the method is unreliable |
+</Decisions>
+
+<Pitfalls>
+- **Reading ‘zero localization error’ as ‘exact localization’.** It holds for one noiseless point
+  source. sLORETA’s PSFs spread as much as MNE’s or more, and two sources can merge or vanish (see the
+  [compare page](../compare-inverse/)).
+- **Judging ROI time courses by PSF metrics.** Leakage into an ROI is described by its CTF, which dSPM
+  and sLORETA do not change.
+- **Comparing amplitudes across regions.** Deep and sulcal sources come out weaker (overall amplitude),
+  and the CTF of a deep location is dominated by superficial ones: a deep ‘effect’ may be a superficial
+  source.
+- **Template resolution taken for your participants’ resolution.** Folding, skull and electrode
+  positions differ; compute $R$ from the forward models you used.
+- **Ignoring the montage.** The same method on 19 electrodes has errors of several centimetres in most
+  of the cortex.
+- **Medial wall sources.** Template ico source spaces include vertices on the medial ‘wall’ (the cut
+  through the corpus callosum and subcortical structures), which are not cortex. Noise-normalized methods
+  can put peaks there; exclude them from ROIs and summaries.
+- **Treating a non-linear method with linear tools.** MxNE, Gamma-MAP and dipole fits depend on the data;
+  their resolution has to be assessed by simulation.
+</Pitfalls>
+
+## MNE-Python code
+
+The resolution matrix of any inverse operator, its PSFs and CTFs, and the metrics over the cortex;
+`info`, `fwd`, `noise_cov`, `data_cov` and `subjects_dir` come from your own pipeline. Each demo’s code
+panel reproduces that demo on the fsaverage template from scratch.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+from mne.minimum_norm import (get_cross_talk, get_point_spread, make_inverse_operator,
+                              make_inverse_resolution_matrix, resolution_metrics)
+
+# fwd: a fixed-orientation forward solution (convert_forward_solution(..., force_fixed=True,
+# surf_ori=True)); noise_cov: the noise covariance of your data; info with the average reference
+inv = make_inverse_operator(info, fwd, noise_cov, loose=0.0, fixed=True, depth=0.8)
+R = make_inverse_resolution_matrix(fwd, inv, method="dSPM", lambda2=1.0 / 9.0)
+
+# PSF and CTF of one source, as source estimates you can plot
+v = 1000  # index into the source space (lh first, then rh)
+stc_psf = get_point_spread(R, fwd["src"], [v], norm=True)
+stc_ctf = get_cross_talk(R, fwd["src"], [v], norm=True)
+
+# Metrics for every source (in cm), as source estimates
+ple = resolution_metrics(R, fwd["src"], function="psf", metric="peak_err")
+sd = resolution_metrics(R, fwd["src"], function="psf", metric="sd_ext")
+ple_ctf = resolution_metrics(R, fwd["src"], function="ctf", metric="peak_err")
+amp = resolution_metrics(R, fwd["src"], function="psf", metric="sum_amp")
+print(f"PSF peak error: median {np.median(ple.data):.1f} cm")
+ple.plot("fsaverage", subjects_dir=subjects_dir, clim=dict(kind="value", lims=(0, 2, 4)))
+
+# Beamformers: the resolution matrix of LCMV filters
+filters = mne.beamformer.make_lcmv(info, fwd, data_cov, reg=0.05, noise_cov=noise_cov,
+                                   weight_norm="unit-noise-gain")
+R_lcmv = mne.beamformer.make_lcmv_resolution_matrix(filters, fwd, info)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. With free or loose orientations, pass `loose` and `fixed=False`; MNE then
+combines the three orientations of each location (`get_point_spread(..., mode="svd")` or the `norm`
+option).
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations state that “information on reconstruction quality is also crucial” and
+that, since there are multiple methods to estimate sources, “the expected accuracy, errors and robustness
+(as described in the literature) of the chosen method should, at minimum, be described”
+<Cite id="pernet2020" />. A resolution analysis on your own forward model does this directly. In practice:
+
+- the method, its parameters (λ², depth weighting, orientation constraint, LCMV regularization and data
+  covariance) and the forward model, montage and source space the analysis used;
+- which functions (PSF, CTF) and metrics (peak error, spatial dispersion, amplitude) were computed, with
+  their definitions or the software functions;
+- the values for the ROIs you interpret, and a map or summary over the cortex;
+- for non-linear methods, the simulations used instead.
+
+Example: “To assess the spatial resolution of our dSPM estimates (λ² = 1/9, depth 0.8, fixed
+orientation; 64 electrodes, fsaverage BEM), we computed the resolution matrix in MNE-Python 1.13
+(`make_inverse_resolution_matrix`). Cross-talk functions of our two ROIs had peak localization errors of
+8 and 21 mm and spatial dispersions of 28 and 35 mm; the CTF of the fusiform ROI overlapped with the
+lateral occipital cortex (Supplementary Fig. S3).”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['hauk2011', 'hauk2022', 'molins2008', 'backus1968', 'pascualmarqui2002', 'pascualmarqui2011', 'dale2000', 'pernet2020']}
+  notes={{
+    hauk2011: 'The classic result: noise normalization changes the shapes of PSFs but not of CTFs; zero localization error is not sufficient.',
+    hauk2022: 'A tutorial on linear resolution analysis with MNE-Python, comparing MNE, dSPM, sLORETA, eLORETA and LCMV beamformers.',
+    molins2008: 'Defines the spatial dispersion and maps resolution metrics across the cortex for EEG, MEG and both.',
+    backus1968: 'The origin of the resolution matrix (resolving kernels) in geophysical inverse problems.',
+    pascualmarqui2002: 'sLORETA and its zero localization error for single noiseless sources.',
+    pascualmarqui2011: 'eLORETA, with exact localization for single sources and its use for connectivity.',
+    dale2000: 'dSPM: minimum-norm estimates divided by their noise standard deviation.',
+    pernet2020: 'The COBIDAS MEEG recommendations, including reporting reconstruction quality.',
+  }}
+/>

@@ -136,15 +136,17 @@ export default function SSCancellation() {
       const { idx, q } = draw(n, lf.nSrc, rand, gaussian(rand), new Int32Array(lf.nSrc));
       const w = Float64Array.from(q, (x) => 10 * x); // amplitudes with a SD of 10 nA·m
       const { ic, map } = cancellationIndex(lf, norms, idx, w);
+      // Few sources: coloured points (orange positive, blue negative); many: colour on the cortex.
       const values = new Float32Array(mesh.nVertices);
       idx.forEach((j, k) => (values[j] = q[k]));
-      return { ic, map, values, patch: null as number[] | null, info: '' };
+      const markers = n <= 200 ? Array.from(idx, (j, k) => ({ vertex: j, color: q[k] > 0 ? 'var(--fig-pos)' : 'var(--fig-neg)', size: 0.0015 + 0.0012 * Math.min(2.5, Math.abs(q[k])) })) : [];
+      return { ic, map, values: n <= 200 ? null : values, markers, patch: null as number[] | null, info: '' };
     }
     const { v } = patchOrder(mesh, centre, radius / 1000);
     const w = v.map((j) => area[j] * 1e6 * DENSITY);
     const { ic, map } = cancellationIndex(lf, norms, v, w);
     const mm2 = v.reduce((s, j) => s + area[j], 0) * 1e6;
-    return { ic, map, values: null, patch: v, info: `${v.length} sources, ${Math.round(mm2)} mm² around the ${vertexPlace(mesh, centre)}` };
+    return { ic, map, values: null, markers: [{ vertex: centre, color: 'var(--fig-ink)', size: 0.002 }], patch: v, info: `${v.length} sources, ${Math.round(mm2)} mm² around the ${vertexPlace(mesh, centre)}` };
   }, [mesh, lf, norms, area, mode, n, centre, radius]);
 
   const vmax = example ? Math.max(1e-9, ...Array.from(example.map, Math.abs)) : 1;
@@ -168,10 +170,11 @@ export default function SSCancellation() {
       </div>
       <div className="demo-pair" style={{ marginTop: '0.8rem', alignItems: 'start' }}>
         <div>
-          <p className="demo-panel-title">{mode === 'dipoles' ? `One random set of ${n} (colour: amplitude)` : 'The patch (click to move it)'}</p>
+          <p className="demo-panel-title">{mode === 'dipoles' ? `One random set of ${n} (orange: positive, blue: negative)` : 'The patch (click to move it)'}</p>
           <BrainView
             mesh={mesh}
-            values={mode === 'dipoles' ? (example?.values ?? null) : null}
+            values={example?.values ?? null}
+            markers={example?.markers}
             colormap="diverging"
             limits={[-2.5, 2.5]}
             threshold={1e-6}
@@ -224,9 +227,9 @@ export default function SSCancellation() {
         ))}
       <p className="demo-note">
         {mode === 'dipoles' && dipMean
-          ? `Mean I_C: ${fmt(dipMean[2], 2)} for 5 dipoles, ${fmt(dipMean[5], 2)} for 50, ${fmt(dipMean[NS.length - 1], 2)} with every source active. Red: Ahlfors and colleagues’ value of about 0.5 for 5 dipoles.`
+          ? `Mean cancellation index: ${fmt(dipMean[2], 2)} for 5 dipoles, ${fmt(dipMean[5], 2)} for 50, ${fmt(dipMean[NS.length - 1], 2)} with every source active. Red: Ahlfors and colleagues’ value of about 0.5 for 5 dipoles.`
           : mode === 'patch' && patchMean
-            ? `Mean I_C: ${fmt(patchMean[4], 2)} at 5 mm, ${fmt(patchMean[9], 2)} at 10 mm, ${fmt(patchMean[49], 2)} at 50 mm. Red: Ahlfors and colleagues’ EEG values (0.5 at 10 mm, about 0.8 at 50 mm).`
+            ? `Mean cancellation index: ${fmt(patchMean[4], 2)} at 5 mm, ${fmt(patchMean[9], 2)} at 10 mm, ${fmt(patchMean[49], 2)} at 50 mm. Red: Ahlfors and colleagues’ EEG values (0.5 at 10 mm, about 0.8 at 50 mm).`
             : ''}
       </p>
       <CodeBlock code={cancellationCode({ mode, centre, radius })} />

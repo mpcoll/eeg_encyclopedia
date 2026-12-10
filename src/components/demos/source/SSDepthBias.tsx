@@ -7,7 +7,7 @@ import BrainView from '../../source/BrainView';
 import { useSourceModel } from '../../source/useSourceModel';
 import { Segmented, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { MONTAGE_LABELS, nearestElectrodeDistance, pickMontage, type MontageName } from '../../../lib/data/sourceModel';
+import { nearestElectrodeDistance, pickMontage, type MontageName } from '../../../lib/data/sourceModel';
 import { columnNorms } from './SSLeadfieldExplorer';
 import { depthCode } from './code/sourceSpace';
 
@@ -45,7 +45,7 @@ export default function SSDepthBias() {
   return (
     <div>
       <div className="demo-controls" style={{ marginTop: 0 }}>
-        <Segmented label="Electrodes" options={(['19', '32', '64', 'all'] as MontageName[]).map((m) => ({ value: m, label: MONTAGE_LABELS[m].split(' (')[0] }))} value={montage} onChange={setMontage} />
+        <Segmented label="Number of electrodes" options={(['19', '32', '64', 'all'] as MontageName[]).map((m) => ({ value: m, label: m === 'all' ? '86' : m }))} value={montage} onChange={setMontage} />
       </div>
       <div className="demo-pair" style={{ marginTop: '0.8rem', alignItems: 'start' }}>
         <div>

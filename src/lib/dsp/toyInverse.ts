@@ -309,7 +309,7 @@ function lstsqCols(L: Mat, d: ArrayLike<number>, cols: number[]): { x: Float64Ar
  */
 export function fewDipoles(L: Mat, d: ArrayLike<number>, target: number, maxK = 3, minSep = 2): { j: Float64Array; cols: number[]; res: number } {
   const N = L[0].length;
-  let best = { cols: [] as number[], x: new Float64Array(0), res: norm(d) };
+  let best: { cols: number[]; x: Float64Array<ArrayBufferLike>; res: number } = { cols: [], x: new Float64Array(0), res: norm(d) };
   for (let k = 1; k <= maxK; k++) {
     best = { cols: [], x: new Float64Array(0), res: Infinity };
     const visit = (cols: number[]) => {

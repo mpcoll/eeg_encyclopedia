@@ -21,7 +21,7 @@ export const GSP_SOURCES: { name: string; hemi: 0 | 1; title: string }[] = [
   { name: 'superiortemporal', hemi: 0, title: 'superior temporal (L)' },
 ];
 export const GSP_N = ['12', '24', '48'] as const;
-export const GSP_JITTER = ['0', '5', '10'] as const;
+export const GSP_JITTER = ['0', '10', '15'] as const;
 export const GSP_P = 0.01;
 export const GSP_PERM = 500;
 

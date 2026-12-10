@@ -121,7 +121,12 @@ export default function WYClassicDensity() {
     </div>
   );
   const markers = useMemo(
-    () => (ex ? [{ vertex: ex.v, color: 'var(--fig-ink)', label: 'source' }, { vertex: ex.peak, color: 'var(--fig-pos)', label: 'peak' }] : []),
+    () =>
+      !ex
+        ? []
+        : ex.peak === ex.v
+          ? [{ vertex: ex.v, color: 'var(--fig-pos)', label: 'source = peak' }]
+          : [{ vertex: ex.v, color: 'var(--fig-ink)', label: 'source' }, { vertex: ex.peak, color: 'var(--fig-pos)', label: 'peak' }],
     [ex],
   );
   const code = <CodeBlock code={densityCode(snr)} note="Same test sources as the browser; the noise is drawn by a different random generator, so the percentages differ by a few points." />;
@@ -165,9 +170,10 @@ export default function WYClassicDensity() {
             mesh={mesh}
             values={ex?.values ?? null}
             colormap="sequential"
+            threshold={ex ? 0.4 * Math.max(...ex.values) : 0}
             views={['lateral-left', 'lateral-right']}
             markers={markers}
-            colorbar={{ label: '|sLORETA|' }}
+            colorbar={{ label: '|sLORETA|, shown above 40% of its maximum' }}
             ariaLabel="sLORETA estimate of one example source"
           />
           <div className="demo-readout">

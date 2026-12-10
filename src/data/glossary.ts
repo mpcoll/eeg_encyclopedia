@@ -336,4 +336,60 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'source/resolution-analysis',
   },
   /* end source/resolution-analysis */
+  /* source/coregistration + low-density */
+  fiducials: {
+    term: 'Fiducials',
+    definition: 'Landmarks recorded with the electrodes and found again on the MRI, usually the nasion and the left and right preauricular points (LPA, RPA). They define the head coordinate frame and give the first estimate of the transform between head and MRI coordinates.',
+    see: 'source/coregistration',
+  },
+  'head-shape-points': {
+    term: 'Head-shape points',
+    definition: 'Extra points digitized on the scalp and face, besides the fiducials and electrodes. Fitting them to the MRI scalp (iterative closest point) refines the head-to-MRI transform.',
+    see: 'source/coregistration',
+  },
+  'electrode-coverage': {
+    term: 'Electrode coverage',
+    definition: 'How much of the head surface the electrodes sample. Standard caps stop at the ears and the inion; rows below them (the 10-10 positions F9 to P10 and lower) see inferior temporal and ventral sources better.',
+    see: 'source/low-density',
+  },
+  beamformer: {
+    term: 'Beamformer',
+    definition: 'A spatial filter computed separately for each source location: it passes activity from that location with a fixed gain and minimizes the total output power, which suppresses activity from everywhere else that is not correlated with it. Needs a data covariance; fails for strongly correlated sources.',
+    see: 'source/beamformers',
+  },
+  lcmv: {
+    term: 'LCMV beamformer',
+    definition: 'Linearly constrained minimum variance beamformer: the weights w = C⁻¹g / (gᵀC⁻¹g) give unit gain for the leadfield g of one location and minimum variance for the data covariance C. Usually applied to time-domain data (evoked responses).',
+    see: 'source/beamformers',
+  },
+  dics: {
+    term: 'DICS',
+    definition: 'Dynamic imaging of coherent sources: a beamformer built from the cross-spectral density at one frequency or band, used to map oscillatory power (and coherence) in source space.',
+    see: 'source/beamformers',
+  },
+  'cross-spectral-density': {
+    term: 'Cross-spectral density (CSD)',
+    definition: 'The frequency-domain counterpart of the covariance matrix: for each pair of channels, the average product of their Fourier coefficients at a frequency. Its diagonal is the power spectrum of each channel.',
+    see: 'source/beamformers',
+  },
+  'weight-normalization': {
+    term: 'Weight normalization',
+    definition: 'Rescaling beamformer weights so that the map is not biased toward deep sources. Unit-gain weights grow where the leadfield is weak (deep cortex) and amplify noise there; unit-noise-gain weights (‖w‖ = 1 after whitening) give every location the same noise output.',
+    see: 'source/beamformers',
+  },
+  erd: {
+    term: 'Event-related desynchronization (ERD)',
+    definition: 'A drop in band power (typically alpha/mu or beta) relative to a reference period, time-locked to an event. Over sensorimotor cortex it accompanies movement, its preparation and its imagery; the rebound above baseline is event-related synchronization (ERS).',
+    see: 'source/beamformers',
+  },
+  mxne: {
+    term: 'Mixed-norm estimate (MxNE)',
+    definition: 'A sparse inverse solution that penalizes the sum over sources of the L2 norm of each source time course (an L1/L2 mixed norm): few sources are active, and those that are have smooth, full time courses.',
+    see: 'source/sparse-bayesian',
+  },
+  'gamma-map': {
+    term: 'Gamma-MAP',
+    definition: 'A hierarchical Bayesian inverse method: each source has its own prior variance (γ), estimated from the data by maximizing the evidence; most γ shrink to zero, leaving a sparse set of active sources.',
+    see: 'source/sparse-bayesian',
+  },
 };

@@ -8,7 +8,7 @@ import ScalpMap from '../../source/ScalpMap';
 import { useSourceModel } from '../../source/useSourceModel';
 import { Segmented, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { MONTAGE_LABELS, labelVertices, nearestElectrodeDistance, pickMontage, radialCosine, vertexPlace, type MontageName, type SourceMesh, type Leadfield } from '../../../lib/data/sourceModel';
+import { labelVertices, nearestElectrodeDistance, pickMontage, radialCosine, vertexPlace, type MontageName, type SourceMesh, type Leadfield } from '../../../lib/data/sourceModel';
 import { leadfieldCode } from './code/sourceSpace';
 
 const Q = 10; // nA·m
@@ -85,7 +85,7 @@ export default function SSLeadfieldExplorer() {
           value={(presets && (Object.keys(presets) as Preset[]).find((k) => presets[k] === vertex)) || ('' as Preset)}
           onChange={(p) => presets && setV(presets[p])}
         />
-        <Segmented label="Electrodes" options={(['19', '32', '64', 'all'] as MontageName[]).map((m) => ({ value: m, label: MONTAGE_LABELS[m].split(' (')[0] }))} value={montage} onChange={setMontage} />
+        <Segmented label="Number of electrodes" options={(['19', '32', '64', 'all'] as MontageName[]).map((m) => ({ value: m, label: m === 'all' ? '86' : m }))} value={montage} onChange={setMontage} />
       </div>
       <div className="demo-pair" style={{ marginTop: '0.8rem', alignItems: 'start' }}>
         <div>

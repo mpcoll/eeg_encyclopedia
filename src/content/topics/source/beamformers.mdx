@@ -1,0 +1,360 @@
+---
+description: "Beamformers for EEG source analysis: spatial filters with unit gain at one location and minimum output variance, the LCMV beamformer for time-domain data and DICS for oscillatory power, the data covariance and how many samples it needs, regularization, weight normalization and the depth bias of unit-gain filters, the failure with correlated sources, and contrasts between conditions, with a real-data DICS map of movement-related mu and beta desynchronization."
+status: review
+updated: 2026-12-10
+---
+import BFCorrelation from '../../../components/demos/source/BFCorrelation.tsx';
+import BFSettings from '../../../components/demos/source/BFSettings.tsx';
+import BFRealDics from '../../../components/demos/source/BFRealDics.tsx';
+
+<TLDR>
+A <Term id="beamformer">beamformer</Term> estimates the activity at one location with a spatial filter
+that lets that location through unchanged and makes the filter's total output as small as possible.
+Everything else that reaches the electrodes is suppressed, as long as it is not correlated with the
+activity at that location. Scanning the filter over every location gives a map. The
+<Term id="lcmv">LCMV beamformer</Term> does this with the covariance of time-domain data;
+<Term id="dics">DICS</Term> does it with the <Term id="cross-spectral-density">cross-spectral density</Term>
+at a frequency, which makes it the usual way to map oscillatory power. Beamformers need a data
+covariance estimated from enough samples (or regularization), filters normalized so that deep cortex is
+not favoured, and a contrast between conditions computed with a common filter. They fail when sources are
+strongly correlated, as the two auditory cortices often are.
+</TLDR>
+
+## A filter for each location
+
+The [minimum-norm family](../minimum-norm/) builds one linear operator from the leadfield and the noise
+covariance, without looking at the data it will be applied to. A beamformer is also linear, but its
+weights depend on the data. For a location with leadfield column $\mathbf{g}$ (the scalp map of a unit
+source there, see [Source space and leadfield](../source-space/)), it looks for the weights
+$\mathbf{w}$ that
+
+- pass a source at that location with gain one: $\mathbf{w}^\top \mathbf{g} = 1$, and
+- make the variance of the output, $\mathbf{w}^\top \mathbf{C}\, \mathbf{w}$, as small as possible for the
+  data covariance $\mathbf{C}$.
+
+Because the source at the location must come through untouched, the only way to lower the output is to
+cancel everything else: activity from other locations and noise. The filter places a null wherever there
+is strong activity elsewhere, which is why it is called *adaptive*. Doing this at every location of the
+[source space](../source-space/) gives a map of the filter outputs <Cite id="vanveen1997" />.
+
+This works with no assumption about how many sources there are. The assumption is hidden in the
+covariance: the filter can only cancel activity that is *uncorrelated* with the activity at its own
+location. If another source is correlated with it, cancelling that source would also cancel part of its
+own, and the filter instead removes both.
+
+## Correlated sources cancel
+
+The two auditory cortices respond to a sound almost simultaneously, with time courses that are strongly
+correlated across trials. Van Veen and colleagues already discussed the effect of correlation between
+sources on the LCMV filter <Cite id="vanveen1997" />, and it was later quantified for MEG: correlation
+lowers the output at both sources and distorts their time courses <Cite id="sekihara2002" />.
+
+<Demo title="Two correlated sources" dataset="fsaverage" caption="Simulated data: one source in each Heschl’s gyrus (8.9 cm apart), 20 nA·m RMS each, background noise from 200 cortical sources plus white sensor noise, 64 electrodes, exact covariances. With uncorrelated sources (ρ = 0) the LCMV beamformer (unit-noise-gain, 5% regularization) finds both, 5.09 and 5.61 dB above the noise, peaking exactly at the right one. As ρ grows both fade: 4.06 and 4.46 dB at ρ = 0.5, 2.35 and 2.62 dB at 0.8, 1.06 and 1.26 dB at 0.95, and 0.53 and 0.71 dB when the two are perfectly correlated, barely above the noise. dSPM, which does not use the data covariance to build its operator, keeps both sources at 3.6–4.2 dB whatever ρ is, but its peak sits 1.2–1.6 cm from the true source, in the right insula: it pays for robustness with blur.">
+  <BFCorrelation client:visible />
+</Demo>
+
+The usual remedies all change the question. One can drop the electrodes over one hemisphere and
+beamform each half separately, or build filters that pass two locations at once (a dual-source
+beamformer). Both require knowing where to look; neither is needed when the sources are uncorrelated.
+If correlated sources are expected, a minimum-norm estimate or dipole fitting is often the better tool.
+
+## The data covariance, regularization and weight normalization
+
+**How many samples.** The filter is built from an estimated covariance. With $n$ channels it has about
+$n^2/2$ free numbers, and an estimate from few samples is noisy and, below $n$ samples, singular. The
+filter then fits the noise of the estimate: power is underestimated and the map loses its peak. Brookes
+and colleagues showed for MEG that short covariance windows or narrow bands underestimate power and can
+reduce localization accuracy, that regularization restores the power estimate, and that much
+regularization costs spatial resolution <Cite id="brookes2008" />. The more data the better; as a rough
+guide, many times more samples than channels (the time points of all trials count).
+
+**Regularization.** A small multiple of the identity is added to the covariance before inverting it
+(diagonal loading). MNE's `reg=0.05` adds 5% of the mean eigenvalue. More regularization makes the filter
+less adaptive, closer to a fixed minimum-norm-like filter: more robust, less focal.
+
+**<Term id="weight-normalization">Weight normalization</Term>.** With the unit-gain constraint alone,
+the weights grow where the leadfield is weak, that is in deep cortex, and so does the noise that passes
+through them: the map of output power peaks in the middle of the head whatever the data. Van Veen and
+colleagues divided the output by the noise power through the same filter (the *neural activity index*)
+<Cite id="vanveen1997" />; normalizing the weights to unit norm after whitening (unit-noise-gain, the
+Borgiotti–Kaplan beamformer) does the same for every location at once <Cite id="sekihara2001" />, and is
+what MNE uses with `weight_norm="unit-noise-gain"`.
+
+<Demo title="Samples, regularization and weight normalization" dataset="fsaverage" caption="Simulated data: one 20 nA·m source in the left precentral gyrus (click the cortex to move it), the same background noise and 64 electrodes. With the exact covariance and unit-noise-gain weights the map peaks at the source, 5.29 dB above the noise, whatever the regularization. Switch to unit-gain weights: the peak jumps 7.95 cm to the left entorhinal cortex, where the leadfield is weakest and the weights largest, with about three times the power found at the source. Back to unit-noise-gain, now with a covariance from 300 samples: still at the source, but the power drops to 2.17 dB. With 120 samples and no regularization the peak is in the right rostral middle frontal gyrus, 7.8 cm away; 5% regularization brings it back within 1 cm, and with 80 samples it takes at least 5%. The power is underestimated everywhere (negative dB) until the regularization is large: at 80 samples, 50% gives −0.3 dB and 100% +1.4 dB.">
+  <BFSettings client:visible />
+</Demo>
+
+## DICS: beamforming oscillations
+
+For oscillatory activity the covariance is replaced by the cross-spectral density (CSD) at the frequency
+or band of interest: for each pair of channels, the average product of their Fourier coefficients. The
+filter for a location is built exactly as for LCMV, and its output, $\mathbf{w}^\top \mathbf{C}(f)\,
+\mathbf{w}$, is the source power at that frequency. This is DICS, introduced to map oscillatory power and
+coherence between brain areas from MEG <Cite id="gross2001" />. In MNE, `make_dics` uses real-valued
+filters by default, built from the real part of the CSD. The same result can be obtained with LCMV on
+band-pass filtered data (the code below shows both).
+
+**Contrasts.** A beamformer map of a single condition mixes brain activity, the remaining depth bias and
+the noise. Power is therefore almost always compared between two conditions or two periods, active
+against baseline, as a ratio or a log ratio at each location. Compute **one common filter** from the
+covariance (or CSD) of both conditions together and apply it to each: separate filters would differ in
+their own ways and add differences that are not in the brain.
+
+<Demo title="Real data: mu and beta desynchronization with DICS" dataset={['eegbci', 'fsaverage']} caption="Real data: 10 participants of the PhysioNet Motor Movement/Imagery dataset (64 electrodes, template anatomy and positions), 3-s windows starting 0.5 s after the cue to open and close the left or right fist, against rest; one common filter per participant (unit-noise-gain, 5% regularization), maps averaged as log ratios. For the right fist in the alpha/mu band, power drops by up to 50.3%, most in the left precentral gyrus, and by 30.3% on average over the left precentral gyrus against 20.9% over the right one: an event-related desynchronization that is strongest over the contralateral sensorimotor cortex. The left fist mirrors it (largest decrease in the right precentral gyrus, −29.2% right against −24.4% left), and the beta band shows the same pattern. Single participants vary: the largest decrease is in the left precentral or postcentral gyrus for five of ten, elsewhere for the others. Imagining the movement gives a weaker and less consistent desynchronization (right fist, alpha: −20.7% left precentral against −9.8% right; left fist: the largest decrease is in the cingulate).">
+  <BFRealDics client:visible />
+</Demo>
+
+The desynchronization of mu and beta rhythms over the contralateral sensorimotor cortex during movement,
+its preparation and its imagery is one of the best-established findings in EEG
+(<Term id="erd">event-related desynchronization</Term>) <Cite id="pfurtscheller1999" />. That a
+template head, template electrode positions and 64 channels recover its side and region is reassuring;
+the map is blurred over several centimetres, and the exact peak should not be read as the hand area.
+
+## The math
+
+<TheMath>
+**LCMV weights.** For a location with leadfield $\mathbf{g}$ ($n$ channels, fixed orientation), minimize
+$\mathbf{w}^\top \mathbf{C}\,\mathbf{w}$ subject to $\mathbf{w}^\top\mathbf{g} = 1$. With a Lagrange
+multiplier the solution is
+
+$$
+\mathbf{w} = \frac{\mathbf{C}^{-1}\mathbf{g}}{\mathbf{g}^\top \mathbf{C}^{-1}\mathbf{g}}, \qquad
+P = \mathbf{w}^\top\mathbf{C}\,\mathbf{w} = \frac{1}{\mathbf{g}^\top\mathbf{C}^{-1}\mathbf{g}} .
+$$
+
+If the data contain a source at that location with variance $\sigma^2$ plus everything else
+($\mathbf{C} = \sigma^2\mathbf{g}\mathbf{g}^\top + \mathbf{C}_\text{rest}$), the filter passes $\sigma^2$
+and minimizes the rest. If another source with leadfield $\mathbf{h}$ is correlated with it, the
+cross-terms $\rho\,\sigma\sigma_h(\mathbf{g}\mathbf{h}^\top + \mathbf{h}\mathbf{g}^\top)$ let the filter
+lower its output by cancelling part of its own source with part of the other one: that is the
+correlated-source failure.
+
+**Prewhitening and regularization.** With a noise covariance $\mathbf{N}$, the data and leadfield are
+whitened first ($\tilde{\mathbf{C}} = \mathbf{W}\mathbf{C}\mathbf{W}^\top$, $\tilde{\mathbf{g}} =
+\mathbf{W}\mathbf{g}$, $\mathbf{W}^\top\mathbf{W} = \mathbf{N}^{-1}$ on the non-null subspace).
+Regularization replaces $\tilde{\mathbf{C}}$ by $\tilde{\mathbf{C}} + \mu\,\mathbf{I}$ with $\mu =
+\text{reg} \times \operatorname{tr}(\tilde{\mathbf{C}})/n$ (MNE's convention). After an average
+reference the covariance has rank $n-1$; the whitener drops the null dimension.
+
+**Weight normalization.** Unit-gain weights give the output power above, in source units. The output
+of noise alone through the filter is $\tilde{\mathbf{w}}^\top\tilde{\mathbf{w}}$ (whitened noise has
+identity covariance), which is large where $\tilde{\mathbf{g}}$ is small. Unit-noise-gain weights
+$\tilde{\mathbf{w}}/\lVert\tilde{\mathbf{w}}\rVert$ give
+
+$$
+P_\text{UNG} = \frac{\tilde{\mathbf{g}}^\top\tilde{\mathbf{C}}^{-1}\tilde{\mathbf{g}}}{\tilde{\mathbf{g}}^\top\tilde{\mathbf{C}}^{-2}\tilde{\mathbf{g}}} ,
+$$
+
+the power relative to the noise passing through the same filter: Van Veen's neural activity index
+<Cite id="vanveen1997" />. In the demos it is shown in dB, $10\log_{10}(P/P_\text{noise})$.
+
+**DICS.** Replace $\mathbf{C}$ by the cross-spectral density $\mathbf{C}(f)$ at frequency $f$, averaged
+over the bins of a band. With real-valued filters (built from $\operatorname{Re}\,\mathbf{C}(f)$), the
+power $\mathbf{w}^\top\mathbf{C}(f)\mathbf{w}$ equals $\mathbf{w}^\top\operatorname{Re}\,\mathbf{C}(f)\,
+\mathbf{w}$ because the imaginary part of a Hermitian matrix is antisymmetric. A contrast with a common
+filter computed from $\tfrac12(\mathbf{C}_\text{active} + \mathbf{C}_\text{rest})$ is
+$\log_{10}(P_\text{active}/P_\text{rest})$ at each location; the weight normalization then cancels in
+the ratio.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="vanveen1997" title="LCMV spatial filtering and the neural activity index">
+#### The study
+Van Veen, van Drongelen, Yuchtman and Suzuki described a spatial filtering method for localizing brain
+electrical activity from surface recordings: a weighted sum of the recorded channels, with weights chosen
+to minimize the output power subject to a linear constraint that passes activity from one specified
+location <Cite id="vanveen1997" />.
+
+#### What they found
+The power minimization attenuates activity originating at other locations. Normalizing the estimated
+output power by the estimated noise power at each location gives a *neural activity index*, whose maxima
+mark the sources, with no prior assumption about the number of active sources or their geometry. The
+paper analyzed the method's sensitivity to deviations between the actual and assumed data models,
+including covariance estimation, correlation between sources and the choice of reference, and illustrated
+it with simulated and measured data <Cite id="vanveen1997" />.
+
+#### Why it matters for this method
+Every modern beamformer, LCMV in MNE, FieldTrip, Brainstorm and SPM, and DICS for oscillations
+<Cite id="gross2001" />, is this filter with variations in whitening, regularization and normalization
+<Cite id="westner2022" />. The two limitations analyzed in the paper, the need for a good covariance
+estimate and the sensitivity to correlated sources, are the two demos above.
+
+#### Later critique
+The neural activity index was later generalized into weight normalizations that remove the depth bias for
+all locations at once <Cite id="sekihara2001" />, and the effect of correlated sources was quantified in
+detail <Cite id="sekihara2002" />. The toolboxes differ in their defaults (whitening, rank handling,
+normalization), which is why the settings must be reported <Cite id="westner2022" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** sources whose time courses (or Fourier coefficients) are uncorrelated with each other; a
+  data covariance estimated from enough samples; an accurate forward model (beamformers are sensitive to
+  leadfield errors, because the unit-gain constraint is only as good as $\mathbf{g}$).
+- **Use:** to map oscillatory power and its changes (DICS, or LCMV on band-pass filtered data), for
+  long recordings or many trials, when the number of sources is unknown, and as a front end for
+  source-space connectivity (with leakage correction, see [Source-space
+  connectivity](../source-connectivity/)).
+- **It fails when:** sources are strongly correlated (bilateral auditory responses, evoked responses in
+  general), the covariance comes from few samples without regularization, filters are not normalized
+  (deep bias), conditions are compared with separate filters, or the electrode positions and head model
+  are poor.
+- **Alternatives:** minimum-norm estimates (dSPM, sLORETA, eLORETA) for evoked responses and correlated
+  sources ([Minimum-norm family](../minimum-norm/)); [dipole fitting](../dipole-fitting/) for a few focal
+  sources; [sparse methods](../sparse-bayesian/). Side by side on [Compare: inverse
+  methods](../compare-inverse/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| LCMV or DICS | DICS (or LCMV on band-passed data) for oscillatory power; LCMV for evoked responses, with care | Evoked responses often come from correlated sources <Cite id="sekihara2002" /> |
+| Data covariance | All the data of the window of interest; many times more samples than channels; band covering the whole rhythm | Short windows and narrow bands underestimate power <Cite id="brookes2008" /> |
+| Regularization | `reg=0.05` (5% of the mean eigenvalue); more if the covariance comes from few samples | More regularization: more robust, less focal <Cite id="brookes2008" /> |
+| Weight normalization | Unit-noise-gain (`weight_norm="unit-noise-gain"`), or contrasts between conditions | Unit-gain maps peak in deep cortex <Cite id="vanveen1997" /> |
+| Noise covariance (EEG) | From a baseline or empty period, for whitening; with one channel type, an identity is also acceptable | Whitening matters most when channel types are mixed (MEG) <Cite id="westner2022" /> |
+| Contrast | Active vs baseline (or condition A vs B) with one common filter, as a log ratio | Separate filters add differences that are not in the brain |
+| Orientation | Fixed normal to the cortex with an individual MRI; free (and the orientation of maximum power) otherwise | The template’s normals are only approximate |
+| Rank | Pass the true rank (channels − 1 after the average reference, minus interpolations and ICA removals) | A wrong rank inverts noise as if it were signal <Cite id="westner2022" /> |
+</Decisions>
+
+<Pitfalls>
+- **Correlated sources.** Bilateral auditory and visual responses, and evoked responses in general, can
+  partly or wholly cancel. A missing source in a beamformer map is not evidence of its absence.
+- **Too few samples.** Without regularization a covariance from fewer samples than channels cannot be
+  inverted, and one from a few times more is still noisy enough to move the peak.
+- **Interpreting a single-condition map.** Unit-gain maps peak in deep cortex for any data; even
+  normalized maps carry the noise floor. Show contrasts.
+- **Separate filters per condition.** Compute the filter from the combined data and apply it to each
+  condition.
+- **Rank deficiency.** After an average reference, interpolation or ICA the covariance has fewer
+  dimensions than channels; tell the software (`rank=`) or let it estimate the rank.
+- **Reading the peak as the source.** With a template head and 64 electrodes the desynchronization above
+  spreads over several gyri; the peak vertex is not the hand knob.
+- **Different toolboxes, different numbers.** Whitening, regularization conventions and normalization
+  differ between MNE, FieldTrip, Brainstorm and SPM <Cite id="westner2022" />; report the settings.
+</Pitfalls>
+
+## MNE-Python code
+
+The DICS analysis of the real-data demo for one participant, then the same contrast with LCMV on
+band-pass filtered data, and an LCMV map of an evoked response with a noise covariance from the baseline.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+from mne.datasets import eegbci
+
+mne.set_log_level("error")
+
+# Template anatomy: fsaverage ico-4 source space and 3-layer BEM (no individual MRI here)
+fs_dir = mne.datasets.fetch_fsaverage()
+subjects_dir = fs_dir.parent
+src = mne.setup_source_space("fsaverage", spacing="ico4", subjects_dir=subjects_dir, add_dist=False)
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+
+# One participant of the EEG Motor Movement/Imagery dataset: open and close the left or right fist
+files = eegbci.load_data(1, [3, 7, 11], update_path=False)
+raw = mne.concatenate_raws([mne.io.read_raw_edf(f, preload=True) for f in files])
+eegbci.standardize(raw)
+raw.set_montage("colin27_1005")  # template positions ("standard_1005" before MNE 1.13)
+raw.set_eeg_reference("average", projection=True).apply_proj()
+raw.filter(1.0, 40.0)
+events, ev = mne.events_from_annotations(raw)  # T0 rest, T1 left fist, T2 right fist
+epochs = mne.Epochs(raw, events, {"rest": ev["T0"], "right": ev["T2"]}, tmin=0.0, tmax=3.5,
+                    baseline=None, preload=True)
+
+fwd = mne.make_forward_solution(raw.info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)  # normal to the cortex
+rank = dict(eeg=len(raw.ch_names) - 1)  # the average reference removes one dimension
+
+# --- DICS: cross-spectral density in the alpha/mu band, 0.5-3.5 s after the cue ----------------
+kw = dict(fmin=8.0, fmax=13.0 - 1e-6, tmin=0.5, tmax=3.5 - 1 / raw.info["sfreq"], bandwidth=2.0)
+csd_rest = mne.time_frequency.csd_multitaper(epochs["rest"], **kw).mean()
+csd_move = mne.time_frequency.csd_multitaper(epochs["right"], **kw).mean()
+csd_all = mne.time_frequency.csd_multitaper(epochs, **kw).mean()  # common filter: both conditions
+filters = mne.beamformer.make_dics(raw.info, fwd, csd_all, reg=0.05, weight_norm="unit-noise-gain",
+                                   real_filter=True, depth=None, rank=rank)
+p_move, _ = mne.beamformer.apply_dics_csd(csd_move, filters)
+p_rest, _ = mne.beamformer.apply_dics_csd(csd_rest, filters)
+dics = 100 * (p_move / p_rest - 1)  # % change from rest, a SourceEstimate
+print(f"DICS: largest decrease {dics.data.min():.1f}%")
+
+# --- The same contrast with LCMV on band-pass filtered data ---------------------------------
+alpha = epochs.copy().filter(8.0, 13.0)
+cov_rest = mne.compute_covariance(alpha["rest"], tmin=0.5, tmax=3.5)
+cov_move = mne.compute_covariance(alpha["right"], tmin=0.5, tmax=3.5)
+cov_all = mne.compute_covariance(alpha, tmin=0.5, tmax=3.5)
+filters = mne.beamformer.make_lcmv(alpha.info, fwd, cov_all, reg=0.05, noise_cov=None,
+                                   weight_norm="unit-noise-gain", rank=rank)
+lcmv = 100 * (mne.beamformer.apply_lcmv_cov(cov_move, filters)
+              / mne.beamformer.apply_lcmv_cov(cov_rest, filters) - 1)
+print(f"LCMV: largest decrease {lcmv.data.min():.1f}%")
+labels = mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)
+pre = [lb for lb in labels if lb.name.startswith("precentral")]
+for lb in pre:
+    print(lb.name, f"DICS {dics.in_label(lb).data.mean():.1f}%, LCMV {lcmv.in_label(lb).data.mean():.1f}%")
+# dics.plot(subjects_dir=subjects_dir, hemi="both")  # needs a 3-D backend
+
+# --- LCMV for an evoked response: data covariance after the stimulus, noise from the baseline -----
+# (here the cue onsets stand in for stimuli; the same lines apply to any epochs with a baseline)
+ev_epochs = mne.Epochs(raw, events, {"right": ev["T2"]}, tmin=-0.5, tmax=1.0, baseline=(-0.5, 0),
+                       preload=True)
+noise_cov = mne.compute_covariance(ev_epochs, tmax=0.0, method="shrunk")
+data_cov = mne.compute_covariance(ev_epochs, tmin=0.05, tmax=0.5, method="shrunk")
+filters = mne.beamformer.make_lcmv(ev_epochs.info, fwd, data_cov, reg=0.05, noise_cov=noise_cov,
+                                   weight_norm="unit-noise-gain", rank=rank)
+stc = mne.beamformer.apply_lcmv(ev_epochs.average(), filters)  # time courses at every source
+print("evoked LCMV:", stc.data.shape)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. Each demo’s code panel reproduces that demo with its current settings.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG states that “details on the forward model (head model, numerical method (boundary or
+finite element), and conductivity), source model (distributed or focal) and the source localization
+method with parameters used (for example, the regularization parameter) must be reported along with the
+software used (and which version)”, that “the expected accuracy, errors and robustness (as described in
+the literature) of the chosen method should, at minimum, be described”, and that “reporting the
+rationale for choosing a source model is also important”. It also asks that the source reconstruction of
+datasets with fewer than 128 channels “be fully justified and interpreted with caution”
+<Cite id="pernet2020" />, which covers the 64-channel demo above. For a beamformer, that means:
+
+- the type (LCMV, DICS, or LCMV on band-pass filtered data) and the software and version;
+- the data covariance or CSD: time window, frequency band and method (multitaper bandwidth, Morlet
+  cycles), number of trials and samples, and whether a common filter was used for the contrast;
+- the noise covariance (or none) used for whitening;
+- regularization (value and convention), the rank used, the weight normalization (unit-gain,
+  unit-noise-gain, neural activity index) and the orientation choice;
+- the forward model (head model, source space, electrode positions: individual or template);
+- how the maps were compared (log ratio, percentage change, statistics in source space).
+
+Example: “Source power in the alpha/mu band (8–13 Hz) was estimated with DICS (MNE-Python 1.13,
+`make_dics`): multitaper CSD (2-Hz bandwidth) over 0.5–3.5 s after each cue, one common real-valued filter
+per participant from the CSD of both conditions, 5% regularization, unit-noise-gain normalization, rank
+63 (64 channels, average reference), fixed orientation on the fsaverage ico-4 surface (5124 sources, 3-layer
+BEM, template electrode positions). Maps are log ratios of movement to rest power, averaged across
+participants.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['vanveen1997', 'gross2001', 'sekihara2001', 'sekihara2002', 'brookes2008', 'westner2022', 'pfurtscheller1999', 'pernet2020']}
+  notes={{
+    vanveen1997: 'The classic result: the LCMV spatial filter and the neural activity index, with the effects of covariance estimation and correlated sources.',
+    gross2001: 'DICS: beamforming the cross-spectral density to map oscillatory power and coherence.',
+    sekihara2001: 'The weight-normalized (Borgiotti–Kaplan, unit-noise-gain) beamformer.',
+    sekihara2002: 'How correlated sources reduce beamformer output and distort time courses.',
+    brookes2008: 'Covariance window length, bandwidth and regularization: power underestimation and loss of resolution.',
+    westner2022: 'A unified account of beamformers as implemented in Brainstorm, FieldTrip, MNE and SPM, with pitfalls.',
+    pfurtscheller1999: 'Event-related desynchronization and synchronization: the mu and beta changes mapped in the real-data demo.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting source analyses.',
+  }}
+/>

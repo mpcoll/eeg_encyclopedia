@@ -96,3 +96,63 @@ print(f"median peak localization error {np.median(ple):.1f} mm, "
       f"{np.mean(ple < 1e-6):.1%} of sources exactly right; median spatial dispersion {np.median(sd):.1f} mm")
 `;
 }
+
+/** Loader + per-participant noise covariances + grand average for the ERP CORE N170 (37 participants). */
+export function n170Preamble(subjects: number[], loader: string): string {
+  return `${loader}
+
+SUBJECTS = [${subjects.join(', ')}]  # the 37 participants the authors included
+
+# Per participant: faces and cars averages, and the single-trial noise covariance of the
+# pre-stimulus interval (-199 to 0 ms) of the accepted epochs, average reference over 28 channels
+evokeds, covs, counts = {"faces": [], "cars": []}, [], []
+for s in SUBJECTS:
+    epochs, bins, flagged = load_erpcore("N170", s)
+    epochs.pick("eeg").set_eeg_reference("average", projection=True).apply_proj()
+    epochs.apply_baseline((-0.2, 0.0))
+    keep = {c: np.flatnonzero(np.array([b in bb for bb in bins]) & ~flagged)
+            for c, b in (("faces", 1), ("cars", 2))}
+    for c in keep:
+        evokeds[c].append(epochs[keep[c]].average())
+    both = np.sort(np.concatenate(list(keep.values())))
+    covs.append(mne.compute_covariance(epochs[both], tmax=0.0, method="empirical"))
+    counts.append((len(keep["faces"]), len(keep["cars"])))
+
+ga = {c: mne.combine_evoked(evokeds[c], weights="equal") for c in evokeds}
+ga["diff"] = mne.combine_evoked([ga["faces"], ga["cars"]], weights=[1, -1])
+
+
+def grand_average_noise_cov(contrast, scale=1.0):
+    """Noise covariance of the grand average: (1/S²) Σ_s C_s / n_s (both conditions for the difference)."""
+    S = len(covs)
+    w = [(1 / nf if contrast != "cars" else 0) + (1 / nc if contrast != "faces" else 0) for nf, nc in counts]
+    C = sum(wi * c.data for wi, c in zip(w, covs)) / S**2 * scale
+    return mne.Covariance(C, covs[0].ch_names, [], covs[0]["projs"], nfree=1)
+`;
+}
+
+export function n170Code(o: { subjects: number[]; loader: string; channels: string[]; contrast: 'faces' | 'cars' | 'diff'; method: MinNormMethod; tMs: number }): string {
+  return `${n170Preamble(o.subjects, o.loader)}
+${templateForward(o.channels).replace(/^import mne\nimport numpy as np\n\n/, '')}
+evoked = mne.EvokedArray(ga["${o.contrast}"].data, info, tmin=ga["${o.contrast}"].times[0], nave=1)
+inv = mne.minimum_norm.make_inverse_operator(info, fwd, grand_average_noise_cov("${o.contrast}"),
+                                             loose=0.0, fixed=True,
+                                             depth=dict(exp=0.8, limit=10.0, allow_fixed_depth=True))
+stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2=1.0 / 9, method="${o.method}")
+
+labels = mne.read_labels_from_annot("fsaverage", "aparc", subjects_dir=subjects_dir)
+n_lh = len(stc.vertices[0])
+
+
+def place(j):
+    hemi, v = ("lh", stc.vertices[0][j]) if j < n_lh else ("rh", stc.vertices[1][j - n_lh])
+    names = [lab.name for lab in labels if lab.hemi == hemi and v in lab.vertices]
+    return names[0] if names else f"medial wall-{hemi}"
+
+
+t = stc.time_as_index(${(o.tMs / 1000).toFixed(5)})[0]
+est = stc.data[:, t]
+peak = np.abs(est).argmax()
+print(f"{stc.times[t] * 1000:.1f} ms: peak at vertex {peak} ({place(peak)}), value {est[peak]:.3g}")
+`;
+}

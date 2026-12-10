@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import BrainView, { type ViewName } from '../../source/BrainView';
 import ScalpMap from '../../source/ScalpMap';
-import { Segmented, Slider, fmt } from '../ui';
+import { Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { loadLeadfieldFixed, loadSourceMesh, nearestVertex, pickMontage, vertexDistance, type Leadfield, type MontageName, type SourceMesh } from '../../../lib/data/sourceModel';
 import { makeMinNorm, type MinNormMethod } from '../../../lib/dsp/inverse';
@@ -173,7 +173,7 @@ export default function WYMixing() {
       </div>
       <div className="demo-readout">
         <span>
-          sources <b>{fmt(dist, 2)}</b> cm apart
+          sources <b>{dist.toFixed(1)}</b> cm apart
         </span>
         <span>
           correlation of the two scalp maps <b>{res.topoR.toFixed(2)}</b>
