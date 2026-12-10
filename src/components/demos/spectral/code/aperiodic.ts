@@ -110,6 +110,95 @@ print("peaks (CF, PW, BW):", fm.get_params("periodic"))
 `;
 }
 
+/** Between-person spread used by the group and condition modes of the spectrum builder. */
+export const GROUP_SIM = {
+  /** SD of each person's offset (log10 µV²/Hz), exponent, peak height (log10) and peak frequency (Hz). */
+  offSd: 0.15,
+  expSd: 0.15,
+  heightSd: 0.15,
+  cfSd: 0.8,
+  /** Conditions: SD of a person's own change in offset, exponent and peak height between conditions. */
+  withinSd: 0.05,
+  /** Measurement noise per frequency bin (log10). */
+  noise: 0.05,
+};
+
+export function groupBuilderCode(a: SpectrumParams, b: SpectrumParams, o: { n: number; paired: boolean; seed: number }): string {
+  const mode = b.kneeHz > 0 ? 'knee' : 'fixed';
+  const S = GROUP_SIM;
+  return `import numpy as np
+from scipy import stats
+from specparam import SpectralModel  # pip install specparam (2.0)
+
+rng = np.random.default_rng(${o.seed})
+freqs = np.arange(1, 45.5, 0.5)
+bands = {"theta": (4, 8), "alpha": (8, 12), "beta": (13, 30)}
+n = ${o.n}  # ${o.paired ? 'participants, each recorded in both conditions' : 'participants per group'}
+
+
+def spectrum(offset, exponent, knee_hz, cf, height, bw):
+    """log10 power (µV²/Hz): aperiodic component plus one Gaussian peak, as specparam models it."""
+    aperiodic = offset - np.log10(knee_hz ** exponent + freqs ** exponent) if knee_hz > 0 else offset - exponent * np.log10(freqs)
+    return aperiodic + height * np.exp(-((freqs - cf) ** 2) / (2 * (bw / 2) ** 2))
+
+
+A = dict(offset=${num(a.offset, 2)}, exponent=${num(a.exponent, 2)}, knee_hz=${num(a.kneeHz, 1)}, cf=${num(a.cf, 1)}, height=${num(a.height, 2)}, bw=${num(a.bw, 1)})
+B = dict(offset=${num(b.offset, 2)}, exponent=${num(b.exponent, 2)}, knee_hz=${num(b.kneeHz, 1)}, cf=${num(b.cf, 1)}, height=${num(b.height, 2)}, bw=${num(b.bw, 1)})
+
+
+def person():
+    """One person's deviations from the average parameters."""
+    return dict(offset=${S.offSd} * rng.standard_normal(), exponent=${S.expSd} * rng.standard_normal(),
+                height=${S.heightSd} * rng.standard_normal(), cf=${S.cfSd} * rng.standard_normal())
+
+
+def record(avg, dev):
+    p = {k: avg[k] + dev.get(k, 0) for k in avg}
+    p["height"] = max(p["height"], 0)
+    return spectrum(**p) + ${S.noise} * rng.standard_normal(freqs.size)  # plus measurement noise
+
+
+spectra_a, spectra_b = [], []
+for _ in range(n):
+    dev_a = person()
+${o.paired
+    ? `    # the same person in condition B, with a small change of their own
+    dev_b = {k: v + (${S.withinSd} * rng.standard_normal() if k != "cf" else 0) for k, v in dev_a.items()}`
+    : `    dev_b = person()  # a different person in group B`}
+    spectra_a.append(record(A, dev_a))
+    spectra_b.append(record(B, dev_b))
+
+
+def measure(log_power):
+    """Band power (µV²/Hz), power above the aperiodic fit (log10) per band, and the exponent."""
+    fm = SpectralModel(peak_width_limits=[1, 8], max_n_peaks=4, min_peak_height=0.1,
+                       aperiodic_mode="${mode}", verbose=False)
+    fm.fit(freqs, 10 ** log_power, [1, 45])
+    ap = fm.get_params("aperiodic")  # offset,${mode === 'knee' ? ' knee,' : ''} exponent
+    ap_fit = ${mode === 'knee' ? 'ap[0] - np.log10(ap[1] + freqs ** ap[2])' : 'ap[0] - ap[1] * np.log10(freqs)'}
+    flat = log_power - ap_fit
+    out = {"exponent": ap[-1]}
+    for name, (lo, hi) in bands.items():
+        sel = (freqs >= lo) & (freqs <= hi)
+        out[name + " band power"] = (10 ** log_power[sel]).mean()
+        out[name + " above 1/f"] = flat[sel].mean()
+    return out
+
+
+res_a = [measure(s) for s in spectra_a]
+res_b = [measure(s) for s in spectra_b]
+test = stats.${o.paired ? 'ttest_rel' : 'ttest_ind'}  # ${o.paired ? 'paired: same participants' : 'independent groups'}
+for key in res_a[0]:
+    a = np.array([r[key] for r in res_a])
+    b = np.array([r[key] for r in res_b])
+    if key.endswith("band power"):
+        t, p = test(np.log10(b), np.log10(a))  # test band power on a log scale
+    else:
+        t, p = test(b, a)
+    print(f"{key:>18}: A {a.mean():.3g}, B {b.mean():.3g}, t = {t:.1f}, p = {p:.3g}")
+`;
+}
+
 /* ---------- Fit explorer (real data) ---------- */
 
 export interface ExplorerParams extends FitSettings {
