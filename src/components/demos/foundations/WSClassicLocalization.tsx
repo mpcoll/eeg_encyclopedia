@@ -2,7 +2,8 @@
  * In the spirit of Cohen et al. (1990): localize one dipole from EEG and from MEG with the default
  * head model (skull 0.004 S/m), while the data come from a head whose skull conductivity may differ.
  * Each fit scans positions in the vertical plane through the source (1 mm grid) with the best
- * moment at each position (least squares), for 20 noise draws.
+ * moment at each position (least squares), for 20 noise draws. As in mne.fit_dipole, fitted
+ * positions must lie at least 5 mm inside the inner skull (r ≤ 7.6 cm).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Segmented, Slider, fmt } from '../ui';
@@ -57,7 +58,7 @@ let leads: { eeg: Lead; meg: Lead } | null = null;
 function getLeads() {
   if (leads) return leads;
   const pos: Vec3[] = [];
-  for (let x = -0.045; x <= 0.045 + 1e-9; x += 0.001) for (let z = 0.015; z <= 0.08 + 1e-9; z += 0.001) if (Math.hypot(x, z) < 0.0805) pos.push([x, 0, z]);
+  for (let x = -0.045; x <= 0.045 + 1e-9; x += 0.001) for (let z = 0.015; z <= 0.08 + 1e-9; z += 0.001) if (Math.hypot(x, z) <= 0.076 + 1e-9) pos.push([x, 0, z]);
   const build = (f: (p: Vec3, q: Vec3) => Float64Array): Lead => {
     const G = pos.map((p) => [0, 1, 2].map((k) => f(p, [k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0])));
     const inv = G.map((g) => {
@@ -103,8 +104,8 @@ function fit(L: Lead, y: Float64Array): Vec3 {
 export default function WSClassicLocalization() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const [skull, setSkull] = useState('15');
-  const [depth, setDepth] = useState(2.5);
+  const [skull, setSkull] = useState('30');
+  const [depth, setDepth] = useState(3);
   const [ori, setOri] = useState(90);
   const [si, setSi] = useState(1);
 
@@ -139,12 +140,16 @@ export default function WSClassicLocalization() {
 
   const t = (ori * Math.PI) / 180;
   const controls = (
+    <>
     <div className="demo-controls">
       <Segmented label="Real brain:skull conductivity ratio" value={skull} onChange={setSkull} options={SKULLS.map((s) => ({ value: s.key, label: s.label }))} />
+    </div>
+    <div className="demo-controls">
       <Slider label="Depth below the scalp" value={depth} min={1.5} max={6} step={0.1} format={(v) => v.toFixed(1)} unit="cm" onChange={setDepth} />
       <Slider label="Orientation (0° = radial, 90° = tangential)" value={ori} min={0} max={90} step={5} format={(v) => `${v}°`} onChange={setOri} />
       <Slider label="Noise (SNR of a tangential source 2.5 cm deep)" value={si} min={0} max={SNRS.length - 1} step={1} format={(i) => `${SNRS[i]}`} onChange={setSi} />
     </div>
+    </>
   );
   const code = <CodeBlock code={localizationCode({ skull: sk.sigma, depth, ori, noiseEeg: noise.eeg, noiseMeg: noise.meg })} note="One noise draw, with MNE’s nonlinear dipole fit in three dimensions; the demo scans a 1 mm grid in the plane of the source for 20 draws." />;
   if (!res)
@@ -189,7 +194,7 @@ export default function WSClassicLocalization() {
           </div>
           <p className="demo-note">
             SNR of this source: EEG {fmt(res.snrE, 2)}, MEG {fmt(res.snrM, 2)}. Both fits assume a brain:skull conductivity ratio of 1:80 (MNE’s default); the data come
-            from a head with a ratio of {sk.label.split(' ')[0]}. 66 sensors each: the electrodes of a 64-channel cap plus two mastoids, and radial magnetometers 2 cm
+            from a head with a ratio of {sk.label.split(' ')[0]}. Fits stay at least 5 mm inside the skull, as in MNE. 66 sensors each: the electrodes of a 64-channel cap plus two mastoids, and radial magnetometers 2 cm
             above them.
           </p>
         </div>

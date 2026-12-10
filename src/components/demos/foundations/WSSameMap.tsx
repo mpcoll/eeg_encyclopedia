@@ -142,8 +142,12 @@ export default function WSSameMap() {
   }, [ready, depth, alt, uniform]);
 
   const controls = (
+    <>
     <div className="demo-controls">
       <Slider label="Depth of the single dipole" value={depth} min={2.5} max={6} step={0.1} format={(v) => v.toFixed(1)} unit="cm" onChange={setDepth} />
+      <Checkbox label="Add a uniform layer over the whole cortex" checked={uniform} onChange={setUniform} />
+    </div>
+    <div className="demo-controls">
       <Segmented<Alt>
         label="Superficial alternative"
         value={alt}
@@ -153,8 +157,8 @@ export default function WSSameMap() {
           { value: 'patch', label: 'Best uniform patch' },
         ]}
       />
-      <Checkbox label="Add a uniform layer over the whole cortex" checked={uniform} onChange={setUniform} />
     </div>
+    </>
   );
   const code = <CodeBlock code={sameMapCode({ depth, area: res?.patch?.area ?? 76 })} note="This code checks the best uniform patch with MNE. The exact equivalent layer is computed with a Legendre series of the four-shell model (src/lib/dsp/sphereSeries.ts)." />;
   if (!res)
@@ -166,7 +170,7 @@ export default function WSSameMap() {
       </div>
     );
 
-  const nAm = (v: number) => v * 1e3; // A·m/m² → nA·m/mm²
+  const pAm = (v: number) => v * 1e6; // A·m/m² → pA·m/mm²
   const peak = Math.max(...res.rho.map((v) => Math.abs(v)));
   const segs = Array.from({ length: 90 }, (_, i) => {
     const th0 = (i / 90) * Math.PI;
@@ -191,9 +195,9 @@ export default function WSSameMap() {
         <div>
           <LinePlot
             x={res.rhoTh.map((t) => t * RC * 100)}
-            series={[{ y: Array.from(res.rho, nAm), color: 'var(--c-pitfall)' }]}
+            series={[{ y: Array.from(res.rho, pAm), color: 'var(--c-pitfall)' }]}
             xLabel="Distance along the cortex from the vertex (cm)"
-            yLabel="nA·m per mm²"
+            yLabel="pA·m per mm²"
             height={210}
             width={400}
             title="Density of the superficial layer"
@@ -208,9 +212,9 @@ export default function WSSameMap() {
           </div>
           <p className="demo-note">
             {res.patch
-              ? `Best uniform patch: ${Math.round(res.patch.area)} cm² at ${fmt(nAm(res.patch.density), 2)} nA·m/mm², ${fmt(nAm(res.patch.density) * res.patch.area * 100, 3)} nA·m in total.`
-              : `Peak density ${fmt(nAm(peak), 2)} nA·m/mm², spread over the whole cortex.`}
-            {res.shift > 0 && ` The uniform layer adds ${fmt(nAm(res.shift), 2)} nA·m/mm² everywhere.`} Comparison at the 66 electrodes, average reference.
+              ? `Best uniform patch: ${Math.round(res.patch.area)} cm² at ${fmt(pAm(res.patch.density), 2)} pA·m/mm², ${fmt(res.patch.density * res.patch.area * 1e-4 * 1e9, 3)} nA·m in total.`
+              : `Peak density ${fmt(pAm(peak), 2)} pA·m/mm², spread over the whole cortex.`}
+            {res.shift > 0 && ` The uniform layer adds ${fmt(pAm(res.shift), 2)} pA·m/mm² everywhere.`} Comparison at the 66 electrodes, average reference.
           </p>
         </div>
       </div>

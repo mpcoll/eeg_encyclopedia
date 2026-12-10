@@ -96,6 +96,7 @@ export default function WSTiming() {
             ]}
             xLabel="Time (s)"
             yLabel="µV"
+            yDomain={[-6, 7]}
             height={230}
             width={400}
           />
