@@ -193,12 +193,23 @@ def ms_window_mean(x, times_ms, win):
     return x[..., i0:i1 + 1].mean(-1)
 
 
+def _nan_to_none(obj):
+    """JSON has no NaN: write missing scores as null."""
+    if isinstance(obj, float) and not np.isfinite(obj):
+        return None
+    if isinstance(obj, dict):
+        return {k: _nan_to_none(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_nan_to_none(v) for v in obj]
+    return obj
+
+
 def write_bin(out, name, arr, meta):
     scale = float(np.abs(arr).max()) / 32000.0
     ints = np.round(arr / scale).astype("<i2")
     (out / f"{name}.bin").write_bytes(ints.tobytes())
     meta["scale_uv"] = scale
-    (out / f"{name}.json").write_text(json.dumps(meta, indent=1) + "\n")
+    (out / f"{name}.json").write_text(json.dumps(_nan_to_none(meta), indent=1, allow_nan=False) + "\n")
     print(f"  {name}.bin {ints.nbytes / 1e6:.2f} MB")
 
 

@@ -123,46 +123,386 @@ gives, for each measure, the bias and SD caused by noise, the sensitivity (how m
 changes for a 1 µV larger or 1 ms later P3) and their ratio, which says how large a true change the
 measure can resolve.
 
-<Demo title="Eight measures, known truth" caption="TODO">
+<Demo title="Eight measures, known truth" caption="Simulated data. A 10 µV P3 at 400 ms, 20 trials per average, 15 µV single-trial noise, window 300–600 ms. The peak amplitude overestimates the true 10 µV by 3.9 µV on average; the mean amplitude is unbiased (−0.1 µV, within Monte-Carlo error of 0) and the positive area is inflated by 121 µV·ms, 7% of its noise-free value. Per µV of true P3, peak amplitude and adaptive mean are the most precise here (SD ÷ sensitivity 3.9 µV, against 6.2 µV for the mean amplitude), because the 300 ms window is much wider than the component. For latency, the 50% area latency has half the spread of the peak latency (19 against 38 ms), and the 50% peak latency is biased late by 54 ms. The lower plot shows that the peak bias depends on the number of trials: +9.7 µV with 5 trials, +1.2 µV with 160. Try the 20 Hz low-pass, the narrow and wide windows, the slow wave and the latency jitter.">
   <CMArena client:visible />
 </Demo>
 
-TODO lessons
+What to take from the arena:
+
+- **The peak bias depends on the number of trials**, from +9.7 µV at 5 trials to +1.2 µV at
+  160, so peak amplitudes from conditions or groups with different trial counts or noise levels are
+  not comparable. The mean amplitude stays within 0.3 µV of its noise-free value at every trial count.
+  The 20 Hz low-pass reduces the peak bias (+1.3 µV at 20 trials, +4.5 µV at 5) but does not remove
+  it, and it makes the 50% peak latency undefined on 23% of the averages, because the smoothed
+  waveform no longer falls to half its peak inside the window.
+- **Precision depends on the window as much as on the measure.** In the default 300–600 ms window
+  the mean amplitude changes by only 0.53 µV per µV of P3, so its SD ÷ sensitivity is 6.2 µV. In
+  the narrow 350–450 ms window its sensitivity rises to 0.92 and its SD ÷ sensitivity falls to
+  4.0 µV, the same as the peak amplitude; in the wide 200–800 ms window it worsens to 9.2 µV, and the
+  positive area's bias grows to +531 µV·ms. A narrow window helps only if the component's timing is
+  known and does not differ between the conditions compared.
+- **Fractional-area and centroid latencies are pulled toward the window.** In the narrow window,
+  the 50% area latency hardly varies (SD 6 ms) but moves only 0.21 ms per ms of true latency shift:
+  a stable score that is nearly blind to the effect it should measure. In the wide window, the
+  centroid latency is biased late by 34 ms.
+- **No measure is protected from overlap.** With a +4 µV slow wave, the mean amplitude rises from
+  5.3 to 7.1 µV, the peak from 10.0 to 11.0 µV, the 50% area latency from 407 to 426 ms and the
+  centroid latency from 410 to 434 ms, although the P3 itself did not change. Difference waves
+  remove overlap only if it is the same in both conditions (see
+  [Difference waves](../difference-waves/)).
+- **Latency jitter lowers the peak, not the area.** With 40 ms of trial-to-trial jitter, the
+  noise-free peak drops from 10.0 to 8.7 µV, while the mean amplitude hardly changes (5.3 to 5.1 µV):
+  jitter spreads the component in time without changing its area (see
+  <Term id="latency-jitter">latency jitter</Term>).
 
 ## Real data: reliability and SME in ERP CORE
 
-TODO
+Simulations have a known truth but an invented noise. The next demo applies five of the measures to
+single trials from the ERP CORE oddball task: 34 participants, with each participant’s accepted
+trials at Pz, scored on the rare − frequent difference wave in the authors’ window of
+300–600 ms <Cite id="kappenman2021" />. There is no ground truth, but three things can be measured
+for each score: its SME, estimated by bootstrapping trials and aggregated as the root mean square
+over participants <Cite id="luck2021" />; its split-half reliability; and the value it takes when
+the trial labels are shuffled, which is what it reports when there is no true difference.
 
-<Demo title="P3 measures in 34 participants" caption="TODO" dataset="erpcore">
+<Demo title="P3 measures in 34 participants" dataset="erpcore" caption="Real data: ERP CORE P3 at Pz, 34 participants, accepted trials only, rare − frequent, 300–600 ms. With all trials, the mean amplitude is 6.3 ± 3.4 µV, the value the authors published (6.29 ± 3.39 µV), and it is 0.0 µV when the labels are shuffled. The peak amplitude of the same difference wave is 10.6 µV, but 3.1 µV of it is there with shuffled labels too, so its larger d_z (2.41 against 1.86) does not mean a larger effect. The difference of the two parent peaks keeps 0.8 µV with shuffled labels, because the rare average has a quarter of the frequent average’s trials and therefore a larger peak bias. For latency, the RMS(SME) of the peak latency is 52 ms and that of the 50% area latency 19 ms. Reduce the rare trials to 8 (and the frequent to 32): the shuffled-label peak doubles to 6.4 µV and the reliability of the mean amplitude falls to about 0.5. Then draw new random subsamples: the RMS(SME) of the mean amplitude stays between 3.3 and 3.5 µV, while its split-half reliability ranged from 0.08 to 0.52 in four draws. Data: ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
   <CMRealData client:visible />
 </Demo>
 
+What the real data add:
+
+- **The SME ranks the latency measures as the simulation did.** The peak latency’s RMS(SME) is
+  2.7 times that of the 50% area latency (52 against 19 ms), close to the 2.68 ratio that
+  <Cite id="zhang2023" narrative /> report across all seven ERP CORE components.
+- **A peak measured on a difference wave is not zero when there is no difference.** Shuffling the
+  labels leaves a peak of 3.1 µV with all trials and 6.4 µV with 8 rare trials. Testing peak
+  amplitudes against zero, or comparing them between conditions with different numbers of trials,
+  tests the noise as well as the ERP.
+- **Reliability is not validity.** The peak amplitude is at least as reliable as the mean amplitude
+  here (split-half 0.81 against 0.75 with all trials). Part of that consistency is noise: the bias of
+  the peak grows with each participant’s noise level, which is itself a stable property of the
+  participant, and the shuffled-label peak correlates r = 0.48 with the real one.
+- **The SME is the more stable quantity.** With 34 participants, a split-half or SME-based
+  reliability can change a lot from one random subsample of trials to the next (0.08 to 0.52 for the
+  mean amplitude with 8 rare trials), while the RMS(SME) changes by 0.2 µV at most. The reliability also depends on how much participants differ,
+  so it describes the scores in this sample rather than the measure <Cite id="clayson2017" />.
+- **More trials help each measure differently.** In the lower plot, going from 6 to 26 rare trials
+  raises the SME-implied reliability of the mean amplitude from 0.40 to 0.70, but that of the peak
+  latency only from 0.30 to 0.36: its error is dominated by which noisy point is highest, not by the
+  number of trials alone.
+
 ## Latency differences: single participants or the jackknife
 
-TODO
+Single-participant latencies can be too noisy to score. The jackknife measures the latency on the
+grand average of all participants but one, once for each participant, and corrects the resulting
+$t$ for the reduced variability of these leave-one-out scores <Cite id="miller1998,ulrich2001" />.
+In simulations of onset latencies, jackknife scoring combined with a relative (fractional peak)
+criterion or with a fractional area criterion was the most accurate and the most powerful of the
+methods compared, without inflating Type I errors <Cite id="kiesel2008" />. If individual scores are
+needed (for a correlation or a mixed model), they can be retrieved from the leave-one-out scores
+<Cite id="smulders2010" />. The <Term id="jackknife">jackknife</Term> is explained in more detail on
+[Measuring ERPs](../erp-measurement/).
 
-<Demo title="Detecting a latency difference" caption="TODO">
+<Demo title="Detecting a latency difference" caption="Simulated data: 200 experiments of 16 participants, 30 trials per condition, 15 µV noise, a true difference of 20 ms and 30 ms spread of P3 latency across participants. Scored on each participant, the 50% area latency is the most powerful (66%, against 47% for the peak latency and 37% for the 50% peak latency). Here the jackknife does not add power (56% for the 50% area latency) and does worst with the peak latency (10%): the leave-one-out grand averages peak on the same few samples, 4 ms apart, so their spread is a poor estimate of the standard error. Set the true difference to 0: all methods stay close to the nominal 5% false positives (3 to 7%). Then set 10 trials and 25 µV of noise: single-participant estimates shrink toward zero (11 ms for the 50% area latency) because noisy latencies are pulled toward the middle of the window, while the jackknife estimates stay near 20 ms (21 ms).">
   <CMJackknife client:visible />
 </Demo>
 
-TODO
+The demo makes two points that the published simulations also make. First, when single-participant
+waveforms are clean, scoring them directly works, and the 50% area latency is the best of the three.
+Second, when they are noisy, single-participant latencies are biased toward the centre of the window,
+which shrinks the difference between conditions; the jackknife scores grand averages, which are
+cleaner, and keeps the estimate close to the true difference. With these settings power is low for
+every method (5 to 11%): no scoring method replaces trials and participants. Peak and onset latencies
+are coarse on a sparse sample grid; <Cite id="zhang2023" narrative /> upsampled their waveforms tenfold
+with spline interpolation before scoring latencies.
 
 ## A classic result
 
 <ClassicResult cite="clayson2013" title="Noise biases peak amplitude, not mean amplitude">
 #### The study
-TODO
+<Cite id="clayson2013" narrative /> asked how ERP scores behave as background noise increases. They
+added noise in increasing steps, both to published ERP data and to simulated waveforms, and compared
+five measures: mean amplitude, adaptive mean, peak amplitude, peak latency and centroid latency.
 
 #### What they found
-TODO
+Mean amplitude was the most robust to increasing noise. The adaptive mean was more biased, but it
+was an efficient estimator of the true signal, particularly when latency varied across individual
+participants. The results argued strongly against peak amplitude. Of the latency measures, peak
+latency was less biased than centroid latency, but also less efficient (more variable).
 
 #### Why it matters for choosing a measure
-TODO
+Because the bias of the peak depends on the noise in each average, two groups or conditions that
+differ in noise or in the number of trials can differ in peak amplitude without differing in the ERP.
+The authors therefore recommended reporting the number of trials retained for averaging and noise
+estimates for each group and condition when ERPs are compared.
 
 #### Later work
-TODO
+<Cite id="luck2021" narrative /> proposed the standardized measurement error as a general noise
+estimate for any ERP score, and <Cite id="zhang2023" narrative /> applied it to the seven ERP CORE
+components: the SME of the peak amplitude was larger than that of the mean amplitude in every one
+of the 14 parent waveforms, the peak latency’s SME was 2.68 times that of the 50% area latency, and
+data quality varied widely across components and participants.
 </ClassicResult>
 
-<Demo title="More noise, same ERP" caption="TODO">
+<Demo title="More noise, same ERP" caption="Simulated data, in the spirit of Clayson et al. (2013): the same 10 µV P3 at 400 ms, 30 trials per average, with single-trial noise increasing from 0 to 40 µV; 200 averages per noise level. At 30 µV, the peak amplitude is inflated by 7.8 µV, the adaptive mean by 1.7 µV and the mean amplitude by 0.3 µV (within Monte-Carlo error of 0). The peak latency is the less biased latency (5 ms, against 12 ms for the centroid latency) but the more variable (SD 52 against 26 ms), as in the original study. The adaptive mean has a larger SD in µV than the mean amplitude (6.0 against 5.2 µV), but it measures a larger part of the component; see the SD ÷ sensitivity column of the arena. Try the 20 Hz low-pass (peak bias 3.5 µV) and the wide window (centroid bias 47 ms). Unlike the original study, all simulated participants have the same latency here.">
   <CMClassicNoise client:visible />
 </Demo>
+
+<Pitfalls>
+- **Choosing the window or electrode from the effect.** Picking the window where the conditions
+  differ most, in the grand average of those conditions, selects noise and inflates false positives,
+  whatever the measure <Cite id="luck2017" />. Fix the window and sites in advance, or use a
+  <Term id="collapsed-localizer">collapsed localizer</Term> or independent data
+  <Cite id="pernet2020" />; see [Measuring ERPs](../erp-measurement/).
+- **Comparing peaks across unequal trial counts or noise.** The rare condition of an oddball task
+  has fewer trials than the frequent one, so its peak is inflated more. In the real-data demo the two
+  parent peaks differ by 0.8 µV with shuffled labels (2.1 µV with 8 rare trials). Use the mean
+  amplitude, or equate the number of trials, and report the trials and the SME for each condition and
+  group <Cite id="clayson2013,luck2021" />.
+- **Testing a peak of a difference wave against zero.** The peak of pure noise is positive (3.1 µV
+  with shuffled labels in ERP CORE). Test mean amplitudes, or compare the peak with its value under
+  shuffled labels.
+- **Treating reliability as validity.** A score can be reliable because it consistently tracks each
+  participant’s noise level, as the peak amplitude partly does here. Look at the SME and the bias as
+  well <Cite id="luck2021" />.
+- **Scoring noisy single-participant latencies.** They are pulled toward the window centre and
+  underestimate differences. Check the SME; with noisy data, use the jackknife with the corrected
+  $t$ <Cite id="ulrich2001" />, and retrieve individual scores before correlating them
+  <Cite id="smulders2010" />.
+- **Silently dropping undefined scores.** Fractional peak latencies are undefined when the waveform
+  never falls below the criterion inside the window (23% of the low-passed averages in the arena).
+  Report how many participants were affected and how they were handled.
+- **Filtering only one side of a comparison.** Low-pass filtering changes peak amplitudes and
+  latencies; apply the same filter to every condition and group, and report it (see
+  [Filtering](../../preprocessing/filtering/)).
+</Pitfalls>
+
+## What the literature says
+
+<Cite id="clayson2013" narrative /> found mean amplitude the most robust ERP amplitude measure as
+noise increases, and provided strong evidence against peak amplitude. <Cite id="luck2021" narrative />
+introduced the SME, a standard error for the score of each participant: for mean amplitude it is the
+SD of single-trial scores divided by √N, and for other scores it is obtained by bootstrapping. They
+showed how the SME combines with true between-participant variance to determine effect sizes and
+power. Across the seven ERP CORE components, <Cite id="zhang2023" narrative /> found that peak
+amplitude had a larger SME than mean amplitude in every parent waveform and, on difference waves, an
+SME 1.20 times larger; the peak latency's SME was 2.68 times that of the 50% area latency.
+
+For latency differences, <Cite id="kiesel2008" narrative /> compared single-participant and
+jackknife-based scoring of N1, P3, N2pc and LRP onsets in simulations, and found that jackknifing
+with a relative criterion or with fractional area was the most accurate and powerful.
+
+On reliability, <Cite id="clayson2017" narrative /> recommended estimating and reporting the
+internal consistency of ERP scores, with .70 as a minimum and .80 preferred, and justifying minimum
+trial counts. <Cite id="thigpen2017" narrative /> showed that adequate internal consistency can be
+reached with fewer trials than are needed for satisfactory effect sizes, and
+<Cite id="boudewyn2018" narrative /> showed that the number of trials needed for a significant effect
+depends jointly on the number of participants and the size of the effect. Details of reliability
+estimates and power analysis are on [Reliability](../../statistics/reliability/) and
+[Effect sizes and power](../../statistics/effect-sizes-power/).
+
+## Decision guide
+
+<Demo title="Which ERP measure?" caption="A starting point, not a rule. Whatever you choose, fix the window and electrodes in advance and report the SME.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What do you want to compare?',
+        options: [
+          { label: 'The size of a component (amplitude)', to: 'amp' },
+          { label: 'The timing of a component (latency)', to: 'lat' },
+          { label: 'I do not know yet where or when the effect is', to: 'r_explore' },
+        ],
+      },
+      amp: {
+        q: 'Can you fix the window and electrodes without looking at the condition difference?',
+        help: 'From previous studies, independent data, or a collapsed localizer.',
+        options: [
+          { label: 'Yes', to: 'amp_latency' },
+          { label: 'No', to: 'r_explore' },
+        ],
+      },
+      amp_latency: {
+        q: 'Does the component’s latency vary a lot across participants?',
+        options: [
+          { label: 'No, or not more than the window allows', to: 'r_mean' },
+          { label: 'Yes, and the window would have to be much wider than the component', to: 'r_adaptive' },
+        ],
+      },
+      lat: {
+        q: 'Do you want the onset of the component or its overall timing?',
+        options: [
+          { label: 'Overall timing (a midpoint)', to: 'lat_snr' },
+          { label: 'Onset', to: 'r_onset' },
+        ],
+      },
+      lat_snr: {
+        q: 'Are single-participant waveforms clean enough to score?',
+        help: 'Check the bootstrapped SME of the latency, or its split-half reliability.',
+        options: [
+          { label: 'Yes', to: 'r_fal' },
+          { label: 'No, or I am not sure', to: 'r_jack' },
+        ],
+      },
+      r_mean: {
+        result: 'Mean amplitude',
+        href: '../erp-measurement/',
+        body: 'Average the voltage in a fixed window at fixed electrodes. It is not biased by noise, so conditions and groups with different numbers of trials can be compared, and its SME has a closed form.',
+        caveats: [
+          'A window much wider than the component dilutes it; a window that misses part of it confounds latency with amplitude.',
+          'Overlapping components add their voltage: compare difference waves where they help.',
+        ],
+        alternatives: [
+          { label: 'Adaptive mean', why: 'when latency varies across participants, at the cost of a noise-dependent bias.' },
+          { label: 'Mass-univariate analysis', href: '../mass-univariate-glm/', why: 'to test every time point and electrode with a correction.' },
+        ],
+      },
+      r_adaptive: {
+        result: 'Adaptive mean, or mean amplitude in an individual window',
+        href: '../erp-measurement/',
+        body: 'Average a short window centred on each participant’s peak. It is an efficient estimator when latencies vary across participants, but noise biases it upward, so compare it only between conditions and groups with similar trial counts and noise.',
+        caveats: ['Report the half-width of the window and the SME for each condition.', 'Find the peak in the same way, and with the same filter, for every condition.'],
+        alternatives: [{ label: 'Mean amplitude in a wider window', why: 'unbiased, but less sensitive.' }],
+      },
+      r_fal: {
+        result: '50% fractional area latency on each participant',
+        href: '../erp-measurement/',
+        body: 'The time that divides the area of the component in the window into two halves. It is far less variable than the peak latency and works on single participants.',
+        caveats: [
+          'The window pulls it toward its centre: a narrow window makes it insensitive.',
+          'Upsample before scoring if the sample spacing is coarse.',
+        ],
+        alternatives: [
+          { label: 'Jackknife', why: 'if single-participant waveforms turn out to be noisy.' },
+          { label: 'Centroid latency', why: 'similar, more pulled toward the window centre.' },
+        ],
+      },
+      r_jack: {
+        result: 'Jackknife scoring',
+        href: '../erp-measurement/',
+        body: 'Score the 50% area latency (or a fractional peak latency) on the leave-one-out grand averages, and divide t (or F by (n − 1)²) to correct for their reduced variability.',
+        caveats: [
+          'Do not use the jackknife with peak latency on a coarse sample grid.',
+          'Retrieve individual scores before correlating them with other variables.',
+        ],
+        alternatives: [{ label: '50% area latency on each participant', why: 'if the SME shows that single-participant scores are reliable.' }],
+      },
+      r_onset: {
+        result: 'Fractional peak latency, usually jackknifed',
+        href: '../erp-measurement/',
+        body: 'The time the rising edge first reaches a fraction (often 50%) of the peak. On single participants it is noisy, biased late and sometimes undefined; on jackknifed grand averages it is accurate and powerful.',
+        caveats: [
+          'Low-pass filtering helps the criterion but can make it undefined inside a narrow window.',
+          'Report how undefined scores were handled.',
+        ],
+        alternatives: [{ label: '50% area latency', why: 'if a midpoint answers the question as well as an onset.' }],
+      },
+      r_explore: {
+        result: 'Explore without circularity',
+        href: '../../statistics/cluster-permutation/',
+        body: 'Without an a priori window, do not choose one from the condition difference. Use a collapsed localizer, independent data, or test all time points and electrodes with a cluster-based permutation test or another correction for multiple comparisons.',
+        caveats: ['A cluster test says that an effect exists, not exactly when or where it starts.'],
+        alternatives: [
+          { label: 'Mass-univariate GLM', href: '../mass-univariate-glm/', why: 'regression on every time point and electrode.' },
+          { label: 'Multiverse analysis', href: '../../statistics/multiverse/', why: 'to show how much the result depends on the window and measure chosen.' },
+        ],
+      },
+    }}
+  />
+</Demo>
+
+## MNE-Python code
+
+A score and its SME for one participant and one condition. The bootstrap resamples trials with
+replacement; for the mean amplitude, the closed-form SME gives nearly the same value. For a difference
+between conditions, resample each condition separately, as in the real-data demo’s code.
+
+<CodeToggle>
+
+```python
+import numpy as np
+
+
+def scores_with_sme(epochs, picks, tmin, tmax, n_boot=1000, seed=0):
+    """Scores of a positive component in [tmin, tmax] (s) and their SME (Luck et al., 2021).
+
+    epochs: mne.Epochs of one participant and one condition, baseline-corrected, artefacts rejected.
+    """
+    rng = np.random.default_rng(seed)
+    x = epochs.get_data(picks=picks).mean(axis=1) * 1e6  # trials x times, in µV
+    t = epochs.times
+    w = (t >= tmin - 1e-9) & (t <= tmax + 1e-9)
+
+    def score(avg):
+        y, tw = avg[w], t[w]
+        pos = np.clip(y, 0, None)
+        cum = np.concatenate([[0.0], np.cumsum((pos[1:] + pos[:-1]) / 2 * np.diff(tw))])
+        fal = np.interp(cum[-1] / 2, cum, tw) if cum[-1] > 0 else np.nan
+        return np.array([y.mean(), y.max(), 1000 * tw[y.argmax()], 1000 * fal])
+
+    observed = score(x.mean(axis=0))
+    boot = np.array([score(x[rng.integers(len(x), size=len(x))].mean(axis=0)) for _ in range(n_boot)])
+    sme = np.nanstd(boot, axis=0, ddof=1)
+    names = ["mean amplitude (µV)", "peak amplitude (µV)", "peak latency (ms)", "50% area latency (ms)"]
+    for name, value, error in zip(names, observed, sme):
+        print(f"{name:24s} {value:8.2f}   SME {error:6.2f}")
+    # closed form for the mean amplitude: SD of the single-trial mean amplitudes / sqrt(N)
+    print("analytic SME of the mean amplitude:", x[:, w].mean(axis=1).std(ddof=1) / np.sqrt(len(x)))
+    return observed, sme
+
+
+# e.g. the rare trials of a P3 oddball task at Pz, in the ERP CORE window
+# observed, sme = scores_with_sme(epochs_rare, "Pz", 0.3, 0.6)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. Each demo’s code panel reproduces that demo with its current settings;
+the real-data panel downloads the ERP CORE epochs from OSF.
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" />: name the recording sites and give
+the latency windows used to quantify each component explicitly, justify them a priori (previous
+studies, independent data or orthogonal contrasts), state the baseline, report the number of
+rejected segments, and report effect sizes and the a priori power analysis. For ERP scores in
+particular, report:
+
+- the measure and its exact definition: window, electrodes, polarity, local-peak neighbourhood,
+  fractional criterion, any filtering or upsampling applied before scoring;
+- the number of trials averaged for each condition and group <Cite id="clayson2013" />;
+- the RMS(SME) of each score for each condition and group <Cite id="luck2021" />;
+- the reliability of the scores and how it was estimated (for example, split-half with
+  Spearman–Brown, number of random splits) <Cite id="clayson2017" />;
+- for jackknifed latencies, the correction applied to the test statistic <Cite id="ulrich2001" />;
+- how undefined scores (for example, fractional peak latencies) were handled.
+
+Example: “P3 amplitude was scored as the mean voltage from 300 to 600 ms at Pz on the rare − frequent
+difference wave, a window and site taken from ERP CORE (Kappenman et al., 2021) before the data were
+analysed. Participants contributed 26–40 rare and 123–160 frequent trials after artefact rejection.
+The RMS of the standardized measurement error was 1.7 µV, and split-half reliability
+(Spearman–Brown corrected, mean of 50 random splits) was .75.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['clayson2013', 'luck2021', 'zhang2023', 'kiesel2008', 'clayson2017', 'miller1998', 'ulrich2001', 'smulders2010', 'luck2017', 'thigpen2017', 'boudewyn2018', 'kappenman2021', 'pernet2020', 'luck2014']}
+  notes={{
+    clayson2013: 'The classic result: how increasing noise biases peak amplitude, adaptive mean, peak and centroid latency, but not mean amplitude.',
+    luck2021: 'The standardized measurement error (SME): definition, bootstrapping and its relation to effect size.',
+    zhang2023: 'SME of mean and peak amplitude and of peak and 50% area latency across the seven ERP CORE components.',
+    kiesel2008: 'Simulation comparison of single-participant and jackknife-based latency scoring.',
+    clayson2017: 'Psychometric guidelines for ERP scores: estimating and reporting reliability.',
+    miller1998: 'The jackknife for ERP latency differences.',
+    ulrich2001: 'The correction of t and F for jackknifed scores.',
+    smulders2010: 'Retrieving individual scores from jackknifed scores.',
+    luck2017: 'How the choice of windows and electrodes inflates false positives, and how to avoid it.',
+    thigpen2017: 'Internal consistency of ERP scores as a function of the number of trials.',
+    boudewyn2018: 'How many trials are needed for a significant ERP effect, depending on participants and effect size.',
+    kappenman2021: 'ERP CORE: source of the real-data demo, with recommended windows and sites for seven components.',
+    pernet2020: 'The published COBIDAS MEEG recommendations (what to report about windows, sites, baselines and power).',
+    luck2014: 'Textbook treatment of ERP measurement, including the problems of peak measures.',
+  }}
+/>

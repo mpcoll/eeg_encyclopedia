@@ -53,7 +53,8 @@ export interface ErpcoreAveragesMeta {
     mean_amp_diff: number[];
     peak_amp_diff: number[];
     peak_lat_diff: number[];
-    area50_lat_diff: number[];
+    /** null where the authors could not score a participant. */
+    area50_lat_diff: (number | null)[];
     onset_lat_diff: number[];
     /** [subject][condition 1, condition 2] (contra, ipsi for N2pc and LRP). */
     mean_amp_parents: number[][];

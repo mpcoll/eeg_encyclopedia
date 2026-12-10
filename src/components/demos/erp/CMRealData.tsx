@@ -144,8 +144,8 @@ export default function CMRealData() {
         </td>
         <td>{signed(r.shuffled, d)}</td>
         <td>{r.rmsSme.toFixed(d)}</td>
-        <td>{r.splitHalf.toFixed(2)}</td>
-        <td>{r.smeRel.toFixed(2)}</td>
+        <td>{signed(r.splitHalf, 2)}</td>
+        <td>{signed(r.smeRel, 2)}</td>
         <td>{lat ? '–' : r.dz.toFixed(2)}</td>
       </tr>
     );
