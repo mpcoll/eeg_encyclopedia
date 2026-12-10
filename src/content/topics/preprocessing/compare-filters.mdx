@@ -1,0 +1,269 @@
+---
+description: "Compare: filter designs. Zero-phase and causal FIR filters and Butterworth IIR filters, at several high-pass and low-pass cutoffs, on the same simulated ERP: what each does to amplitudes, latencies, onsets and the baseline, and how to choose."
+status: review
+---
+import CFArena from '../../../components/demos/preproc/CFArena.tsx';
+import CFOnset from '../../../components/demos/preproc/CFOnset.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+The **cutoff** matters more than the design. A high-pass at 0.1 Hz or lower leaves an ERP almost
+untouched, whatever the design; at 1 Hz, every design shrinks the P3 and distorts the waveform, only in
+different places. **Zero-phase** filters (MNE's default FIR, or a Butterworth applied forwards and
+backwards) keep peak latencies but spread activity to earlier times, into the baseline and earlier
+components. **Causal** filters put nothing before it happens, which makes them the tool for **onsets**,
+but they delay and reshape what comes after. Low-pass filters at 30–40 Hz change ERP amplitudes and
+onsets by little; at 10 Hz they do. And the **same number** means different filters in different
+software: MNE's FIR cutoff is the passband edge, a Butterworth cutoff is its −3 dB point (−6 dB after
+two passes).
+</TLDR>
+
+## What differs
+
+The designs are introduced on [Filtering](../filtering/). In MNE they are four combinations of two
+choices: FIR or IIR, and zero-phase or causal.
+
+<div class="compare-table">
+
+| | FIR, zero-phase (MNE default) | FIR, causal (minimum phase) | Butterworth, zero-phase | Butterworth, causal |
+|---|---|---|---|---|
+| **MNE call** | `method="fir"`, `phase="zero"` | `method="fir"`, `phase="minimum"` | `method="iir"`, `phase="zero"` | `method="iir"`, `phase="forward"` |
+| **What the cutoff means** | Passband edge; −6 dB in the middle of the transition band | As zero-phase | −6 dB point (−3 dB per pass, two passes) | −3 dB point |
+| **Steepness** | Set by the transition bandwidth | Same gain as zero-phase | 12 dB/octave per order | 6 dB/octave per order |
+| **Delay** | None | Depends on frequency | None | Depends on frequency |
+| **Activity before it happens** | Yes, up to half the filter length | None | Yes | None |
+| **Impulse response** | Symmetric, fixed length (3.3 / transition band, in s) | Same length, energy at the start | Symmetric, decays without end | One-sided, decays without end |
+| **Shape of an ERP** | Smeared symmetrically | Delayed and skewed | Smeared symmetrically | Delayed and skewed |
+
+</div>
+
+The cutoff convention changes everything about comparisons. A 1 Hz FIR high-pass in MNE has a
+transition band from 0 to 1 Hz and is at −6 dB at 0.5 Hz; a 1 Hz Butterworth high-pass applied twice is
+at −6 dB at 1 Hz. The Butterworth filter removes more, though both are called "1 Hz". Tanner and
+colleagues give their cutoffs as half-amplitude (−6 dB) points for this reason <Cite id="tanner2015" />.
+
+## The arena
+
+The simulated ERP is a parietal waveform built from four Gaussian components: a P1 at 100 ms, an N1 at
+165 ms, a P2 at 230 ms and a broad 8 µV P3 peaking at 450 ms. It is embedded in a long flat recording
+sampled at 256 Hz and filtered as MNE would filter continuous data, so the results contain no edge
+effects and no noise: every change is the filter's. Switch between high-pass and low-pass filters, and
+tick designs in the table to plot them.
+
+<Demo title="Eight high-pass and seven low-pass filters, one ERP" caption="Simulated ERP, no noise. High-pass filters (plotted by default: 0.1 Hz FIR, 1 Hz FIR and 1 Hz causal FIR): at 0.01 and 0.1 Hz the P3 keeps 99.7% and 97.2% of its amplitude, with −0.02 and −0.23 µV before 0 ms; a second-order Butterworth at 0.1 Hz does about twice as much harm as the FIR filter (93.4%, −0.51 µV). At 1 Hz, the zero-phase FIR keeps 72.5% of the P3 and puts −1.33 µV before 0 ms; the fourth-order Butterworth keeps 47.6%; the causal FIR keeps 45.4%, peaks 51 ms early and leaves nothing before 0 ms; the causal Butterworth keeps 11.3% and peaks 98 ms early. Switch to low-pass filters: at 40 and 30 Hz the P1 and N1 change by 0.01 µV or less and do not move; at 10 Hz the P1 falls from 2.53 to 2.06 µV and its 50% onset is 8 ms earlier; the causal 30 Hz FIR delays the P1 onset and the N1 peak by 23 ms, the causal Butterworth by 12 and 16 ms.">
+  <CFArena client:visible />
+</Demo>
+
+## A classic result
+
+<ClassicResult cite="rousselet2012" title="Do filters make effects start earlier?">
+#### The study
+VanRullen simulated an effect that started at a random time between 150 and 180 ms on each trial and
+filtered it with a 30 Hz zero-phase FIR low-pass filter: the averaged effect appeared to start at
+100 ms. He concluded that filtering precludes interpreting the time course of ERP effects
+<Cite id="vanrullen2011" />. Rousselet replied that non-causal filters smear effects back in time and
+causal filters do not, and re-analysed real data (30 sessions) with a range of filters
+<Cite id="rousselet2012" />.
+
+#### What they found
+In Rousselet's data, non-causal high-pass filters above 1 Hz distorted ERPs dramatically, onsets of the
+face–noise difference were much earlier with cutoffs of 0.4 Hz and above, and 0.2–0.3 Hz had negligible
+effects. Low-pass filters (20–50 Hz) had very little effect on onsets. Causal high-pass filters as strong
+as 2–5 Hz removed drifts without affecting onsets <Cite id="rousselet2012" />. Widmann and Schröger then
+showed that VanRullen's filter, EEGLAB's default at the time, rang excessively; with a windowed-sinc
+filter of the same length, the onset in VanRullen's simulation moved earlier by about 4 ms instead of
+42 ms <Cite id="widmann2012" />.
+
+#### Why it matters for comparing filters
+The demo repeats VanRullen's simulation: 31 trials, each with a 1 µV step starting between 150 and
+180 ms and lasting 330 ms, so the average ramps up from 150 to 180 ms. With MNE's filters, the zero-phase
+low-pass moves the onset by a few milliseconds, as Widmann and Schröger found; a causal low-pass delays
+it; a 1 Hz zero-phase high-pass pushes the baseline negative before the effect starts.
+
+<Demo title="When does the effect start?" caption="Simulated, after VanRullen (2011): the average of 31 trials whose 1 µV effect starts at 150, 151, … 180 ms. Unfiltered, it reaches 10% of its size at 156 ms and 50% at 168 ms (on the 256 Hz sample grid). MNE’s 30 Hz low-pass, FIR or Butterworth, zero-phase, moves the 10% onset 4 ms earlier and leaves the 50% onset unchanged, like the 4 ms Widmann and Schröger found with a windowed-sinc filter; a 10 Hz low-pass moves it 12 ms earlier and puts 0.17 µV before 150 ms. The causal 30 Hz filters delay the onset instead (FIR +20 and +23 ms, Butterworth +12 ms). A 1 Hz zero-phase high-pass makes the effect dip to −0.30 µV before it starts and delays both onsets by 8 ms; the 1 Hz causal high-pass changes neither onset.">
+  <CFOnset client:visible />
+</Demo>
+
+#### Later critique
+Widmann and Schröger agreed that causal filtering can be used to measure onsets, but noted that it
+distorts phase, also with FIR filters, and that a minimum-phase filter introduces a delay that cannot
+simply be shifted back; they recommended causal filters only for onset latencies and where causality is
+needed <Cite id="widmann2012" />. They also showed that at realistic signal-to-noise ratios, filtering
+can be what makes an onset measurable at all.
+</ClassicResult>
+
+## What the literature says
+
+High-pass filters are the main danger for ERPs. Acunzo, MacKenzie and van Rossum showed that non-causal
+high-pass filters bias early components such as the C1, and that 80 of 185 ERP and ERF publications they
+surveyed used cutoffs above 0.1 Hz <Cite id="acunzo2012" />. Tanner, Morgan-Short and Luck found that
+cutoffs of 0.3 Hz and above produced artifactual effects of opposite polarity before the true effect in
+language ERPs, and that 0.1 Hz gave the best trade-off between statistical power and distortion in their
+data <Cite id="tanner2015" />. Rousselet's survey of 158 ERP studies found a median of 0.1 Hz for high-pass
+and 30 Hz for low-pass cutoffs, but 21 studies used high-pass filters at 1–2 Hz, 38 used low-pass filters
+at 20 Hz or below, and only one reported a causal high-pass filter <Cite id="rousselet2012" />.
+
+On the choice of design, Widmann and Schröger noted that IIR filters must be applied twice to be
+zero-phase, which squares their frequency response and can produce artefacts at the signal boundaries,
+and that they can be unstable; for FIR filters they recommended linear-phase designs such as windowed-sinc
+filters. Their rules of thumb: stopband attenuation only as high as necessary, wide transition bands where
+possible, cutoffs and transition bands away from the signal of interest, filters as short as possible, and
+no cutoffs below 0.1 Hz, which make filters very long <Cite id="widmann2012" />. A longer treatment of each
+parameter and of filter implementations in common software is in <Cite id="widmann2015" narrative />, and
+<Cite id="decheveigne2019" narrative /> review what filters do to data and the alternatives to filtering.
+Rousselet found that a fourth-order Butterworth filter distorted ERPs more than his FIR filter at low
+high-pass cutoffs (baseline effects at 0.3 and 0.4 Hz) but less at a 20 Hz low-pass <Cite id="rousselet2012" />.
+
+## Decision guide
+
+<Demo title="Which filter?" caption="A starting point, not a rule. Whatever you choose, check the filter’s impulse or step response, filter the continuous data, and report the type, cutoffs, transition bands, length or order, and causality, as the COBIDAS MEEG report asks.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What will you measure?',
+        options: [
+          { label: 'Amplitudes or peak latencies of ERP components (including slow ones such as the P3, N400 or LPP)', to: 'r_erp' },
+          { label: 'When an effect or a component starts (onset latency)', to: 'onset' },
+          { label: 'Oscillations: spectra, time-frequency, connectivity', to: 'r_osc' },
+          { label: 'Data used only to fit ICA', to: 'r_ica' },
+        ],
+      },
+      onset: {
+        q: 'Do slow drifts force you to use a high-pass filter above about 0.1 Hz?',
+        options: [
+          { label: 'No: the data are clean enough with 0.1 Hz or less, or with no high-pass at all', to: 'r_onset_gentle' },
+          { label: 'Yes', to: 'r_onset_causal' },
+        ],
+      },
+      r_erp: {
+        result: 'Zero-phase FIR, 0.1 Hz high-pass (or lower), 30–40 Hz low-pass',
+        href: '../filtering/',
+        body: 'MNE’s default design: raw.filter(0.1, 30) on the continuous data. The high-pass removes drifts while keeping slow components; the low-pass removes muscle activity and line noise without changing ERP amplitudes much.',
+        caveats: [
+          'In MNE, the 0.1 Hz cutoff is the passband edge (−6 dB at 0.05 Hz).',
+          'If you must go higher, show that the result does not depend on the cutoff.',
+          'Mean amplitudes in a window already average over time: a strong low-pass adds little.',
+        ],
+        alternatives: [{ label: 'Baseline correction', href: '../epoching-baseline/', why: 'instead of a stronger high-pass, against offsets.' }],
+      },
+      r_onset_gentle: {
+        result: 'Gentle zero-phase filters, onsets checked against the unfiltered data',
+        body: 'A 0.1 Hz (or lower) zero-phase high-pass and a 30–40 Hz zero-phase low-pass move onsets by a few milliseconds at most. Measure the onset on the filtered data and check it on less filtered data.',
+        caveats: ['Strong low-pass filters (10–20 Hz) move onsets earlier.', 'With noisy data, how the onset is defined matters more than the filter (see Measuring ERPs).'],
+        alternatives: [{ label: 'Causal filters', why: 'if any leakage before the onset is unacceptable.' }],
+      },
+      r_onset_causal: {
+        result: 'Causal high-pass (minimum phase or a forward IIR)',
+        body: 'raw.filter(l_freq, None, phase="minimum") or method="iir" with phase="forward": nothing leaks before the effect, so the onset is not moved earlier. Rousselet found causal high-pass filters up to 2–5 Hz did not change onsets.',
+        caveats: [
+          'Causal filters delay and reshape what follows the onset: do not measure peaks or late components on these data.',
+          'A causal low-pass delays onsets; Widmann and Schröger advise against shifting a minimum-phase output back.',
+        ],
+        alternatives: [{ label: 'Zero-phase filters at 0.1 Hz', why: 'if the drifts can be handled with a gentle high-pass after all.' }],
+      },
+      r_osc: {
+        result: 'Zero-phase FIR, cutoffs away from the frequencies analysed',
+        href: '../../analysis/hilbert/',
+        body: 'A high-pass well below and a low-pass well above the band of interest, so that its transition bands do not overlap it. For band-limited analyses (filter-Hilbert), the band-pass filter is part of the method: choose its width deliberately.',
+        caveats: ['A narrow band-pass rings: oscillation-like activity can appear after a single transient.', 'Line noise near the band: notch, spectrum interpolation or ZapLine rather than a low-pass.'],
+        alternatives: [{ label: 'Wavelets or multitapers', href: '../../analysis/compare-tf/', why: 'time-frequency methods with the same trade-offs, made explicit.' }],
+      },
+      r_ica: {
+        result: '1 Hz high-pass on a copy, used only for fitting',
+        href: '../ica/',
+        body: 'Fit ICA on a copy high-passed at 1 Hz (up to 2 Hz), then apply the unmixing to the gently filtered data you analyse.',
+        caveats: ['The strong filter never touches the data you analyse.'],
+        alternatives: [{ label: 'The same data as the analysis', why: 'if it was already high-passed at about 1 Hz for other reasons.' }],
+      },
+    }}
+  />
+</Demo>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Comparing "1 Hz" with "1 Hz".** An MNE FIR high-pass is at −6 dB at half its cutoff (for cutoffs up
+  to 2 Hz); a forward–backward Butterworth at its cutoff. In the arena, the 1 Hz Butterworth keeps
+  47.6% of the P3, the 1 Hz FIR 72.5%.
+- **Measuring onsets after zero-phase filters**, or peaks after causal ones. Use each design for what it
+  preserves.
+- **Choosing the design to fix the cutoff.** No design rescues a cutoff that overlaps the signal: a 1 Hz
+  high-pass distorts a P3 whether it is FIR or IIR, zero-phase or causal; only where the distortion lands
+  changes.
+- **Steep filters on data with transients.** Narrow transition bands and high orders ring.
+- **Not reporting the design.** "0.1–30 Hz" is not enough to know which of these filters was used
+  <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+sfreq = raw.info["sfreq"]
+
+designs = {
+    "FIR, zero-phase": dict(method="fir", phase="zero"),
+    "FIR, causal": dict(method="fir", phase="minimum"),
+    "Butterworth, zero-phase": dict(method="iir", phase="zero",
+                                    iir_params=dict(order=4, ftype="butter", output="sos")),
+    "Butterworth, causal": dict(method="iir", phase="forward",
+                                iir_params=dict(order=4, ftype="butter", output="sos")),
+}
+for name, kw in designs.items():
+    # inspect each filter: magnitude, phase, impulse response
+    filt = mne.filter.create_filter(raw.get_data(), sfreq, l_freq=1.0, h_freq=None, **kw)
+    mne.viz.plot_filter(filt, sfreq, title=name, compensate=kw["phase"] == "zero")
+
+# apply one design to a copy of the continuous data, then epoch and compare with the unfiltered ERP
+events = mne.find_events(raw)
+evoked_raw = mne.Epochs(raw, events, tmin=-0.5, tmax=1.5, baseline=(-0.2, 0)).average()
+raw_f = raw.copy().filter(l_freq=1.0, h_freq=None, **designs["FIR, causal"])
+evoked_f = mne.Epochs(raw_f, events, tmin=-0.5, tmax=1.5, baseline=(-0.2, 0)).average()
+mne.viz.plot_compare_evokeds({"unfiltered": evoked_raw, "1 Hz causal FIR": evoked_f}, picks="Pz")
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+Report the filter so that a reader can tell which of the designs on this page you used. The COBIDAS
+MEEG recommendations ask for the "type of filter, cut-off frequency, filter order (or length), roll-off
+or transition bandwidth, pass-band ripple and stop-band attenuation, filter delay and causality,
+direction of computation (one-pass forward or reverse, or two-pass forward and reverse)"
+<Cite id="pernet2020" />. In particular:
+
+- FIR or IIR, and the design (windowed sinc with its window; Butterworth with its order);
+- what the cutoff refers to: the passband edge, the −6 dB or the −3 dB point;
+- zero-phase or causal, and for IIR filters, one or two passes;
+- if you compared several filters (for example, to show that a result does not depend on the high-pass
+  cutoff), all of them and the results with each.
+
+> *"To measure onset latencies, the continuous EEG was high-pass filtered at 1 Hz with a causal,
+> minimum-phase FIR filter (MNE-Python 1.13, windowed-sinc design, Hamming window, transition band 0–1 Hz,
+> 845 samples at 256 Hz); no low-pass filter was applied. Amplitudes were measured on separately processed
+> data filtered with zero-phase FIR filters at 0.1 Hz (−6 dB at 0.05 Hz) and 30 Hz (−6 dB at 33.75 Hz)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['widmann2015', 'widmann2012', 'rousselet2012', 'vanrullen2011', 'acunzo2012', 'tanner2015', 'decheveigne2019', 'pernet2020', 'gramfort2013']}
+  notes={{
+    widmann2015: 'Filter design for electrophysiology: parameters, implementations in common software, reporting.',
+    widmann2012: 'Filter effects versus artefacts, the costs of causal filters, and rules of thumb.',
+    rousselet2012: 'Causal filters for onsets, tested on real ERP data, and a survey of filter settings.',
+    vanrullen2011: 'The simulation that started the debate on filtering and ERP time courses.',
+    acunzo2012: 'Non-causal high-pass filters bias early components.',
+    tanner2015: 'Artifactual effects from high-pass filters in language ERPs, and the best cutoff for power.',
+    decheveigne2019: 'What filters do, how to choose them, and alternatives.',
+    pernet2020: 'COBIDAS MEEG: what to report about filters.',
+    gramfort2013: 'MNE-Python, whose filter designs this page compares.',
+  }}
+/>

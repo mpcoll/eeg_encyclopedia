@@ -301,3 +301,19 @@ export function removeComponents(X: Mat, mixing: Mat, sources: Mat, drop: number
     return out;
   });
 }
+
+/** Sources of a fitted decomposition: S = unmixing · (X − mean) (rows: components). */
+export function applyUnmixing(unmixing: ArrayLike<number>[], mean: ArrayLike<number>, X: Mat): Mat {
+  const T = X[0].length;
+  return Array.from(unmixing, (w) => {
+    const s = new Float64Array(T);
+    for (let c = 0; c < X.length; c++) {
+      const wc = w[c];
+      if (wc === 0) continue;
+      const x = X[c];
+      const m = mean[c];
+      for (let t = 0; t < T; t++) s[t] += wc * (x[t] - m);
+    }
+    return s;
+  });
+}

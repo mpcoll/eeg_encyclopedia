@@ -76,6 +76,14 @@ out["epochs"] = {
     "times_last": float(ep.times[-1]),
 }
 
+# Evoked.filter and Epochs.filter pad with 'edge' by default (Raw.filter: 'reflect_limited').
+info = mne.create_info(["Cz"], sfreq, "eeg")
+out["edge"] = []
+for l, h in [(1.0, None), (None, 20.0), (0.1, 30.0)]:
+    ev = mne.EvokedArray(short_x[np.newaxis] * 1e-6, info, tmin=0.0, verbose=False)
+    y = ev.filter(l, h, verbose=False).data[0] * 1e6
+    out["edge"].append({"l_freq": l, "h_freq": h, "x": short_x.tolist(), "y": y.tolist()})
+
 path = Path(__file__).resolve().parents[2] / "src/lib/dsp/__tests__/fixtures/preproc_order_mne.json"
 path.write_text(json.dumps(out))
 print("wrote", path)

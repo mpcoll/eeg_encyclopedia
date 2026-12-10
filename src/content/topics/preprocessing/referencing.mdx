@@ -1,0 +1,386 @@
+---
+description: "Re-referencing EEG: why every channel is a difference, what changing the reference does (and does not) change, single sites, linked mastoids, the average reference, REST and the CSD (surface Laplacian), their effect on ERPs, topographies and connectivity, bad channels and data rank, with real ERP CORE data and simulations against a known truth."
+status: review
+updated: 2026-12-10
+---
+import RFExplorer from '../../../components/demos/preproc/RFExplorer.tsx';
+import RFInfinity from '../../../components/demos/preproc/RFInfinity.tsx';
+import RFConnectivity from '../../../components/demos/preproc/RFConnectivity.tsx';
+import RFClassicN170 from '../../../components/demos/preproc/RFClassicN170.tsx';
+
+<TLDR>
+An EEG channel is the voltage between an electrode and a <Term id="eeg-reference">reference</Term>, so
+there is no reference-free voltage. **Re-referencing** subtracts the same combination of channels from
+every channel at every moment: it moves the zero of the scalp map but never changes its shape, and it
+leaves every difference between two channels untouched. What it does change is the amplitude, and even
+the polarity, at any single electrode, so the reference has to suit the question and be the same for
+everything you compare. A single site or linked mastoids are fine when they lie far from the activity
+of interest; the <Term id="average-reference">average reference</Term> approximates a reference at
+infinity only with dense, even coverage; **REST** estimates that reference with a head model; and the
+<Term id="surface-laplacian">CSD</Term> removes the reference altogether at the cost of seeing only local,
+superficial activity. Deal with bad channels before any reference that combines channels, and remember
+that every re-reference removes one dimension from the data.
+</TLDR>
+
+## Every channel is a difference
+
+A voltage exists only between two points. [Neural origins](../../foundations/neural-origins/) shows this
+with a dipole in a sphere: move the reference and every number on the scalp changes. Amplifiers measure
+each channel against a **recording reference** chosen at acquisition (Cz, a mastoid, the nose), and a
+**ground** electrode that serves the amplifier's circuit and is not part of the signal. Some systems have
+no reference electrode at all: BioSemi amplifiers record every channel against a common-mode loop (the
+CMS and DRL electrodes) and leave the reference to the analysis, as in the ERP CORE recordings used below
+<Cite id="kappenman2021" />. Such *single-ended* data carry common-mode noise that any reference removes (the [compare
+page](../compare-references/) shows it on a raw recording), so they must be re-referenced before anything
+is measured.
+
+Re-referencing is a linear operation on each time point. If $v_i$ is channel $i$ against the recording
+reference and $r$ is any weighted mean of channels (weights summing to 1), the new data are
+
+$$
+v_i' = v_i - r .
+$$
+
+Three facts follow and are worth keeping in mind for the rest of the page:
+
+- **Differences between channels do not change**: $v_i' - v_j' = v_i - v_j$. Bipolar derivations and
+  contralateral-minus-ipsilateral waves (N2pc, LRP) are the same under every reference.
+- **The map changes by a constant**: every electrode moves by the same $-r$. The shape of the topography,
+  its gradients and the location of its extremes stay; what moves is where zero (white, on a diverging
+  colour scale) falls, and so which regions look positive or negative.
+- **Any reference can be computed from any other**, provided the recording reference is kept as a channel
+  (it is flat, zero, but it belongs in the average). Software that drops it computes an average over one
+  channel too few; MNE's `add_reference_channels` puts it back.
+
+<Demo title="One ERP, six references" dataset="erpcore" caption="Real data: the ERP CORE N170 task, faces minus cars, averaged over 37 participants. As published (average of 33 sites), the face effect from 110 to 150 ms is −3.37 µV at PO8 and +2.73 µV at Cz, and PO8 − Cz is −6.09 µV. Click Cz: PO8 becomes −6.09 µV (all of the difference now sits at PO8) and the effect size across participants grows from d_z = −1.24 to −1.61; click Oz and PO8 shrinks to −1.18 µV (d_z = −0.45), because Oz shares part of the N170. PO8 − Cz stays at −6.09 µV and the map keeps r = 1.000 with the published one: only the white zero line moves. The CSD is different: it is reference-free, in other units, and its map is a sharpened version of the voltage map (r = 0.794 with the published map at 129 ms).">
+  <RFExplorer client:visible />
+</Demo>
+
+## The common choices
+
+**A single site** (Cz, the nose, one mastoid, Oz). Whatever happens at the reference appears, inverted,
+at every other channel. That is harmless only if the site is quiet for the effect of interest; a Cz
+reference erases vertex components such as the MMN and the P3 at nearby sites, and a nose reference
+shifts the N170 and the VPP <Cite id="joyce2005" />.
+
+**Linked (averaged) mastoids or earlobes**: the mean of the left and right sites, computed offline. It
+is symmetric, which matters for asymmetry measures, and it is the convention for many ERP components
+(ERP CORE used P9 and P10 for six of its seven <Cite id="kappenman2021" />). The mastoids are not
+inactive: they pick up temporal and occipito-temporal activity, so components generated there (the N170,
+auditory N1 and mismatch responses) are reduced near them and enlarged elsewhere. They should not be
+linked physically during the recording. The COBIDAS MEEG recommendations state that “physically linked
+earlobe or mastoid electrodes during acquisition are not recommended, as they are not a neutral reference,
+can introduce distortions in the data and make modelling intractable. This cannot be corrected with
+subsequent re-referencing or data analysis” <Cite id="pernet2020" />.
+
+**The average reference**: the mean of all scalp channels. For a closed surface surrounding all the
+sources, the potential integrated over that surface is zero, which is the theoretical justification for
+taking the mean of many evenly spread electrodes as an estimate of zero <Cite id="bertrand1985" />. A cap
+covers only the upper part of the head, so the mean is biased toward the region covered; this
+polar-average-reference effect shrinks with more electrodes and better coverage, not with more
+electrodes in the same places <Cite id="junghofer1999,dien1998" />. With 19 or 32 channels the average
+is one more reference site, a spread-out one. Because the average includes every channel, a bad channel
+contaminates all of them: exclude or interpolate bad channels first (the [compare
+page](../compare-references/) shows this on a real recording, and [Bad channels](../bad-channels/)
+how to find them).
+
+**REST** (reference electrode standardization technique) uses a head model to estimate what the
+potentials would have been against a point at infinity <Cite id="yao2001" />: it finds equivalent
+sources that explain the recorded map and recomputes their potentials without a reference. The result
+is only as good as the head model and the electrode positions; MATLAB toolboxes implement it
+<Cite id="dong2017" />, and MNE needs a forward solution (`set_eeg_reference("REST", forward=fwd)`).
+Average, linked mastoids and REST are all unipolar references (one common reference for every channel)
+<Cite id="yao2019" />.
+
+**The CSD (current source density, surface Laplacian)** is not a reference but a spatial second
+derivative of the potential, estimated with spherical splines <Cite id="perrin1989" />. Adding a
+constant to every channel leaves it unchanged, so it does not depend on the reference. It sharpens maps,
+separates nearby sources and removes the broad fields of deep or distant ones: a spatial high-pass
+filter. It also needs good coverage (values at the edge of the cap are extrapolated) and accurate
+positions, and it is in µV/cm², not µV <Cite id="kayser2015,kayser2006" />.
+
+<Demo title="A reference in the field of the source" caption="Simulated data: two dipoles in the superior temporal plane (an auditory N1), current pointing down, in a four-shell sphere. Relative to infinity (the truth) the N1 is −1.83 µV at Cz. Referenced to linked mastoids, which sit near the positive end of these dipoles, it grows to −2.97 µV and the whole cap is off by 102% of the true map. The table gives the rest: Cz 0.00 µV (the reference site itself, 162% off), nose −2.86 µV (92%), average −1.26 µV (50%), REST −1.82 µV (0%). REST is perfect here because it is handed the head model that generated the data. Give it the wrong head model (no skull): the error rises to 13%; with the 19-electrode cap, to 22%, while the average reference is 42% off. The CSD shows almost nothing at Cz (+0.001 µV/cm²): these sources are deep and tangential. Then choose the parietal source: the mastoids are now far away, and every reference does better (mastoids 42%, average 22%).">
+  <RFInfinity client:visible />
+</Demo>
+
+## What the reference does to connectivity
+
+Activity at the reference is part of every channel, so it is shared by every pair of channels.
+Correlation, coherence or phase synchrony between two electrodes can then come from the reference alone,
+added to the correlations produced by volume conduction <Cite id="nunez1997" />. Nunez and colleagues
+showed that the reference, the average reference, bipolar derivations, the Laplacian and cortical
+imaging give different coherences because they filter the data at different spatial scales
+<Cite id="nunez1997" />. Connectivity analyses therefore need a reference that adds as little shared
+signal as possible, or measures that ignore zero-lag coupling; see [Introduction to
+connectivity](../../analysis/connectivity-intro/).
+
+<Demo title="Correlations made by the reference" caption="Simulated data: 400 independent sources just below the scalp plus sensor noise, and no connection between any of them. Relative to infinity, electrodes more than 10 cm apart are correlated with a mean |r| of 0.16, all from volume conduction (nearby electrodes positively, distant ones slightly negatively). With a Cz reference, the mean |r| of distant pairs is 0.42 and O1 correlates +0.44, on average, with electrodes more than 10 cm away: the reference has added the same signal to all of them. Linked mastoids (0.11), the average reference (0.18) and REST (0.11) add much less, and the CSD removes most of the volume conduction as well (0.04). Choose T7 as the seed under Cz and under the mastoids to see where each reference puts its shared signal.">
+  <RFConnectivity client:visible />
+</Demo>
+
+## The math
+
+<TheMath>
+Write the channels at one time point as a vector $\mathbf{v}$ ($n$ channels). Referencing to a weighted
+mean $r = \mathbf{w}^\top \mathbf{v}$ with $\sum_j w_j = 1$ is
+
+$$
+\mathbf{v}' = (\mathbf{I} - \mathbf{1}\mathbf{w}^\top)\,\mathbf{v} .
+$$
+
+For a single site $k$, $\mathbf{w}$ is 1 at $k$ and 0 elsewhere; for linked mastoids, 1/2 at each; for
+the average reference, $1/n$ everywhere. The matrix $\mathbf{I} - \mathbf{1}\mathbf{w}^\top$ sends the
+constant vector $\mathbf{1}$ to zero, so it has rank $n-1$: after any re-reference the channels are
+linearly dependent (they sum to zero under the average reference), and an ICA or any covariance-based
+method can extract at most $n-1$ components <Cite id="kim2023" />. Re-referencing again with another
+$\mathbf{w}'$ composes to $\mathbf{I} - \mathbf{1}\mathbf{w}'^\top$: the second reference replaces the
+first, which is why any reference can be computed from any other.
+
+**REST.** With a lead field $\mathbf{G}$ (channels × sources) that maps sources to potentials relative to
+infinity, and data under the average reference $\mathbf{v}_a$, REST estimates the sources from
+$\mathbf{v}_a$ with the average-referenced lead field $\mathbf{G}_a$ and maps them back with $\mathbf{G}$
+<Cite id="yao2001" />:
+
+$$
+\hat{\mathbf{v}}_\infty = \mathbf{G}\,\mathbf{G}_a^{+}\,\mathbf{v}_a ,
+$$
+
+where $^{+}$ is the pseudo-inverse. Because $\hat{\mathbf{v}}_\infty$ differs from $\mathbf{v}_a$ by a
+constant, REST is itself a re-reference, with weights $\mathbf{w}$ that depend on the head model and the
+electrode positions.
+
+**CSD.** The surface Laplacian is $-\nabla^2_s v$, the sum of the second derivatives of the potential
+along the scalp. Perrin and colleagues fit spherical splines to the electrode values and differentiate
+the splines analytically <Cite id="perrin1989" />; on a sphere of radius $R$ the result is again a
+matrix $\mathbf{L}$ applied to $\mathbf{v}$, with $\mathbf{L}\mathbf{1} = \mathbf{0}$, so
+$\mathbf{L}(\mathbf{I} - \mathbf{1}\mathbf{w}^\top) = \mathbf{L}$ for every $\mathbf{w}$: the CSD does not
+depend on the reference. The demos use MNE's implementation (spline order 4, regularization
+$\lambda = 10^{-5}$, 50 Legendre terms), ported to the browser and checked against MNE.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="joyce2005" title="The N170 and the VPP are one response seen through two references">
+#### The study
+Face-selective ERPs had been reported either as a negativity at lateral occipito-temporal sites (the
+N170) or as a positivity at the vertex (the vertex positive potential, VPP), and the two literatures did
+not always agree on what the components were sensitive to. Joyce and Rossion recorded EEG from 53 scalp
+electrodes, referenced online to the left mastoid, while participants viewed faces, cars and words, and
+re-referenced the same data offline to the common average, averaged mastoids, averaged earlobes, a
+non-cephalic reference and the nose <Cite id="joyce2005" />.
+
+#### What they found
+The amplitudes of the N170 and the VPP varied in a precisely inverse manner across references; their
+peaks coincided in time under every reference; both could be accounted for by the same dipolar
+configuration; and they showed identical functional properties <Cite id="joyce2005" />. The authors
+concluded that the two components are two faces of the same brain generators, and that differences
+between N170 and VPP effects across studies can be accounted for by differences in reference
+methodology.
+
+#### Why it matters for this method
+A component's name, its size and sometimes its sign at a given electrode are partly properties of the
+reference. Comparing amplitudes across studies, or choosing an electrode for a component, is meaningful
+only with the reference stated. The simulation below reproduces the inverse relation with one bilateral
+dipole pair.
+
+#### Later critique
+The demonstration concerns amplitudes at single electrodes. Analyses that use the whole map (global
+field power, topographic dissimilarity, source estimation) or differences between electrodes are not
+affected by the reference in the first place, and the CSD avoids the question by being reference-free
+<Cite id="kayser2015" />.
+</ClassicResult>
+
+<Demo title="N170 and VPP under four references" caption="Simulated data: one pair of occipito-temporal dipoles, negative toward the lower lateral scalp and positive toward the vertex, peaking at 170 ms. With a nose reference, the N170 at PO8 is −2.57 µV and the VPP at Cz +1.09 µV. Linked mastoids sit in the negative part of the field: the N170 shrinks to −1.16 µV and the VPP grows to +2.49 µV. The average reference gives −2.56 and +1.10 µV, and the truth (infinity) −2.24 and +1.42 µV. Whatever the reference, PO8 − Cz is −3.65 µV: the two components trade amplitude one for one, as Joyce and Rossion found.">
+  <RFClassicN170 client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** a re-reference assumes nothing about the brain; it only decides where zero is. What each
+  scheme assumes is that its reference is quiet for the question (single sites, mastoids), that the
+  electrodes cover the head densely and evenly (average), that the head model and positions are right
+  (REST), or that the montage is dense enough to estimate second derivatives (CSD).
+- **Use:** the reference of the literature you compare with, if it suits your effect; linked mastoids
+  for components far from the mastoids and for symmetric measures; the average for dense montages
+  (64 channels or more) and topographic or source analyses; REST when a head model is available and
+  you want potentials relative to infinity; the CSD to separate nearby sources or for connectivity.
+- **It fails when:** the reference sits in the field of the component (Cz for the MMN, mastoids for the
+  N170), the montage is sparse or uneven (average, REST, CSD), bad channels enter the average, or
+  groups or conditions are compared under different references.
+- **Alternatives:** the same analyses with two references, reported side by side; measures that do not
+  depend on the reference (differences between electrodes, global field power, the CSD). All schemes
+  are compared on [Compare: reference schemes](../compare-references/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Recording reference | Whatever the system uses (a site, or CMS/DRL); never physically linked mastoids or earlobes <Cite id="pernet2020" /> | Changing it later costs nothing if it is kept as a channel |
+| Reference for ERPs | The component's usual reference (e.g. ERP CORE: P9/P10, or the average for the N170) <Cite id="kappenman2021" /> | Amplitudes are comparable across studies only under the same reference <Cite id="joyce2005" /> |
+| Reference for maps, sources and dense caps | Average (64 or more channels), or REST | Biased toward the covered region with sparse caps <Cite id="junghofer1999" /> |
+| Reference for connectivity | CSD, or REST/average with measures insensitive to zero-lag coupling | Single sites add shared signal to every pair <Cite id="nunez1997" /> |
+| Bad channels | Interpolate or drop before the average, REST or CSD | Interpolated channels lower the rank further <Cite id="kim2023" /> |
+| When to re-reference | After removing or interpolating bad channels and before ICA (ICLabel expects the average reference <Cite id="li2022" />); ICA with no more components than the rank | Re-referencing after ICA is also valid, since both are linear |
+| CSD settings | Spherical splines, order 4, λ = 10⁻⁵ (MNE’s defaults) | Larger λ smooths more; edge channels are less reliable <Cite id="perrin1989" /> |
+</Decisions>
+
+<Pitfalls>
+- **A reference in the field of the effect.** A Cz reference makes the MMN almost vanish at FCz (−0.01
+  µV instead of −1.86 µV in ERP CORE, on the compare page), and mastoids shrink the N170. Check where the
+  component's field is before choosing.
+- **Comparing amplitudes across references.** A larger N170 in one study and a larger VPP in another
+  may be the same effect <Cite id="joyce2005" />. State the reference with every amplitude.
+- **Bad channels in the average.** One noisy channel adds $1/n$ of its noise to every other channel.
+- **Forgetting the online reference.** If the recording reference is not in the file, add it back as a
+  flat channel before computing the average or linked mastoids.
+- **Physically linked mastoids.** The distortion cannot be undone afterwards <Cite id="pernet2020" />.
+- **Rank deficiency.** After a re-reference (and after each interpolation) the data have fewer
+  dimensions than channels; asking ICA for more components creates ghost components <Cite id="kim2023" />.
+- **Reading the CSD as voltage.** It is a different quantity (µV/cm²), insensitive to deep and broad
+  sources; a component can vanish under the CSD and still be real.
+- **Different references for different participants or conditions.** Every comparison must use one
+  reference throughout.
+- **Thinking the reference changes the topography.** It shifts it by a constant. If a map's shape
+  changed, something else changed too (a filter, the channels included, an interpolation).
+</Pitfalls>
+
+## MNE-Python code
+
+Every option on one raw ERP CORE recording (the participant with two bad channels used on the [compare
+page](../compare-references/)): interpolation before the reference, a site reference, the average
+(applied, or as a projector), REST with a sphere model, the CSD, and the rank that ICA must respect.
+
+<CodeToggle>
+
+```python
+from pathlib import Path
+
+import mne
+import numpy as np
+import pooch
+
+# ERP CORE (Kappenman et al., 2021, doi:10.1016/j.neuroimage.2020.117465; CC BY-SA 4.0, "ERP CORE
+# by Emily S. Kappenman and Steven J. Luck"). Raw continuous recordings of the P3 (active visual
+# oddball) task from OSF, about 67 MB each.
+FILES = {  # participant: (OSF id of <participant>_P3.set, OSF id of <participant>_P3.fdt)
+    31: ("68rqy", "xu25h"),
+}
+
+def load_erpcore_raw(subject):
+    """Raw continuous P3 recording of one participant, as recorded.
+
+    BioSemi ActiveTwo, 1024 Hz, single-ended: every channel is relative to the CMS/DRL circuit,
+    not to a reference electrode, so re-reference before looking at it (e.g.
+    raw.set_eeg_reference(["P9", "P10"]) as the authors did, or "average"). No high-pass filter
+    was applied during recording, so the channels carry DC offsets of tens of mV.
+    """
+    set_id, fdt_id = FILES[subject]
+    folder = Path(pooch.os_cache("erpcore_raw"))
+    for ext, osf_id in ((".fdt", fdt_id), (".set", set_id)):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None,
+                       fname=f"{subject}_P3{ext}", path=folder)
+    raw = mne.io.read_raw_eeglab(folder / f"{subject}_P3.set", preload=True, verbose="error")
+    raw.rename_channels({"FP1": "Fp1", "FP2": "Fp2"})
+    raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})
+    raw.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
+    raw.info["line_freq"] = 60.0  # recorded in the USA
+    return raw
+
+
+def erpcore_excerpt(subject, tmin, tmax, sfreq=256):
+    """The demo files' processing: crop (5 s margins), remove each channel's median, resample."""
+    raw = load_erpcore_raw(subject)
+    t0, t1 = max(0.0, tmin - 5), min(raw.times[-1], tmax + 5)
+    raw.crop(t0, t1)
+    raw.apply_function(lambda x: x - np.median(x))
+    if sfreq != raw.info["sfreq"]:
+        raw.resample(sfreq)
+    i0 = int(round((tmin - t0) * sfreq))
+    n = int(round((tmax - tmin) * sfreq))
+    return raw.crop(i0 / sfreq, (i0 + n - 1) / sfreq)
+
+mne.set_log_level("error")
+raw = load_erpcore_raw(31)  # BioSemi: single-ended, no reference electrode
+raw.crop(0, 150).load_data().filter(0.1, None)  # high-pass (BioSemi records from DC)
+
+# 1. Bad channels first: the average (and REST, and CSD) would spread them to every channel
+raw.info["bads"] = ["F3", "C4"]  # found by inspection; see Bad channels
+raw.interpolate_bads()  # spherical splines; or drop them and leave them out
+
+# 2. Reference to a site or a set of sites (the mean of the sites is subtracted)
+mastoid = raw.copy().set_eeg_reference(["P9", "P10"])  # the authors' choice; never link them physically
+
+# 3. Average reference, applied now or kept as a projector applied later
+average = raw.copy().set_eeg_reference("average")
+average_proj = raw.copy().set_eeg_reference("average", projection=True)  # apply_proj() when ready
+
+# 4. REST needs a forward model; here a four-shell sphere and a volume grid of sources
+sphere = mne.make_sphere_model("auto", "auto", raw.info)
+src = mne.setup_volume_source_space(sphere=sphere, pos=15.0, exclude=10.0)
+fwd = mne.make_forward_solution(raw.info, trans=None, src=src, bem=sphere, eeg=True, meg=False)
+rest = raw.copy().set_eeg_reference("REST", forward=fwd)
+
+# 5. CSD (surface Laplacian): reference-free, in V/m²
+csd = mne.preprocessing.compute_current_source_density(raw.copy().set_eeg_reference("average"))
+
+# 6. A re-reference costs one dimension; interpolated channels cost one each
+for name, inst in (("as recorded", raw), ("P9/P10", mastoid), ("average", average), ("CSD", csd)):
+    eeg = inst.copy().pick("data")  # EEG (or CSD) channels, not the EOG
+    print(f"{name:12s} rank {np.linalg.matrix_rank(eeg.get_data())} of {len(eeg.ch_names)} channels")
+# so ICA should be given at most that many components (MNE's default, n_components=None, checks this)
+ica = mne.preprocessing.ICA(n_components=int(np.linalg.matrix_rank(average.get_data(picks="eeg"))),
+                            method="picard", random_state=0)
+print("ICA components:", ica.n_components)
+
+# A physically recorded reference (say, the left mastoid) is a flat channel that is not in the file:
+# add it back as zeros before re-referencing, or the average will leave it out.
+# raw = mne.add_reference_channels(raw, "M1"); raw.set_eeg_reference(["M1", "M2"])
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. Each demo’s code panel reproduces that demo with its current settings; the
+real-data panels download the ERP CORE files from OSF.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask that “the reference and ground electrode locations must therefore
+always be reported”, and list for re-referencing the “method used (subtracting the values of another
+channel or weighted sum of channels)”, the “interpolation parameters if performed at this stage (for
+example, trilinear, spline (+ order))” and, “for reference-free methods (e.g., CSD) the software and
+parameter settings (interpolation method at the channel level and algorithm of the transform)”; the
+reason given is that re-referencing “changes raw effect size values and statistical results”
+<Cite id="pernet2020" />. In practice:
+
+- the recording reference and ground (or CMS/DRL) and their positions;
+- the reference used for analysis, the channels it includes (for the average: how many, and whether bad
+  or EOG channels were left out) and when in the pipeline it was applied;
+- how bad channels were handled before the reference (dropped, or interpolated with which method);
+- for REST, the head model and source space; for the CSD, the software, spline order, λ, number of
+  Legendre terms and head radius;
+- for ICA after re-referencing, the number of components and how the rank was taken into account.
+
+Example: “Data were recorded single-ended (BioSemi CMS/DRL). After spherical-spline interpolation of
+bad channels (MNE 1.13, `interpolate_bads`; 0–2 per participant), data were re-referenced offline to the
+mean of P9 and P10. For topographic analyses, the current source density was computed with spherical
+splines (order 4, λ = 10⁻⁵, 50 Legendre terms, 9.5 cm head radius; MNE `compute_current_source_density`).”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['joyce2005', 'pernet2020', 'bertrand1985', 'dien1998', 'junghofer1999', 'yao2001', 'yao2019', 'perrin1989', 'kayser2015', 'nunez1997', 'kim2023']}
+  notes={{
+    joyce2005: 'The classic result: the N170 and the VPP trade amplitude across references because they are one response.',
+    pernet2020: 'The COBIDAS MEEG recommendations, including what to report about references and why physically linked mastoids are not recommended.',
+    bertrand1985: 'Why the mean of evenly spread electrodes can stand in for a reference at infinity.',
+    dien1998: 'A review of the average reference and when it can be trusted.',
+    junghofer1999: 'The polar average reference effect: caps that cover only the upper head bias the average.',
+    yao2001: 'REST: estimating potentials relative to infinity with a head model.',
+    yao2019: 'A review of reference choices for EEG and ERP practice.',
+    perrin1989: 'Spherical splines for maps and for the current source density.',
+    kayser2015: 'Why and how to use the surface Laplacian in electrophysiology.',
+    nunez1997: 'How the reference and volume conduction create coherence, and how different schemes filter it.',
+    kim2023: 'Ghost ICA components from rank deficiency after re-referencing and interpolation.',
+  }}
+/>

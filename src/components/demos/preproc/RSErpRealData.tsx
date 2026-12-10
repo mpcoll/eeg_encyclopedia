@@ -57,7 +57,7 @@ export default function RSErpRealData() {
     loadErpcoreTrials('n170').then(setData, (e) => setError(String(e?.message ?? e)));
   }, []);
   const [sIdx, setSIdx] = useState<number | null>(null);
-  const [fIdx, setFIdx] = useState(2);
+  const [fIdx, setFIdx] = useState(0);
   const [method, setMethod] = useState<RSMethod>('decim');
   const factor = FACTORS[fIdx];
   const fsNew = SFREQ / factor;

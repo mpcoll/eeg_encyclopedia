@@ -65,10 +65,10 @@ export function dipoleUnder(u: Vec3, depth: number, ori: Vec3, nAm: number): Dip
 
 export type Scenario = 'posterior' | 'temporal' | 'n170' | 'vertex';
 export const SCENARIO_LABEL: Record<Scenario, string> = {
-  posterior: 'Parietal, radial (P3-like)',
-  temporal: 'Temporal, tangential (auditory N1)',
+  posterior: 'Parietal (P3-like)',
+  temporal: 'Temporal (N1-like)',
   n170: 'Occipito-temporal (N170)',
-  vertex: 'Under the vertex',
+  vertex: 'Vertex',
 };
 /** Electrode where each scenario's component is usually measured. */
 export const SCENARIO_TARGET: Record<Scenario, string> = { posterior: 'Pz', temporal: 'Cz', n170: 'P8', vertex: 'Cz' };

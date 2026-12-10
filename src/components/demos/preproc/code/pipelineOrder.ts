@@ -6,6 +6,7 @@
 import { erpcoreLoader, type ErpcorePythonParadigm } from '../../erp/code/erpcore';
 import { ERPCORE_FILES } from '../../erp/code/erpcoreFiles';
 import type { ErpcoreParadigm } from '../../../../lib/data/erpcore';
+import { erpcoreRawLoader, ERPCORE_RAW_EXCERPTS } from './erpcoreRaw';
 
 interface PyForks {
   chans: string[];
@@ -115,8 +116,8 @@ for lp, ref, elec in itertools.product(FORKS["lp"], FORKS["ref"], FORKS["elec"])
     waves = []
     for subject in SUBJECTS:
         d = difference_wave(subject, ref, elec)
-        if lp is not None:  # MNE's default zero-phase FIR, as Evoked.filter would apply it
-            d = mne.filter.filter_data(d, sfreq, None, lp, verbose="error")
+        if lp is not None:  # MNE's default zero-phase FIR, padded as Evoked.filter does
+            d = mne.filter.filter_data(d, sfreq, None, lp, pad="edge", verbose="error")
         waves.append(d)
     for base, win, measure in itertools.product(FORKS["base"], FORKS["win"], FORKS["measure"]):
         x = np.array([score(d, base, win, measure) for d in waves])
@@ -128,5 +129,107 @@ authors = results[0]  # first option of every fork
 print(f"{len(results)} pipelines; authors' pipeline: {authors['mean']:.2f} µV, dz = {authors['dz']:.2f}")
 dz = np.array([r["dz"] for r in results])
 print(f"dz from {dz.min():.2f} to {dz.max():.2f}; p < .05 in {np.mean([r['p'] < .05 for r in results]):.0%}")
+`;
+}
+
+const EVENTS_PY = `# Stimulus events from the annotations (codes 11-55; rare when both digits are equal),
+# moved 26 ms later for the monitor delay, as the authors did
+sfreq = raw.info["sfreq"]
+ann = raw.annotations
+code = np.array([int(d) if d.isdigit() else 0 for d in ann.description])
+onset = np.round(ann.onset * 1024) / 1024  # events sit on samples of the 1024 Hz recording
+sample = raw.first_samp + np.round((onset - raw.first_time) * sfreq).astype(int)
+is_stim = (code >= 11) & (code <= 55)
+stim = np.column_stack([sample[is_stim] + round(0.026 * sfreq), np.zeros(is_stim.sum(), int),
+                        np.where(code[is_stim] % 11 == 0, 1, 2)])
+EVENT_ID = dict(rare=1, frequent=2)
+
+
+def p3(epochs):
+    """Rare minus frequent, mean over the samples inside 300-600 ms (µV), and the wave."""
+    d = (epochs["rare"].average().data[0] - epochs["frequent"].average().data[0]) * 1e6
+    t = epochs.times
+    return d[(t >= 0.3) & (t <= 0.6)].mean(), d`;
+
+export function orderPairsCode(o: { swap: 'filter' | 'reference' | 'linear'; hp: number; src: 'line' | 'failure' }): string {
+  const typ = ERPCORE_RAW_EXCERPTS.typical;
+  const kw = `tmin=-0.2, tmax=0.8, picks=["Pz"], preload=True,
+                    reject_by_annotation=False, verbose="error"`;
+  if (o.swap === 'filter')
+    return `${erpcoreRawLoader([typ.subject])}
+
+
+raw = erpcore_excerpt(${typ.subject}, ${typ.tmin}, ${typ.tmax})  # the demo's 150 s at 256 Hz
+raw.set_eeg_reference(["P9", "P10"], verbose="error")
+${EVENTS_PY}
+
+
+HP = ${o.hp}
+# Order 1: filter the continuous recording, then epoch
+filtered = raw.copy().filter(HP, 30.0, picks=["Pz"], verbose="error")
+epochs_1 = mne.Epochs(filtered, stim, EVENT_ID, baseline=(-0.2, 0.0), ${kw})
+# Order 2: epoch, then filter each 1 s epoch (MNE warns that the filter is longer than the data)
+epochs_2 = mne.Epochs(raw, stim, EVENT_ID, baseline=None, ${kw})
+epochs_2.filter(HP, 30.0, verbose="error").apply_baseline((-0.2, 0.0), verbose="error")
+
+(a, wave_1), (b, wave_2) = p3(epochs_1), p3(epochs_2)
+print(f"rare - frequent, 300-600 ms: {a:.3f} µV filtering first, {b:.3f} µV epoching first")
+print(f"largest difference between the two waves: {np.abs(wave_1 - wave_2).max():.3f} µV")
+`;
+  if (o.swap === 'linear')
+    return `${erpcoreRawLoader([typ.subject])}
+
+
+raw = erpcore_excerpt(${typ.subject}, ${typ.tmin}, ${typ.tmax})  # the demo's 150 s at 256 Hz
+raw.set_eeg_reference(["P9", "P10"], verbose="error")
+${EVENTS_PY}
+
+
+epochs = mne.Epochs(raw, stim, EVENT_ID, baseline=None, ${kw})
+# Order 1: low-pass each epoch, then baseline and average
+e1 = epochs.copy().filter(None, 30.0, verbose="error").apply_baseline((-0.2, 0.0), verbose="error")
+_, wave_1 = p3(e1)
+# Order 2: baseline and average, then low-pass the average
+e2 = epochs.copy().apply_baseline((-0.2, 0.0), verbose="error")
+diff = mne.combine_evoked([e2["rare"].average(), e2["frequent"].average()], weights=[1, -1])
+wave_2 = diff.filter(None, 30.0, verbose="error").apply_baseline((-0.2, 0.0), verbose="error").data[0] * 1e6
+print(f"largest difference between the two orders: {np.abs(wave_1 - wave_2).max():.1e} µV")
+`;
+  const line = o.src === 'line';
+  const ex = line ? ERPCORE_RAW_EXCERPTS.badchan : { subject: 35, tmin: 205, tmax: 235 };
+  const bad = line ? '["F3", "C4"]' : '["PO3"]';
+  const show = line ? 'Cz' : 'Oz';
+  const measure = line
+    ? `def measure(x):  # line noise: RMS of the 55-65 Hz band (µV)
+    return np.sqrt(np.mean(mne.filter.filter_data(x, raw.info["sfreq"], 55.0, 65.0, verbose="error") ** 2))`
+    : `def measure(x):  # standard deviation (µV)
+    return x.std(ddof=1)`;
+  return `${erpcoreRawLoader([ex.subject])}
+
+
+raw = erpcore_excerpt(${ex.subject}, ${ex.tmin}, ${ex.tmax})  # the demo's ${ex.tmax - ex.tmin} s at 256 Hz, unfiltered
+BAD = ${bad}  # the authors interpolated ${line ? 'both' : 'PO3 (and O1)'}
+scalp = mne.pick_types(raw.info, eeg=True)
+good = [raw.ch_names[i] for i in scalp if raw.ch_names[i] not in BAD]
+
+marked = raw.copy()
+marked.info["bads"] = BAD  # MNE leaves channels marked bad out of the average reference
+refs = {
+    "P9/P10": raw.copy().set_eeg_reference(["P9", "P10"], verbose="error"),
+    # average reference first, bad channels included (they are dropped only afterwards)
+    "average incl. bad": raw.copy().set_eeg_reference("average", verbose="error"),
+    # bad channels marked first, then the average of the others
+    "bad removed first": marked.set_eeg_reference("average", verbose="error"),
+}
+
+
+${measure}
+
+
+for name, r in refs.items():
+    x = r.get_data(picks=good) * 1e6
+    at = measure(x[good.index("${show}")])
+    med = np.median([measure(row) for row in x])
+    print(f"{name:>18}: ${show} {at:.3f} µV, median over the {len(good)} good channels {med:.3f} µV")
 `;
 }

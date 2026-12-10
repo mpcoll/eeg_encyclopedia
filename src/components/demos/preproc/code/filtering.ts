@@ -21,6 +21,9 @@ export function filterCall(s: FilterSpec, target = 'raw'): string {
   return calls.join('\n');
 }
 
+/** Prefix every line with '# ' (a call shown for reference, not run). */
+const commented = (code: string) => code.split('\n').map((l) => `# ${l}`).join('\n');
+
 export function designerCode(p: { kind: 'highpass' | 'lowpass' | 'notch'; spec: FilterSpec; notchFreq?: number }, sfreq: number): string {
   const { kind, spec } = p;
   if (kind === 'notch') {
@@ -55,7 +58,7 @@ print(f"filter length: {len(h)} samples ({len(h) / sfreq:.2f} s)")
 mne.viz.plot_filter(h, sfreq, compensate=${spec.phase === 'zero' ? 'True' : 'False'})
 
 # on a recording:
-${filterCall({ ...spec, lFreq: l, hFreq: h })}
+${commented(filterCall({ ...spec, lFreq: l, hFreq: h }))}
 `;
   }
   return `import mne
@@ -68,7 +71,7 @@ print(f"{2 * len(iir_params['sos'])}th-order filter; ringing estimate {iir_param
 mne.viz.plot_filter(iir_params, sfreq, compensate=${spec.phase === 'zero' ? 'True' : 'False'})
 
 # on a recording:
-${filterCall({ ...spec, lFreq: l, hFreq: h })}
+${commented(filterCall({ ...spec, lFreq: l, hFreq: h }))}
 `;
 }
 
@@ -123,9 +126,7 @@ export function lineNoiseCode(p: { line: number; method: string; harmonic: boole
   const step =
     p.method === 'notch'
       ? `raw_c.notch_filter(freqs=${freqs})  # FIR band-stop, 6.6 s long`
-      : p.method === 'notch-iir'
-        ? `raw_c.notch_filter(freqs=${freqs}, method="iir")  # 4th-order Butterworth band-stop, forward-backward`
-        : p.method === 'lowpass'
+      : p.method === 'lowpass'
           ? `raw_c.filter(l_freq=None, h_freq=40.0)  # FIR low-pass`
           : p.method === 'interp'
             ? `# spectrum interpolation (Leske & Dalal, 2019): replace the amplitude at the line frequencies
@@ -179,17 +180,22 @@ onsets = np.linspace(0.150, 0.180, 31)
 x = np.mean([(t >= o) & (t < o + 0.330) for o in onsets], axis=0)
 raw = mne.io.RawArray(x[np.newaxis] * 1e-6, mne.create_info(["Oz"], sfreq, "eeg"), verbose=False)
 
-def onset(y, frac):
-    """First time (ms) at which |y| reaches frac of the true maximum (1 µV)."""
-    return 1000 * t[np.argmax(np.abs(y) >= frac)]
+def report(y, label):
+    """Onsets: first time after -200 ms at which the effect reaches 10% / 50% of its true size (1 µV)."""
+    ms = 1000 * t
+    after = ms >= -200
+    on10 = ms[after][np.argmax(y[after] >= 0.1)]
+    on50 = ms[after][np.argmax(y[after] >= 0.5)]
+    pre = y[after & (ms < 150)]
+    print(f"{label}: onset {on10:.0f} ms (10%), {on50:.0f} ms (50%); "
+          f"largest value before 150 ms {pre[np.argmax(np.abs(pre))]:.2f} µV")
 
-print(f"unfiltered: onset {onset(x, 0.1):.0f} ms (10%), {onset(x, 0.5):.0f} ms (50%)")
+report(x, "unfiltered")
 ${specs
   .map(
     (s) => `raw_f = raw.copy()
 ${filterCall(s, 'raw_f')}
-y = raw_f.get_data()[0] * 1e6
-print(f"${specLabel(s)}: onset {onset(y, 0.1):.0f} ms (10%), {onset(y, 0.5):.0f} ms (50%)")`,
+report(raw_f.get_data()[0] * 1e6, "${specLabel(s)}")`,
   )
   .join('\n')}
 `;

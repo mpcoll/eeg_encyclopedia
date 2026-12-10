@@ -2,7 +2,9 @@
  * MNE-Python code for the demos on the preprocessing/artifact-gallery page, built from each demo's
  * current controls. Simulated demos are reproduced with NumPy and MNE, so the snippets run on their
  * own; band-power numbers differ slightly from the browser because the random numbers differ.
+ * The real-data gallery downloads the participant's raw ERP CORE recording from OSF.
  */
+import { erpcoreRawLoader } from './erpcoreRaw';
 
 const MIXER_SIM = `import numpy as np
 import mne
@@ -97,5 +99,57 @@ paralysed = brain
 ratio = unparalysed / paralysed
 for f0 in (10, 20, 40, 80):
     print(f"{f0} Hz: {ratio[f == f0][0]:.1f} times more power without paralysis")
+`;
+}
+
+/** Real-data gallery snippets: participant, window in the recording (s), channels shown, spectrum channel. */
+const SNIPPETS: Record<string, { subject: number; t: [number, number]; show: string[]; ch: string }> = {
+  blink: { subject: 13, t: [159, 165], show: ['Fp1', 'Fp2', 'F3', 'Fz', 'F4', 'Cz', 'Pz', 'VEOG'], ch: 'Fp1' },
+  hsaccade: { subject: 13, t: [2, 8], show: ['F7', 'F8', 'Fp1', 'Fp2', 'HEOG', 'VEOG'], ch: 'HEOG' },
+  muscle: { subject: 4, t: [439, 446], show: ['Fp1', 'Fp2', 'F7', 'F8', 'C5', 'C6', 'P7', 'P8', 'O1', 'O2', 'HEOG', 'VEOG'], ch: 'F8' },
+  line_noise: { subject: 31, t: [100, 104], show: ['F3', 'Fz', 'F4', 'C3', 'Cz', 'C4'], ch: 'C4' },
+  drift: { subject: 13, t: [160, 190], show: ['Fp1', 'Fp2', 'F3', 'Fz', 'F4', 'FCz', 'Cz', 'Pz', 'VEOG'], ch: 'Fz' },
+  pop: { subject: 30, t: [223, 228], show: ['P3', 'Pz', 'PO7', 'PO3', 'C3', 'CPz'], ch: 'P3' },
+  movement: {
+    subject: 30,
+    t: [161, 167],
+    show: ['Fp1', 'Fp2', 'F7', 'F3', 'FC3', 'C3', 'Fz', 'Cz', 'F8', 'C4', 'C5', 'C6', 'P7', 'P8', 'O1', 'HEOG', 'VEOG'],
+    ch: 'Fp1',
+  },
+  electrode_failure: { subject: 35, t: [205, 235], show: ['PO7', 'PO3', 'O1', 'Oz', 'Pz', 'P3'], ch: 'PO3' },
+};
+
+/** Real-data gallery: one labelled snippet, its traces with bipolar EOG, spectrum and scalp maps. */
+export function agGalleryCode(p: { id: string; ref: 'p9p10' | 'average'; hp: boolean }) {
+  const s = SNIPPETS[p.id] ?? SNIPPETS.blink;
+  const show = s.show.map((c) => `"${c}"`).join(', ');
+  return `${erpcoreRawLoader([s.subject])}
+
+raw = erpcore_excerpt(${s.subject}, ${s.t[0]}, ${s.t[1]})  # 256 Hz, as recorded
+raw.set_eeg_reference(${p.ref === 'p9p10' ? '["P9", "P10"]' : '"average"'})  # EOG channels are left alone
+
+# Bipolar EOG as the ERP CORE authors computed it.
+heog = raw.get_data(picks="HEOG_left") - raw.get_data(picks="HEOG_right")
+veog = raw.get_data(picks="VEOG_lower") - raw.get_data(picks="Fp2")
+eog = mne.io.RawArray(np.r_[heog, veog], mne.create_info(["HEOG", "VEOG"], raw.info["sfreq"], "eog"), verbose="error")
+raw.add_channels([eog], force_update_info=True)
+${p.hp ? 'raw.filter(0.1, None, verbose="error")  # for display only (the snippet is shorter than the filter)\n' : ''}
+show = [${show}]
+raw.plot(picks=show, scalings=dict(eeg=100e-6, eog=200e-6), duration=raw.times[-1])
+
+# Spectrum of one channel (2 s Hann windows, 50% overlap)
+raw.compute_psd(picks=["${s.ch}"], fmax=100, n_fft=512, n_per_seg=512, n_overlap=256).plot(picks=["${s.ch}"])
+
+# Scalp maps: at the largest deflection of ${s.ch}, and of 30-100 Hz and 57-63 Hz RMS (dB re median channel)
+eeg = raw.copy().pick("eeg")
+x = raw.get_data(picks="${s.ch}")[0]
+m0 = int(0.3 * raw.info["sfreq"])  # ignore the edges, where the display filter rings
+i = m0 + np.argmax(${p.id === 'pop' ? 'np.abs(np.diff(x, prepend=x[0]))' : 'np.abs(x)'}[m0:-m0])
+print(f"largest deflection of ${s.ch} at {raw.times[i]:.2f} s in the snippet")
+mne.viz.plot_topomap(eeg.get_data()[:, i] * 1e6, eeg.info, names=eeg.ch_names)
+for lo, hi in ((30, 100), (57, 63)):
+    band = eeg.copy().filter(lo, hi, verbose="error").get_data()
+    rms = np.sqrt(np.mean(band**2, axis=1))
+    mne.viz.plot_topomap(20 * np.log10(rms / np.median(rms)), eeg.info, names=eeg.ch_names, cmap="RdBu_r")
 `;
 }

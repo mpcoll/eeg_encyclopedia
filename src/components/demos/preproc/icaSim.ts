@@ -67,7 +67,9 @@ export const CL_P3_PATTERN_EEG = [0.2, 0.45, 0.8, 1.0, 0.6];
 export const CL_ALPHA_PATTERN = [0.02, 0.1, 0.3, 0.6, 0.9, 1.0];
 export const CL_THETA_PATTERN = [0.1, 0.5, 1.0, 0.7, 0.3, 0.1];
 /** Independent noise at each electrode (µV): small, because most background EEG is spatially correlated. */
-export const CL_SENSOR_NOISE = 0;
+/** A central 20 Hz beta rhythm. */
+export const CL_BETA_PATTERN = [0, 0.05, 0.4, 1.0, 0.5, 0.15];
+export const CL_SENSOR_NOISE = 1.5;
 
 export interface ClassicParams {
   nTrials: number;
@@ -84,8 +86,8 @@ export function clP3(t: number): number {
 
 /**
  * Trials × channels × time, channels = [VEOG, Fp1, Fz, Cz, Pz, Oz]: the P3, blinks (120–180 µV at
- * VEOG, SD 50 ms), a posterior 10 Hz alpha and a fronto-central 6 Hz theta rhythm with random phases
- * and amplitudes, and a little independent noise per electrode.
+ * VEOG, SD 50 ms), a posterior 10 Hz alpha and a fronto-central 6 Hz theta and a central 20 Hz
+ * beta rhythm with random phases and amplitudes, and a little independent noise per electrode.
  */
 export function clSimulate(p: ClassicParams): { data: Float64Array[][]; blinkTrial: boolean[]; times: number[] } {
   const r = rng(p.seed);
@@ -97,12 +99,14 @@ export function clSimulate(p: ClassicParams): { data: Float64Array[][]; blinkTri
   for (let k = 0; k < p.nTrials; k++) {
     const hasBlink = r() < p.blinkRate;
     blinkTrial.push(hasBlink);
-    const bt = p.timeLocked ? 0.3 + 0.2 * r() : CL_TMIN + 0.1 + 0.8 * r();
+    const bt = p.timeLocked ? 0.3 + 0.2 * r() : CL_TMIN - 0.15 + 1.3 * r();
     const bamp = 120 + 60 * r();
     const aph = 2 * Math.PI * r();
     const aamp = 6 * (0.5 + r());
     const tph = 2 * Math.PI * r();
     const tamp = 5 * (0.5 + r());
+    const bph = 2 * Math.PI * r();
+    const bamp2 = 3 * (0.5 + r());
     const trial = Array.from({ length: 6 }, () => new Float64Array(CL_NT));
     for (let i = 0; i < CL_NT; i++) {
       const t = times[i];
@@ -110,9 +114,9 @@ export function clSimulate(p: ClassicParams): { data: Float64Array[][]; blinkTri
       const blink = hasBlink ? bamp * Math.exp(-((t - bt) ** 2) / (2 * 0.05 ** 2)) : 0;
       const alpha = aamp * Math.sin(2 * Math.PI * 10 * t + aph);
       const theta = tamp * Math.sin(2 * Math.PI * 6 * t + tph);
-      const beta = 3 * Math.sin(2 * Math.PI * 21 * t + 3 * tph + k);
+      const beta = bamp2 * Math.sin(2 * Math.PI * 20 * t + bph);
       for (let c = 0; c < 6; c++)
-        trial[c][i] = p3Pattern[c] * p3 + CL_BLINK_PATTERN[c] * blink + CL_ALPHA_PATTERN[c] * alpha + CL_THETA_PATTERN[c] * theta + [0, 0.2, 0.3, 1.0, 0.2, 0.6][c] * beta + CL_SENSOR_NOISE * g();
+        trial[c][i] = p3Pattern[c] * p3 + CL_BLINK_PATTERN[c] * blink + CL_ALPHA_PATTERN[c] * alpha + CL_THETA_PATTERN[c] * theta + CL_BETA_PATTERN[c] * beta + CL_SENSOR_NOISE * g();
     }
     data.push(trial);
   }

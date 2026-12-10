@@ -3,7 +3,9 @@
  * Every snippet was run with MNE 1.13 (see data/scripts and the page reports).
  */
 import { erpcoreLoader, type ErpcorePythonParadigm } from '../../erp/code/erpcore';
+import { erpcoreRawLoader } from './erpcoreRaw';
 import { scalpOf, type ChannelSet, type Scenario, type Scheme } from '../rfSim';
+import { CN_SENSOR2, CN_SIGMA2, FAR_CM } from '../rfConstants';
 
 /* ---------------- shared simulation preamble ---------------- */
 
@@ -137,6 +139,160 @@ for name, ref in refs.items():
 `;
 }
 
+const BACKGROUND_PY = `
+# Background: 400 directions spread evenly over the sphere (Fibonacci lattice), upper head only;
+# one radial dipole 1.5 cm below the scalp in each, independent, variance 1 (nA·m)²
+k = np.arange(400)
+z = 1 - 2 * (k + 0.5) / 400
+dirs = np.c_[np.sqrt(1 - z**2) * np.cos(np.pi * (3 - np.sqrt(5)) * k),
+             np.sqrt(1 - z**2) * np.sin(np.pi * (3 - np.sqrt(5)) * k), z][z >= -0.35]
+pos = (HEAD_R - 0.015) * dirs
+dip = mne.Dipole(np.zeros(len(pos)), pos, np.full(len(pos), 1e-9), dirs, np.full(len(pos), 100.0))
+fwd_bg, _ = mne.make_forward_dipole(dip, sphere, info)
+L = fwd_bg["sol"]["data"] * 1e-9  # V per source of 1 nA·m: one column per source
+SIGMA2, SENSOR2 = ${CN_SIGMA2}, ${CN_SENSOR2} * 1e-12  # source variance (nA·m)², sensor noise (V²)
+
+
+def covariance(scheme, fwd=None):
+    """Channel covariance under a scheme: re-reference the lead field and the sensor noise like data."""
+    as_data = lambda X: mne.EvokedArray(X, info.copy())
+    ML = rereference(as_data(L), scheme, fwd)
+    MI = rereference(as_data(np.eye(len(names))), scheme, fwd)
+    C = SIGMA2 * ML.data @ ML.data.T + SENSOR2 * MI.data @ MI.data.T
+    return C, ML.ch_names
+`;
+
+/** Correlations produced by the reference alone (connectivity demo). */
+export function connectivityCode(scheme: Scheme, seed: string): string {
+  const py: Record<string, string> = { infinity: 'infinity', cz: 'Cz', mastoids: 'linked mastoids', average: 'average', rest: 'REST', csd: 'CSD' };
+  return `${simPreamble('64')}${REREF_PY}${BACKGROUND_PY}
+fwd = rest_forward("four-shell")
+far = {}
+for scheme in ("infinity", "Cz", "linked mastoids", "average", "REST", "CSD"):
+    C, ch = covariance(scheme, fwd)
+    sd = np.sqrt(np.diag(C))
+    ok = sd > 1e-9 * sd.max()  # Cz is flat under the Cz reference: left out
+    sd[~ok] = np.inf
+    R = C / np.outer(sd, sd)
+    idx = [i for i, n in enumerate(ch) if n in SCALP and ok[i]]
+    U = np.array([u[ch[i]] for i in idx])
+    dist = 100 * HEAD_R * np.linalg.norm(U[:, None] - U[None], axis=2)  # cm
+    iu = np.triu_indices(len(idx), 1)
+    r, dd = R[np.ix_(idx, idx)][iu], dist[iu]
+    far[scheme] = np.abs(r[dd >= ${FAR_CM}]).mean()
+    print(f"{scheme:16s} mean |r| of pairs >= ${FAR_CM} cm apart: {far[scheme]:.2f}")
+    if scheme == "${py[scheme]}":
+        s = ch.index("${seed}")
+        others = [i for i in idx if i != s and 100 * HEAD_R * np.linalg.norm(u[ch[i]] - u["${seed}"]) >= ${FAR_CM}]
+        print(f"  ${seed} with electrodes >= ${FAR_CM} cm away: mean r {R[s, others].mean():+.2f}")
+`;
+}
+
+/** Compare page: one source under every scheme, with background activity (arena). */
+export function arenaCode(p: { scenario: Scenario; set: ChannelSet }): string {
+  return `${simPreamble(p.set)}
+${SCENARIO_PY[p.scenario]}${REREF_PY}${BACKGROUND_PY}
+v_inf = potentials(DIPOLES)
+evoked = mne.EvokedArray(v_inf[:, None] * 1e-6, info)
+fwd = rest_forward("four-shell")
+truth = v_inf[[names.index(n) for n in SCALP]]
+print(f"{'scheme':16s} {'at ' + TARGET:>9s} {'SNR':>5s} {'error':>6s} {'shape r':>8s} {'far |r|':>8s}")
+for scheme in ("infinity", "Cz", "linked mastoids", "nose", "average", "REST", "CSD"):
+    e = rereference(evoked, scheme, fwd)
+    C, ch = covariance(scheme, fwd)
+    scale = 1e2 if scheme == "CSD" else 1e6  # µV/cm² or µV
+    v = e.copy().pick(SCALP).data[:, 0] * 1e6
+    t = ch.index(TARGET)
+    amp = e.data[e.ch_names.index(TARGET), 0] * scale
+    noise = np.sqrt(C[t, t])  # SD of the background at the target (zero at the reference site itself)
+    snr = f"{abs(e.data[e.ch_names.index(TARGET), 0]) / noise:5.2f}" if noise > 0 else "  n/a"
+    err = f"{100 * np.linalg.norm(v - truth) / np.linalg.norm(truth):5.0f}%" if scheme != "CSD" else "   n/a"
+    shape = np.corrcoef(v, truth)[0, 1]
+    sd = np.sqrt(np.diag(C))
+    ok = sd > 1e-9 * sd.max()
+    sd[~ok] = np.inf
+    R = C / np.outer(sd, sd)
+    idx = [i for i, n in enumerate(ch) if n in SCALP and ok[i]]
+    U = np.array([u[ch[i]] for i in idx])
+    iu = np.triu_indices(len(idx), 1)
+    far = np.abs(R[np.ix_(idx, idx)][iu][(100 * HEAD_R * np.linalg.norm(U[:, None] - U[None], axis=2))[iu] >= ${FAR_CM}]).mean()
+    print(f"{scheme:16s} {amp:9.2f} {snr} {err} {shape:8.3f} {far:8.2f}")
+`;
+}
+
+/** Compare page classic: alpha asymmetry under four references (in the spirit of Hagemann et al., 2001). */
+export function hagemannCode(p: { frontalRatio: number; centralRatio: number; nSubjects: number; seed: number }): string {
+  return `${simPreamble('32')}${REREF_PY}${BACKGROUND_PY}
+# Alpha sources: radial dipoles under PO3/PO4 (3 cm deep), C3/C4 and F3/F4 (2.5 cm deep), 10 nA·m at power 1
+SOURCES = [under(n, 0.03 if n.startswith("PO") else 0.025, 10) for n in ("PO3", "PO4", "C3", "C4", "F3", "F4")]
+SCHEMES = ("Cz", "linked mastoids", "average", "CSD")
+pick = ["F3", "F4", "P3", "P4"]
+G_src = np.array([potentials([src]) for src in SOURCES]).T * 1e-6  # channels x sources, V
+field, bg, noise = {}, {}, {}
+for scheme in SCHEMES:
+    e = rereference(mne.EvokedArray(G_src, info.copy()), scheme)
+    field[scheme] = e.copy().pick(pick).data * 1e6  # µV (or µV/m² for the CSD) per source
+    # background power at each channel: re-referenced background lead field and sensor noise
+    ML = rereference(mne.EvokedArray(L, info.copy()), scheme).pick(pick).data * 1e6
+    MI = rereference(mne.EvokedArray(np.eye(len(names)), info.copy()), scheme).pick(pick).data
+    bg[scheme], noise[scheme] = (ML**2).sum(1), (MI**2).sum(1)
+
+
+def mulberry32(seed):
+    """The demo's random-number generator, so that the same seed gives the same participants."""
+    a = seed & 0xFFFFFFFF
+
+    def rand():
+        nonlocal a
+        a = (a + 0x6D2B79F5) & 0xFFFFFFFF
+        t = ((a ^ (a >> 15)) * (a | 1)) & 0xFFFFFFFF
+        t ^= (t + ((t ^ (t >> 7)) * (t | 61))) & 0xFFFFFFFF
+        return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296
+
+    return rand
+
+
+def gaussian(rand):
+    spare = []
+
+    def g():
+        if spare:
+            return spare.pop()
+        u = 0.0
+        while u == 0.0:
+            u = rand()
+        v = rand()
+        r = np.sqrt(-2 * np.log(u))
+        spare.append(r * np.sin(2 * np.pi * v))
+        return r * np.cos(2 * np.pi * v)
+
+    return g
+
+
+FRONTAL_RATIO, CENTRAL_RATIO, N, SEED = ${p.frontalRatio}, ${p.centralRatio}, ${p.nSubjects}, ${p.seed}
+g = gaussian(mulberry32(SEED))
+asym = {s: {"frontal": [], "posterior": []} for s in SCHEMES}
+true_frontal = []
+for _ in range(N):
+    post = 0.5 * g(); a_post = 0.3 * g()  # log power of each source pair and its asymmetry
+    cent = post + np.log(CENTRAL_RATIO) + 0.5 * g(); a_cent = 0.3 * g()
+    front = post + np.log(FRONTAL_RATIO) + 0.3 * g(); a_front = 0.3 * g()
+    bg_pow = 0.02 * np.exp(0.3 * g())
+    pw = np.exp([post - a_post / 2, post + a_post / 2, cent - a_cent / 2, cent + a_cent / 2,
+                 front - a_front / 2, front + a_front / 2])
+    true_frontal.append(a_front)
+    for s in SCHEMES:
+        power = (field[s] ** 2) @ pw + bg_pow * bg[s] + 0.25 * noise[s]  # F3, F4, P3, P4 (independent sources add)
+        asym[s]["frontal"].append(np.log(power[1]) - np.log(power[0]))  # ln F4 - ln F3
+        asym[s]["posterior"].append(np.log(power[3]) - np.log(power[2]))  # ln P4 - ln P3
+for region in ("frontal", "posterior"):
+    print(region, "asymmetry: correlation between references")
+    print(np.round(np.corrcoef([asym[s][region] for s in SCHEMES]), 2))
+print("frontal, correlation with the true asymmetry:",
+      {s: round(float(np.corrcoef(asym[s]["frontal"], true_frontal)[0, 1]), 2) for s in SCHEMES})
+`;
+}
+
 /* ---------------- real data (ERP CORE) ---------------- */
 
 export type RealRef = 'published' | 'average' | 'cz' | 'fp' | 'oz' | 'csd';
@@ -183,8 +339,11 @@ diff = mne.combine_evoked([ga["faces"], ga["cars"]], weights=[1, -1])
 REF = "${REAL_REF_LABEL[ref].replace('As published', 'published').replace('Average (28)', 'average')}"
 d = rereference(diff, REF)
 scale, unit = (1e2, "µV/cm²") if REF == "CSD" else (1e6, "µV")
+i0, i1 = (np.argmin(np.abs(d.times - t)) for t in (0.110, 0.150))  # nearest samples, as ERPLAB
 for ch in ("PO8", "Cz"):
-    print(f"faces - cars at {ch}, 110-150 ms: {d.copy().pick(ch).crop(0.110, 0.150).data.mean() * scale:.2f} {unit}")
+    print(f"faces - cars at {ch}, 110-150 ms: {d.copy().pick(ch).data[0, i0:i1 + 1].mean() * scale:.3f} {unit}")
+k = np.argmin(np.abs(d.times - ${(mapMs / 1000).toFixed(3)}))  # the sample nearest to the map latency
+print(f"map vs as published: r = {np.corrcoef(d.data[:, k], diff.data[:, k])[0, 1]:.3f}")
 d.plot_topomap(times=${(mapMs / 1000).toFixed(3)}, scalings=scale, units=unit, sphere=${CSD_SPHERE_PY})
 `;
 }
@@ -221,5 +380,41 @@ ${measure}
         scores.append(wave[i0:i1 + 1].mean() * (1e2 if ref == "CSD" else 1e6))  # µV/cm² for the CSD
     scores = np.array(scores)
     print(f"{ref:10s} mean {scores.mean():7.2f}  SD {scores.std(ddof=1):6.2f}  d_z {scores.mean() / scores.std(ddof=1):5.2f}")
+`;
+}
+
+/* ---------------- raw recording with bad channels (compare page) ---------------- */
+
+export function rawBadCode(p: { ref: 'none' | 'p9p10' | 'average' | 'cz' | 'csd'; bad: 'keep' | 'drop' | 'interpolate' }): string {
+  const refLine: Record<string, string> = {
+    none: '# no reference: every channel stays relative to the CMS/DRL circuit',
+    p9p10: 'raw.set_eeg_reference(["P9", "P10"])',
+    average: 'raw.set_eeg_reference("average")  # mean of the channels present',
+    cz: 'raw.set_eeg_reference(["Cz"])',
+    csd: `raw = mne.preprocessing.compute_current_source_density(raw, sphere=${CSD_SPHERE_PY})`,
+  };
+  const badLine: Record<string, string> = {
+    keep: '# bad channels kept',
+    drop: 'raw.drop_channels(["F3", "C4"])',
+    interpolate: `raw.info["bads"] = ["F3", "C4"]
+raw.interpolate_bads(origin=${CSD_SPHERE_PY.replace(', 0.095)', ')')})  # spherical splines, same centre as the demo`,
+  };
+  return `${erpcoreRawLoader([31])}
+mne.set_log_level("error")
+raw = erpcore_excerpt(31, 0.0, 150.0)  # participant 31: F3 and C4 carry heavy 60 Hz noise
+raw.pick("eeg")
+${badLine[p.bad]}
+${refLine[p.ref]}
+scale, unit = (1e2, "µV/cm²") if ${p.ref === 'csd' ? 'True' : 'False'} else (1e6, "µV")
+spec = raw.compute_psd(method="welch", n_fft=2560)  # 10 s Hamming windows, no overlap
+band = (spec.freqs >= 57) & (spec.freqs <= 63)
+rms = np.sqrt(spec.get_data()[:, band].sum(axis=1) * (spec.freqs[1] - spec.freqs[0])) * scale
+good = [i for i, ch in enumerate(raw.ch_names) if ch not in ("F3", "C4")${p.ref === 'cz' ? ' and ch != "Cz"' : ''}]
+print("57-63 Hz RMS at Pz:", round(rms[raw.ch_names.index("Pz")], 3), unit)
+print("median of the other channels:", round(float(np.median(rms[good])), 3), unit)
+for ch in ("F3", "C4"):
+    if ch in raw.ch_names:
+        print(f"{ch}: {rms[raw.ch_names.index(ch)]:.2f} {unit}")
+print("rank of the data:", np.linalg.matrix_rank(raw.get_data()), "of", len(raw.ch_names), "channels")
 `;
 }

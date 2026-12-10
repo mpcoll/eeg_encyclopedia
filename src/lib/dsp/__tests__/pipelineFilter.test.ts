@@ -64,3 +64,12 @@ describe('regression baseline', () => {
     expect(r.intercept).toBeCloseTo(0.3, 10);
   });
 });
+
+describe("MNE 'edge' padding (Evoked.filter and Epochs.filter defaults)", () => {
+  for (const c of (fx as unknown as { edge: { l_freq: number | null; h_freq: number | null; x: number[]; y: number[] }[] }).edge) {
+    it(`${c.l_freq}-${c.h_freq} Hz`, () => {
+      const y = mneFilter(c.x, fx.sfreq, c.l_freq, c.h_freq, 'edge');
+      c.y.forEach((v, i) => expect(y[i]).toBeCloseTo(v, 8));
+    });
+  }
+});

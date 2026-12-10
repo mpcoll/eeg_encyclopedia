@@ -31,6 +31,7 @@ const PY_NAME: Record<ErpcoreParadigm, 'N170' | 'MMN' | 'N2pc' | 'N400' | 'P3' |
   ern: 'ERN',
 };
 const N_PERM = 300;
+const num = (v: number, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
 
 type Metric = 'dz' | 'uv';
 type Pick = 'authors' | 'max' | 'min' | 'median';
@@ -221,8 +222,8 @@ export default function POMultiverse() {
       <Segmented<Metric>
         label="Effect shown"
         options={[
-          { value: 'dz', label: 'effect size dz' },
-          { value: 'uv', label: 'difference (µV)' },
+          { value: 'dz', label: 'dz' },
+          { value: 'uv', label: 'µV' },
         ]}
         value={metric}
         onChange={setMetric}
@@ -314,13 +315,13 @@ export default function POMultiverse() {
       </div>
       <div className="demo-readout">
         <span>
-          authors’ pipeline: <b>{fmt(a.mean, 3)}</b> µV, dz <b>{fmt(a.dz, 2)}</b>
+          authors’ pipeline: <b>{num(a.mean)}</b> µV, dz <b>{num(a.dz)}</b>
         </span>
         <span>
-          drawn pipeline: <b>{fmt(s.mean, 3)}</b> µV, dz <b>{fmt(s.dz, 2)}</b>, t({n - 1}) = <b>{fmt(s.t, 3)}</b>
+          drawn pipeline: <b>{num(s.mean)}</b> µV, dz <b>{num(s.dz)}</b>, t({n - 1}) = <b>{num(s.t)}</b>
         </span>
         <span>
-          dz across pipelines <b>{fmt(view.dzMin, 2)}</b> to <b>{fmt(view.dzMax, 2)}</b>
+          dz across pipelines <b>{num(view.dzMin)}</b> to <b>{num(view.dzMax)}</b>
         </span>
         <span>
           p &lt; .05 in <b>{view.nSig}</b> of {mv.res.specs.length}

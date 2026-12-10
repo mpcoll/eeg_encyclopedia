@@ -1,0 +1,318 @@
+---
+description: How to recognize the common EEG artifacts (blinks, eye movements and saccadic spike potentials, muscle, heartbeat, line noise, drifts and sweat, electrode pops, movement) by their time course, spectrum and scalp distribution, with real ERP CORE examples and what to do about each.
+status: review
+---
+import AGGallery from '../../../components/demos/preproc/AGGallery.tsx';
+import AGMixer from '../../../components/demos/preproc/AGMixer.tsx';
+import AGClassicParalysis from '../../../components/demos/preproc/AGClassicParalysis.tsx';
+
+<TLDR>
+An **artifact** is anything in the recording that does not come from the brain activity you want to study.
+Each kind leaves a recognizable signature in three places: the **time course** (a blink is a smooth
+positive bump at the front of the head, a pop is a step on one channel), the **spectrum** (muscle is
+broadband above about 20 Hz, line noise a sharp peak at 50 or 60 Hz and its harmonics) and the **scalp
+distribution** (eye artifacts are largest near the eyes, muscle at the edge of the montage, a bad electrode
+on a single channel). Learn the signatures before you choose a remedy: some artifacts are best filtered,
+some removed with [ICA](../ica/) or [other correction methods](../artifact-correction/), some fixed by
+[interpolating a channel](../bad-channels/), and some only by rejecting the data.
+</TLDR>
+
+## What counts as an artifact
+
+EEG electrodes record every electrical potential that reaches the scalp, not only the brain's. Artifacts
+are often recognized by a mismatch: activity "that does not conform to a realistic head model"
+<Cite id="tatum2011" />, such as a field confined to one electrode, too large or too fast to come from
+cortex, or locked to the eyes, the heart or the mains. They fall into two families:
+
+- **Physiological**: eyes (blinks, eye movements), muscles (jaw, forehead, neck), the heart, the skin
+  (sweat), and movement of the head or body.
+- **Technical**: line noise from the mains, electrodes losing contact (pops, drifts, flat or noisy
+  channels), cables moving, and stimulation equipment.
+
+Artifacts matter because they overlap with the signal in time, in frequency or in space, and because some
+are correlated with the task: participants blink after a stimulus, make saccades towards targets, and tense
+their muscles when they respond. A task-locked artifact does not average out; it becomes part of the
+[ERP](../../analysis/erp-averaging/) or of the time-frequency map.
+
+## Where each artifact shows up
+
+<Demo title="Artifact mixer, simulated" caption="CAPTION_MIXER">
+  <AGMixer client:visible />
+</Demo>
+
+## The artifacts in real data
+
+The ERP CORE recordings <Cite id="kappenman2021" /> were made in a shielded booth with active electrodes and
+are cleaner than most. The snippets below come from the raw continuous data of the P3 task, before any
+filtering, and were labelled by eye. Use the scalp map and the spectrum alongside the traces: most
+artifacts can be identified from one of the three, and confirmed by the other two.
+
+<Demo title="Artifact gallery, real data" dataset="erpcore" caption="CAPTION_GALLERY">
+  <AGGallery client:visible />
+</Demo>
+
+## The gallery
+
+### Blinks
+
+**Time:** a smooth, monophasic positive deflection of 100 µV or more at Fp1 and Fp2, lasting a few
+hundred milliseconds; in the ERP CORE example the half-amplitude width is about 100–125 ms. **Spectrum:**
+mostly below 4 Hz. **Topography:** maximal at the frontal pole, falling off towards the back of the head
+and reversed in polarity below the eyes, so the vertical EOG (below the eye minus above it) dips while Fp1
+rises. **Cause:** the cornea is positive relative to the retina, and the eyelid sliding over it changes the
+potentials around the eye; the eyelid is a source of its own, separate from eye rotation
+<Cite id="plochl2012" />. **What to do:** blinks are stereotyped and frequent, the textbook case for
+[ICA](../ica/) or regression on the EOG <Cite id="croft2000" />; reject epochs in which a blink overlaps the
+stimulus if the participant may have missed it. MNE finds blinks with `find_eog_events` and builds
+blink-locked epochs with `create_eog_epochs`.
+
+### Eye movements and the saccadic spike potential
+
+**Time:** a saccade rotates the eyes' corneo-retinal dipole, so the EOG shows a **step**: a fast change at
+the start of the saccade and a plateau while the eyes stay at the new position. Horizontal saccades give
+steps of opposite polarity at the two outer canthi (F7 and F8 on the scalp); in the ERP CORE example the
+bipolar HEOG steps by 60–110 µV as the eyes move back and forth. **Spectrum:** low frequencies for the
+step, but at saccade onset the extraocular muscles add the **saccadic spike potential**, a sharp biphasic
+deflection of about 22 ms with power between about 20 and 90 Hz <Cite id="keren2010" />. **Topography:**
+the step is largest near the eyes and lateralized for horizontal saccades; the spike potential has its
+steepest gradients around the eyes, a topography that depends on the direction of the saccade, and an
+amplitude and sign that depend on the reference <Cite id="keren2010" />. Corneo-retinal dipole changes, the
+spike potential and eyelid artifacts behave as separate sources whose contributions depend on site, gaze
+and reference <Cite id="plochl2012" />. **Why it matters:** even tiny, involuntary saccades produce spike
+potentials. Their rate changes after a stimulus, so they can masquerade as an induced gamma-band response
+<Cite id="yuvalgreenberg2008" />. **What to do:** ICA removes the step well; the spike potential needs
+care (ICA tailored to it, or a current-density transform, attenuate it <Cite id="keren2010" />); in
+gamma-band studies, record the EOG or eye tracking and check that effects are not locked to saccades.
+Regression on the EOG can over- or under-correct these mixtures, ICA handles them better
+<Cite id="plochl2012" />.
+
+### Muscle (EMG)
+
+**Time:** bursts of fast, irregular activity riding on the EEG, from jaw clenching, frowning, swallowing,
+talking or neck tension. **Spectrum:** broadband, from low frequencies to above 200 Hz, with peaks at
+20–30 Hz over frontal sites and 40–80 Hz over temporal ones <Cite id="goncharova2003" />: its bandwidth of
+about 20–300 Hz overlaps the beta and gamma bands <Cite id="muthukumaraswamy2013" />. **Topography:** largest
+at the edge of the montage over the frontal and temporal muscles (Fp1/Fp2, F7/F8, T7/T8), weaker and broader
+at central sites, but even a 15% contraction leaves EMG detectable near the vertex above about 12 Hz
+<Cite id="goncharova2003" />. In the ERP CORE example, jaw or temporal muscle activity is largest at F8 and
+C6. **What to do:** a low-pass filter at 30–40 Hz removes muscle above the cutoff but not the part inside
+the beta band; ICA can remove sustained muscle components, but EMG is spread over many sources and is rarely
+removed completely. Mark bursts with `annotate_muscle_zscore` and reject them, and treat any high-frequency
+effect near the edge of the montage with suspicion (see the classic result below).
+
+### Heartbeat (ECG)
+
+**Time:** a sharp spike, time-locked to the R peak of the electrocardiogram, about once per second.
+**Spectrum:** a peak at the heart rate (about 1 Hz) and its harmonics, usually small. **Topography:** the
+heart's field reaches the scalp largest during the QRS complex and the T wave, and asymmetrically between
+the hemispheres <Cite id="dirlich1997" />. **What to do:** record an ECG channel; MNE
+finds heartbeats with `find_ecg_events` and builds heartbeat-locked epochs with `create_ecg_epochs`, which
+help ICA identify the cardiac component. No clear heartbeat artifact was found in the ERP CORE recordings
+scanned for this page, so the example is simulated (in the mixer above).
+
+### Line noise
+
+**Time:** a regular oscillation at the mains frequency, 50 Hz in most of the world and 60 Hz in the
+Americas, visible as a fuzzy band on the trace. **Spectrum:** a narrow peak at 50 or 60 Hz and at its
+harmonics. **Topography:** environmental line noise reaches all channels; noise much larger on some
+channels than on others points to their electrodes. In the ERP CORE example, F3 and C4 carry about ten times
+more 60 Hz noise than their neighbours, and the authors interpolated both channels. The COBIDAS
+recommendations note that the ground electrode "serves as a way to reduce non-common mode signals in the
+EEG, for example, line noise" <Cite id="pernet2020" />. **What to do:** if
+your analysis stops below 45 Hz, a low-pass [filter](../filtering/) removes it; otherwise use a notch
+filter, spectrum interpolation or ZapLine <Cite id="decheveigne2020" />, which combines spectral and spatial
+filtering to remove the line components; treat a channel with far more line noise than its neighbours as
+[bad](../bad-channels/).
+
+### Slow drifts, sweat and skin potentials
+
+**Time:** slow, large shifts of the baseline over seconds. **Spectrum:** below about 1 Hz. **Topography:**
+sweat and skin potentials affect many channels, in patches; a drift on one channel comes from its electrode.
+In the ERP CORE example, Fz shifts by about 350 µV over 10 s while its neighbours move by less than 60 µV.
+**Cause:** sweat glands and changes in skin conductance, electrode potentials that settle slowly, and
+breathing. The COBIDAS recommendations note that "low-frequency artifacts due to respiration or skin
+conductance responses can be present" <Cite id="pernet2020" />. High electrode impedance increases
+low-frequency noise, especially in a warm, humid room <Cite id="kappenman2010" />. **What to do:** keep the
+room cool and dry; a [high-pass filter](../filtering/) at 0.1 Hz for ERPs (higher for ICA or
+time-frequency analyses) removes most drift; a channel that drifts on its own may need interpolation.
+
+### Electrode pops and cable movement
+
+**Time:** a pop is an abrupt step on a single channel followed by a slow recovery, when the contact
+between electrode and skin changes suddenly. In the ERP CORE example, P3 drops by about 170 µV within one
+sample while its neighbours change by less than 12 µV. Moving cables give larger, irregular deflections on
+the channels that share them. **Spectrum:** broadband, dominated by the step. **Topography:** one channel,
+with nothing on its neighbours: no brain source produces a field that small. **What to do:** reject or
+annotate the affected segment; a channel that pops repeatedly is [bad](../bad-channels/). An electrode
+that loses contact completely, as PO3 does in the last ERP CORE example, swings by hundreds of millivolts
+and must be interpolated or the segment discarded.
+
+### Head and body movement
+
+**Time:** large, slow deflections on many channels at once, often mixed with muscle activity and eye
+movements, typically during breaks. **Spectrum:** mostly low frequencies, with a broadband part from muscle.
+**Topography:** widespread and irregular. In mobile EEG, walking and running add artifacts locked to the gait
+cycle. With template regression followed by ICA, Gwin and colleagues reduced power between 1.5 and 8.5 Hz;
+the artifact was small during walking but severely compromised the signal during running
+<Cite id="gwin2010" />. **What to do:** reject the segment; for mobile
+EEG, use dedicated hardware and methods.
+
+### Alpha: not an artifact
+
+Large 8–13 Hz rhythms over the back of the head, strongest with the eyes closed, are the alpha rhythm that
+Berger described <Cite id="berger1929" />: brain activity, not an artifact. Sleepy participants, eyes
+closed during a break, or a task that does not engage vision can produce bursts large enough to look
+alarming. They are rhythmic, posterior and present on all posterior channels at once. Do not reject them as
+artifacts unless your analysis requires steady attention; if it does, alpha bursts are a sign of drowsiness
+worth reporting. In the mixer, the alpha band at O1 does not change when artifacts are added: it is part of
+the background.
+
+## A classic result
+
+<ClassicResult cite="whitham2007" title="EEG above 20 Hz is contaminated by muscle activity">
+#### The study
+How much of the scalp EEG above 20 Hz comes from muscles? Whitham and colleagues <Cite id="whitham2007" />
+recorded the scalp EEG of two participants doing cognitive tasks with and without complete neuromuscular
+blockade, which abolishes muscle activity; the dominant arm was spared, so that the participants could
+respond.
+
+#### What they found
+Paralysis changed the power above 20 Hz by a factor of 10 to 200, and the authors concluded that "most of
+the scalp EEG recording above 20 Hz is of EMG origin" and that previous studies of gamma-band EEG needed to
+be re-evaluated <Cite id="whitham2007" />. The contamination is worst at the edge of the montage, close to the temporal and frontal
+muscles, and smaller at central sites <Cite id="goncharova2003" />.
+
+#### Why it matters
+Beta and gamma-band effects measured on the scalp can reflect changes in muscle tension rather than brain
+activity, especially when the task involves effort, speech or emotional expressions. A low-pass filter does
+not help when the effect of interest lies inside the muscle band.
+
+<Demo title="With and without muscle activity, simulated" caption="CAPTION_PARALYSIS">
+  <AGClassicParalysis client:visible />
+</Demo>
+
+#### Later developments
+Muthukumaraswamy <Cite id="muthukumaraswamy2013" /> reviewed how muscle activity overlaps with the
+30–80 Hz gamma band in MEG and EEG and how to guard against it. A second high-frequency artifact, the
+saccadic spike potential, was shown to produce induced gamma-band responses in EEG
+<Cite id="yuvalgreenberg2008" /> and characterized in detail by Keren and colleagues <Cite id="keren2010" />.
+</ClassicResult>
+
+## Decisions you'll make
+
+<Decisions>
+| Artifact | First-line remedy | Trade-off |
+|---|---|---|
+| **Blinks, eye movements** | [ICA](../ica/) with EOG channels to identify the components; reject trials with blinks at stimulus onset | Regression on the EOG removes some brain signal and can over- or under-correct <Cite id="plochl2012" />. |
+| **Saccadic spike potentials** | Eye tracking or EOG to check high-frequency effects; ICA or a current-density transform <Cite id="keren2010" /> | Standard ICA may leave part of the spike. |
+| **Muscle** | Reject bursts (`annotate_muscle_zscore`); avoid interpreting beta/gamma near the edge of the montage | Low-pass filtering does not remove EMG inside the band of interest. |
+| **Heartbeat** | Record ECG; ICA with `create_ecg_epochs` | Small in most recordings; heartbeat-locked averages show whether it matters. |
+| **Line noise** | Low-pass if the analysis stops below 45 Hz; otherwise notch or ZapLine <Cite id="decheveigne2020" /> | Notch filters ring and leave a gap in the spectrum. |
+| **Drifts, sweat** | High-pass [filter](../filtering/); cool, dry room | High cutoffs distort slow ERP components. |
+| **Pops, movement** | Annotate and reject the segments; interpolate channels that misbehave repeatedly | Rejection loses trials; check that it does not differ between conditions. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Treating a low-pass filter as a muscle remover.** EMG extends down to about 20 Hz and below
+  <Cite id="goncharova2003" />; a 40 Hz low-pass leaves the beta band contaminated.
+- **Assuming artifacts average out.** Blinks, saccades and muscle tension are often locked to stimuli and
+  responses. Check the EOG and the high-frequency power of the average, condition by condition.
+- **Missing saccadic spike potentials.** They are brief and look like brain activity in the gamma band;
+  without the EOG or an eye tracker they are hard to rule out <Cite id="yuvalgreenberg2008" />.
+- **Judging topographies on the average reference.** The average reference spreads a single-channel artifact
+  over all channels with the opposite sign; judge whether an artifact is focal on a reference that does not
+  include the suspect channel.
+- **Rejecting alpha as noise.** Large posterior rhythms are brain activity; removing them biases the data
+  towards alert, eyes-open states.
+- **Over-cleaning.** Each correction removes some brain signal. Start with the largest, most frequent
+  artifacts, and check what the correction did to the data.
+- **Not reporting what was removed.** How many segments, trials or components, and why, belongs in the
+  methods <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+from mne.preprocessing import annotate_amplitude, annotate_muscle_zscore, create_ecg_epochs, create_eog_epochs
+
+raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)
+raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})
+raw.set_montage("colin27_1005", on_missing="ignore")  # called "standard_1005" before MNE 1.13
+raw.set_eeg_reference(["P9", "P10"])
+
+# Look: traces, and spectra of every channel (line noise, muscle, outlier channels)
+raw.plot(duration=10, scalings=dict(eeg=100e-6, eog=200e-6))
+raw.compute_psd(fmax=100).plot()
+
+# Blinks: events and blink-locked epochs from the vertical EOG
+eog_epochs = create_eog_epochs(raw, ch_name="VEOG_lower", baseline=(-0.5, -0.2))
+eog_epochs.average().plot_joint()  # frontal maximum, polarity reversed below the eye
+
+# Heartbeat: needs an ECG channel (or MNE builds a synthetic one from the EEG)
+# ecg_epochs = create_ecg_epochs(raw, ch_name="ECG")
+
+# Muscle bursts: z-scored 110-140 Hz envelope (the band must be below the Nyquist frequency)
+muscle, scores = annotate_muscle_zscore(raw, ch_type="eeg", threshold=4, filter_freq=(110, 140))
+
+# Pops, flat segments and large deflections: peak-to-peak limits per channel
+amp, bads = annotate_amplitude(raw, peak=dict(eeg=500e-6), flat=dict(eeg=1e-6))
+
+raw.set_annotations(raw.annotations + muscle + amp)
+raw.info["bads"] += bads  # channels beyond the limits for more than 5% of the recording
+print(raw.annotations)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask, for artifact removal, for the "method used and the range of
+parameters (for example, EEG data with a range >75 μV)", with the number of independent components, how
+non-brain components were identified and how the data were back-projected when ICA is used; for
+physiological artifacts, the "types of features in the MEEG signal identified using which criteria" and how
+many segments were removed, and where relative to event onset <Cite id="pernet2020" />. They warn that these
+steps "can change or mask effects, create spurious effects" <Cite id="pernet2020" />. Report:
+
+- which artifacts you looked for, how (visual inspection, EOG/ECG channels, eye tracking, automatic
+  criteria with their thresholds) and with which software and version;
+- what was done with each type (filtered, corrected with ICA or regression, rejected), with the
+  parameters;
+- how much data was removed: segments, trials per condition, components, channels;
+- for high-frequency analyses, how muscle and saccadic spike potentials were controlled.
+
+> *"Blinks and horizontal eye movements were removed with ICA (Picard, 30 components, fitted on a 1 Hz
+> high-passed copy of the data); components correlating with the bipolar VEOG or HEOG were removed (2.1
+> per participant on average, range 1–4). Segments with muscle activity (z-scored 110–140 Hz envelope above
+> 4, MNE annotate_muscle_zscore) were rejected, as were epochs with a peak-to-peak amplitude above 150 µV
+> at any scalp channel, leaving 92% (range 81–100%) of trials, with no difference between conditions."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['whitham2007', 'goncharova2003', 'muthukumaraswamy2013', 'keren2010', 'yuvalgreenberg2008', 'plochl2012', 'croft2000', 'dirlich1997', 'tatum2011', 'kappenman2010', 'gwin2010', 'decheveigne2020', 'berger1929', 'pernet2020', 'kappenman2021', 'gramfort2013']}
+  notes={{
+    whitham2007: 'Neuromuscular blockade shows how much scalp EEG above 20 Hz is muscle.',
+    goncharova2003: 'Spectra and topographies of EMG contamination.',
+    muthukumaraswamy2013: 'Review: muscle artifacts and high-frequency brain activity, with recommendations.',
+    keren2010: 'The saccadic spike potential: characterization, detection and suppression.',
+    yuvalgreenberg2008: 'Induced gamma-band responses explained by miniature saccades.',
+    plochl2012: 'Eye-movement artifacts characterized with eye tracking; ICA vs regression.',
+    croft2000: 'Review of ocular artifact correction.',
+    dirlich1997: 'The cardiac field in the EEG.',
+    tatum2011: 'Clinical review of artifacts and recording concepts.',
+    kappenman2010: 'Electrode impedance, low-frequency noise and the recording environment.',
+    gwin2010: 'Movement artifacts during walking and running.',
+    decheveigne2020: 'ZapLine: removing line noise with a spatial filter.',
+    berger1929: 'The first human EEG and the alpha rhythm.',
+    pernet2020: 'COBIDAS MEEG: what to report about artifact removal.',
+    kappenman2021: 'ERP CORE, the source of the real examples.',
+    gramfort2013: 'MNE-Python, whose artifact tools the code uses.',
+  }}
+/>

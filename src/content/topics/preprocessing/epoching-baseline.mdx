@@ -1,0 +1,346 @@
+---
+description: "Cutting continuous EEG into epochs and correcting their baseline: events and trigger delays, tmin and tmax, padding for time-frequency analysis, what baseline correction assumes, choosing the interval, overlap from adjacent trials, high-pass filtering and regression as alternatives, and equal trial counts."
+status: review
+---
+import EBEpocher from '../../../components/demos/preproc/EBEpocher.tsx';
+import EBBaselineSim from '../../../components/demos/preproc/EBBaselineSim.tsx';
+import EBBaselineReal from '../../../components/demos/preproc/EBBaselineReal.tsx';
+import EBClassicOverlap from '../../../components/demos/preproc/EBClassicOverlap.tsx';
+
+<TLDR>
+An <Term id="epoch">epoch</Term> is a piece of the continuous recording cut around an event, from
+`tmin` to `tmax`. Find the events on the original data, correct them for any known delay between
+the trigger and what the participant saw or heard, filter the continuous data **before** cutting, and
+make the epochs long enough for what comes next (time-frequency analysis needs extra padding).
+<Term id="baseline-correction">Baseline correction</Term> subtracts each epoch's mean over a
+reference interval, usually the 100–200 ms before the event. It removes slow offsets, but it assumes
+the interval contains **no difference between conditions**: any difference there is moved, with the
+opposite sign, into the whole post-event window. Choose an interval that precedes all task-related
+activity, check that conditions do not differ in it, and report it.
+</TLDR>
+
+## Intuition
+
+A continuous recording contains many responses, each starting at a known time: the event markers.
+Epoching lines them up. Every epoch gets the same time axis, with 0 at the event, so that averaging
+across epochs keeps what is time-locked and cancels what is not
+(see [ERP averaging](../../analysis/erp-averaging/)).
+
+The voltage of an epoch also contains an offset that has nothing to do with the event: slow drifts,
+electrode potentials that change from minute to minute, the tail of the previous trial. These
+offsets differ from epoch to epoch and add variance to every measurement. Baseline correction takes
+an interval where no response to the event is expected yet, computes the mean voltage there, and
+subtracts it from the whole epoch. The epoch is then expressed as a change from "just before".
+
+This works only if "just before" is the same in every condition. If one condition has activity in
+the baseline interval that the other lacks (anticipation, a motor preparation, the end of the
+previous response), subtracting the baseline shifts that condition's entire epoch. A pre-stimulus
+difference becomes a post-stimulus difference of the opposite sign.
+
+## From events to epochs
+
+**Events.** Markers come from a trigger channel (`mne.find_events`) or from annotations written by
+the acquisition software (`mne.events_from_annotations`). Find them on the data at the original
+sampling rate: resampling the continuous data moves each event to the nearest new sample, which
+jitters the epochs (see [resampling](../resampling/)).
+
+**Trigger delays.** A marker records when the computer sent the code, not when the stimulus reached
+the participant. Monitors, sound cards and wireless systems add delays, which can be constant or
+variable; they should be measured with a photodiode or a microphone
+(see [triggers and timing](../../design-recording/triggers-timing/)). A constant delay only shifts
+latencies, but it shifts them in every analysis, and a delay that differs between conditions
+(for example between auditory and visual stimuli) creates latency differences that are not neural.
+In the ERP CORE, whose raw data are used below, the authors shifted the event codes to account for
+the delay of their LCD monitor <Cite id="kappenman2021" />: 26 ms, measured with a photosensor,
+according to the dataset's documentation.
+
+**tmin and tmax.** The epoch must contain the baseline interval and the whole response you will
+measure, with some margin. For ERPs, −200 to 800 ms is common for stimulus-locked components; for
+response-locked components such as the error-related negativity, the ERP CORE uses epochs from −600
+to 400 ms around the response <Cite id="kappenman2021" />. Longer epochs cost little, but if events
+are closer together than the epoch, every epoch also contains the neighbouring events, and their
+responses (see the classic result below).
+
+**Padding for time-frequency analysis.** A wavelet at 4 Hz with 5 cycles extends over more than a
+second, and near the edges of an epoch it overlaps missing data
+(see [edge effects](../../analysis/morlet-wavelets/)). Make epochs longer than the window you will
+analyse, by at least half the longest wavelet on each side, and crop after the transform.
+
+**Filter first.** Filters need data on both sides of each sample. Filtering the continuous recording
+and then epoching gives every epoch real data around it; filtering epochs, or averages, makes the
+filter work on padding at the edges, and a 0.1 Hz high-pass is far longer than any epoch
+(see [filtering](../filtering/) and the [order of operations](../pipeline-order/)).
+
+<Demo title="Cutting epochs from a real recording" dataset="erpcore" caption="CAPTION_EPOCHER">
+  <EBEpocher client:visible />
+</Demo>
+
+**Metadata.** Store what you know about each trial (condition, response, reaction time, position in
+the block) as `epochs.metadata`, a table with one row per epoch. You can then select trials with
+queries such as `epochs['rt < 0.6']`, keep track of which trials were rejected, and pass the same
+table to single-trial models (see [mass-univariate GLM](../../analysis/mass-univariate-glm/)).
+
+**Rejecting trials.** After epoching, epochs with large artifacts are rejected or repaired. Thresholds,
+peak-to-peak criteria and Autoreject are described in
+[artifact correction](../artifact-correction/); report how many epochs each condition lost.
+
+## Baseline correction
+
+For each epoch and channel, MNE's `apply_baseline((bmin, bmax))` subtracts the mean of the samples
+from `bmin` to `bmax` (both included). It is applied by default when epochs are created, with
+`baseline=(None, 0)`: from the start of the epoch to time 0.
+
+What it assumes:
+
+- **The interval contains no response to the event.** For stimulus-locked data, the interval before
+  the stimulus. For response-locked data, an interval before the response *and* before any activity
+  that leads up to it: the lateralized readiness potential starts well before a button press.
+- **The interval does not differ between conditions** (or groups). This is the assumption the
+  COBIDAS MEEG recommendations put first: "Assure equal baselines between conditions and groups"
+  <Cite id="pernet2020" />.
+- **The offset is constant over the epoch.** A slow drift that changes within the epoch is only
+  partly removed: the correction is exact at the baseline, worse further away.
+
+**How long?** A longer interval averages more samples, so the estimate of each epoch's offset is less
+noisy; a short interval adds its own noise to every sample of the epoch. In the demo below, a 200 ms
+baseline lowers the trial-to-trial spread of a window measure from 5.3 to 3.9 µV; a 20 ms baseline
+lowers it less. Longer intervals reach further back in time, where activity from the previous trial
+is more likely. 100–200 ms is the usual compromise for ERPs.
+
+<Demo title="Baseline correction: when it helps and when it creates an effect" caption="CAPTION_SIM">
+  <EBBaselineSim client:visible />
+</Demo>
+
+<TheMath>
+Write an epoch as $x(t) = s(t) + c + e(t)$: the response $s$, an offset $c$ that is constant within
+the epoch, and noise $e$. With a baseline interval $B$ of $n_B$ samples,
+
+$$
+\tilde x(t) = x(t) - \frac{1}{n_B}\sum_{\tau \in B} x(\tau)
+= s(t) - \bar s_B + e(t) - \bar e_B .
+$$
+
+The offset $c$ cancels exactly. The response is now measured relative to its own mean in the
+baseline, $\bar s_B$, which is zero only if the interval contains no response. For a difference
+between conditions A and B, the corrected difference is
+
+$$
+\tilde d(t) = d(t) - \bar d_B ,
+$$
+
+so a difference $\bar d_B$ inside the interval is subtracted from every later sample. If the noise is
+white with variance $\sigma^2$, the correction adds $\sigma^2 / n_B$ to the variance of each sample:
+negligible for long baselines, not for short ones. Real EEG noise is correlated over tens of
+milliseconds, so the effective number of independent samples in $B$ is smaller than $n_B$.
+</TheMath>
+
+**Which interval?** The interval that precedes all activity related to the task, in every condition.
+For response-locked components this is not the time just before the response. In the ERP CORE, the
+error-related negativity is baselined from −400 to −200 ms before the response and the lateralized
+readiness potential from −800 to −600 ms <Cite id="kappenman2021" />. The demo below lets you move the
+interval on the real data and shows how much condition difference it contains.
+
+<Demo title="Moving the baseline on real data" dataset="erpcore" caption="CAPTION_REAL">
+  <EBBaselineReal client:visible />
+</Demo>
+
+**Check the baseline.** Plot the conditions over the whole epoch, not only after time 0, and test or at
+least report the difference inside the baseline interval. If the conditions differ there, moving the
+interval earlier helps only if the difference started later; otherwise the design has a problem that
+no correction can fix (for example, conditions that differ in what preceded them).
+
+### High-pass filtering instead of baseline correction?
+
+A high-pass filter also removes slow offsets, and it does so without a reference interval. The two
+are not equivalent. Strong high-pass filters (cutoffs of 0.3 Hz and above) distort slow ERP
+components and can create artifactual effects of the opposite polarity before and after them
+<Cite id="tanner2015" />. Maess and colleagues agreed with that demonstration but argued that, for
+particular applications, high-pass filtering should replace baseline correction, following the
+filter recommendations of Widmann and colleagues <Cite id="maess2016" /> <Cite id="widmann2015" />.
+Tanner and colleagues replied that high-pass filter artifacts are real and that baseline correction is
+a good idea <Cite id="tanner2016" />. Alday then argued that the assumptions of baseline correction
+reduce the signal-to-noise ratio, and that including the baseline interval as a predictor in a
+regression model "allows the data to determine how much baseline correction is needed", with full
+correction and no correction as special cases <Cite id="alday2019" />.
+
+In practice: a mild high-pass on the continuous data (0.1 Hz or lower for ERPs) plus a baseline
+correction is the common default; a strong high-pass is not a safe substitute for a baseline; and
+the regression approach is worth considering when you analyse single trials. The simulated demo above
+shows one limit of the regression: it estimates its slope from the trial-to-trial covariation of
+baseline and window, so it removes a condition difference in the baseline only partly, and with a
+noisy baseline its slope is below 1.
+
+### Time-frequency baselines are different
+
+For power, the baseline is not subtracted from the signal but used to normalise power at each
+frequency (percentage change, decibels, z-scores), after the time-frequency transform. The choice of
+interval raises the same issues, plus the temporal smearing of the wavelets, which lets post-event
+activity leak into the baseline. See [baseline normalization](../../analysis/baseline-normalization/).
+
+### Equal trial counts
+
+Conditions rarely end up with the same number of epochs after rejection. Mean amplitude is unbiased
+whatever the number of trials, but peak amplitude grows as trials get fewer, and so do measures such
+as inter-trial coherence (see [measuring ERPs](../../analysis/erp-measurement/) and
+[ITC](../../analysis/itc/)). If you must use such measures, `epochs.equalize_event_counts()` drops
+epochs until the conditions match; by default (`method="mintime"`) it keeps epochs whose times match
+best across conditions. Otherwise prefer measures that do not depend on the number of trials, rather
+than discarding data.
+
+## A classic result
+
+<ClassicResult cite="woldorff1993" title="Overlap from adjacent responses distorts averages">
+#### The study
+In studies that present stimuli in quick succession, the response to one stimulus is still going on
+when the next one arrives. Woldorff asked how this overlap distorts the averages, and modelled it
+<Cite id="woldorff1993" />.
+
+#### What they found
+The distortion of an average is the sum of the responses to the adjacent stimuli, each convolved
+with the distribution in time of those stimuli relative to the epoch. Randomizing (jittering) the
+stimulus timing smooths the overlap but does not remove it, and does not necessarily make it equal
+across conditions: "even the widely used procedure of stimulus randomization does not necessarily
+control for differential distortion" of the responses to attended and unattended stimuli
+<Cite id="woldorff1993" />. Overlap is particularly serious when responses are compared by the type of
+the preceding stimulus. Woldorff proposed an iterative correction, the Adjacent Response (Adjar)
+technique.
+
+#### Why it matters here
+Overlap enters an epoch through two doors. The response to the previous stimulus falls into the
+baseline interval, so baseline correction subtracts it from the whole epoch; the response to the next
+stimulus falls into the end of the epoch. Neither is removed by averaging, because both are
+time-locked to the events.
+
+<Demo title="Overlap from adjacent trials" caption="CAPTION_OVERLAP">
+  <EBClassicOverlap client:visible />
+</Demo>
+
+#### Later developments
+Regression-based deconvolution estimates the response to every event type at once, with overlapping
+responses modelled explicitly; it needs variable intervals between events (see
+[overlap correction](../../analysis/overlap-correction/)).
+</ClassicResult>
+
+## Choosing this method
+
+<Choosing>
+- **Assumes:** the baseline interval contains no response to the event and no difference between the
+  conditions or groups you compare; the offset it removes is constant over the epoch.
+- **Use it when:** you measure ERP amplitudes relative to a pre-event level, which is almost always;
+  on epochs after artifact correction, and again after ICA if you clean epochs with it (ICA can
+  re-introduce a DC shift).
+- **It fails when:** conditions differ before the event (anticipation, preparation, overlap from
+  different preceding events), or the interval is so short that it adds noise.
+- **Alternatives:** an earlier interval; a mild high-pass filter on the continuous data, which
+  removes drifts but not condition differences; the baseline as a covariate in a regression
+  <Cite id="alday2019" />; deconvolution when responses overlap.
+</Choosing>
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Events** | Found at the original sampling rate, shifted by the measured stimulus delay | Uncorrected delays shift every latency; delays that differ between conditions create effects. |
+| **Epoch length** | Baseline plus the whole response, e.g. −200 to 800 ms (stimulus-locked); much longer for time-frequency analysis, then crop | Longer epochs contain more neighbouring events; shorter ones cut responses and leave no room for wavelets. |
+| **Filtering** | On the continuous data, before epoching | Filtering epochs or averages works on padding at the edges. |
+| **Baseline interval** | 100–200 ms just before the stimulus; for response-locked data, an interval before any preparatory activity | Longer: less noise, more risk of reaching the previous trial. |
+| **Baseline method** | Subtract the mean (MNE's `apply_baseline`) | Regression lets the data choose how much to subtract; no baseline relies on the high-pass filter alone. |
+| **Trial counts** | Measures that do not depend on the number of trials (mean amplitude); otherwise `equalize_event_counts` | Equalizing discards data. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Not looking before time 0.** A difference that starts before the event is not caused by it.
+  Plot the whole epoch and report the baseline difference between conditions.
+- **A baseline that contains the effect.** For response-locked components, the time just before the
+  response already contains preparatory activity: baselining there removes part of the effect you want
+  to measure (in the demo, half of the LRP).
+- **Baselines of different lengths or positions in different conditions.** COBIDAS asks for equal
+  baselines across conditions and groups <Cite id="pernet2020" />.
+- **Ignoring trigger delays.** Monitors and audio hardware delay stimuli by tens of milliseconds;
+  measure the delay once with a photodiode or microphone, then correct the events.
+- **Epochs that are too short for time-frequency analysis.** Edge effects then fall inside the window
+  you analyse. Cut long epochs and crop after the transform.
+- **Filtering epochs instead of the continuous data.** A 0.1 Hz high-pass on a 1 s epoch is mostly
+  padding.
+- **Replacing the baseline with a strong high-pass filter.** Cutoffs above about 0.1 Hz distort slow
+  components and create opposite-polarity artifacts <Cite id="tanner2015" />.
+- **Short intervals between trials.** The previous response sits in the baseline and is subtracted
+  from the whole epoch; jitter smooths the overlap but does not remove it <Cite id="woldorff1993" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+raw.filter(l_freq=0.1, h_freq=30.0)  # on the continuous data, before epoching
+
+events = mne.find_events(raw)  # or mne.events_from_annotations(raw)
+delay = 0.026  # measured stimulus delay (s), e.g. with a photodiode
+events[:, 0] += round(delay * raw.info["sfreq"])
+
+event_id = dict(rare=11, frequent=12)
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8,
+                    baseline=(-0.2, 0.0),  # subtract the mean from -200 to 0 ms
+                    preload=True)
+
+# Check the baseline: the conditions should not differ before time 0
+evokeds = {c: epochs[c].average() for c in event_id}
+mne.viz.plot_compare_evokeds(evokeds, picks="Pz")
+
+# Re-baseline with another interval (equivalent to having used it from the start)
+epochs_early = epochs.copy().apply_baseline((-0.2, -0.1))
+
+# Time-frequency analysis: long epochs, no baseline here, crop after the transform
+epochs_tf = mne.Epochs(raw, events, event_id, tmin=-1.5, tmax=2.0, baseline=None, preload=True)
+
+# Equal trial counts, only if the measure depends on them
+epochs.equalize_event_counts(list(event_id))
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks authors to "specify the length of segments" and, for baseline correction, to
+"assure equal baselines between conditions and groups" and report the "method used (absolute,
+relative, decibel, regression)", because baseline correction "affects signal-to-noise ratio,
+statistical type 1 errors and power" <Cite id="pernet2020" />. Report:
+
+- how events were obtained and any correction of their timing (measured delay, how it was measured);
+- the epoch window relative to the event, and whether epochs were cut before or after filtering;
+- the baseline interval and method, and whether the baseline differed between conditions;
+- the number of epochs per condition before and after rejection, and any equalization.
+
+> *"Stimulus events were shifted by 26 ms to account for the monitor delay measured with a
+> photosensor. The continuous data were band-pass filtered (0.1–30 Hz) and epochs from −200 to 800 ms
+> around stimulus onset were extracted and baseline-corrected by subtracting the mean voltage from −200
+> to 0 ms (MNE-Python 1.13). Before correction, the conditions did not differ in the baseline
+> interval (paired t-test on the mean from −200 to 0 ms at Pz). After artifact rejection, [mean ± SD]
+> rare and [mean ± SD] frequent epochs remained per participant."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['woldorff1993', 'pernet2020', 'kappenman2021', 'alday2019', 'tanner2015', 'maess2016', 'tanner2016', 'widmann2015', 'luck2014', 'gramfort2013']}
+  notes={{
+    woldorff1993: 'Overlap from adjacent responses as a convolution, and why jitter does not remove it.',
+    pernet2020: 'COBIDAS MEEG: what to report about segmentation and baseline correction.',
+    kappenman2021: 'ERP CORE: the open dataset used in the demos, with its epochs, baselines and event delay.',
+    alday2019: 'Baseline correction as a regression covariate.',
+    tanner2015: 'How strong high-pass filters create artifactual ERP effects.',
+    maess2016: 'The case for high-pass filtering instead of baseline correction in some applications.',
+    tanner2016: 'The reply: filter artifacts are real and baseline correction is a good idea.',
+    widmann2015: 'Filter design for electrophysiology, cited on both sides of the debate.',
+    luck2014: 'The textbook account of epoching, baselines and averaging.',
+    gramfort2013: 'MNE-Python, whose Epochs and apply_baseline the code uses.',
+  }}
+/>

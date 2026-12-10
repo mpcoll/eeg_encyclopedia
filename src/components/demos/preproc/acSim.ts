@@ -40,7 +40,7 @@ export const PATTERNS = (() => {
     const d = ang(u, EYES);
     // Eyelid: steep frontal fall-off. Corneo-retinal (saccades): larger and broader.
     const e = Math.max(0, d - 0.44); // 0 at Fp1/Fp2
-    blink.push(0.8 * Math.exp(-e / 1.0));
+    blink.push(0.8 * Math.exp(-e / 0.7));
     vsac.push(0.95 * Math.exp(-e / 1.3));
     hsac.push(0.7 * -u[0] * Math.exp(-e / 0.8));
     muscleL.push(Math.exp(-ang(u, POS.T7) / 0.3));

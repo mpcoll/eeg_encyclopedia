@@ -5,7 +5,9 @@ import {
   bandpass,
   bridgedPairs,
   deviationZ,
+  edLocalMinimum,
   electricalDistance,
+  gaussianKde,
   hfNoiseZ,
   lowpass,
   matIqr,
@@ -102,5 +104,27 @@ describe('FFT filters', () => {
     mid.forEach((i) => close(y[i], Math.sin(2 * Math.PI * 10 * t(i)), 1e-3));
     const b = bandpass(x, fs, 0.25, 0.5, 25, 30);
     mid.forEach((i) => close(b[i], Math.sin(2 * Math.PI * 10 * t(i)), 1e-2));
+  });
+});
+
+describe('Gaussian KDE and the bridging threshold (scipy / MNE)', () => {
+  it('matches scipy.stats.gaussian_kde with Scott bandwidth', () => {
+    const k = gaussianKde(fx.kde.values);
+    fx.kde.grid.forEach((x: number, i: number) => close(k(x), fx.kde.density[i], 1e-9));
+  });
+  it('finds the dip between a near-zero bridge mode and the normal distances', () => {
+    // 10 epochs, 4 channels: pair (0,1) near 0.2 µV², others spread between 4 and 15 µV².
+    const ed = Array.from({ length: 10 }, (_, e) => {
+      const m = Array.from({ length: 4 }, () => new Float64Array(4).fill(NaN));
+      let k = 0;
+      for (let a = 0; a < 4; a++)
+        for (let b = a + 1; b < 4; b++) m[a][b] = a === 0 && b === 1 ? 0.15 + 0.01 * e : 4 + ((k++ * 7 + e * 3) % 11);
+      return m;
+    });
+    const lm = edLocalMinimum(ed);
+    expect(lm).not.toBeNull();
+    expect(lm!.threshold).toBeGreaterThan(0.3);
+    expect(lm!.threshold).toBeLessThan(4);
+    expect(bridgedPairs(ed, lm!.threshold)).toEqual([[0, 1]]);
   });
 });

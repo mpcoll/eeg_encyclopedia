@@ -2,6 +2,7 @@
 description: Downsampling EEG without aliasing or timing errors. What MNE's resample, decimate and decim do, FFT vs polyphase resampling, the anti-aliasing filter, and why you should epoch before you downsample.
 status: review
 ---
+import RSLineNoiseAlias from '../../../components/demos/preproc/RSLineNoiseAlias.tsx';
 import RSErpRealData from '../../../components/demos/preproc/RSErpRealData.tsx';
 import RSEventJitter from '../../../components/demos/preproc/RSEventJitter.tsx';
 import RSClassicChain from '../../../components/demos/preproc/RSClassicChain.tsx';
@@ -12,8 +13,8 @@ time-frequency analysis, decoding) and loses nothing as long as the data contain
 Nyquist frequency. That requires a **low-pass filter first**: keeping every k-th sample without one folds
 everything above the new Nyquist frequency back into the data. In MNE, `resample()` filters,
 `decimate()` and `decim=` do not. Resampling **continuous** data also moves every event to the nearest
-new sample, which jitters the epochs by up to half a sample: **epoch first, then downsample**, or
-construct the events from the original data.
+new sample, which jitters the epochs by up to half a sample: **epoch first, then downsample**. If you
+must resample continuous data, find the events on the original data and pass them to `resample()`.
 </TLDR>
 
 ## Why and when to resample
@@ -52,9 +53,23 @@ A good default for event-related data is therefore: low-pass filter the continuo
 40 Hz, see [filtering](../filtering/)), then epoch with `decim=` to a rate at least three times the
 cutoff. The filter is then one you designed and reported, and `decim` is exact.
 
-<Demo title="Resampling real epochs" dataset="erpcore" caption="CAPTION_ERP">
+<Demo title="Downsampling a 1024 Hz recording" dataset="erpcore" caption="Real 1024 Hz data from a channel with strong 60 Hz line noise (C4). At the default, keeping every 8th sample (128 Hz) folds the 120 Hz harmonic onto 8 Hz, 10.9 dB above the original spectrum there, and the 180 and 480 Hz harmonics onto 52 and 32 Hz (+6.8 and +6.4 dB). Switch to FFT or Polyphase: the spectrum matches the original to 0.0 dB at every alias frequency. Try F3 (+12.9 dB at 8 Hz) and Cz, a normal channel (+3.4 dB at 52 Hz at most), and 512 Hz, where the 300 Hz harmonic lands at 212 Hz.">
+  <RSLineNoiseAlias client:visible />
+</Demo>
+
+<Demo title="Resampling real epochs" dataset="erpcore" caption="At the default (participant 4, every 2nd sample, 128 Hz) the faces N170 peak moves from −4.30 µV at 113.3 ms to −4.07 µV at 117.2 ms, because 113.3 ms is not on the new grid; over all 37 participants the peak changes by 0.08 µV and 1.0 ms on average, but power between 32 and 64 Hz rises by 2.6 dB: activity above 64 Hz has folded into it. Polyphase keeps the peak at 113.3 ms (−4.25 µV) and the power (−0.3 dB). FFT delays it to 121.1 ms (5.9 ms on average across participants): see the note on padding below. Try 64 Hz: every method now changes the peak by 1.4 to 2.6 µV on average, too coarse a rate for this component.">
   <RSErpRealData client:visible />
 </Demo>
+
+**A note on FFT resampling in MNE.** With the default `npad="auto"`, MNE pads the data to a power of
+two and splits the padding between the two ends. When the padding at the start, multiplied by the ratio
+of the rates, is not a whole number of output samples, it is rounded, and the output is shifted by up to
+half an output sample. Here the 102-sample epochs are padded with 13 samples at each end; at half the
+rate that is 6.5 samples, rounded to 6, so the resampled epochs lag by one original sample (3.9 ms).
+We found the same with continuous data: a 5000-sample recording resampled from 1000 to 100 Hz with
+`raw.resample()` comes out 5 ms early. `method="polyphase"`, or an `npad` that the ratio turns into a whole
+number (for example `npad=100` at half the rate), shows no shift (MNE 1.13). The shift is constant, so it
+does not jitter the epochs, but it moves latencies; check it on a test signal whenever latency matters.
 
 <TheMath>
 Decimating $x[n]$ by $k$ gives $y[m] = x[mk]$. Its spectrum is a sum of $k$ shifted copies of the
@@ -82,7 +97,7 @@ and anything that depends on precise timing across trials is smeared. MNE's docu
 recommends epoching first and downsampling afterwards, or constructing the events on the original data
 <Cite id="gramfort2013" />.
 
-<Demo title="Resample, then epoch, or the other way round" caption="CAPTION_JITTER">
+<Demo title="Resample, then epoch, or the other way round" caption="Simulated data, 300 epochs. At the default (resample the continuous data to 100 Hz, then epoch) each event moves by −5 to +5 ms (SD 3.03 ms), and the 40 Hz response keeps a phase-locking of 0.733 and 73.3% of its amplitude in the average, close to the 0.76 predicted in the box below. Click ‘Epoch, then resample’: no timing error, 1.000 and 100%. Try 500 Hz (±1 ms, 0.985) and 125 Hz (±4 ms, 0.830), and the P1–N1 response at 100 Hz: its peaks lose only 0.07 and 0.06 µV.">
   <RSEventJitter client:visible />
 </Demo>
 
@@ -122,7 +137,7 @@ reason resampling by awkward ratios (such as 1024 → 250 Hz) is cheap. It also 
 filter's length sets how sharp its transition is, and its cutoff, relative to the new Nyquist frequency,
 decides how much aliasing remains near the top of the band.
 
-<Demo title="Upsample, filter, downsample" caption="CAPTION_CHAIN">
+<Demo title="Upsample, filter, downsample" caption="Simulated data at 500 Hz with 60 Hz mains noise and its harmonics, resampled to 200 Hz (L = 2, M = 5). At the default (SciPy’s filter, 101 taps) the gain at 80 Hz is 0.02 dB and the 120 and 180 Hz harmonics are attenuated by 55 and 71 dB, so the output matches the original at 80 and 20 Hz, where they would alias; the polyphase structure needs 51 multiplications per output sample instead of 505. Set the half-length to 1 (11 taps): 120 Hz is attenuated by only 7 dB and adds 13.0 dB at 80 Hz. Lower the cutoff to 80%: the band edge loses 6 dB but the harmonics drop further.">
   <RSClassicChain client:visible />
 </Demo>
 
@@ -154,7 +169,7 @@ best suited to long, continuous data; polyphase filtering works locally in time.
 |---|---|---|
 | **New sampling rate** | At least 3 times the low-pass cutoff (e.g. ≥120 Hz for a 40 Hz low-pass); COBIDAS asks for at least 2–2.5 times <Cite id="pernet2020" /> | Lower: smaller, faster, coarser timing (one sample = 1000/f<sub>s</sub> ms). |
 | **When** | After epoching (`decim=` on low-passed data, or `epochs.resample()`); continuous data only when timing does not matter | Resampling continuous data first jitters events by up to half a sample. |
-| **Method** | `decim=` after your own low-pass filter, or `resample()` | `resample()`'s FFT method is an ideal low-pass at the new Nyquist frequency; polyphase is local and needs less padding. |
+| **Method** | `decim=` after your own low-pass filter, or `resample(..., method="polyphase")` | The FFT method (the default) is an ideal low-pass at the new Nyquist frequency but can shift the data by up to half an output sample; polyphase is local and showed no shift in our tests. |
 | **Anti-aliasing filter** | Your documented low-pass at ≤ new f<sub>s</sub>/3 before decimating | Relying on `resample()` alone puts the cutoff at the new Nyquist frequency, with no margin. |
 | **Events** | Find events on the original data; pass `events=` to `raw.resample()` if you must resample first | Events recomputed from a resampled stim channel can be shifted or lost. |
 </Decisions>
@@ -174,6 +189,9 @@ best suited to long, continuous data; polyphase filtering works locally in time.
 - **Resampling short segments with the FFT method.** The FFT assumes the segment repeats; MNE pads the
   edges, but very short epochs still show edge effects. Resample long data or use `decim=` after a
   low-pass filter.
+- **Not checking for a constant shift.** With the default `npad="auto"`, MNE's FFT method can shift the
+  output by up to half an output sample, depending on the length of the data (see the note above).
+  Use `method="polyphase"` or verify the timing with a test signal.
 - **Not reporting it.** The new rate, the method and the anti-aliasing filter belong in the methods
   section <Cite id="pernet2020" />.
 </Pitfalls>
@@ -195,7 +213,7 @@ epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, decim=decim, preload=True)
 print(epochs.info["sfreq"])  # 250.0
 
 # Alternatively, resample the epochs (anti-aliasing included)
-epochs_200 = epochs.copy().resample(200.0)  # method="fft" by default; "polyphase" also available
+epochs_200 = epochs.copy().resample(200.0, method="polyphase")  # default method="fft", see the note on padding
 
 # For continuous analyses (spectra, ICA), resampling the raw data is fine;
 # keep the original events if you will epoch later

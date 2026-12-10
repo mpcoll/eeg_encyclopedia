@@ -163,11 +163,18 @@ function fftFilter(x: Signal, sfreq: number, gain: (f: number) => number): Float
   const pad = Math.min(n - 1, Math.round(sfreq * 2));
   const total = n + 2 * pad;
   const N = nextPow2(total);
+  // Remove the mean, mirror-pad, and taper the pads to zero so that the zero-padding up to N is
+  // continuous with the data (large DC offsets would otherwise leak into the result).
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += x[i];
+  mean /= n;
   const re = new Float64Array(N);
   const im = new Float64Array(N);
   for (let i = 0; i < total; i++) {
     const j = i - pad;
-    re[i] = j < 0 ? x[-j] : j >= n ? x[2 * n - 2 - j] : x[j];
+    const v = (j < 0 ? x[-j] : j >= n ? x[2 * n - 2 - j] : x[j]) - mean;
+    const d = j < 0 ? -j : j >= n ? j - n + 1 : 0; // distance into the pad
+    re[i] = d ? v * (0.5 + 0.5 * Math.cos((Math.PI * d) / (pad + 1))) : v;
   }
   fft(re, im);
   for (let k = 0; k < N; k++) {
@@ -177,7 +184,8 @@ function fftFilter(x: Signal, sfreq: number, gain: (f: number) => number): Float
     im[k] *= g;
   }
   ifft(re, im);
-  return re.slice(pad, pad + n);
+  const g0 = gain(0);
+  return Float64Array.from(re.subarray(pad, pad + n), (v) => v + g0 * mean);
 }
 
 const ramp = (f: number, f0: number, f1: number) => (f <= f0 ? 0 : f >= f1 ? 1 : 0.5 - 0.5 * Math.cos((Math.PI * (f - f0)) / (f1 - f0)));
@@ -239,4 +247,56 @@ export function bridgedPairs(ed: Float64Array[][], cutoff: number, fraction = 0.
 export function corr(a: Signal, b: Signal): number {
   const R = corrMatrix([a, b], 0, Math.min(a.length, b.length));
   return R[0][1];
+}
+
+/**
+ * Gaussian kernel density estimate with Scott's bandwidth (n^(-1/5) × the sample SD), as
+ * scipy.stats.gaussian_kde with its default bw_method. Returns the density function.
+ */
+export function gaussianKde(values: Signal): (x: number) => number {
+  const n = values.length;
+  let m = 0;
+  for (let i = 0; i < n; i++) m += values[i];
+  m /= n;
+  let ss = 0;
+  for (let i = 0; i < n; i++) ss += (values[i] - m) ** 2;
+  const h = Math.sqrt(ss / (n - 1)) * n ** -0.2;
+  const k = 1 / (n * h * Math.sqrt(2 * Math.PI));
+  const v = Float64Array.from(values);
+  return (x: number) => {
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const z = (x - v[i]) / h;
+      s += Math.exp(-0.5 * z * z);
+    }
+    return s * k;
+  };
+}
+
+/**
+ * Threshold for electrode bridging, following MNE's compute_bridged_electrodes: a Gaussian KDE of
+ * all electrical distances below `lmCutoff` (µV²), and the local minimum of that density. MNE finds
+ * the minimum with scipy's minimize_scalar; here the density is scanned on a grid and the first
+ * interior local minimum is taken. Returns null when MNE would stop early (fewer values below the
+ * cutoff than `epochThreshold` × the number of epochs) or when the density has no interior minimum.
+ */
+export function edLocalMinimum(
+  ed: Float64Array[][],
+  lmCutoff = 16,
+  epochThreshold = 0.5,
+  step = 0.02,
+): { threshold: number; kde: (x: number) => number; below: number[] } | null {
+  const below: number[] = [];
+  for (const m of ed) for (const row of m) for (const v of row) if (v < lmCutoff) below.push(v);
+  if (below.length / ed.length < epochThreshold || below.length < 2) return null;
+  const kde = gaussianKde(below);
+  let prev = kde(step);
+  let cur = kde(2 * step);
+  for (let x = 3 * step; x < lmCutoff; x += step) {
+    const next = kde(x);
+    if (cur < prev && cur <= next) return { threshold: x - step, kde, below };
+    prev = cur;
+    cur = next;
+  }
+  return null;
 }

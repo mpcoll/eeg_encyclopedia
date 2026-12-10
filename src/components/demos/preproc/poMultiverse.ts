@@ -45,6 +45,9 @@ const ELECTRODES: Record<ErpcoreParadigm, string[]> = {
   ern: ['FCz', 'Fz', 'Cz'],
 };
 
+/** Milliseconds with a typographic minus. */
+const m = (v: number) => (v < 0 ? '−' : '') + Math.abs(v);
+
 export const isLateralized = (p: ErpcoreParadigm) => p === 'n2pc' || p === 'lrp';
 
 function pairLabel(avg: ErpcoreAverages, left: string): string {
@@ -57,10 +60,10 @@ export function paradigmForks(p: ErpcoreParadigm, avg: ErpcoreAverages): Forks {
   const m = avg.meta.measurement;
   const [b0, b1] = m.baseline_ms;
   const base: ForkOption<[number, number]>[] = [
-    { value: [b0, b1], label: `${b0} to ${b1} ms (authors)` },
-    { value: [b1 - 100, b1], label: `${b1 - 100} to ${b1} ms` },
+    { value: [b0, b1], label: `${m(b0)} to ${m(b1)} ms (authors)` },
+    { value: [b1 - 100, b1], label: `${m(b1 - 100)} to ${m(b1)} ms` },
   ];
-  if (avg.meta.lock === 'response') base.push({ value: [-200, 0], label: '−200 to 0 ms (just before the response)' });
+  if (avg.meta.lock === 'response') base.push({ value: [-200, 0], label: '−200 to 0 ms' });
   const [w0, w1] = m.window_ms;
   const els = ELECTRODES[p];
   const lat = isLateralized(p);
@@ -81,9 +84,9 @@ export function paradigmForks(p: ErpcoreParadigm, avg: ErpcoreAverages): Forks {
       { value: 'ROI', label: `mean of ${els.map((e) => (lat ? pairLabel(avg, e) : e)).join(', ')}` },
     ],
     win: [
-      { value: [w0, w1], label: `${w0}–${w1} ms (authors)` },
-      { value: [w0 - 50, w1 - 50], label: `${w0 - 50}–${w1 - 50} ms` },
-      { value: [w0 + 50, w1 + 50], label: `${w0 + 50}–${w1 + 50} ms` },
+      { value: [w0, w1], label: `${m(w0)} to ${m(w1)} ms (authors)` },
+      { value: [w0 - 50, w1 - 50], label: `${m(w0 - 50)} to ${m(w1 - 50)} ms` },
+      { value: [w0 + 50, w1 + 50], label: `${m(w0 + 50)} to ${m(w1 + 50)} ms` },
     ],
     measure: [
       { value: 'mean', label: 'mean amplitude (authors)' },
@@ -179,7 +182,7 @@ function groupStats(x: Float64Array) {
 /** Difference wave of one participant after the linear steps of a pipeline (for plotting). */
 export function processedWave(avg: ErpcoreAverages, p: ErpcoreParadigm, s: number, spec: Spec): Float64Array {
   let d = differenceWave(avg, p, s, spec.ref, spec.elec);
-  if (spec.lp !== null) d = mneFilter(d, avg.meta.sfreq, null, spec.lp);
+  if (spec.lp !== null) d = mneFilter(d, avg.meta.sfreq, null, spec.lp, 'edge'); // as Evoked.filter pads
   const b = meanInWindow(d, avg.times, spec.base);
   return d.map((v) => v - b);
 }
@@ -195,7 +198,7 @@ export function computeMultiverse(avg: ErpcoreAverages, p: ErpcoreParadigm, fork
     let w = cache.get(key);
     if (!w) {
       w = differenceWave(avg, p, s, ref, elec);
-      if (lp !== null) w = mneFilter(w, avg.meta.sfreq, null, lp);
+      if (lp !== null) w = mneFilter(w, avg.meta.sfreq, null, lp, 'edge');
       cache.set(key, w);
     }
     return w;

@@ -171,7 +171,7 @@ export default function FLLineNoise() {
       <Checkbox label="Second harmonic (half amplitude)" checked={harmonic} onChange={setHarmonic} />
     </div>
   );
-  const code = <CodeBlock code={lineNoiseCode({ line: lf, method, harmonic, amp }, SF, DUR)} />;
+  const code = <CodeBlock code={lineNoiseCode({ line: lf, method, harmonic, amp }, SF, DUR)} note="The same simulation with NumPy’s random generator: the noise differs from the demo’s, so the numbers differ slightly." />;
   if (!res)
     return (
       <div>
@@ -223,16 +223,16 @@ export default function FLLineNoise() {
       </div>
       <div className="demo-readout">
         <span>
-          at {line} Hz: <b>{res.lineDb >= 0 ? '+' : ''}{fmt(res.lineDb, 3)}</b> dB re clean EEG
+          at {line} Hz: <b>{res.lineDb >= 0 ? '+' : ''}{fmt(res.lineDb, 2)}</b> dB re clean EEG
         </span>
         <span>
-          error near the transient (50–1000 ms away): <b>{fmt(res.errNear, 3)}</b> µV RMS
+          error near the transient (50–1000 ms away): <b>{fmt(res.errNear, 2)}</b> µV RMS
         </span>
         <span>
-          error elsewhere: <b>{fmt(res.errFar, 3)}</b> µV RMS
+          error elsewhere: <b>{fmt(res.errFar, 2)}</b> µV RMS
         </span>
         <span>
-          30–45 Hz power kept: <b>{fmt(res.bandPct, 3)}</b>%
+          30–45 Hz power kept: <b>{fmt(res.bandPct, 2)}</b>%
         </span>
         {res.note && <span>{res.note}</span>}
       </div>

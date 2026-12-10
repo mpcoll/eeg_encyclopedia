@@ -99,8 +99,15 @@ def main():
         "ed_uv2": [[[None if np.isnan(v) else round(float(v), 6) for v in row] for row in e] for e in ed],
     }
 
+    # Gaussian KDE with Scott's bandwidth (MNE uses scipy's default to find the ED local minimum).
+    from scipy.stats import gaussian_kde
+    krng = np.random.default_rng(3)
+    vals = np.r_[krng.gamma(2.0, 0.15, 40), krng.uniform(3.0, 16.0, 200)]
+    grid = np.linspace(0.05, 16, 60)
+    kde = {"values": r(vals, 8), "grid": r(grid, 8), "density": r(gaussian_kde(vals)(grid), 10)}
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"mne": mne.__version__, "pyprep": pyprep.__version__, "prep": prep, "interp": interp, "bridge": bridge}))
+    OUT.write_text(json.dumps({"mne": mne.__version__, "pyprep": pyprep.__version__, "prep": prep, "interp": interp, "bridge": bridge, "kde": kde}))
     print(f"wrote {OUT} ({OUT.stat().st_size / 1e3:.0f} kB)")
     print("pyprep bads:", nc.bad_by_deviation, nc.bad_by_hf_noise, nc.bad_by_correlation)
 

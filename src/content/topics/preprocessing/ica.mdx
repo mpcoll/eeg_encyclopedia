@@ -53,7 +53,7 @@ This works only under assumptions that are worth stating, because each one fails
 - **Enough data.** With $n$ channels the unmixing matrix has $n^2$ entries to estimate, so the data
   needed grow quickly with the number of channels.
 
-<Demo title="Two sources, two channels: PCA vs ICA" caption="Simulated: a blink train and a waxing-and-waning 10 Hz alpha rhythm mixed into two channels, Fp1 and O1, plus 2 µV of independent noise. In the scatter plot of the channels, each blink draws a ray along the blink’s scalp pattern (red dashed line) and the alpha rhythm fills a band along its own pattern (blue dashed). The two patterns are 37.6° apart, not 90°. PCA (grey dotted lines) can only return perpendicular axes: its components correlate 0.997 and 0.922 with the true sources, so its second component still contains blinks. ICA (solid lines) lands on the true patterns and recovers the sources with r = 0.999 and 0.977, the alpha estimate limited by the noise. Switch the scatter plot to Whitened: whitening makes the data uncorrelated with unit variance, after which the patterns are perpendicular and ICA only has to find the right rotation. Now choose Two Gaussian noises: the whitened cloud is a round blob, every rotation looks the same, and ICA returns mixtures (r = 0.80 and 0.79 here) however long you record.">
+<Demo title="Two sources, two channels: PCA vs ICA" caption="Simulated: a blink train and a waxing-and-waning 10 Hz alpha rhythm mixed into two channels, Fp1 and O1, plus 2 µV of independent noise. In the scatter plot of the channels, each blink draws a ray along the blink’s scalp pattern (red dashed line) and the alpha rhythm fills a band along its own pattern (blue dashed). The two patterns are 46.7° apart, not 90°. PCA (grey dotted lines) can only return perpendicular axes: its components correlate 0.974 and 0.943 with the true sources, and its alpha component still shows the blinks. ICA (solid lines) lands on the true patterns and recovers the sources with r = 0.997 and 0.968, the alpha estimate limited by the noise; the blink component is strongly peaked (kurtosis 10.6), the alpha component slightly flat (−0.5). Switch the scatter plot to Whitened: whitening makes the data uncorrelated with unit variance, after which the patterns are perpendicular and ICA only has to find the right rotation. Now choose Two Gaussian noises: the whitened cloud is a round blob, every rotation looks the same, and ICA returns an arbitrary rotation (r = 0.870 and 0.845 here, kurtosis about 0) however long you record. PCA happens to do better (0.966 and 0.945) only because the two noises have very different variances.">
   <ICAUnmixing client:visible />
 </Demo>
 
@@ -149,7 +149,7 @@ the same classifier to Python <Cite id="li2022" />. Neither replaces looking: in
 automated selection methods against expert judgments, no method isolated artifacts accurately
 without supervision <Cite id="chaumon2015" />.
 
-<Demo title="ICA on a real recording" dataset="erpcore" caption="REAL_DATA_CAPTION">
+<Demo title="ICA on a real recording" dataset="erpcore" caption="Real data: ERP CORE participant 13, 150 s of the P3 task. The 29 components (the average reference leaves 29 dimensions for 30 channels) were fitted on the whole 377 s recording. ICA000 is the blink: a frontal map, 49% of the variance of the fitted data, a correlation of 0.90 with the VEOG and ICLabel ‘eye’ with probability 0.99. By default the three components ICLabel calls ‘eye’ are ticked: ICA000, ICA004 (opposite signs over the left and right frontal electrodes and a correlation of −0.57 with the HEOG, i.e. horizontal eye movements, though ICLabel is only 0.53 sure) and ICA013 (0.84). From 18 to 28 s the RMS at Fp1 falls from 23 to 8.2 µV while Pz hardly changes (9.6 to 9.7 µV). In the average of the 17 rare trials, the large deflection at Fp1 after 500 ms, blinks that followed the stimuli, disappears: the 300–600 ms mean goes from 5.2 to −1.9 µV at Fp1 and from 3.3 to 4.2 µV at Pz. Try: click the ticked components and read their maps, spectra and time courses (bottom trace); untick all and remove only ICA001, which ICLabel calls brain with probability 1.00: the traces barely change, but the Fp1 average moves from 5.2 to 2.3 µV, because removing a component always removes signal; tick everything but brain and other to add the muscle components; move the window to 75–93 s, a break between blocks, to see eye movements and muscle activity.">
   <ICAExplorer client:visible />
 </Demo>
 
@@ -220,7 +220,7 @@ components also always removes some brain activity mixed into them, which is why
 needs supervision <Cite id="chaumon2015" />.
 </ClassicResult>
 
-<Demo title="Rejection, regression and ICA, simulated" caption="CLASSIC_CAPTION">
+<Demo title="Rejection, regression and ICA, simulated" caption="Simulated, after Jung et al. (2000): 80 trials with a P3 (dashed), 60% of them with a blink at a random time, plus three rhythms and a little noise. Averaging everything leaves the blinks in (Fz 5.88 µV for a true 3.37 µV, 300–600 ms). Rejecting trials whose VEOG exceeds 75 µV is accurate (3.36 µV) but keeps 35 of the 80 trials. EOG regression keeps every trial, but a quarter of the P3 reaches the EOG electrode, so it subtracts part of the P3 along with the blinks (2.61 µV at Fz). ICA puts the blinks in one component (correlation 0.99 with VEOG, kurtosis 11.6); removing it gives 3.72 µV at Fz and 7.50 µV at Pz (true 7.48 µV) from all 80 trials. The Fz error is this draw’s: over 20 random draws ICA averaged 3.35 µV. Try: set the blink timing to 300–500 ms after the stimulus: the blinks now co-vary with the P3, and removing the blink component takes part of the P3 with it (Pz 6.07 µV instead of 7.48 µV); raise the share of the P3 reaching the EOG electrode and watch regression; remove a second component, for example the one with the P3’s pattern.">
   <ICAClassicJung client:visible />
 </Demo>
 
@@ -249,20 +249,22 @@ needs supervision <Cite id="chaumon2015" />.
 | Number of components | The data rank (MNE's default, `n_components=None`, takes rank deficiency into account) | Fewer components (stronger PCA reduction) degrade the decomposition <Cite id="artoni2018" />; more than the rank creates ghost components <Cite id="kim2023" /> |
 | Reference and filter for ICLabel | Average reference, 1–100 Hz band-pass on the copy used for fitting and labelling <Cite id="li2022" /> | Average reference reduces the rank by one |
 | Component selection | Inspect map, time course, spectrum and epochs; use EOG/ECG correlation and ICLabel as aids <Cite id="chaumon2015" /> | Automatic thresholds are reproducible but miss or over-select; manual selection needs a written rule |
-| Random seed | Fixed (`random_state`) and reported | ICA solutions vary slightly between runs |
+| Random seed | Fixed (`rng=` in MNE) and reported | ICA solutions vary slightly between runs |
 </Decisions>
 
 <Pitfalls>
 - **Removing brain activity.** Every component is a mixture; removing a component removes whatever
   brain signal it carries. Remove only components you can identify as artifacts, and check the ERP or
-  spectrum before and after (in the demo above, try removing the component carrying the P3).
+  spectrum before and after. In the real-data demo, removing a component that ICLabel calls brain
+  barely changes the traces but more than halves the Fp1 average; in the simulation, try removing the component
+  carrying the P3.
 - **Training on drifts and garbage.** Unfiltered or very noisy data spend components on drifts and
   one-off events, leaving blinks mixed with brain activity <Cite id="winkler2015" />.
 - **Ignoring the rank.** After average referencing or interpolation, ask for no more components than
   the rank <Cite id="kim2023" />, and avoid aggressive PCA reduction <Cite id="artoni2018" />.
 - **Artifacts tied to the task.** If blinks or saccades systematically follow the stimulus, their time
   course is no longer independent of the ERP. In the simulation below, stimulus-locked blinks pull
-  part of the P3 into the blink component. Check the ERP after cleaning at posterior sites as well as
+  part of the P3 into the blink component; in the real recording, the Fp1 average shows blinks that followed the rare stimuli. Check the ERP after cleaning at posterior sites as well as
   frontal ones.
 - **Eye movements in free viewing.** The saccadic spike potential is easily left in the data, and it
   looks like gamma activity in spectra and time-frequency maps <Cite id="dimigen2020" />.
@@ -277,7 +279,35 @@ needs supervision <Cite id="chaumon2015" />.
 <CodeToggle>
 
 ```python
-MNE_PAGE_CODE
+import mne
+from mne.preprocessing import ICA
+from mne_icalabel import label_components  # pip install mne-icalabel onnxruntime
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+raw.info["bads"] = ["T7"]  # mark bad channels before ICA (see the bad-channels page)
+raw.set_eeg_reference("average")  # ICLabel expects an average reference
+
+# 1. Fit on a filtered copy: 1 Hz high-pass for ICA, 1-100 Hz for ICLabel
+raw_fit = raw.copy().filter(1.0, 100.0)
+ica = ICA(n_components=None, method="picard", fit_params=dict(ortho=False, extended=True),
+          max_iter="auto", rng=42)
+ica.fit(raw_fit, picks="eeg", reject=dict(eeg=400e-6))  # skip gross artifacts when fitting
+print(ica)  # n_components=None keeps the data rank (bad channels and the reference removed)
+
+# 2. Identify artifact components: EOG correlation and ICLabel, then look at them
+eog_idx, eog_scores = ica.find_bads_eog(raw_fit)  # correlation with the EOG channels
+ic = label_components(raw_fit, ica, method="iclabel")
+flagged = [k for k, (lab, p) in enumerate(zip(ic["labels"], ic["y_pred_proba"]))
+           if lab in ("eye blink", "heart beat") and p > 0.8]
+print("EOG correlation:", [int(k) for k in eog_idx], "ICLabel eye/heart > 0.8:", flagged)
+ica.plot_components()  # scalp maps
+ica.plot_properties(raw_fit, picks=sorted(set(eog_idx) | set(flagged)))  # map, spectrum, epochs
+
+# 3. Remove the components you confirmed from the data you analyse
+ica.exclude = sorted(set(eog_idx) | set(flagged))
+raw_an = raw.copy().filter(0.1, 40.0)
+raw_clean = ica.apply(raw_an.copy())
+ica.plot_overlay(raw_an, exclude=ica.exclude)  # before and after, averaged over channels
 ```
 
 </CodeToggle>
@@ -300,7 +330,7 @@ obtained, how non-brain ICs were identified and how back-projection was performe
 - **The number of components removed** per participant (mean and range) and their types.
 - **Back-projection:** onto which data (e.g. the 0.1 Hz high-passed recording).
 
-> *REPORT_EXAMPLE*
+> *Example: ICA was fitted separately for each participant on a copy of the continuous data re-referenced to the average of the 30 scalp electrodes and band-pass filtered from 1 to 100 Hz (MNE-Python 1.13, default FIR filter), after removing bad channels and excluding segments with peak-to-peak amplitudes above 400 µV. We used the Picard algorithm with the extended Infomax settings (ortho=False, extended=True), random seed 42, and as many components as the rank of the data (29 for participants with no interpolated channel). Components were labelled with ICLabel (mne-icalabel 0.10); components labelled eye or heart with a probability above 0.8, or correlated with the EOG (MNE find_bads_eog, default threshold), were inspected by one author (scalp map, time course, spectrum, epochs) and removed if confirmed: [mean] components per participant (range [min]–[max]). The unmixing matrix was applied to the average-referenced data high-passed at 0.1 Hz, and the remaining components were back-projected to the electrodes.*
 </Reporting>
 
 ## Key references

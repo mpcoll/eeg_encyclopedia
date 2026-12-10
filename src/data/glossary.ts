@@ -65,6 +65,43 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'After sampling, activity above the Nyquist frequency appears at a lower frequency (folded back from it) and cannot be told apart from genuine activity there. Prevented by low-pass filtering before sampling or downsampling.',
     see: 'foundations/signal-basics',
   },
+  /* preprocessing/filtering */
+  'frequency-response': {
+    term: 'Frequency response',
+    definition: 'How much a filter passes (gain) and delays (phase) each frequency. The gain, usually plotted in dB, defines the passband (gain close to 1, i.e. 0 dB), the transition band and the stopband (gain close to 0).',
+    see: 'preprocessing/filtering',
+  },
+  'impulse-response': {
+    term: 'Impulse response',
+    definition: 'The output of a filter when the input is a single brief pulse. Filtering is convolution with the impulse response, so its length is how far in time the filter spreads every sample of the data.',
+    see: 'preprocessing/filtering',
+  },
+  'transition-band': {
+    term: 'Transition band',
+    definition: 'The frequency range between a filter’s passband and stopband, over which the gain falls from about 1 to about 0. A narrower transition band needs a longer filter. In MNE, the cutoff you give is the passband edge, and the gain is one half (−6 dB) in the middle of the transition band.',
+    see: 'preprocessing/filtering',
+  },
+  'fir-filter': {
+    term: 'FIR filter',
+    definition: 'Finite impulse response filter: each output sample is a weighted sum of a fixed number of input samples. Always stable and can have exactly linear phase (a constant delay that can be removed), but steep or low-frequency filters need many coefficients.',
+    see: 'preprocessing/filtering',
+  },
+  'iir-filter': {
+    term: 'IIR filter',
+    definition: 'Infinite impulse response filter: each output sample also depends on previous output samples, so the response to a pulse never quite ends. Steep with few coefficients (e.g. a Butterworth filter), but its phase is not linear and it should be computed as second-order sections to stay numerically stable.',
+    see: 'preprocessing/filtering',
+  },
+  'zero-phase-filter': {
+    term: 'Zero-phase filter',
+    definition: 'A filter that delays no frequency, so peaks keep their latencies. It is non-causal: each output sample depends on later input too, so filtered activity can start before it does in the data. MNE’s default FIR filters are zero-phase; IIR filters are made zero-phase by filtering forwards and then backwards.',
+    see: 'preprocessing/filtering',
+  },
+  'causal-filter': {
+    term: 'Causal filter',
+    definition: 'A filter whose output depends only on present and past input, so nothing can appear in the output before it happens in the data. The price is a delay, which for minimum-phase FIR and for IIR filters differs between frequencies and so changes the shape of the signal.',
+    see: 'preprocessing/filtering',
+  },
+  /* end preprocessing/filtering */
   'fourier-transform': {
     term: 'Fourier transform',
     definition: 'Describes a signal as a sum of sinusoids: for each frequency, the amplitude and phase of the sinusoid it contains. The discrete version (DFT, computed with the FFT) gives one value every 1/T Hz for T seconds of data.',
@@ -160,4 +197,33 @@ export const glossary: Record<string, GlossaryEntry> = {
     definition: 'Any part of the recorded signal that does not come from the brain activity of interest: eye movements and blinks, muscle, the heartbeat, sweat, line noise, or electrode and cable problems.',
     see: 'preprocessing/artifact-gallery',
   },
+  /* preprocessing/referencing */
+  'average-reference': {
+    term: 'Average reference',
+    definition: 'Re-referencing every channel to the mean of all scalp channels, so that the channels sum to zero at every moment. It approximates a reference at infinity only when the electrodes cover the head densely and evenly.',
+    see: 'preprocessing/referencing',
+  },
+  'surface-laplacian': {
+    term: 'Surface Laplacian (current source density, CSD)',
+    definition: 'A spatial second derivative of the scalp potential, estimated with spherical splines. It does not depend on the reference, sharpens topographies and removes broad fields from distant or deep sources. Units: µV/cm².',
+    see: 'preprocessing/referencing',
+  },
+  /* end preprocessing/referencing */
+  /* preprocessing/epoching-baseline + pipeline-order */
+  'baseline-correction': {
+    term: 'Baseline correction',
+    definition: 'Subtracting, from every channel of an epoch or average, its mean voltage over a reference interval, usually just before the event. It removes offsets that are the same throughout the epoch, and moves any condition difference inside the interval into the rest of the epoch with the opposite sign.',
+    see: 'preprocessing/epoching-baseline',
+  },
+  'erp-overlap': {
+    term: 'Overlap (adjacent responses)',
+    definition: 'Responses to the previous and next events falling inside an epoch when events are closer together than the response lasts. In the average it appears as the response convolved with the distribution of the neighbouring onsets (Woldorff, 1993).',
+    see: 'preprocessing/epoching-baseline',
+  },
+  'multiverse-analysis': {
+    term: 'Multiverse analysis',
+    definition: 'Running the same analysis through every combination of defensible processing choices and reporting the whole distribution of results, instead of one pipeline chosen among many.',
+    see: 'preprocessing/pipeline-order',
+  },
+  /* end preprocessing/epoching-baseline + pipeline-order */
 };

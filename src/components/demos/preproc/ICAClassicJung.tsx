@@ -219,7 +219,7 @@ export default function ICAClassicJung() {
       </table>
       <p className="demo-note">
         Simulated: {nTrials} trials of 1 s at 100 Hz; channels VEOG, Fp1, Fz, Cz, Pz, Oz. A P3 (10 µV at Pz, peak 450 ms) with fixed scalp weights,
-        blinks of 120–180 µV at VEOG falling off towards the back, a 10 Hz rhythm with random phase over the back, and 4 µV of white noise per channel.
+        blinks of 120–180 µV at VEOG falling off towards the back, posterior 10 Hz, frontal 6 Hz and central 20 Hz rhythms with random phases and amplitudes, and 1.5 µV of white noise per channel.
         Regression: one coefficient per channel, cov(EEG, VEOG)/var(VEOG) over all samples. ICA: FastICA on the five EEG channels with all trials
         concatenated; the component most correlated with VEOG is removed unless you choose otherwise.
       </p>

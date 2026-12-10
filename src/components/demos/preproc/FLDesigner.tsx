@@ -5,7 +5,6 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import {
-  firResponseFft,
   sosResponse,
   sosImpulse,
   sosfiltfiltNoPad,
@@ -163,7 +162,10 @@ export default function FLDesigner() {
     // stop-band attenuation (FIR: worst case in the stop band; IIR: one octave beyond the cutoff)
     let atten: { v: number; label: string };
     if (kind === 'notch') atten = { v: -db(respAt(Number(line))), label: `at ${line} Hz` };
-    else if (firInfo) {
+    else if (firInfo && kind === 'highpass' && firInfo.lStop! <= 0) {
+      // MNE's auto transition band reaches 0 Hz: the stop band is DC alone, so report a point in the transition band
+      atten = { v: -db(respAt(cutoff / 4)), label: `at ${fmt(cutoff / 4, 3)} Hz (the stop band shrinks to 0 Hz)` };
+    } else if (firInfo) {
       const stopF: number[] = [];
       if (kind === 'highpass') for (let i = 0; i <= 200; i++) stopF.push((firInfo.lStop! * i) / 200);
       else for (let i = 0; i <= 200; i++) stopF.push(firInfo.hStop! + ((SFREQ / 2 - firInfo.hStop!) * i) / 200);
@@ -338,14 +340,14 @@ export default function FLDesigner() {
           </span>
         )}
         <span>
-          attenuation <b>{fmt(res.atten.v, 3)}</b> dB {res.atten.label}
+          attenuation <b>{fmt(res.atten.v, 2)}</b> dB {res.atten.label}
         </span>
         <span>
-          delay at {fmt(res.fDelay, 3)} Hz: <b>{fmt(res.delayMs, 3)}</b> ms
+          delay at {fmt(res.fDelay, 3)} Hz: <b>{fmt(res.delayMs, 2)}</b> ms
         </span>
         {phase === 'zero' ? (
           <span>
-            output moves <b>{Number.isFinite(res.early) ? fmt(-res.early, 3) : '0'}</b> s before the step; at t = 0⁻ it is at <b>{fmt(100 * res.at0, 3)}</b>%
+            output moves <b>{Number.isFinite(res.early) ? fmt(-res.early, 3) : '0'}</b> s before the step; at t = 0⁻ it is at <b>{fmt(100 * res.at0, 2)}</b>%
           </span>
         ) : (
           <span>

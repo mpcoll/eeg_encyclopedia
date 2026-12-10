@@ -5,7 +5,7 @@
  * and the effect in the authors' measurement window.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { LinePlot, Slider, fmt } from '../ui';
+import { LinePlot, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { loadErpcoreAverages, type ErpcoreAverages, type ErpcoreParadigm } from '../../../lib/data/erpcore';
 import { EB_LATERAL, baselineOnReal } from './ebReal';
@@ -32,6 +32,8 @@ const NAMES: Record<ErpcoreParadigm, [string, string]> = {
 };
 
 const signed = (v: number, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+const num = (v: number, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const ms = (v: number) => (v < 0 ? '−' : '') + Math.abs(v);
 const pStr = (p: number) => (p < 0.001 ? '< .001' : `= ${p.toFixed(3).replace(/^0/, '')}`);
 
 export default function EBBaselineReal() {
@@ -104,6 +106,7 @@ export default function EBBaselineReal() {
   const hi = Math.ceil(Math.max(...all) + 1);
   const ch = avg.meta.measurement.channel;
   const n = res.effect.n;
+  const isAuthors = b[0] === authors![0] && b[1] === authors![1];
   return (
     <div>
       {controls}
@@ -131,13 +134,20 @@ export default function EBBaselineReal() {
       </div>
       <div className="demo-readout">
         <span>
-          {nA} − {nB} inside the baseline, before correction: <b>{signed(res.baseDiff.mean)} µV</b>, t({n - 1}) = {fmt(res.baseDiff.t, 3)}, p {pStr(res.baseDiff.p)}
+          {nA} − {nB} inside the baseline, before correction:{' '}
+          {isAuthors ? (
+            <b>0 by construction (the averages come corrected with this interval)</b>
+          ) : (
+            <>
+              <b>{signed(res.baseDiff.mean)} µV</b>, t({n - 1}) = {num(res.baseDiff.t)}, p {pStr(res.baseDiff.p)}
+            </>
+          )}
         </span>
         <span>
-          effect at {ch}, {win[0]} to {win[1]} ms: <b>{signed(res.effect.mean)} µV</b>, dz {fmt(res.effect.dz, 2)}, t({n - 1}) = {fmt(res.effect.t, 3)}
+          effect at {ch}, {ms(win[0])} to {ms(win[1])} ms: <b>{signed(res.effect.mean)} µV</b>, dz {num(res.effect.dz)}, t({n - 1}) = {num(res.effect.t)}
         </span>
         <span>
-          with the authors’ baseline ({authors![0]} to {authors![1]} ms): <b>{signed(ref.effect.mean)} µV</b>, dz {fmt(ref.effect.dz, 2)}
+          with the authors’ baseline ({ms(authors![0])} to {ms(authors![1])} ms): <b>{signed(ref.effect.mean)} µV</b>, dz {num(ref.effect.dz)}
         </span>
       </div>
       <p className="demo-note">

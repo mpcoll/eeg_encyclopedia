@@ -1,4 +1,5 @@
 /** MNE-Python code shown under the preprocessing/ica demos. */
+import { erpcoreRawLoader, ERPCORE_RAW_EXCERPTS } from './erpcoreRaw';
 
 const SIM_SOURCES = `def simulate_sources(kind, sfreq=100.0, n=2000, seed=4):
     """Blinks (sparse Gaussian bumps, ~150 µV) and a waxing-waning 10 Hz alpha rhythm (20 µV),
@@ -64,18 +65,26 @@ times = np.arange(-20, 80) / sfreq                         # -0.2 ... 0.79 s
 ch_names = ["VEOG", "Fp1", "Fz", "Cz", "Pz", "Oz"]
 blink_w = np.array([1.0, 0.8, 0.45, 0.2, 0.08, 0.03])     # gain of each source per channel
 p3_w = np.array([${p.brainAtEog.toFixed(2)}, 0.2, 0.45, 0.8, 1.0, 0.6])
-alpha_w = np.array([0.02, 0.1, 0.3, 0.6, 0.9, 1.0])
+alpha_w = np.array([0.02, 0.1, 0.3, 0.6, 0.9, 1.0])       # posterior 10 Hz
+theta_w = np.array([0.1, 0.5, 1.0, 0.7, 0.3, 0.1])        # frontal 6 Hz
+beta_w = np.array([0.0, 0.05, 0.4, 1.0, 0.5, 0.15])       # central 20 Hz
 p3 = 10 * np.exp(-((times - 0.45) ** 2) / (2 * 0.11**2))  # µV at Pz
+
+
+def rhythm(freq, amp):
+    """A sinusoid with random phase and an amplitude between 0.5 and 1.5 times amp."""
+    return amp * (0.5 + rng.random()) * np.sin(2 * np.pi * freq * times + 2 * np.pi * rng.random())
+
 
 data = np.empty((n_trials, 6, times.size))
 for k in range(n_trials):
     blink = np.zeros_like(times)
     if rng.random() < ${p.rate.toFixed(2)}:                               # this trial has a blink
-        t_b = ${p.timeLocked ? '0.3 + 0.2 * rng.random()' : '-0.1 + 0.8 * rng.random()'}
+        t_b = ${p.timeLocked ? '0.3 + 0.2 * rng.random()          # 300-500 ms after the stimulus' : '-0.35 + 1.3 * rng.random()        # anywhere, edges included'}
         blink = (120 + 60 * rng.random()) * np.exp(-((times - t_b) ** 2) / (2 * 0.05**2))
-    alpha = 6 * (0.5 + rng.random()) * np.sin(2 * np.pi * 10 * times + 2 * np.pi * rng.random())
-    data[k] = (np.outer(p3_w, p3) + np.outer(blink_w, blink) + np.outer(alpha_w, alpha)
-               + 4 * rng.standard_normal((6, times.size)))
+    data[k] = (np.outer(p3_w, p3) + np.outer(blink_w, blink)
+               + np.outer(alpha_w, rhythm(10, 6)) + np.outer(theta_w, rhythm(6, 5))
+               + np.outer(beta_w, rhythm(20, 3)) + 1.5 * rng.standard_normal((6, times.size)))
 
 info = mne.create_info(ch_names, sfreq, ["eog"] + ["eeg"] * 5)
 epochs = mne.EpochsArray(data * 1e-6, info, tmin=times[0], baseline=None, verbose=False)
@@ -122,5 +131,64 @@ for name, ev, n in [("none", ev_none, len(epochs)), ("rejection", ev_rej, len(ep
     else:
         print(f"{name:>10}: {n:3d} trials, Fz {p3_at(ev, 'Fz'):6.2f} µV, Pz {p3_at(ev, 'Pz'):6.2f} µV")
 print("|r| of each component with VEOG:", np.abs(scores).round(2))
+`;
+}
+
+/**
+ * Real-data explorer: fit ICA on participant 13's whole recording as make_ica_data.py does, label the
+ * components with ICLabel, then remove the chosen components from the demo's excerpt (0.1 Hz high-pass)
+ * and measure what changed.
+ */
+export function explorerCode(p: { drop: number[]; winStart: number; winLen: number }): string {
+  const { subject, tmin, tmax } = ERPCORE_RAW_EXCERPTS.typical;
+  const drop = `[${p.drop.join(', ')}]`;
+  return `${erpcoreRawLoader([subject])}
+from mne.preprocessing import ICA
+from mne_icalabel import label_components  # pip install mne-icalabel onnxruntime
+
+# 1. Fit on the whole recording: average reference, a 1-100 Hz copy (ICLabel's conditions)
+raw = load_erpcore_raw(${subject})
+raw.apply_function(lambda x: x - np.median(x))  # DC offsets of tens of mV
+raw.resample(256)
+raw.set_eeg_reference("average")
+raw_fit = raw.copy().filter(1.0, 100.0)
+ica = ICA(n_components=None, method="picard", fit_params=dict(ortho=False, extended=True),
+          max_iter="auto", rng=97)
+ica.fit(raw_fit, picks="eeg")
+print(ica)  # 29 components: the average reference removed one dimension
+ic = label_components(raw_fit, ica, method="iclabel")
+for k, (lab, p) in enumerate(zip(ic["labels"], ic["y_pred_proba"])):
+    print(f"ICA{k:03d}: {lab} ({p:.2f})")
+
+# 2. Apply to the data you analyse: the demo's excerpt, average reference, 0.1 Hz high-pass
+an = erpcore_excerpt(${subject}, ${tmin}, ${tmax})
+an.set_eeg_reference("average")
+an.filter(0.1, None)
+ica.exclude = ${drop}
+clean = ica.apply(an.copy())
+
+
+def rms(inst, ch, t0, t1):
+    x = inst.copy().pick([ch]).crop(t0, t1).get_data()[0] * 1e6
+    return np.sqrt(np.mean((x - x.mean()) ** 2))
+
+
+t0, t1 = ${p.winStart}, ${p.winStart + p.winLen}
+for ch in ["Fp1", "Fz", "Pz"]:
+    print(f"{ch} RMS {t0}-{t1} s: {rms(an, ch, t0, t1):.1f} -> {rms(clean, ch, t0, t1):.1f} µV")
+
+# 3. The P3 to rare stimuli (the monitor showed each stimulus 26 ms after its code)
+sfreq = an.info["sfreq"]
+ann = an.annotations
+code = np.array([int(d) if d.isdigit() else 0 for d in ann.description])
+sample = an.first_samp + np.round((ann.onset - an.first_time) * sfreq).astype(int)
+rare = (code >= 11) & (code <= 55) & (code % 11 == 0)
+events = np.column_stack([sample[rare] + round(0.026 * sfreq), np.zeros(rare.sum(), int),
+                          np.ones(rare.sum(), int)])
+for name, inst in [("before", an), ("after", clean)]:
+    ev = mne.Epochs(inst, events, tmin=-0.2, tmax=0.8, baseline=(None, 0), picks=["Fp1", "Pz"],
+                    reject_by_annotation=False, preload=True, verbose="error").average()
+    m = ev.copy().crop(0.3, 0.6).data.mean(axis=1) * 1e6
+    print(f"rare ERP {name} ({ev.nave} trials), 300-600 ms: Fp1 {m[0]:.1f} µV, Pz {m[1]:.1f} µV")
 `;
 }

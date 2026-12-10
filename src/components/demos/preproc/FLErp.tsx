@@ -14,6 +14,9 @@ const LP: (number | null)[] = [null, 40, 30, 20, 10];
 const T0 = -0.5;
 const T1 = 1.5;
 
+/** Readout value: three significant digits, and 0 below 0.005 µV. */
+const v2 = (v: number) => (Math.abs(v) < 0.005 ? '0' : fmt(v, 2));
+
 export default function FLErp() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -76,7 +79,7 @@ export default function FLErp() {
       </div>
     );
   const { mt, my } = res;
-  const pct = (a: number, b: number) => `${fmt((100 * a) / b, 3)}%`;
+  const pct = (a: number, b: number) => `${fmt((100 * a) / b, 2)}%`;
   const shift = (a: number, b: number) => {
     const d = a - b;
     return `${d > 0 ? '+' : ''}${Math.round(d)} ms`;
@@ -107,19 +110,19 @@ export default function FLErp() {
       </div>
       <div className="demo-readout">
         <span>
-          P3 <b>{fmt(my.p3.amp, 3)}</b> µV (<b>{pct(my.p3.amp, mt.p3.amp)}</b>), peak <b>{shift(my.p3.lat, mt.p3.lat)}</b>
+          P3 <b>{v2(my.p3.amp)}</b> µV (<b>{pct(my.p3.amp, mt.p3.amp)}</b> of the true {v2(mt.p3.amp)} µV), peak moved by <b>{shift(my.p3.lat, mt.p3.lat)}</b>
         </span>
         <span>
-          N1 <b>{fmt(my.n1.amp, 3)}</b> µV (true {fmt(mt.n1.amp, 3)}), P1 <b>{fmt(my.p1.amp, 3)}</b> µV (true {fmt(mt.p1.amp, 3)})
+          N1 <b>{v2(my.n1.amp)}</b> µV (true {v2(mt.n1.amp)}), P1 <b>{v2(my.p1.amp)}</b> µV (true {v2(mt.p1.amp)})
         </span>
         <span>
-          largest change 150–400 ms <b>{fmt(my.dip.amp, 3)}</b> µV at {Math.round(my.dip.lat)} ms
+          largest change 150–400 ms <b>{v2(my.dip.amp)}</b> µV at {Math.round(my.dip.lat)} ms
         </span>
         <span>
-          before 0 ms: <b>{fmt(my.pre.v, 3)}</b> µV
+          before 0 ms: <b>{v2(my.pre.v)}</b> µV
         </span>
         <span>
-          most negative 800–1500 ms: <b>{fmt(my.late.amp, 3)}</b> µV
+          most negative 800–1500 ms: <b>{v2(my.late.amp)}</b> µV
         </span>
       </div>
       {code}

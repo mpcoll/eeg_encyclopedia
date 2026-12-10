@@ -45,6 +45,9 @@ print(f"B - A, -200-0 ms (baseline): {mean_in(d, -0.200, 0.0):.2f} µV")
 `;
 }
 
+/** Readout value: three significant digits, and 0 below 0.005 µV. */
+const v2 = (v: number) => (Math.abs(v) < 0.005 ? '0' : fmt(v, 2));
+
 export default function FLClassicAcunzo() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -148,16 +151,16 @@ export default function FLClassicAcunzo() {
       </div>
       <div className="demo-readout">
         <span>
-          B − A in the C1 window (60–100 ms): <b>{fmt(res.c1, 3)}</b> µV (true {fmt(res.c1t, 2)})
+          B − A in the C1 window (60–100 ms): <b>{v2(res.c1)}</b> µV (true {fmt(res.c1t, 2)})
         </span>
         <span>
-          most negative 0–250 ms: <b>{fmt(res.early.amp, 3)}</b> µV at {Math.round(res.early.lat)} ms
+          most negative 0–250 ms: <b>{v2(res.early.amp)}</b> µV at {Math.round(res.early.lat)} ms
         </span>
         <span>
-          300–700 ms: <b>{fmt(res.lateD, 3)}</b> µV (true {fmt(res.lateT, 3)})
+          300–700 ms: <b>{v2(res.lateD)}</b> µV (true {v2(res.lateT)})
         </span>
         <span>
-          baseline (−200–0 ms): <b>{fmt(res.base, 3)}</b> µV
+          baseline (−200–0 ms): <b>{v2(res.base)}</b> µV
         </span>
       </div>
       {cb}

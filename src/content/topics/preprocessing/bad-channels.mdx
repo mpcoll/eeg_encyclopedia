@@ -1,0 +1,348 @@
+---
+description: Finding EEG channels that record poor signal for most of a recording (flat, noisy, bridged or popping) with robust statistics, and replacing them by spherical-spline interpolation. PREP and pyprep criteria, electrode bridging, and what interpolation cannot do.
+status: review
+---
+import BCDetector from '../../../components/demos/preproc/BCDetector.tsx';
+import BCInterpolation from '../../../components/demos/preproc/BCInterpolation.tsx';
+import BCBridging from '../../../components/demos/preproc/BCBridging.tsx';
+import BCClassicPREP from '../../../components/demos/preproc/BCClassicPREP.tsx';
+
+<TLDR>
+A **bad channel** records an artifactual or low-quality signal for most of the recording: it is flat, much
+noisier than its neighbours, full of line noise or pops, or bridged to a neighbour by gel. Find bad
+channels by **looking** at the traces and spectra and with **robust statistics** that compare each channel
+with the others: its amplitude, its high-frequency noise, its correlation with the other channels and how
+well they predict it. Then **interpolate** it from the other channels (spherical splines) or drop it.
+Interpolation adds no information: it works where neighbours are close and fails for clusters of bad
+channels, and it lowers the rank of the data by one per channel, which matters for ICA. Detect bad channels
+**before** average referencing: the average carries their noise into every channel. Report which channels,
+how they were found and how they were interpolated.
+</TLDR>
+
+## What makes a channel bad
+
+The COBIDAS MEEG recommendations define a bad channel as "a channel that is producing a consistently
+artifactual or low-quality signal" <Cite id="pernet2020" />. The word that matters is *consistently*: a
+blink or a burst of muscle activity spoils a few hundred milliseconds on many channels and is handled by
+[artifact correction or rejection](../artifact-correction/); a bad channel spoils one channel for much of
+the session. Typical causes:
+
+- **Poor contact.** Dried gel, hair under the electrode or a loose cap raise the electrode impedance. High
+  impedance increases low-frequency noise, especially in a warm, humid room <Cite id="kappenman2010" />.
+  A channel with much more line noise than its neighbours points to the same problem: noise from the room
+  reaches all electrodes, so a channel that stands out has a connection that does not reject it as well. In
+  the ERP CORE recording used below, F3 and C4 carry about ten times the 60 Hz noise of their neighbours,
+  and the authors interpolated both <Cite id="kappenman2021" />.
+- **Flat or saturated channels.** A broken lead or an amplifier at the end of its range gives a constant
+  value or clipped signal.
+- **Pops and drifts.** Sudden steps, followed by a slow recovery, when the electrode-skin contact changes,
+  and slow wandering of a single channel (see the [artifact gallery](../artifact-gallery/)). A channel that
+  misbehaves only for a short time need not be dropped for the whole recording: annotate the segment
+  instead, or interpolate it only in the affected epochs, as Autoreject does <Cite id="jas2017" />.
+- **Bridging.** Gel smeared between neighbouring electrodes connects them electrically. The two channels
+  then record almost the same signal, which looks clean and is therefore easy to miss
+  <Cite id="tenke2001" />. Bridges are common: in a survey of public datasets, 54% of sessions contained at
+  least one <Cite id="alschuler2014" />, and the risk grows with electrode density
+  <Cite id="greischar2004" />.
+
+## Finding bad channels
+
+**Look first.** Scroll through the raw data at a sensible scale (`raw.plot()`), and plot the spectrum of
+every channel (`raw.compute_psd().plot()`): a bad channel usually stands out as a trace that is flat,
+fuzzy or wandering, or as a spectrum far above or below the others. Then use automatic criteria, which are
+reproducible and scale to many participants. The PREP pipeline <Cite id="bigdelyshamlo2015" />, available
+in Python as pyprep, combines four:
+
+- **Deviation**: each channel's robust standard deviation, turned into a robust z-score across channels.
+  Bad if |z| > 5. Catches channels that are far too large or too small.
+- **High-frequency noise**: the ratio of the amplitude above 50 Hz to the amplitude below 50 Hz, as a
+  robust z-score. Bad if z > 5. Catches line noise and muscle on single channels.
+- **Correlation**: in 1 s windows of the signal below 50 Hz, the channel's highest correlation with any
+  other channel (the 98th percentile of its absolute correlations). Bad if below 0.4 in more than 1% of
+  the windows. Neighbouring electrodes record overlapping fields, so a healthy channel always correlates
+  with some neighbour; a channel that correlates with nothing is recording something else.
+- **Predictability (RANSAC)**: each channel is predicted from a random 25% of the other channels by
+  spherical-spline interpolation, in windows of a few seconds (5 s in pyprep). Bad if the prediction
+  correlates below 0.75 with the channel in more than 40% of the windows.
+
+Channels that are flat or contain missing values are flagged separately. The robust statistics (median
+instead of the mean, interquartile range instead of the standard deviation) matter: with an ordinary z-score
+a single huge channel inflates the standard deviation and hides itself. FASTER <Cite id="nolan2010" /> uses
+the same idea, statistical properties of channels, epochs and independent components (such as channel
+variance) with outliers removed; tested on simulated and real recordings, it detected contaminated channels
+with more than 90% sensitivity and specificity. MNE offers simpler tools:
+`annotate_amplitude` marks channels that exceed a peak-to-peak or flatness limit for more than a given
+percentage of the recording, and `find_bad_channels_lof` flags outliers by their local outlier factor
+<Cite id="gramfort2013" />.
+
+<Demo title="Bad-channel detector" dataset="erpcore" caption="CAPTION_DETECTOR">
+  <BCDetector client:visible />
+</Demo>
+
+<TheMath>
+For channel $c$ with samples $x_c(t)$, the robust standard deviation is $s_c = 0.7413\,\mathrm{IQR}(x_c)$
+(the factor makes it equal to the standard deviation for Gaussian data). The deviation score is the robust
+z-score of $s_c$ across channels,
+
+$$
+z^{\text{dev}}_c = \frac{s_c - \operatorname{median}_k s_k}{0.7413\,\mathrm{IQR}_k(s_k)} .
+$$
+
+For high-frequency noise, split the signal with a 50 Hz low-pass filter into $x^{\text{lo}}_c$ and
+$x^{\text{hi}}_c = x_c - x^{\text{lo}}_c$, and take
+$r_c = \mathrm{MAD}(x^{\text{hi}}_c) / \mathrm{MAD}(x^{\text{lo}}_c)$, scored with the median and
+$1.4826\,\mathrm{MAD}$ across channels. The correlation criterion uses, in each window $w$,
+$\rho_{c,w} = P_{98}\big(\lvert \operatorname{corr}(x^{\text{lo}}_c, x^{\text{lo}}_k)\rvert,\ k \neq c\big)$
+and counts the windows with $\rho_{c,w} < 0.4$. The predictability criterion compares $x^{\text{lo}}_c$
+with $\hat x_c = \sum_k w_{ck}\, x^{\text{lo}}_k$, where the weights $w_{ck}$ are the spherical-spline
+interpolation weights of the box further down.
+
+pyprep computes all of this on data high-passed at 1 Hz (`do_detrend=True`), quantiles with MATLAB's
+convention, and RANSAC with random subsets. The demo's predictability uses all other channels instead of
+random subsets, so it is deterministic and somewhat more lenient. Its other metrics match pyprep to within
+0.1% on test data (see `src/lib/dsp/__tests__/badChannels.test.ts`).
+</TheMath>
+
+**The reference matters.** Every metric is computed on referenced data, so the reference decides what a
+channel looks like. With the plain average reference, the noise of a bad channel is added, divided by the
+number of channels, to every other channel, and channels that were fine start to fail the correlation
+criterion. With a two-channel reference such as P9/P10, those two channels contain only each other's
+signal and become poorly predictable. Detect bad channels on data referenced to a robust reference or to a
+single remote channel, and only then compute the average reference (the classic result below).
+
+## Interpolating bad channels
+
+Removing a channel leaves a hole in the montage, which complicates averaging across participants, scalp
+maps and the average reference. **Interpolation** fills it with an estimate computed from the other
+channels. The standard method, **spherical splines** <Cite id="perrin1989" />, fits a smooth function on a
+sphere through the potentials at the good electrodes at each time point and reads it off at the bad
+electrode's position. The estimate is a fixed weighted sum of the good channels, so the whole recording is
+interpolated by one matrix product. Perrin and colleagues found spherical splines more accurate than
+thin-plate splines where electrodes are sparse <Cite id="perrin1989" />, and PREP found no significant
+difference among the spherical variants it tested <Cite id="bigdelyshamlo2015" />. In MNE,
+`raw.interpolate_bads()` does this for every channel listed in `raw.info["bads"]` <Cite id="gramfort2013" />.
+
+<Demo title="How good is an interpolated channel?" dataset="erpcore" caption="CAPTION_INTERP">
+  <BCInterpolation client:visible />
+</Demo>
+
+<TheMath>
+On the unit sphere, the potential is modelled as
+
+$$
+V(\mathbf{r}) = c_0 + \sum_{j=1}^{N} c_j\, g(\mathbf{r}\cdot\mathbf{r}_j), \qquad
+g(x) = \frac{1}{4\pi}\sum_{n=1}^{\infty} \frac{2n+1}{\big(n(n+1)\big)^{m}}\, P_n(x),
+$$
+
+where $\mathbf{r}_j$ are the $N$ good electrodes, $P_n$ are Legendre polynomials and $m$ sets the stiffness
+($m = 4$ in MNE, with the sum truncated at $n = 50$). The coefficients solve
+$\sum_j c_j\, g(\mathbf{r}_i\cdot\mathbf{r}_j) + c_0 = V_i$ for every good electrode $i$, with
+$\sum_j c_j = 0$. Evaluating $V$ at a bad electrode gives weights $w_j$ that do not depend on time, and
+$\hat V_{\text{bad}}(t) = \sum_j w_j V_j(t)$. Because a constant is fitted exactly, the weights sum to 1:
+adding the same signal to every channel (changing the reference) adds it to the estimate too.
+</TheMath>
+
+What interpolation cannot do:
+
+- **Recover what was not recorded.** An interpolated channel is a smooth guess from its neighbours. A focal
+  potential under a bad electrode, or a steep gradient at the edge of the montage, is lost. Where several
+  neighbouring channels are bad, the guess comes from distant electrodes and is little more than smoothing.
+  The COBIDAS recommendations warn that with low-density coverage or clusters of removed sensors,
+  "effects can be missed on the scalp; in source space, source locations and effects can be spurious"
+  <Cite id="pernet2020" />.
+- **Add a dimension.** Each interpolated channel is a linear combination of the others, so the data lose
+  one dimension (rank) per interpolated channel; the average reference removes one more. ICA run on such
+  data without reducing the number of components produces spurious "ghost" components
+  <Cite id="kim2023" />. Either run ICA before interpolating (with the bad channels excluded), or set the
+  number of components to the rank of the data (`mne.compute_rank`).
+- **Fix the order of operations.** Interpolate before you compute the average reference, so that every
+  region of the head counts once. MNE's average reference leaves out the channels listed in
+  `info["bads"]`, so marking them is enough to keep their noise out of the reference.
+
+## Electrode bridging
+
+A bridge makes two channels record nearly the same signal. Tenke and Kayser <Cite id="tenke2001" /> proposed
+screening for bridges with the **electrical distance** between two channels, the variance of their
+difference: for neighbouring electrodes it is small but clearly above zero; for bridged electrodes it is
+close to zero. Alschuler and colleagues <Cite id="alschuler2014" /> looked at the distribution of these
+distances over all pairs and epochs: bridges show up as a separate cluster near zero, below a local minimum
+of the distribution. MNE's `compute_bridged_electrodes` implements this: it band-passes the data at
+0.5–30 Hz, cuts 2 s epochs, finds the local minimum of the density of distances below 16 µV², and calls a
+pair bridged if its distance is below that minimum in more than half of the epochs <Cite id="gramfort2013" />.
+
+<Demo title="Detecting a bridge" dataset="erpcore" caption="CAPTION_BRIDGE">
+  <BCBridging client:visible />
+</Demo>
+
+A bridged pair carries one signal for two positions. Interpolating both channels from the others is the
+simplest fix; MNE's `interpolate_bridged_electrodes` instead keeps the shared signal as a virtual channel
+between the two and interpolates the pair from it and the rest <Cite id="gramfort2013" />. Preventing bridges
+works better than detecting them: use as little gel as gives an acceptable impedance, and check for bridges
+before the participant leaves.
+
+## A classic result
+
+<ClassicResult cite="bigdelyshamlo2015" title="One noisy channel contaminates the average reference">
+#### The study
+Bigdely-Shamlo and colleagues <Cite id="bigdelyshamlo2015" /> built PREP, a standardized early-stage
+pipeline for large EEG collections: remove line noise, estimate a **robust average reference**, and
+interpolate the channels with low signal-to-noise ratio. Its premise is that "noisy channels can
+irrecoverably contaminate the signal when preprocessing applies average referencing prior to bad channel
+detection" <Cite id="bigdelyshamlo2015" />.
+
+#### What they found
+The robust reference starts from the median of the channels, detects noisy channels with the four criteria
+above, interpolates them, takes the average of all channels, and repeats until the set of noisy channels
+stops changing. In 32-channel datasets, the ordinary and the robust average reference correlated at 0.996
+in one recording, yet the difference between them reached 20% of the signal at times; in another the
+correlation was 0.248, because of "a single, very noisy channel that had intermittent behavior of dropouts
+and large amplitude variations" <Cite id="bigdelyshamlo2015" />. Without bad channels the two references are
+the same.
+
+#### Why it matters
+The average reference subtracts the mean of all channels from each of them. If one channel carries a large
+artifact, a fraction of that artifact appears, with the opposite sign, in every other channel, and
+detection methods that compare channels with each other then see many slightly bad channels instead of one
+very bad one. The order **detect, interpolate, then average** avoids this.
+
+<Demo title="Average vs robust reference, real data" dataset="erpcore" caption="CAPTION_PREP">
+  <BCClassicPREP client:visible />
+</Demo>
+
+#### Later developments
+pyprep reimplements PREP in Python, and Autoreject <Cite id="jas2017" /> learns per-channel rejection
+thresholds by cross-validation and interpolates channels within single epochs, so that a channel bad for a
+short time costs only those epochs. Each channel weighs 1/N in the average, so a bad channel contaminates
+a 128-channel average reference less than a 32-channel one, but it never disappears from it.
+</ClassicResult>
+
+## Choosing this method
+
+<Choosing>
+- **Assumes:** a bad channel is bad for most of the recording, and its neighbours are good enough to
+  estimate it; the montage is dense enough that neighbouring channels are correlated.
+- **Use it when:** a channel is flat, much noisier than its neighbours, bridged, or full of pops throughout;
+  before average referencing, ICA and any analysis that needs the same channels in every participant.
+- **It fails when:** several neighbouring channels are bad (the interpolation is mostly smoothing), the bad
+  channel is at the edge of the montage, the data are sparse (fewer than about 32 channels), or the problem
+  is short-lived (annotate it or interpolate it per epoch instead).
+- **Alternatives:** drop the channel and analyse the remaining ones (fine for single-electrode ERP measures
+  away from it); per-epoch interpolation (Autoreject); exclude the participant if too many channels are bad.
+</Choosing>
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **How to detect** | Visual inspection plus automatic criteria (pyprep's defaults), with every automatic decision checked by eye | Automatic only: reproducible but can flag channels with genuine local activity (frontal channels during blinks, temporal ones during muscle activity). Visual only: subjective and slow. |
+| **Reference during detection** | A robust reference, or the recording reference if it is a single remote site; never the plain average | The average spreads bad channels into the others; a two-channel reference makes those two channels look poorly predictable. |
+| **Thresholds** | PREP's: deviation and HF noise z > 5, correlation < 0.4 in > 1% of windows, prediction r < 0.75 in > 40% | Lower thresholds flag more channels, including good ones near eyes and muscles. |
+| **Interpolate or drop** | Interpolate isolated bad channels with spherical splines (`interpolate_bads`) | Dropping keeps only recorded data but changes the montage across participants. |
+| **When to interpolate** | After filtering, before average referencing; ICA either before interpolation or with the rank reduced | Interpolating before ICA without reducing the rank produces ghost components. |
+| **Maximum number** | A limit you set in advance, beyond which the participant is excluded; there is no standard value | A loose limit keeps participants whose scalp maps are largely interpolated. |
+| **Bridges** | Check with `compute_bridged_electrodes`; interpolate bridged pairs | Bridges look like clean signal and pass every amplitude-based criterion. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Average referencing before detection.** The bad channel's noise spreads to every channel, the bad one
+  looks less extreme, and good channels start failing the criteria. Mark bad channels first.
+- **Trusting automatic flags blindly.** Channels near the eyes (Fp1, Fp2) and over the temporal muscles
+  (F7, F8, T7, T8) have large but genuine artifacts; flagging them because of blinks or chewing removes
+  the information that ICA needs to model those artifacts. Look at every flagged channel.
+- **Missing bridges.** A bridged pair looks clean, correlates perfectly and passes amplitude tests. Screen
+  for bridges separately.
+- **Running ICA on interpolated data at full rank.** The interpolated channels add no dimensions; ICA then
+  returns spurious components <Cite id="kim2023" />.
+- **Interpolating clusters.** When several neighbouring channels are bad, the estimate for that region is
+  smooth and largely made up; consider excluding the participant or the region.
+- **Interpolating at different stages for different participants.** Do it at the same point of the pipeline
+  for everyone, and keep a list of what was interpolated.
+- **Forgetting to report it.** Which and how many channels were interpolated, per participant or as a
+  range, belongs in the methods <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+from mne.preprocessing import compute_bridged_electrodes
+from pyprep.find_noisy_channels import NoisyChannels  # pip install pyprep
+
+raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)
+raw.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
+
+# 1. Look: traces and per-channel spectra
+raw.plot(duration=20, scalings=dict(eeg=50e-6))
+raw.compute_psd(fmax=100).plot()
+
+# 2. Automatic detection (PREP criteria) on a copy, without the average reference
+eeg = raw.copy().pick("eeg")
+nc = NoisyChannels(eeg, do_detrend=True, random_state=42)
+nc.find_all_bads(ransac=True)
+print(nc.get_bads(as_dict=True))
+
+# 3. Bridges: electrical distance in 2 s epochs, 0.5-30 Hz
+bridged_idx, ed_matrix = compute_bridged_electrodes(eeg)
+bridged = sorted({eeg.ch_names[i] for pair in bridged_idx for i in pair})
+
+# 4. After checking the flags by eye, mark and interpolate (spherical splines)
+raw.info["bads"] = sorted(set(nc.get_bads()) | set(bridged))
+print("interpolated:", raw.info["bads"])
+raw.interpolate_bads(reset_bads=True)
+
+# 5. Only now compute the average reference
+raw.set_eeg_reference("average")
+# For ICA afterwards, reduce the number of components to the data rank
+print(mne.compute_rank(raw))
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations list sensor removal among the preprocessing steps to report: the
+"detection method and criteria" and the "interpolation parameters if performed at this stage (for example,
+trilinear, spline (+ order))" <Cite id="pernet2020" />. For source analyses they ask how missing data, such as
+bad channels, were treated <Cite id="pernet2020" />. Report:
+
+- how bad channels were detected (visual inspection, the automatic criteria and their thresholds, the
+  software and version) and on which reference;
+- how many channels were marked per participant (mean and range) and which ones, if few;
+- how they were handled (interpolated, with the method and its parameters, or removed), and at what stage
+  of the pipeline;
+- whether bridging was checked, and how;
+- any exclusion rule based on the number of bad channels.
+
+> *"Bad channels were identified by visual inspection and with pyprep 0.10 (deviation and high-frequency
+> noise robust z > 5, correlation < 0.4 in more than 1% of 1 s windows, RANSAC r < 0.75 in more than 40%
+> of windows), computed on data high-passed at 1 Hz before re-referencing. Electrode bridging was assessed
+> with MNE's compute_bridged_electrodes. A mean of 1.2 channels per participant (range 0–4) were
+> interpolated with spherical splines (MNE-Python 1.13, stiffness 4, 50 Legendre terms) before average
+> referencing. Participants with more than 10% bad channels would have been excluded; none were."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bigdelyshamlo2015', 'perrin1989', 'tenke2001', 'alschuler2014', 'nolan2010', 'jas2017', 'kim2023', 'kappenman2010', 'greischar2004', 'pernet2020', 'kappenman2021', 'gramfort2013']}
+  notes={{
+    bigdelyshamlo2015: 'PREP: the detection criteria used here and the robust average reference.',
+    perrin1989: 'Spherical splines for interpolation and current density maps.',
+    tenke2001: 'Electrical distance as a screen for electrolyte bridges.',
+    alschuler2014: 'Bridges as a cluster in the distribution of electrical distances; how common they are.',
+    nolan2010: 'FASTER: z-scored properties of channels, epochs and components.',
+    jas2017: 'Autoreject: per-channel thresholds and interpolation within single epochs.',
+    kim2023: 'Why ICA on interpolated or average-referenced data at full rank gives ghost components.',
+    kappenman2010: 'High electrode impedance increases low-frequency noise.',
+    greischar2004: 'Electrolyte spreading in dense electrode arrays.',
+    pernet2020: 'COBIDAS MEEG: what to report about sensor removal and interpolation.',
+    kappenman2021: 'ERP CORE, the source of the recordings in the demos.',
+    gramfort2013: 'MNE-Python, whose interpolate_bads and compute_bridged_electrodes this page uses.',
+  }}
+/>

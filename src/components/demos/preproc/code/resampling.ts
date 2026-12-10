@@ -2,6 +2,7 @@
  * MNE-Python code for the demos on the "Resampling" page, built from each demo's current controls.
  */
 import { erpcoreLoader } from '../../erp/code/erpcore';
+import { erpcoreRawLoader, ERPCORE_RAW_EXCERPTS } from './erpcoreRaw';
 
 /** ERP CORE N170 epochs of one participant at PO8, as in the demo (non-flagged, -100 to 300 ms). */
 function n170Loader(subject: number): string {
@@ -79,7 +80,9 @@ err_ms = 1000 * (events_rs[:, 0] / new_sfreq - onsets / sfreq)
 print(f"timing error after resampling: {err_ms.min():.1f} to {err_ms.max():.1f} ms (SD {err_ms.std():.2f} ms)")
 
 # (b) epoch at the original rate, then resample the epochs
-ep_b = mne.Epochs(raw, events, tmin=-0.1, tmax=0.5, baseline=None, preload=True).resample(new_sfreq)
+ep_b = mne.Epochs(raw, events, tmin=-0.1, tmax=0.5, baseline=None, preload=True).resample(
+    new_sfreq, method="polyphase"
+)  # polyphase: no time shift from padding (see the text)
 
 for label, ep in [("resample, then epoch", ep_a), ("epoch, then resample", ep_b)]:
 ${summary}
@@ -154,3 +157,47 @@ for f0 in [0.9 * min(fs, up * fs / down) / 2, 120.0, 180.0]:
 `;
 }
 
+
+/** Downsampling the native 1024 Hz ERP CORE excerpt: every k-th sample vs Raw.resample. */
+export function lineNoiseAliasCode(p: { channel: string; factor: number; method: 'decim' | 'fft' | 'polyphase' }): string {
+  const ex = ERPCORE_RAW_EXCERPTS.hirate;
+  const fsNew = 1024 / p.factor;
+  const step =
+    p.method === 'decim'
+      ? `# keep every ${p.factor}th sample, no filter
+x_new = x[::${p.factor}]`
+      : `# Raw.resample: anti-aliasing included (${p.method === 'fft' ? 'FFT, brick-wall at the new Nyquist frequency' : 'polyphase, Kaiser-windowed FIR'})
+x_new = raw.copy().resample(${num(fsNew, 1)}, method="${p.method}").get_data(units="uV")[0]`;
+  return `${erpcoreRawLoader([ex.subject])}
+
+from mne.time_frequency import psd_array_welch
+
+mne.set_log_level("error")
+
+# Participant ${ex.subject}, ${ex.tmin}-${ex.tmax} s of the recording, native 1024 Hz (the demo's excerpt)
+raw = erpcore_excerpt(${ex.subject}, ${ex.tmin}, ${ex.tmax}, sfreq=1024)
+raw.set_eeg_reference(["P9", "P10"])  # the authors' reference for the P3
+raw.pick(["${p.channel}"])
+x = raw.get_data(units="uV")[0]
+fs, fs_new = 1024.0, ${num(fsNew, 1)}
+${step}
+
+
+def psd_db(sig, sfreq):
+    """Welch PSD, 2 s Hamming segments (0.5 Hz resolution), in dB re 1 µV²/Hz."""
+    n = int(2 * sfreq)
+    psd, f = psd_array_welch(sig, sfreq, n_fft=n, n_per_seg=n, verbose=False)
+    return f, 10 * np.log10(psd)
+
+
+f0, p0 = psd_db(x, fs)
+f1, p1 = psd_db(x_new, fs_new)
+# Where each mains harmonic above the new Nyquist frequency lands after downsampling
+for h in range(60, 481, 60):
+    if h <= fs_new / 2:
+        continue
+    alias = abs((h + fs_new / 2) % fs_new - fs_new / 2)
+    i0, i1 = np.argmin(abs(f0 - alias)), np.argmin(abs(f1 - alias))
+    print(f"{h} Hz ({p0[np.argmin(abs(f0 - h))]:.1f} dB) -> {alias:g} Hz: {p1[i1] - p0[i0]:+.1f} dB vs the original spectrum there")
+`;
+}

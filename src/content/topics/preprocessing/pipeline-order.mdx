@@ -1,0 +1,263 @@
+---
+description: "Why the order of EEG preprocessing steps matters and when it does not: linear steps commute, data-dependent steps and epoching do not. A recommended MNE-Python order, what PREP, HAPPE, Autoreject and Automagic automate, and how much results depend on the pipeline (multiverse analysis)."
+status: review
+---
+import POOrderPairs from '../../../components/demos/preproc/POOrderPairs.tsx';
+import POMultiverse from '../../../components/demos/preproc/POMultiverse.tsx';
+
+<TLDR>
+Many preprocessing steps are **linear**: filtering, re-referencing, baseline subtraction, averaging. On
+the same samples, their order does not matter. Order matters when a step **depends on the data**
+(bad-channel detection, ICA, artifact rejection, robust referencing) or **changes which samples
+exist** (epoching cuts the data, resampling changes the rate, interpolation and the average reference
+reduce the rank). The safe sequence: mark bad channels, filter the continuous data, fit ICA on a
+1 Hz high-passed copy and apply it, interpolate and re-reference, epoch, baseline-correct, reject
+what is left. Every choice along the way changes the result a little, so report the order and the
+parameters, and, when the conclusion matters, check that it survives reasonable alternatives.
+</TLDR>
+
+## When order does not matter
+
+Suppose you low-pass filter a set of epochs and then average them, or average first and then filter
+the average. Both are linear operations on the same samples, so the results are identical, to
+rounding error. The same holds for re-referencing (a weighted sum of channels at each moment),
+baseline subtraction and averaging. Any sequence of these gives the same answer: you can reorder them
+for convenience or speed.
+
+Order starts to matter in two situations:
+
+1. **A step uses the data to decide what to do.** Bad-channel detection, ICA, threshold rejection,
+   Autoreject and robust referencing all compute something from the data (a statistic, a mixing
+   matrix, a threshold) and act on it. What they see depends on what was done before: a drift makes
+   a channel look bad, an uncleaned channel distorts an average reference, which then distorts the
+   statistics used to find bad channels.
+2. **A step changes which samples exist.** Epoching discards the data between epochs, so a filter
+   applied afterwards has nothing but padding at the edges; resampling rounds event times; and
+   interpolation and average referencing make channels linear combinations of each other, which lowers
+   the rank of the data that ICA can decompose.
+
+<Demo title="Swap two steps" dataset="erpcore" caption="CAPTION_PAIRS">
+  <POOrderPairs client:visible />
+</Demo>
+
+## The rules, and why
+
+- **Filter the continuous recording, then epoch.** A 0.1 Hz high-pass kernel at 256 Hz is 8449
+  samples long; a −200 to 800 ms epoch has 257. Filtering epochs or averages makes the filter work on
+  padding at the edges (see [filtering](../filtering/)).
+- **Remove drifts and line noise before data-driven steps.** ICA, bad-channel detection and
+  amplitude thresholds are all thrown off by slow drifts. Fit ICA on a copy high-pass filtered at about
+  1 Hz and apply the unmixing to the data you analyse, which keep their gentler filter
+  <Cite id="winkler2015" /> (see [ICA](../ica/)).
+- **Find bad channels before the average reference.** An average reference that includes a bad
+  channel subtracts a fraction of it from every channel. The PREP authors warn that "noisy channels can
+  irrecoverably contaminate the signal when preprocessing applies average referencing prior to bad
+  channel detection", and that the average "can be highly skewed by a single outlier"
+  <Cite id="bigdelyshamlo2015" />. Mark them (in MNE, `raw.info["bads"]`: marked channels are left
+  out of the average reference), then interpolate or keep excluding them
+  (see [bad channels](../bad-channels/) and [referencing](../referencing/)).
+- **Mind the rank.** After interpolation or an average reference, some channels are combinations of
+  others. Asking ICA for more components than the rank produces near-duplicate "ghost" components
+  <Cite id="kim2023" />; MNE's default (`n_components=None`) accounts for it.
+- **Low-pass before downsampling, and downsample late.** Decimating without an anti-aliasing filter
+  folds high frequencies into the band you analyse, and resampling continuous data before epoching
+  jitters the events (see [resampling](../resampling/)).
+- **Baseline-correct after artifact correction.** ICA and other corrections can shift the mean of the
+  baseline interval. MNE's documentation notes that "applying ICA may introduce a DC shift" and advises
+  to apply baseline correction again after cleaning; it also warns when ICA is fitted on
+  baseline-corrected epochs (see [epoching and baseline correction](../epoching-baseline/)).
+- **Reject epochs last, on cleaned data.** Thresholds applied before ICA reject every epoch with a
+  blink that ICA could have removed (see [artifact correction](../artifact-correction/)).
+
+## A recommended order in MNE-Python
+
+The COBIDAS MEEG recommendations give a standard order and say that "the processing order can vary,
+but the order should be clearly justified and described in detail"; deviations "are possible… but
+should be justified" <Cite id="pernet2020" />. Their sequence is: identification and removal of bad
+sensors, artifact identification and removal, optional downsampling and detrending, low- and
+high-pass filtering, segmentation, optional removal of remaining physiological artifacts, optional
+baseline correction, and finally re-referencing or other transforms. The order below follows the same
+logic for an ERP study in MNE-Python. It moves filtering before ICA, as MNE recommends, and
+re-references before epoching, which changes nothing because re-referencing is linear, once the bad
+channels have been dealt with.
+
+<Decisions>
+| Step | What | Why here |
+|---|---|---|
+| **1. Import and inspect** | Read the data, find events at the original rate, correct trigger delays, annotate bad segments | Everything later depends on correct events (see [epoching](../epoching-baseline/)). |
+| **2. Mark bad channels** | `raw.info["bads"]`, by eye and with automated checks | Before any step that combines channels. |
+| **3. Filter the continuous data** | High-pass ≤0.1 Hz for ERPs, low-pass as needed, line noise if needed | Before epoching (edges) and before data-driven steps (drifts). |
+| **4. ICA** | Fit on a 1 Hz high-passed copy without the bad channels and segments; apply to the data from step 3 | Drifts degrade the decomposition; the analysed data keep their own filter. |
+| **5. Interpolate, re-reference** | `interpolate_bads()`, then the reference you want | Bad channels repaired first, so they do not leak into the reference. |
+| **6. Epoch and baseline** | `mne.Epochs(..., baseline=(-0.2, 0), decim=...)` | After filtering and correction; decimate here if you downsample. |
+| **7. Reject or repair epochs** | Thresholds or Autoreject on the cleaned epochs | Only what ICA could not fix. |
+| **8. Average and measure** | Per condition and participant | Linear from here on. |
+</Decisions>
+
+## Automated pipelines
+
+Automated pipelines make these steps reproducible and fast for large datasets, and they record what
+they did. Each embodies a choice of order.
+
+- **PREP** <Cite id="bigdelyshamlo2015" /> standardizes the early stages: it removes line noise
+  "without committing to a filtering strategy", computes a **robust average reference** relative to an
+  estimate of the true average, detects and interpolates bad channels relative to that reference, and
+  keeps the information needed to undo the interpolation or re-reference. Bad channels are found with
+  several criteria (extreme amplitude by a robust z-score, low correlation with other channels,
+  poor prediction from neighbours, high-frequency noise), and the reference and detection are iterated
+  so that neither contaminates the other. Its authors note that "double precision computation is
+  essential because round off in single precision quickly destroys any natural commutativity of the
+  linear operations".
+- **HAPPE** <Cite id="gabarddurnam2018" /> was designed for developmental and other high-artifact
+  recordings, with a report of data quality for each file.
+- **Autoreject** <Cite id="jas2017" /> learns peak-to-peak rejection thresholds by cross-validation,
+  one per channel, and repairs epochs by interpolating the channels that exceed them, or rejects the
+  epoch when too many channels are bad. It works on epochs, so it belongs at step 7.
+- **Automagic** <Cite id="pedroni2019" /> wraps existing preprocessing methods (bad-channel
+  detection, ICA-based correction), adds objective quality ratings to make the choice of recordings to
+  exclude less subjective, and manages growing, BIDS-formatted studies.
+
+Different pipelines do not give the same results. Applied to 17 studies, four pipelines produced
+significant differences, in particular in low-frequency spectral features and in blink residuals
+<Cite id="robbins2020" />. Delorme scored preprocessing steps on three public ERP datasets by the
+percentage of channels with a significant difference between two conditions in a 100 ms window:
+apart from high-pass filtering and bad-channel interpolation, automated corrections had no effect or
+lowered that percentage, re-referencing and advanced baseline removal were detrimental, rejecting
+segments or trials did not compensate for the loss of power, and automated ICA rejection of eye and
+muscle components did not reliably help <Cite id="delorme2023" />. Such results depend on the data and on the criterion; they
+are a reason to test your pipeline, not a universal recipe.
+
+## A classic result
+
+<ClassicResult cite="clayson2021multiverse" title="The data-processing multiverse of ERPs">
+#### The study
+Clayson, Baldwin, Rocha and Larson processed the error-related negativity (ERN) and error positivity
+(Pe) of 298 young adults through every combination of reasonable choices at seven stages: high-pass
+filter, low-pass filter, ocular artifact correction, reference, baseline, scoring sensors and
+measurement procedure. That gave 3,456 ERN scores and 576 Pe scores per person
+<Cite id="clayson2021multiverse" />.
+
+#### What they found
+The choices changed both the data quality (the between-trial standard deviations) and the size of
+the error-minus-correct effect. For the ERN, the pipeline they identified as optimal combined a
+15 Hz low-pass filter, ICA-based ocular correction and scoring over a region of interest; for the Pe,
+a 0.10 Hz high-pass, a 30 Hz low-pass, regression-based ocular correction, a −200 to 0 ms baseline and
+a region of interest <Cite id="clayson2021multiverse" />.
+
+#### Why it matters
+A single published pipeline is one draw from many defensible ones. Reporting how much the result
+depends on that draw, or choosing the pipeline on data quality before looking at the effect, protects
+against picking the pipeline that happens to work. The demo below builds a small multiverse on the
+ERP CORE averages.
+
+<Demo title="A small multiverse on real data" dataset="erpcore" caption="CAPTION_MULTIVERSE">
+  <POMultiverse client:visible />
+</Demo>
+
+#### Later developments
+A review of 132 N400 studies found that "each study had a unique approach to ERP data recording,
+processing and analysis, and that at least some details were missing from all papers"
+<Cite id="soskic2022" />. Multiverse and specification-curve analyses are discussed more generally in
+[researcher degrees of freedom](../../statistics/multiverse/).
+</ClassicResult>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Average referencing before bad channels are fixed.** A single bad channel leaks into every
+  channel; dropping it afterwards does not undo the leak <Cite id="bigdelyshamlo2015" />.
+- **Filtering epochs or averages instead of the continuous data.** The filter then works on padding.
+- **Fitting ICA on unfiltered or baseline-corrected data.** Drifts degrade the decomposition; fit on a
+  1 Hz high-passed copy <Cite id="winkler2015" />.
+- **Too many ICA components after interpolation or re-referencing.** Ghost components
+  <Cite id="kim2023" />.
+- **Rejecting epochs before ICA.** You lose every epoch with a correctable blink.
+- **Trying pipelines until the effect appears.** Fix the pipeline in advance, choose it on data
+  quality, or report the multiverse <Cite id="clayson2021multiverse" />.
+- **Reporting the steps but not their order or parameters.** Results depend on both
+  <Cite id="pernet2020" /> <Cite id="robbins2020" />.
+- **Single precision.** Linear steps commute only up to rounding; MNE works in double precision.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+events = mne.find_events(raw)  # 1. events at the original rate (correct any trigger delay here)
+
+raw.info["bads"] = ["F3", "C4"]  # 2. bad channels, marked before anything combines channels
+
+raw.filter(l_freq=0.1, h_freq=30.0)  # 3. continuous data, before epoching
+
+# 4. ICA on a 1 Hz high-passed copy, applied to the 0.1 Hz data
+raw_ica = raw.copy().filter(l_freq=1.0, h_freq=None)
+ica = mne.preprocessing.ICA(n_components=None, random_state=97)  # None: respects the rank
+ica.fit(raw_ica)  # bad channels in info["bads"] are left out
+eog_idx, _ = ica.find_bads_eog(raw_ica)
+ica.exclude = eog_idx
+ica.apply(raw)
+
+# 5. repair bad channels, then re-reference
+raw.interpolate_bads()
+raw.set_eeg_reference("average")
+
+# 6. epoch (decimate here if needed) and baseline-correct
+epochs = mne.Epochs(raw, events, dict(rare=11, frequent=12), tmin=-0.2, tmax=0.8,
+                    baseline=(-0.2, 0.0), preload=True)
+
+# 7. reject what is left, e.g. with Autoreject (pip install autoreject)
+# from autoreject import AutoReject
+# epochs = AutoReject(random_state=97).fit_transform(epochs)
+
+evokeds = {c: epochs[c].average() for c in ("rare", "frequent")}  # 8.
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG notes that "preprocessing order influences both the qualitative (for example, SNR) and
+quantitative (for example, deflection and spectral amplitude) properties of the data", that minor
+changes can lead to large differences, and that "the processing order can vary, but the order should be
+clearly justified and described in detail" <Cite id="pernet2020" />. Report:
+
+- every step, **in the order applied**, with its parameters and the software and version;
+- for automated pipelines, the pipeline, its version and any settings changed from the defaults, and
+  what it rejected or interpolated in each participant;
+- which data each data-driven step was fitted on (for example, ICA on a 1 Hz high-passed copy) and to
+  which data it was applied;
+- if you explored alternatives, all of them, or the multiverse.
+
+> *"Preprocessing was done in MNE-Python 1.13 in the following order: bad channels were marked by
+> visual inspection ([mean] per participant); the continuous data were band-pass filtered
+> (0.1–30 Hz, zero-phase FIR); ICA (Picard, rank-based number of components) was fitted on a copy
+> high-pass filtered at 1 Hz and applied to the 0.1 Hz data, removing ocular components identified
+> with EOG correlation; bad channels were then interpolated (spherical splines) and the data
+> re-referenced to the average; epochs (−200 to 800 ms) were baseline-corrected (−200 to 0 ms), and
+> epochs with peak-to-peak amplitudes above 150 µV were rejected."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['pernet2020', 'clayson2021multiverse', 'bigdelyshamlo2015', 'gabarddurnam2018', 'jas2017', 'pedroni2019', 'robbins2020', 'delorme2023', 'soskic2022', 'winkler2015', 'kim2023', 'kappenman2021']}
+  notes={{
+    pernet2020: 'COBIDAS MEEG: a standard order of preprocessing steps and what to report.',
+    clayson2021multiverse: 'Thousands of pipelines for the ERN and Pe: how processing choices change data quality and effects.',
+    bigdelyshamlo2015: 'PREP: line noise, robust average reference and bad channels in the right order.',
+    gabarddurnam2018: 'HAPPE: automated processing for developmental and high-artifact data.',
+    jas2017: 'Autoreject: cross-validated rejection thresholds and channel repair.',
+    pedroni2019: 'Automagic: standardized preprocessing and quality control for large studies.',
+    robbins2020: 'Four pipelines on 17 studies: how sensitive results are to preprocessing.',
+    delorme2023: 'Which preprocessing steps increase the number of significant effects in ERP data.',
+    soskic2022: 'How N400 studies differ in, and under-report, their processing.',
+    winkler2015: 'High-pass filtering before ICA.',
+    kim2023: 'Rank deficiency after interpolation and re-referencing, and ghost ICs.',
+    kappenman2021: 'ERP CORE: the open dataset used in the demos.',
+  }}
+/>

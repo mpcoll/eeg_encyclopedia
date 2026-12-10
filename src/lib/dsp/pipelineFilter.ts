@@ -96,13 +96,29 @@ function padReflectLimited(x: ArrayLike<number>, nPad: number): Float64Array {
   return out;
 }
 
+/** numpy's pad(mode='edge'): the end samples repeated. */
+function padEdge(x: ArrayLike<number>, nPad: number): Float64Array {
+  const n = x.length;
+  const out = new Float64Array(n + 2 * nPad);
+  out.fill(x[0], 0, nPad);
+  for (let i = 0; i < n; i++) out[nPad + i] = x[i];
+  out.fill(x[n - 1], nPad + n);
+  return out;
+}
+
+/**
+ * MNE's padding modes: 'reflect_limited' is the default of filter_data and Raw.filter, 'edge' the
+ * default of Epochs.filter and Evoked.filter.
+ */
+export type FilterPad = 'reflect_limited' | 'edge';
+
 /** Zero-phase application of a symmetric odd-length kernel, with MNE's padding (FFT convolution). */
-export function firZeroPhase(x: ArrayLike<number>, h: Float64Array): Float64Array {
+export function firZeroPhase(x: ArrayLike<number>, h: Float64Array, pad: FilterPad = 'reflect_limited'): Float64Array {
   const n = x.length;
   const N = h.length;
   if (N === 1) return Float64Array.from(x, (v) => v * h[0]);
   const nEdge = Math.max(Math.min(N, n) - 1, 0);
-  const xp = padReflectLimited(x, nEdge);
+  const xp = pad === 'edge' ? padEdge(x, nEdge) : padReflectLimited(x, nEdge);
   const L = nextPow2(xp.length + N - 1);
   const ar = new Float64Array(L);
   const ai = new Float64Array(L);
@@ -125,7 +141,10 @@ export function firZeroPhase(x: ArrayLike<number>, h: Float64Array): Float64Arra
   return out;
 }
 
-/** mne.filter.filter_data(x, sfreq, l_freq, h_freq) with the default FIR settings. */
-export function mneFilter(x: ArrayLike<number>, sfreq: number, lFreq: number | null, hFreq: number | null): Float64Array {
-  return firZeroPhase(x, mneFirKernel(sfreq, lFreq, hFreq).h);
+/**
+ * mne.filter.filter_data(x, sfreq, l_freq, h_freq) with the default FIR settings; pad 'edge'
+ * gives what Epochs.filter and Evoked.filter do by default.
+ */
+export function mneFilter(x: ArrayLike<number>, sfreq: number, lFreq: number | null, hFreq: number | null, pad: FilterPad = 'reflect_limited'): Float64Array {
+  return firZeroPhase(x, mneFirKernel(sfreq, lFreq, hFreq).h, pad);
 }

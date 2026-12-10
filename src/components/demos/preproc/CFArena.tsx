@@ -3,7 +3,7 @@
  * cutoffs and designs, with what each does to amplitudes, latencies and the baseline.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { LinePlot, Segmented, Checkbox, fmt, seriesColors } from '../ui';
+import { LinePlot, Segmented, fmt, seriesColors } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { ERP_COMPONENTS, SFREQ, filterErp, maxAbsIn, peakIn, specLabel, type FilterSpec } from './flShared';
 import { erpCode } from './code/filtering';
@@ -108,6 +108,8 @@ export default function CFArena() {
     const d = Math.round(a - b);
     return `${d > 0 ? '+' : ''}${d}`;
   };
+  // values below 0.005 µV (e.g. the tails of the Gaussian components before 0 ms) are shown as 0
+  const small = (v: number) => (Math.abs(v) < 0.005 ? '0' : fmt(v, 2));
   const colorOf = (i: number) => seriesColors[(shown.indexOf(i) + 1) % seriesColors.length];
   const xd: [number, number] = mode === 'hp' ? [T0 * 1000, T1 * 1000] : [-100, 400];
   return (
@@ -165,7 +167,7 @@ export default function CFArena() {
               <td>No filter</td>
               {mode === 'hp' ? (
                 <>
-                  <td>{fmt(truth.p3.amp, 3)}</td>
+                  <td>{fmt(truth.p3.amp, 2)}</td>
                   <td>{Math.round(truth.p3.lat)}</td>
                   <td>0</td>
                   <td>0</td>
@@ -174,9 +176,9 @@ export default function CFArena() {
                 </>
               ) : (
                 <>
-                  <td>{fmt(truth.p1.amp, 3)}</td>
+                  <td>{fmt(truth.p1.amp, 2)}</td>
                   <td>{Math.round(res.p1on)}</td>
-                  <td>{fmt(truth.n1.amp, 3)}</td>
+                  <td>{fmt(truth.n1.amp, 2)}</td>
                   <td>{Math.round(truth.n1.lat)}</td>
                   <td>0</td>
                   <td>–</td>
@@ -192,27 +194,27 @@ export default function CFArena() {
                 {mode === 'hp' ? (
                   <>
                     <td>
-                      {fmt(r.p3.amp, 3)} ({fmt((100 * r.p3.amp) / truth.p3.amp, 3)}%)
+                      {fmt(r.p3.amp, 2)} ({fmt((100 * r.p3.amp) / truth.p3.amp, 2)}%)
                     </td>
                     <td>
                       {Math.round(r.p3.lat)} ({sh(r.p3.lat, truth.p3.lat)})
                     </td>
                     <td>{fmt(r.dip.amp, 2)}</td>
-                    <td>{fmt(r.pre.v, 2)}</td>
+                    <td>{small(r.pre.v)}</td>
                     <td>{fmt(r.late.amp, 2)}</td>
                     <td>{Number.isFinite(r.len) ? fmt(r.len, 3) : 'IIR'}</td>
                   </>
                 ) : (
                   <>
-                    <td>{fmt(r.p1.amp, 3)}</td>
+                    <td>{fmt(r.p1.amp, 2)}</td>
                     <td>
                       {Math.round(r.p1on)} ({sh(r.p1on, res.p1on)})
                     </td>
-                    <td>{fmt(r.n1.amp, 3)}</td>
+                    <td>{fmt(r.n1.amp, 2)}</td>
                     <td>
                       {Math.round(r.n1.lat)} ({sh(r.n1.lat, truth.n1.lat)})
                     </td>
-                    <td>{fmt(r.pre.v, 2)}</td>
+                    <td>{small(r.pre.v)}</td>
                     <td>{Number.isFinite(r.len) ? fmt(r.len, 3) : 'IIR'}</td>
                   </>
                 )}

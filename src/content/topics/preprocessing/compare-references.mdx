@@ -1,0 +1,403 @@
+---
+description: "Compare: reference schemes for EEG. Single sites, linked mastoids, the average reference, REST and the CSD (surface Laplacian), side by side: amplitude and polarity at the measurement site, error against a known truth, topographies, correlations between channels, bad channels and rank, on simulations and on the seven ERP CORE components, with a decision guide."
+status: review
+updated: 2026-12-10
+---
+import RFArena from '../../../components/demos/preproc/RFArena.tsx';
+import RFRealArena from '../../../components/demos/preproc/RFRealArena.tsx';
+import RFBadChannel from '../../../components/demos/preproc/RFBadChannel.tsx';
+import RFClassicHagemann from '../../../components/demos/preproc/RFClassicHagemann.tsx';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+No reference is neutral, but they fail in different places. A **single site** or **linked mastoids**
+add whatever happens at the reference to every channel: harmless far from it, misleading near it, and a
+source of spurious correlations between channels. The **average reference** adds the least where the
+electrodes are many and spread over the whole head, and it spreads bad channels to all the others.
+**REST** comes closest to a reference at infinity when its head model is right. The **CSD** is
+reference-free and sharp, but it is a different quantity that ignores deep and broad sources. Every
+re-reference keeps the shape of the map and the differences between channels; what changes is the
+amplitude, the polarity and the effect size at any one electrode, by a factor of five for the ERP CORE
+P3. Pick the scheme for the question, use it for everything you compare, and report it.
+</TLDR>
+
+## What differs
+
+How re-referencing works, and why it never changes the shape of a map, is explained on
+[Re-referencing](../referencing/). This page compares the schemes on what they do to the numbers
+people report.
+
+<div class="compare-table">
+
+| | Single site (Cz, nose) | Linked mastoids | Average | REST | CSD |
+|---|---|---|---|---|---|
+| **Zero is** | the potential at the site | the mean of the two mastoids | the mean of the cap | an estimate of infinity | not applicable (reference-free) |
+| **Near-reference activity** | appears, inverted, everywhere; vanishes at the site | appears everywhere; temporal sources are distorted | spread thinly over all channels | removed if the head model is right | removed |
+| **Needs** | a site quiet for the effect | quiet mastoids; symmetric placement | dense, even coverage <Cite id="junghofer1999" /> | head model and positions <Cite id="yao2001" /> | dense coverage, accurate positions <Cite id="perrin1989" /> |
+| **Bad channels** | matter only at the reference | matter only at the mastoids | contaminate every channel | contaminate every channel | contaminate their neighbours |
+| **Connectivity** | strong shared signal between all pairs <Cite id="nunez1997" /> | some | little, with dense caps | little | least; removes most volume conduction |
+| **Units and quantity** | µV | µV | µV | µV | µV/cm²; local, superficial sources only |
+| **Typical use** | the recording reference; components far from the site | ERPs (P3, N400, ERN...), symmetric measures | dense caps, maps, source analysis, ICLabel | potentials relative to infinity | separating sources, connectivity |
+
+</div>
+
+Three things do not differ: the shape of the map at any instant (every re-reference adds a constant to
+all channels), the difference between any two channels, and therefore every contralateral-minus-ipsilateral
+measure such as the N2pc or the LRP. The CSD is the exception to all three, because it is not a reference.
+
+## The arena
+
+The arena puts one known source in a four-shell head, adds 400 independent background sources and
+sensor noise, and scores each scheme against the truth. It uses the same simulation as the
+[Re-referencing](../referencing/) page.
+
+<Demo title="Five schemes, known truth" caption="Simulated data: a radial parietal source (P3-like) of 5.68 µV at Pz relative to infinity, with a background whose standard deviation at Pz gives a signal-to-background ratio of 4.36 for one trial. Every re-reference keeps the map’s shape (r = 1.000) but changes the rest: Cz gives 4.76 µV and the lowest ratio (2.98), because Cz carries part of both the source and the background; linked mastoids 6.23 µV (ratio 4.02, map error 42%); the nose 6.39 µV (3.41, 54%); the average 5.39 µV (4.30, 22%); REST 5.68 µV (4.22, 0%, with the correct head model). The CSD keeps a similar ratio (4.19) and its map correlates 0.810 with the voltage map. Distant channels, unconnected by design, correlate with mean |r| 0.42 under Cz, 0.33 under the nose and 0.04 under the CSD. Try the temporal source: the CSD ratio falls to 0.01, because the CSD does not see deep tangential sources, and Cz gives 0 µV at Cz. Then switch to the 19-channel cap: the average reference error rises to 42% for the temporal source.">
+  <RFArena client:visible />
+</Demo>
+
+## Real data: seven components, six references
+
+<Demo title="ERP CORE under every reference" dataset="erpcore" caption="Real data: the authors’ per-participant averages for the seven ERP CORE components, each scored as they scored it (mean amplitude of the difference wave in their window, at their channel). For the P3 at Pz (34 participants), the published value with the P9/P10 reference is 6.29 ± 3.39 µV (d_z = 1.86). The same data referenced to the average of the 28 channels give 2.90 µV (46%, d_z = 1.38); to Cz, 1.20 µV (19%, d_z = 0.62), because Cz is inside the P3 field. Choose the MMN: a Cz reference leaves −0.01 µV of the published −1.86 µV at FCz. Choose the N2pc or the LRP: all five voltage references give the same number (−1.14 and −2.40 µV), because a contralateral-minus-ipsilateral wave is a difference between channels; only the CSD changes it.">
+  <RFRealArena client:visible />
+</Demo>
+
+The effect size changes too, and not in a fixed direction: for the N170, d_z goes from −1.61 (Cz) to
+−0.45 (Oz); for the ERN it is about −1.6 under four of the voltage references but −0.35 under Cz. A
+reference that removes part of the component also removes the participants' differences in it, but it
+can remove noise as well.
+
+## Bad channels and rank
+
+<Demo title="A recording with two bad channels" dataset="erpcore" caption="Real data: 150 s of a raw ERP CORE recording in which F3 and C4 carry heavy 60 Hz line noise. With the average reference computed over all 30 channels, F3 and C4 have 10.43 and 13.62 µV of 57–63 Hz noise, and they pass it to everyone: Pz has 1.23 µV and the median of the other channels is 1.15 µV. Choose Interpolate: Pz falls to 0.56 µV and the median to 0.65 µV, and the rank of the data drops from 29 to 27. P9 + P10 is not affected by the bad channels (Pz 0.78 µV, median 0.84 µV, whatever you do with F3 and C4), and the CSD spreads them only to their neighbours. As recorded, against the CMS/DRL circuit, every channel carries about 3.8 µV of common-mode line noise that any reference removes; it is the only option with full rank (30).">
+  <RFBadChannel client:visible />
+</Demo>
+
+Every re-reference makes the channels sum to a fixed combination, so the data lose one dimension; each
+interpolated channel is a combination of the others and loses one more. ICA and other decompositions
+must not be asked for more components than the rank, or they return ghost components
+<Cite id="kim2023" />; see [ICA](../ica/).
+
+## A classic result
+
+<ClassicResult cite="hagemann2001" title="The reference decides whether frontal alpha asymmetry is measured at all">
+#### The study
+Frontal alpha asymmetry is the difference between right and left log alpha power at frontal sites
+(F4 and F3, say), and earlier findings had suggested that the choice of reference might be critical for
+it. Hagemann, Naumann and Thayer recorded a 32-channel resting EEG with a vertex (Cz) reference and
+transformed it into computer-averaged ears (A1 + A2), the average reference and the current source
+density <Cite id="hagemann2001" />.
+
+#### What they found
+Correlating the alpha asymmetry of the same participants between all the derivations showed poor
+convergent validity at anterior sites and excellent convergent validity at posterior sites. Further
+analyses suggested substantial alpha activity at the reference sites (Cz, A1 + A2 and the average),
+which might be similar in magnitude to anterior alpha but smaller than posterior alpha. The authors
+concluded that the validity of a reference scheme is a function of the signal-to-noise ratio of the
+activity at the target and reference sites <Cite id="hagemann2001" />.
+
+#### Why it matters for this comparison
+A measure can be robust to the reference in one region and fragile in another, in the same recording.
+Where the signal is weak compared with what reaches the reference, the reference is part of the
+measure, and results under different references are not results about the same thing.
+
+#### Later critique
+The study compared references with each other, not with a known truth, so it shows that they disagree
+but not which one is right. The simulation below adds that truth.
+</ClassicResult>
+
+<Demo title="Alpha asymmetry under four references" caption="Simulated data, in the spirit of Hagemann et al. (2001): 40 participants with alpha sources under PO3/PO4, C3/C4 and F3/F4, frontal alpha 0.05 times as strong as posterior alpha, a 32-channel cap recorded against Cz. Posterior asymmetry agrees across references (r from 0.94 to 1.00, mean 0.98) and with the truth (0.97 to 1.00). Frontal asymmetry does not: Cz and linked mastoids correlate 0.21, and the mean correlation between references is 0.70. Against the true frontal asymmetry, the average reference (0.96) and the CSD (0.95) do better than Cz (0.75) and the mastoids (0.74). Raise frontal alpha to 0.5: every pair of references then agrees (r ≥ 0.98). Or keep frontal alpha weak and set central (mu) alpha to 0.1: they agree again (0.98 to 1.00), so here the disagreement comes from mu alpha reaching the reference sites, the kind of explanation Hagemann et al. proposed.">
+  <RFClassicHagemann client:visible />
+</Demo>
+
+<Pitfalls>
+- **Comparing studies with different references.** The ERP CORE P3 is 6.3 µV with P9/P10 and 1.2 µV
+  with Cz in the same data. Compare effect sizes, or re-reference, before comparing amplitudes.
+- **Choosing the reference after seeing which one gives the effect.** Fix it in advance; if two are
+  defensible, report both.
+- **Average reference with a sparse or uneven cap.** It is then one more reference site, biased toward
+  where the electrodes are <Cite id="junghofer1999" />.
+- **Bad channels in a combined reference.** Interpolate or drop them first.
+- **Interpreting connectivity under a common reference.** Shared reference activity looks like
+  connectivity between every pair of channels <Cite id="nunez1997" />.
+- **Treating REST as a ground truth.** It is exact only with the right head model; with a wrong one
+  (no skull, in the arena) its error reaches 25% for the temporal source.
+- **Reading the CSD as a voltage map.** Its units, its sensitivity to deep sources and its edge values
+  differ.
+- **Forgetting that lateralized measures are reference-free.** For the N2pc or the LRP, changing the
+  voltage reference changes nothing; spending effort on it is wasted, and claiming it mattered is wrong.
+</Pitfalls>
+
+## What the literature says
+
+<Cite id="bertrand1985" narrative /> gave the theoretical justification for the average reference: the
+potential integrated over a closed surface around all sources is zero, so the mean of many evenly spread
+electrodes estimates zero. <Cite id="junghofer1999" narrative /> showed that real caps, which leave the
+lower head uncovered, bias that estimate, and <Cite id="dien1998" narrative /> reviewed when the average
+can be trusted. <Cite id="yao2001" narrative /> proposed REST to estimate the potential relative to
+infinity with a head model, and <Cite id="yao2019" narrative /> reviewed the choices for EEG and ERP
+practice. For ERPs, <Cite id="joyce2005" narrative /> showed that the N170 and the VPP trade amplitude
+one for one across references, and <Cite id="hagemann2001" narrative /> that frontal alpha asymmetry
+depends on the reference where posterior asymmetry does not. For connectivity,
+<Cite id="nunez1997" narrative /> showed that the reference and volume conduction produce coherence, and
+that each scheme filters it at a different spatial scale. The CSD sidesteps the reference
+<Cite id="perrin1989,kayser2015" />, at the cost of measuring a different, more local quantity.
+
+## Decision guide
+
+<Demo title="Which reference?" caption="A starting point, not a rule. Whatever you choose, deal with bad channels first, use one reference for everything you compare, and report it.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What will you analyse?',
+        options: [
+          { label: 'ERP amplitudes at chosen electrodes', to: 'erp' },
+          { label: 'A lateralized difference (N2pc, LRP, contralateral delay activity)', to: 'r_lateral' },
+          { label: 'Scalp maps, microstates or source estimates', to: 'maps' },
+          { label: 'Connectivity between channels', to: 'conn' },
+          { label: 'Power or asymmetry in a frequency band', to: 'power' },
+        ],
+      },
+      erp: {
+        q: 'Is there a conventional reference for this component, far from its field?',
+        help: 'For example P9/P10 (mastoids) for the P3, N400 and ERN, as in ERP CORE; the average for the N170.',
+        options: [
+          { label: 'Yes', to: 'r_convention' },
+          { label: 'No, or the conventional site is in the field', to: 'density' },
+        ],
+      },
+      maps: {
+        q: 'Do you need potentials (µV), or would a sharper, reference-free map do?',
+        options: [
+          { label: 'Potentials', to: 'density' },
+          { label: 'Reference-free and sharper', to: 'r_csd' },
+        ],
+      },
+      density: {
+        q: 'How many electrodes, and do they cover the head evenly, including the lower rows?',
+        options: [
+          { label: '64 or more, evenly spread', to: 'model' },
+          { label: 'Fewer, or concentrated on the top of the head', to: 'r_site' },
+        ],
+      },
+      model: {
+        q: 'Do you have a reasonable head model and electrode positions?',
+        options: [
+          { label: 'Yes', to: 'r_rest' },
+          { label: 'No', to: 'r_average' },
+        ],
+      },
+      conn: {
+        q: 'Are you interested in local sources, or do you need potentials?',
+        options: [
+          { label: 'Local sources', to: 'r_csd' },
+          { label: 'Potentials', to: 'r_conn_pot' },
+        ],
+      },
+      power: {
+        q: 'Is the signal strong where you measure it, compared with what reaches the reference sites?',
+        help: 'Posterior alpha usually is; frontal alpha usually is not (Hagemann et al., 2001).',
+        options: [
+          { label: 'Yes', to: 'r_convention' },
+          { label: 'No, or I do not know', to: 'r_two' },
+        ],
+      },
+      r_convention: {
+        result: 'The conventional reference',
+        href: '../referencing/',
+        body: 'Use the reference of the literature you compare with (for many ERPs, the mean of the two mastoids or of P9 and P10), computed offline. Amplitudes are then comparable with published ones.',
+        caveats: ['Never link the mastoids physically during recording.', 'Check that the reference sites are clean in every participant.'],
+        alternatives: [
+          { label: 'Average reference', why: 'with a dense cap, as a second analysis.' },
+          { label: 'CSD', why: 'if nearby components overlap.' },
+        ],
+      },
+      r_lateral: {
+        result: 'Any voltage reference: it does not matter',
+        href: '../referencing/',
+        body: 'Contralateral minus ipsilateral is a difference between electrodes, so every voltage reference gives exactly the same wave. Choose the one used for the other analyses of the study.',
+        caveats: ['The CSD does change it: do not mix CSD and voltage results.'],
+      },
+      r_site: {
+        result: 'A distant site or linked mastoids, chosen in advance',
+        href: '../referencing/',
+        body: 'With a sparse or top-heavy cap, the average is just another, spread-out reference. A site far from the effect, or linked mastoids, is at least explicit. State it and keep it for every condition and group.',
+        caveats: ['Avoid sites inside the field of the component (Cz for vertex components, mastoids for temporal ones).'],
+        alternatives: [{ label: 'Two references side by side', why: 'when no site is clearly quiet.' }],
+      },
+      r_average: {
+        result: 'Average reference',
+        href: '../referencing/',
+        body: 'With dense, even coverage the mean of all channels approximates a reference at infinity. Interpolate or drop bad channels first, and keep the original reference channel in the data.',
+        caveats: ['The rank drops by one: tell ICA.', 'Leave EOG and other non-scalp channels out of the average.'],
+        alternatives: [{ label: 'REST', why: 'if a head model becomes available.' }],
+      },
+      r_rest: {
+        result: 'REST, or the average reference',
+        href: '../referencing/',
+        body: 'REST estimates the potentials relative to infinity with a forward model. In the arena it beats the average reference most clearly with sparse caps, as long as its head model is right; with dense caps the two are close.',
+        caveats: ['A wrong head model, or wrong positions, bias it.', 'Report the head model and source space.'],
+        alternatives: [{ label: 'Average reference', why: 'simpler, no model needed.' }],
+      },
+      r_csd: {
+        result: 'CSD (surface Laplacian)',
+        href: '../referencing/',
+        body: 'Reference-free, sharper maps, and much less volume conduction between channels. It measures local, superficial current, in µV/cm².',
+        caveats: ['Needs dense coverage and accurate positions; edge channels are unreliable.', 'Deep or broad sources disappear.'],
+        alternatives: [{ label: 'REST or average', why: 'when you need potentials.' }],
+      },
+      r_conn_pot: {
+        result: 'Average or REST, with a measure that ignores zero-lag coupling',
+        href: '../referencing/',
+        body: 'Avoid single-site and mastoid references, which add the same signal to every channel. Even with the average or REST, volume conduction remains: prefer measures insensitive to zero-lag coupling, or work in source space.',
+        caveats: ['Report the reference with every connectivity result.'],
+        alternatives: [{ label: 'CSD', why: 'for local sources.' }],
+      },
+      r_two: {
+        result: 'Report two references, or use the CSD',
+        href: '../referencing/',
+        body: 'When the signal is weak compared with what reaches the reference, different references measure different things. Show the result under two defensible references, or use the CSD, which has no reference sites.',
+        caveats: ['Decide in advance which one is the main analysis.'],
+      },
+    }}
+  />
+</Demo>
+
+## MNE-Python code
+
+The same evoked responses under several schemes, with REST computed on a sphere fitted to the
+electrode positions, and the check that every re-reference keeps the map’s shape (r = 1) while the CSD
+does not.
+
+<CodeToggle>
+
+```python
+import re
+from pathlib import Path
+
+import mne
+import numpy as np
+import pooch
+from scipy.io import loadmat
+
+# ERP CORE (Kappenman et al., 2021, doi:10.1016/j.neuroimage.2020.117465; CC BY-SA 4.0, "ERP CORE
+# by Emily S. Kappenman and Steven J. Luck"). The authors' processed epochs from OSF: re-referenced,
+# 0.1 Hz high-pass, ICA-corrected, epoched, with artifactual epochs flagged (about 8 MB each).
+FILES = {  # (paradigm, participant): (file stem, OSF id of the .set, OSF id of the .fdt)
+    ("P3", 1): ("1_P3_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar", "dks7e", "k4ga8"),
+    ("P3", 2): ("2_P3_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar", "4brsv", "tdn65"),
+    ("P3", 3): ("3_P3_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar", "9e3ub", "rv7xn"),
+}
+BASELINE = {"N170": (-0.2, 0), "MMN": (-0.2, 0), "N2pc": (-0.2, 0), "N400": (-0.2, 0), "P3": (-0.2, 0), "LRP": (-0.8, -0.6), "ERN": (-0.4, -0.2)}  # authors' measurement baselines (s)
+
+def load_erpcore(paradigm, subject):
+    """The authors' epochs for one participant (all trials), their ERPLAB bins and artifact flags.
+
+    bins[i] is the set of ERPLAB bins of epoch i (e.g. P3: 1 = rare, 2 = frequent);
+    flagged[i] is True if the authors flagged epoch i for artifacts (left out of their average).
+    """
+    stem, set_id, fdt_id = FILES[paradigm, subject]
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in ((".fdt", fdt_id), (".set", set_id)):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None,
+                       fname=stem + ext, path=folder)
+    set_file = folder / (stem + ".set")
+    epochs = mne.read_epochs_eeglab(set_file, verbose="error")  # data already in volts
+    epochs.rename_channels({"FP1": "Fp1", "FP2": "Fp2"})
+    epochs.set_channel_types({ch: "eog" for ch in epochs.ch_names if "EOG" in ch})
+    epochs.set_montage("standard_1005")
+    eeg = loadmat(set_file, squeeze_me=True, struct_as_record=False)["EEG"]
+    flagged = np.asarray(eeg.reject.rejmanual, dtype=bool)
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201"
+    bins = [{int(b) for b in re.search(r"B([\d,]+)\(", names[code]).group(1).split(",")}
+            for code in epochs.events[:, 2]]
+    return epochs, bins, flagged
+
+
+def erpcore_average(paradigm, subject, erplab_bin):
+    """Average of the non-flagged epochs of one bin, baselined as in the authors' measurements."""
+    epochs, bins, flagged = load_erpcore(paradigm, subject)
+    keep = np.array([erplab_bin in b for b in bins]) & ~flagged
+    evoked = epochs[np.flatnonzero(keep)].average(picks="eeg")
+    return evoked.apply_baseline(BASELINE[paradigm])
+
+mne.set_log_level("error")
+
+
+def all_schemes(evoked, fwd):
+    """The same evoked response under every scheme compared on this page."""
+    e = evoked.copy()
+    return {
+        "P9/P10 (published)": e.copy(),
+        "average": e.copy().set_eeg_reference("average"),
+        "Cz": e.copy().set_eeg_reference(["Cz"]),
+        "REST": e.copy().set_eeg_reference("REST", forward=fwd),
+        "CSD": mne.preprocessing.compute_current_source_density(e.copy()),  # sphere fitted to the positions
+    }
+
+
+# rare - frequent difference waves of three participants, as published (P9/P10 reference)
+diffs = [mne.combine_evoked([erpcore_average("P3", s, 1), erpcore_average("P3", s, 2)], weights=[1, -1])
+         for s in (1, 2, 3)]
+sphere = mne.make_sphere_model("auto", "auto", diffs[0].info)  # fitted to the electrode positions
+src = mne.setup_volume_source_space(sphere=sphere, pos=15.0, exclude=10.0)
+fwd = mne.make_forward_solution(diffs[0].info, trans=None, src=src, bem=sphere, eeg=True, meg=False)
+
+scores = {}
+for d in diffs:
+    for name, e in all_schemes(d, fwd).items():
+        scale = 1e2 if name == "CSD" else 1e6  # µV/cm² or µV
+        i0, i1 = (np.argmin(np.abs(e.times - t)) for t in (0.3, 0.6))
+        pz = e.copy().pick("Pz").data[0, i0:i1 + 1].mean() * scale
+        ref_map = d.data[:, i0:i1 + 1].mean(1)  # published map, 300-600 ms
+        shape_r = np.corrcoef(e.data[:, i0:i1 + 1].mean(1), ref_map)[0, 1]
+        scores.setdefault(name, []).append((pz, shape_r))
+for name, s in scores.items():
+    s = np.array(s)
+    unit = "µV/cm²" if name == "CSD" else "µV"
+    print(f"{name:20s} P3 at Pz {s[:, 0].mean():7.2f} {unit:7s} map r with published {s[:, 1].mean():.3f}")
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13: for the first three ERP CORE participants it prints a P3 of 11.40 µV with
+P9/P10, 6.02 µV with the average, 2.89 µV with Cz, 7.09 µV with REST and 0.56 µV/cm² with the CSD. Each
+demo’s code panel reproduces that demo with its current settings.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations require the reference and ground locations, the re-referencing method
+(“subtracting the values of another channel or weighted sum of channels”) and, for reference-free
+methods such as the CSD, “the software and parameter settings”, because re-referencing “changes raw
+effect size values and statistical results” <Cite id="pernet2020" />. When references are compared or
+when the choice could matter:
+
+- give the reference for every result, including figures and supplementary analyses;
+- if more than one reference was tried, say so, say which one was decided in advance, and report the
+  others;
+- for amplitude comparisons with earlier work, state their reference, or compare effect sizes;
+- for connectivity, state the reference and whether the measure is sensitive to zero-lag coupling.
+</Reporting>
+
+## Key references
+
+<References
+  ids={['hagemann2001', 'joyce2005', 'nunez1997', 'junghofer1999', 'bertrand1985', 'dien1998', 'yao2001', 'yao2019', 'perrin1989', 'kayser2015', 'kim2023', 'kappenman2021', 'pernet2020']}
+  notes={{
+    hagemann2001: 'The classic result: frontal, but not posterior, alpha asymmetry depends on the reference.',
+    joyce2005: 'N170 and VPP: one response, distributed differently by each reference.',
+    nunez1997: 'How the reference and volume conduction create coherence.',
+    junghofer1999: 'Why the average reference is biased with caps that leave the lower head uncovered.',
+    bertrand1985: 'The theoretical basis of the average reference.',
+    dien1998: 'When the average reference can be trusted.',
+    yao2001: 'REST.',
+    yao2019: 'A review of reference choices for EEG and ERP practice.',
+    perrin1989: 'Spherical splines and the current source density.',
+    kayser2015: 'The case for the surface Laplacian.',
+    kim2023: 'Ghost ICA components from rank deficiency.',
+    kappenman2021: 'ERP CORE: the data and the references used for the seven components.',
+    pernet2020: 'What to report.',
+  }}
+/>

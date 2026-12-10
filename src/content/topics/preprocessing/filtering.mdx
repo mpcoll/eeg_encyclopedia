@@ -1,0 +1,396 @@
+---
+description: High-pass, low-pass and notch filters for EEG. Frequency and impulse responses, how MNE designs its FIR filters, FIR vs IIR (Butterworth), zero-phase vs causal filtering, edge effects, and how high-pass filters distort ERPs.
+status: review
+---
+import FLDesigner from '../../../components/demos/preproc/FLDesigner.tsx';
+import FLErp from '../../../components/demos/preproc/FLErp.tsx';
+import FLRealData from '../../../components/demos/preproc/FLRealData.tsx';
+import FLLineNoise from '../../../components/demos/preproc/FLLineNoise.tsx';
+import FLClassicAcunzo from '../../../components/demos/preproc/FLClassicAcunzo.tsx';
+
+<TLDR>
+A filter removes some frequencies and keeps others, but it does so by **spreading every sample over
+time**: a filter's length in seconds is how far it can smear an ERP. **High-pass** filters remove slow
+drifts; above about 0.1 Hz they also shrink slow components and create opposite-polarity bumps before
+and after them, which can look like real effects. **Low-pass** filters remove muscle activity and line
+noise; they smooth peaks and onsets. MNE's default is a **zero-phase FIR** filter (windowed sinc,
+Hamming window): it delays nothing, but it is non-causal, so filtered activity can start before the
+true activity. Filter the **continuous** data, choose the gentlest filter that does the job, look at
+its impulse or step response, and report its type, cutoff, transition band, length and causality.
+</TLDR>
+
+## What a filter does
+
+EEG contains activity you want (ERPs, oscillations) and activity you do not: slow drifts from sweat and
+electrode polarization, muscle activity above about 20 Hz, mains interference at 50 or 60 Hz
+(see the [artifact gallery](../artifact-gallery/)). When the unwanted activity lives in different
+frequencies from the wanted activity, a filter can separate them. Its
+<Term id="frequency-response">frequency response</Term> says what it does to each frequency:
+
+- the **passband**, where the gain is close to 1 (0 dB): these frequencies are kept;
+- the **stopband**, where the gain is close to 0: these frequencies are removed;
+- the <Term id="transition-band">transition band</Term> between the two, where the gain falls;
+- **ripple**, small deviations from 1 in the passband, and **attenuation**, how far the stopband gain
+  falls (in dB: −20 dB divides an amplitude by 10, −53 dB by about 450).
+
+The same filter seen in the time domain is its <Term id="impulse-response">impulse response</Term>:
+what comes out when a single brief pulse goes in. Filtering is convolving the data with the impulse
+response (a <Term id="convolution">convolution</Term>), so every output sample is a weighted
+mix of input samples around it. The two views are tied together: a **sharp** filter (narrow transition
+band) or a **low** cutoff needs a **long** impulse response, and a long impulse response spreads an
+event over a long time. There is no filter that is both sharp in frequency and brief in time.
+
+Four types are used on EEG:
+
+- **High-pass** (e.g. 0.1 Hz): removes slow drifts. Its impulse response is as long as the cutoff is
+  low: several seconds to minutes.
+- **Low-pass** (e.g. 30 or 40 Hz): removes muscle activity and line noise, and is needed before
+  downsampling ([resampling](../resampling/)). Short: a few hundred milliseconds.
+- **Band-pass**: both at once, e.g. 0.1–30 Hz for ERPs, or a narrow band to isolate one rhythm
+  (see [filter-Hilbert](../../analysis/hilbert/)).
+- **Band-stop (notch)**: removes a narrow band around the mains frequency and its harmonics.
+
+<Demo title="Design a filter as MNE would" caption="MNE’s default high-pass at 1 Hz: a zero-phase FIR filter of 845 samples (3.3 s at 256 Hz), with its −6 dB point at 0.5 Hz, in the middle of a transition band from 0 to 1 Hz. The step response shows the cost of zero phase: the output starts to move 1.25 s before the step and is already at −50% just before it. Try Causal: nothing moves before the step, but a 5 Hz component is now delayed by 7.4 ms. Try Butterworth: order 8 after the forward and backward passes and −6 dB at 1 Hz, so it removes more than the FIR filter with the same ‘cutoff’. Set the cutoff to 0.1 Hz: the FIR filter grows to 8449 samples (33 s). In Low-pass mode, the default 30 Hz filter has 113 samples (0.44 s), −6 dB at 33.75 Hz and at least 50.5 dB attenuation above 37.5 Hz (the Hamming window’s nominal value is 53 dB). The notch has 1691 samples (6.6 s).">
+  <FLDesigner client:visible />
+</Demo>
+
+## FIR and IIR filters
+
+A <Term id="fir-filter">finite impulse response (FIR)</Term> filter computes each output sample as a
+weighted sum of a fixed number of input samples; the weights are the impulse response. An
+<Term id="iir-filter">infinite impulse response (IIR)</Term> filter also feeds back its previous
+outputs, so its impulse response decays but never quite ends. IIR filters get steep roll-offs from a
+handful of coefficients; FIR filters need many coefficients but are always stable and can have exactly
+**linear phase**: every frequency is delayed by the same amount, (N − 1)/2 samples for a symmetric filter
+of N coefficients, which can be removed exactly by shifting the output back.
+
+**How MNE designs its FIR filters.** `raw.filter(l_freq, h_freq)` uses `fir_design="firwin"`: a
+windowed-sinc design with a Hamming window by default <Cite id="gramfort2013" />. The choices it makes
+for you are worth knowing, because they set the filter you will report:
+
+- **The cutoff you give is the passband edge**, not the half-power point. The transition band lies
+  outside the passband, and the gain is one half (−6 dB) in its middle. MNE prints this −6 dB frequency
+  when it filters.
+- **The transition bandwidth** is chosen automatically: for a high-pass at l Hz it is 25% of l, but at
+  least 2 Hz and at most l itself; for a low-pass at h Hz, 25% of h, at least 2 Hz and at most the
+  distance to the Nyquist frequency. A 0.1 Hz high-pass therefore has a 0.1 Hz transition band from
+  0 to 0.1 Hz (−6 dB at 0.05 Hz), and a 30 Hz low-pass a 7.5 Hz band from 30 to 37.5 Hz (−6 dB at
+  33.75 Hz).
+- **The length** is 3.3 divided by the narrowest transition band, in seconds (3.3 is the factor for
+  the Hamming window), rounded up to an odd number of samples: 33 s for a 0.1 Hz high-pass, 3.3 s at
+  1 Hz, 0.44 s for a 30 Hz low-pass.
+- **The window** sets ripple and attenuation: with the Hamming window, 0.0194 passband ripple and 53 dB
+  stopband attenuation.
+
+Change any of these with `l_trans_bandwidth`, `h_trans_bandwidth`, `filter_length` and
+`fir_window`. Widmann and colleagues explain each parameter and how to check the result
+<Cite id="widmann2015" />.
+
+**Butterworth IIR filters.** With `method="iir"`, MNE uses a fourth-order Butterworth filter by default,
+computed as second-order sections. A Butterworth filter has no ripple; its gain is −3 dB at the cutoff
+and falls by 6 dB per octave for each order. Its phase is not linear, so different frequencies are
+delayed by different amounts. To remove that delay, MNE applies it **forwards and then backwards**
+(`phase="zero"`): the phase shifts cancel, but the gain is applied twice, so the magnitude is
+**squared** (−6 dB at the cutoff instead of −3 dB) and the effective order is doubled <Cite id="widmann2012" />.
+
+## Zero-phase and causal filters
+
+A <Term id="zero-phase-filter">zero-phase filter</Term> moves no peak in time: MNE's default FIR filters
+are symmetric, and their delay is removed. But a symmetric impulse response reaches into the past and
+the future, so each filtered sample depends on later samples too. Such a filter is **non-causal**:
+filtered activity can begin before the real activity does, and a slow component can leak into the
+baseline and the early time range. A <Term id="causal-filter">causal filter</Term> uses only present and
+past samples, so nothing appears before it happened; the price is a delay. In MNE, `phase="minimum"`
+turns the FIR filter into a minimum-phase filter (the shortest delay a causal filter with that gain can
+have), and `phase="forward"` applies an IIR filter once.
+
+Which to use depends on the question. Peak latencies and component shapes are preserved by zero-phase
+filters. **Onset** latencies are not: non-causal filters can make effects appear to start earlier
+<Cite id="vanrullen2011" />, and Rousselet showed that causal high-pass filters avoid this
+<Cite id="rousselet2012" />. Widmann and Schröger pointed out that causal filters delay and distort the
+signal in turn, and recommended them only for onset latencies and where causality is needed
+<Cite id="widmann2012" />. The [comparison page](../compare-filters/) measures onsets after each design.
+
+## How high-pass filters distort ERPs
+
+ERPs are slow. A P3 lasting half a second has much of its energy below 2 Hz, so a high-pass filter
+meant to remove drifts also removes part of the P3. Because the filter is a weighted average over
+seconds, it does more than shrink the component: it subtracts a smeared copy of it, which appears as
+**negative dips before and after** a positive component. Those dips land on earlier components, in the
+baseline, and at late latencies, and in a difference wave they look like effects of opposite polarity.
+
+<Demo title="Filter a simulated ERP" caption="Simulated ERP (dashed: P1, N1, P2 and an 8 µV P3) in a flat recording, filtered as MNE filters continuous data. With MNE’s default 1 Hz high-pass, the P3 keeps 72.5% of its amplitude, the N1 grows from −3.16 to −4.98 µV and the P1 shrinks from 2.53 to 0.88 µV, because the filter subtracts a smeared copy of the P3; the waveform sits at −1.33 µV before 0 ms, and a −1.56 µV dip follows the P3. At 0.1 Hz, the P3 keeps 97.2% and the baseline moves by −0.23 µV; at 0.3 Hz, 91.5% and −0.65 µV. Try Causal at 1 Hz: nothing before 0 ms and the P1 and N1 are nearly intact, but the P3 falls to 45.4% and peaks 51 ms early. A fourth-order Butterworth applied forwards and backwards at 1 Hz keeps 47.6% of the P3. A 10 Hz low-pass alone keeps 99.4% of the P3 but shrinks the P1 to 2.06 µV and the N1 to −2.77 µV.">
+  <FLErp client:visible />
+</Demo>
+
+On real data, the same filters do two things at once: they remove drifts that would otherwise dominate
+the recording, and they shrink the P3.
+
+<Demo title="High-pass filtering a real recording" dataset="erpcore" caption="Real data: ERP CORE participant 13. Unfiltered (grey), Fz spans 630 µV over these 30 s, mostly a slow drift. MNE’s default 0.1 Hz high-pass reduces that to 176 µV and leaves the rare-trial P3 at Pz intact: 11.9 µV from 300 to 600 ms against 11.4 µV unfiltered (105%, probably because the unfiltered average of only 17 trials still contains slow drifts). At 0.3 and 0.5 Hz the P3 keeps 99.3% and 98.5%; at 1 Hz, 77.3% (peak 11.7 instead of 14.8 µV); at 2 Hz, 30.6%, and its peak moves from 586 to 402 ms. The rare − frequent difference, 2.18 µV unfiltered, falls to 0.82 µV at 2 Hz. Adding the 30 Hz low-pass changes these mean amplitudes by less than 0.05 µV.">
+  <FLRealData client:visible />
+</Demo>
+
+## Edges and epochs
+
+A filter that is N samples long needs data on both sides of each sample. At the start and end of a
+recording there are none, so MNE pads the data (by default with a mirror image of the edge,
+`pad="reflect_limited"`) and discards the padding afterwards. Whatever the padding, the first and last
+half-length of the filtered data are less trustworthy. For the 33 s of a 0.1 Hz high-pass, that is
+much longer than an epoch.
+
+Hence the rule: **filter the continuous recording, then epoch.** Filtering 1 s epochs with a high-pass
+whose impulse response lasts 3 or 33 s is mostly edge, and MNE warns when the filter is longer than the
+signal. Tanner, Morgan-Short and Luck found that a 0.1 Hz high-pass applied to the averaged ERP
+shrank a P600 effect and enlarged an artifactual N400 effect more than the same filter applied to the continuous EEG
+<Cite id="tanner2015" />. If filtering after epoching cannot be avoided, use long epochs with padding
+you discard, a higher cutoff only if you can justify it, or a [baseline correction](../epoching-baseline/)
+instead of a high-pass. Breaks in a recording (between blocks, or around large artefacts) are edges too:
+large steps or artefacts make the filter ring around them, which is one reason to remove or repair
+them first ([artifact gallery](../artifact-gallery/)). For ICA, a 1 Hz high-pass on a copy of the data
+is a separate matter, covered on the [ICA page](../ica/).
+
+## Line noise: notch filters and alternatives
+
+Mains interference is a sinusoid at 50 or 60 Hz, often with harmonics. There are four ways to deal with
+it:
+
+- **A low-pass filter** below the mains frequency (e.g. 40 Hz with 60 Hz mains) removes it with
+  everything else above the cutoff. For ERPs this is usually enough.
+- **A notch (band-stop) filter**, `raw.notch_filter(freqs)`. MNE's default FIR notch removes a band
+  f/200 Hz wide around each frequency (0.3 Hz at 60 Hz) with 0.5 Hz transition bands on each side, so it is
+  6.6 s long: narrow in
+  frequency, long in time. It rings after sharp transients.
+- **Spectrum interpolation** replaces the amplitude at the line frequency by the mean of the neighbouring
+  frequencies and keeps the phase. Leske and Dalal found it removes line noise as well as a notch filter
+  with less distortion in the time domain in many common situations <Cite id="leske2019" />.
+- **Spatial methods** use the fact that line noise has a similar pattern across channels. ZapLine
+  combines a filter that separates the line frequency from the rest of the data with a spatial filter
+  that projects out the line components <Cite id="decheveigne2020" />.
+
+<Demo title="Remove line noise" caption="Simulated EEG (16 s at 256 Hz: a 1/f background, a 10 Hz rhythm and a 60 µV, 20 ms transient at 8 s) with 20 µV of 60 Hz line noise and a 10 µV second harmonic. Without correction, the 60 Hz power is 33 dB above that of the clean EEG and the error is 15.8 µV RMS. MNE’s notch filter (1691 samples, 6.6 s) brings 60 Hz to 9 dB below the clean EEG (it removes the EEG there too) and leaves an error of 0.29 µV RMS, rising to 0.41 µV between 50 and 1000 ms from the transient, where the filter rings. Spectrum interpolation leaves 0.30 µV away from the transient but only 0.16 µV near it. The 40 Hz low-pass removes the line noise but also 10% of the 30–45 Hz power and most activity above 45 Hz, hence its 2.1 µV error: fine for ERPs, not for gamma-band activity.">
+  <FLLineNoise client:visible />
+</Demo>
+
+<TheMath>
+**Convolution and frequency response.** An FIR filter with coefficients $h[0], \dots, h[N-1]$ computes
+
+$$
+y[n] = \sum_{k=0}^{N-1} h[k]\, x[n-k].
+$$
+
+Its frequency response is
+
+$$
+H(f) = \sum_{k=0}^{N-1} h[k]\, e^{-i 2\pi f k / f_s},
+$$
+
+and in the frequency domain filtering is a product, $Y(f) = H(f)\,X(f)$: the gain $|H(f)|$ scales each frequency, the phase
+$\arg H(f)$ delays it. A symmetric filter, $h[k] = h[N-1-k]$, has linear phase,
+$\arg H(f) = -2\pi f \tfrac{N-1}{2} / f_s$: a constant delay of $(N-1)/2$ samples, which zero-phase
+filtering removes by shifting the output.
+
+**Windowed sinc.** The ideal low-pass with half-amplitude cutoff $f_c$ has the infinite impulse response
+$2 (f_c/f_s)\, \mathrm{sinc}(2 f_c t)$. The window method truncates it to $N$ samples and tapers it
+with a window $w$ (Hamming in MNE):
+
+$$
+h[k] = w[k]\; 2\frac{f_c}{f_s}\, \mathrm{sinc}\!\left( 2 f_c \frac{k - (N-1)/2}{f_s} \right),
+$$
+
+scaled so that $\sum_k h[k] = 1$. A high-pass is a delta minus a low-pass. MNE puts $f_c$ in the
+middle of the transition band of width $\Delta f$ and chooses the length and the transition bands
+
+$$
+N \approx \frac{3.3\, f_s}{\Delta f},
+$$
+
+$$
+\Delta f_{\text{high-pass}} = \min\!\big(\max(0.25\, l,\, 2),\, l\big),
+$$
+
+$$
+\Delta f_{\text{low-pass}} = \min\!\big(\max(0.25\, h,\, 2),\, f_s/2 - h\big),
+$$
+
+where $l$ and $h$ are the high-pass and low-pass cutoffs in Hz.
+
+**Butterworth.** An analog Butterworth low-pass of order $n$ has $|H(f)|^2 = 1/\big(1 + (f/f_c)^{2n}\big)$:
+$-3$ dB at $f_c$, then $-6n$ dB per octave. Digital versions are obtained by the bilinear transform.
+Applied forwards and backwards, the gain becomes $|H(f)|^2$ ($-6$ dB at $f_c$, order $2n$) and the
+phase $\arg H - \arg H = 0$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="acunzo2012" title="High-pass filters create early ERP effects">
+#### The study
+Acunzo, MacKenzie and van Rossum analysed their own EEG data with and without non-causal (zero-phase)
+high-pass filters, focusing on early visual components such as the C1, and surveyed the filter settings
+of published ERP and ERF studies <Cite id="acunzo2012" />.
+
+#### What they found
+Non-causal high-pass filtering produced a systematic bias that could easily be mistaken for neural
+activity, and the C1 was very sensitive to it. In the literature, about half of the papers reporting
+C1 modulations had used a high-pass cutoff above the recommended maximum of 0.1 Hz, and 80 of 185
+relevant ERP/ERF publications used cutoffs above 0.1 Hz. The authors concluded that part of that
+literature may need to be re-analysed, and gave guidelines for limiting filter artefacts
+<Cite id="acunzo2012" />.
+
+#### Why it matters for this method
+A difference between conditions in a late, slow component is spread by a non-causal high-pass filter
+over the whole epoch, including the early time range where the conditions do not differ. An early
+"effect" after a strong high-pass filter may be the late effect seen through the filter. The simulation
+below has two conditions that differ only after 300 ms.
+
+<Demo title="An early effect made by the filter" caption="Simulated, after Acunzo et al. (2012): conditions A and B have identical C1, P1 and N1 components and differ only in a late positivity (3 against 7 µV, peaking at 500 ms). With a 1 Hz zero-phase high-pass, B − A is −0.86 µV in the C1 window (60–100 ms), where the true difference is 0.08 µV, and the late difference shrinks from 3.07 to 1.68 µV. Part of the early ‘effect’ is a shifted baseline (−0.58 µV): after baseline correction, −0.28 µV would remain. At 0.1 Hz the C1-window difference is −0.07 µV; at 0.3 Hz, −0.35 µV; at 0.5 Hz, −0.59 µV. Try Causal: the early difference is preserved (0.06 µV), but the late effect falls to 0.32 µV.">
+  <FLClassicAcunzo client:visible />
+</Demo>
+
+#### Later work
+Tanner, Morgan-Short and Luck showed the same problem for language ERPs: with cutoffs at 0.3 Hz and above,
+a P600 effect acquired an artifactual N400 effect before it, and an N400 effect an artifactual P2
+effect. In their data, 0.1 Hz gave the best trade-off between statistical power and distortion
+<Cite id="tanner2015" />. Rousselet proposed causal high-pass filters for studying onsets
+<Cite id="rousselet2012" />, and Widmann and Schröger discussed the costs of that solution
+<Cite id="widmann2012" />; both are compared on the [comparison page](../compare-filters/).
+</ClassicResult>
+
+## Choosing this method
+
+<Choosing>
+- **Assumes:** the activity you remove and the activity you keep occupy different frequencies. Drifts
+  and slow ERP components overlap, so a high-pass filter always trades one against the other.
+- **Use it when:** slow drifts would dominate the data or the statistics (high-pass); muscle activity
+  or line noise contaminates the band you analyse, or before downsampling (low-pass); a narrow band is
+  the object of study (band-pass).
+- **It fails when:** the cutoff is close to the frequencies of the effect (high-pass above about 0.1 Hz
+  for slow ERP components); onsets are measured after non-causal filtering; short epochs are filtered;
+  sharp transients are filtered with sharp filters (ringing).
+- **Alternatives:** [baseline correction](../epoching-baseline/) instead of a strong high-pass;
+  measures that average over time (mean amplitude in a window) instead of a strong low-pass
+  <Cite id="widmann2012" />; spectrum interpolation or ZapLine for line noise; regression or detrending
+  of drifts. Designs are compared on [Compare: filter designs](../compare-filters/).
+</Choosing>
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **High-pass cutoff (ERPs)** | 0.1 Hz or lower <Cite id="tanner2015" /> <Cite id="acunzo2012" /> | Higher removes more drift but shrinks slow components and creates opposite-polarity artefacts. |
+| **High-pass cutoff (other uses)** | 1 Hz on a copy of the data for fitting ICA <Cite id="winkler2015" />; for oscillations, well below the lowest frequency analysed | Fine when the slow activity is not analysed. |
+| **Low-pass cutoff** | 30–40 Hz for ERPs; above the highest frequency of interest otherwise | Lower smooths peaks and onsets; a mean amplitude in a window already averages over time. |
+| **Design** | MNE's default FIR (firwin, Hamming, auto transition bands) | IIR Butterworth: shorter and steeper, but non-linear phase; check its impulse response. |
+| **Phase** | Zero-phase | Causal (`phase="minimum"` or `"forward"`) when measuring onsets: no leakage to earlier times, but a delay that differs between frequencies. |
+| **Transition band** | MNE's auto value | Narrower: steeper, but longer and more ringing. Widmann and Schröger: prefer wide transition bands where possible <Cite id="widmann2012" />. |
+| **What to filter** | The continuous recording, before epoching | Epochs and averages give edge effects <Cite id="tanner2015" />. |
+| **Line noise** | Low-pass below the mains frequency for ERPs; notch, spectrum interpolation or ZapLine when you need those frequencies | A notch is long (6.6 s in MNE) and rings after transients. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Comparing cutoffs across software.** MNE's `l_freq` is the passband edge: its 0.1 Hz high-pass is
+  at −6 dB at 0.05 Hz. Tanner and colleagues give half-amplitude (−6 dB) cutoffs <Cite id="tanner2015" />,
+  and other software reports half-power (−3 dB) points. The same number can be a different filter.
+- **A strong high-pass for a slow component.** A 1 Hz high-pass shrinks a P3 and adds dips before and
+  after it (demos above). Use 0.1 Hz or lower, or justify the cutoff by showing it does not change the
+  result.
+- **Reading an onset off a non-causally filtered wave.** A zero-phase filter can make activity appear
+  before it starts; see [Compare: filter designs](../compare-filters/).
+- **Filtering epochs or averages.** High-pass filters are seconds to minutes long; filter the
+  continuous data <Cite id="tanner2015" />.
+- **Filtering across discontinuities.** Concatenated runs, breaks and large artefacts are steps that a
+  filter turns into slow transients or ringing; filter each run separately and repair large artefacts.
+- **Stacking filters without noticing.** Hardware filters, a filter at export, a filter in your script
+  and a filter in a toolbox's defaults add up. Know each one; COBIDAS asks for the hardware filters too
+  <Cite id="pernet2020" />.
+- **Reporting only "0.1–30 Hz".** Without the type, transition band, length or order and causality,
+  nobody can reproduce or judge the filter <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+
+# Look at the filter before applying it
+h = mne.filter.create_filter(raw.get_data(), raw.info["sfreq"], l_freq=0.1, h_freq=30.0)
+mne.viz.plot_filter(h, raw.info["sfreq"])  # magnitude, phase and impulse response
+
+# MNE's default: zero-phase FIR, firwin design, Hamming window, automatic transition bands
+raw.filter(l_freq=0.1, h_freq=30.0)  # prints the -6 dB cutoffs and the filter length
+
+# Explicit parameters, e.g. for a narrower low-pass transition band
+raw.filter(l_freq=0.1, h_freq=30.0, l_trans_bandwidth=0.1, h_trans_bandwidth=5.0,
+           fir_window="hamming", fir_design="firwin", phase="zero")
+
+# Causal filters, e.g. to measure onsets
+raw_causal = raw.copy().filter(l_freq=0.1, h_freq=None, phase="minimum")
+
+# Butterworth IIR (order 4, second-order sections), applied forwards and backwards
+raw_iir = raw.copy().filter(l_freq=0.1, h_freq=None, method="iir",
+                            iir_params=dict(order=4, ftype="butter", output="sos"))
+
+# Line noise: a notch at the mains frequency and its harmonics
+raw_notch = raw.copy().notch_filter(freqs=[60, 120, 180])
+
+# Filter the continuous data first, then epoch
+events = mne.find_events(raw)
+epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, baseline=(None, 0), preload=True)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask, for filtering, for the "type of filter, cut-off frequency, filter
+order (or length), roll-off or transition bandwidth, pass-band ripple and stop-band attenuation, filter
+delay and causality, direction of computation (one-pass forward or reverse, or two-pass forward and
+reverse)", and, for low-pass filters, to consider the sampling rate, "which should be at least 2 to 2.5
+times greater than the intended low-pass cut-off frequency" <Cite id="pernet2020" />. They also ask for
+the analog filters applied during recording, which are often omitted <Cite id="pernet2020" />. For an
+MNE FIR filter, that means:
+
+- the type (FIR, windowed sinc, Hamming window; or Butterworth IIR and its order);
+- each cutoff as the passband edge **and** the −6 dB frequency MNE prints;
+- the transition bandwidths, the filter length in samples or seconds, the ripple and attenuation;
+- zero-phase (non-causal, delay compensated) or causal (minimum phase, or one forward pass);
+- whether the continuous data or the epochs were filtered, and the software and version;
+- the notch or other line-noise method, with its frequencies and width.
+
+De Cheveigné and Nelken recommend also showing the impulse or step response of the filter, for
+instance as an inset <Cite id="decheveigne2019" />.
+
+> *"The continuous EEG was high-pass filtered at 0.1 Hz with a zero-phase (non-causal) FIR filter
+> (MNE-Python 1.13, windowed-sinc design, Hamming window, 0.0194 passband ripple, 53 dB stopband
+> attenuation; transition band 0–0.1 Hz, −6 dB at 0.05 Hz; 8449 samples, 33 s at 256 Hz), then low-pass
+> filtered at 30 Hz (transition band 30–37.5 Hz, −6 dB at 33.75 Hz; 113 samples). Epochs were extracted
+> after filtering. The EEG had been recorded at 1024 Hz without a hardware high-pass filter (fifth-order
+> sinc anti-aliasing filter, half-power at 204.8 Hz) and downsampled to 256 Hz before filtering."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['widmann2015', 'widmann2012', 'decheveigne2019', 'acunzo2012', 'tanner2015', 'rousselet2012', 'vanrullen2011', 'leske2019', 'decheveigne2020', 'pernet2020', 'gramfort2013', 'kappenman2021']}
+  notes={{
+    widmann2015: 'The practical guide: frequency and impulse responses, filter types and parameters, how to report them.',
+    widmann2012: 'Filter effects versus filter artefacts, and rules of thumb for choosing filter parameters.',
+    decheveigne2019: 'What filters do to data, how to choose one, and alternatives to filtering.',
+    acunzo2012: 'Non-causal high-pass filters bias early components such as the C1.',
+    tanner2015: 'High-pass cutoffs of 0.3 Hz and above create artifactual effects in language ERPs.',
+    rousselet2012: 'Causal filters for studying ERP onsets.',
+    vanrullen2011: 'Filtering and the interpretation of ERP time courses.',
+    leske2019: 'Spectrum interpolation for line noise, compared with notch filters.',
+    decheveigne2020: 'ZapLine: spatial removal of line noise.',
+    pernet2020: 'COBIDAS MEEG: what to report about filters.',
+    gramfort2013: 'MNE-Python, whose filters this page describes.',
+    kappenman2021: 'ERP CORE, the source of the real data in the demo.',
+  }}
+/>

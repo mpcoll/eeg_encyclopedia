@@ -1,0 +1,267 @@
+---
+description: The first step of every EEG analysis. Loading a recording, checking units, channel types, electrode positions and events, scrolling through the raw signals, and using the power spectrum of every channel as a first quality check, before changing anything.
+status: review
+---
+import IIRawBrowser from '../../../components/demos/preproc/IIRawBrowser.tsx';
+import IIChannelSpectra from '../../../components/demos/preproc/IIChannelSpectra.tsx';
+import IIMontageCheck from '../../../components/demos/preproc/IIMontageCheck.tsx';
+import IIClassicDelorme from '../../../components/demos/preproc/IIClassicDelorme.tsx';
+
+<TLDR>
+Before filtering, re-referencing or cleaning anything, **load the recording and look at it**. Check that
+the metadata are right: units, channel types (EEG, EOG, stimulus), electrode positions and the events.
+Then scroll through the raw signals to find flat or noisy channels, drifts, line noise, blinks, saccades,
+muscle activity and electrode pops, and plot the **power spectrum of every channel**, which shows
+channels with line noise or unusual power at a glance. Write down what you find. None of this changes
+the data, and every later step depends on it.
+</TLDR>
+
+## Why look before you process
+
+A preprocessing pipeline makes assumptions about the data: that the units are microvolts or volts,
+that every channel labelled EEG is EEG, that the electrode positions match the channel names, that
+events mark the right moments. When an assumption is wrong, the pipeline does not stop; it produces
+plausible-looking results from wrong inputs. A few minutes of looking at each recording catches most of
+these errors, and it tells you what the data need: whether there is line noise to remove, a channel to
+interpolate, a stretch of data to exclude.
+
+The aim at this stage is to **inspect and document**, not to clean. Automated cleaning can be done
+later, on purpose, with parameters you choose and report. Looking first also protects against the
+opposite error: over-processing data that needed little <Cite id="delorme2023" />.
+
+## Loading the file
+
+EEG systems write their own file formats. MNE-Python reads most of them into the same `Raw` object
+<Cite id="gramfort2013" />: `mne.io.read_raw_brainvision()` (`.vhdr`), `read_raw_edf()` and
+`read_raw_bdf()` (EDF, BioSemi), `read_raw_eeglab()` (`.set`), `read_raw_fif()` (MNE's own format), and
+`mne.io.read_raw()`, which picks the reader from the file extension. EEG-BIDS, the standard for
+organizing EEG datasets, recommends two formats, the European Data Format and the BrainVision Core
+Data Format, and also allows EEGLAB's `.set` files and BioSemi's `.bdf` files <Cite id="pernet2019" />.
+Next to the data, a BIDS dataset stores what the raw file often lacks: a `channels.tsv` file, which can
+contain filter settings and the status of each channel (good or bad), an `electrodes.tsv` file with the
+electrode positions and the coordinate system they are expressed in, and an `events.tsv` file with every
+event <Cite id="pernet2019" />. MNE-BIDS reads and writes such datasets <Cite id="appelhoff2019" />
+(see [data formats and EEG-BIDS](../../design-recording/formats-bids/)).
+
+Once loaded, print the object (`print(raw)`, `raw.info`) and check:
+
+- **Duration and sampling rate.** Do they match what was recorded? A file that is shorter than the
+  session, or several runs that have to be concatenated, is easiest to spot now.
+- **Units.** MNE stores EEG in volts and shows it in microvolts. A reader that misinterprets the unit
+  gives signals a thousand or a million times too large or too small: ongoing EEG should be a few tens of
+  microvolts, not tens of millivolts or nanovolts. Large DC offsets are normal in systems without a
+  hardware high-pass filter.
+- **Channel types.** EOG, ECG, EMG, stimulus and auxiliary channels must be typed as such
+  (`raw.set_channel_types()`). An EOG channel left as EEG enters the average reference, ICA and
+  bad-channel detection as if it were a scalp electrode.
+- **The reference.** Every EEG channel is a potential difference. Know what the data are referenced to
+  as recorded. Some systems record without a reference electrode: BioSemi amplifiers store each
+  electrode relative to their CMS/DRL circuit, and the data must be re-referenced before use
+  <Cite id="kappenman2021" /> (see [re-referencing](../referencing/)).
+
+## Electrode positions
+
+Channel names carry no positions. MNE adds them with a montage, either a template
+(`raw.set_montage("colin27_1005")`, called `standard_1005` before MNE 1.13) that assigns standard positions
+of the 10-20 and 10-5 systems <Cite id="oostenveld2001" /> to the channel names, or measured positions
+from a digitizer (see [electrode digitization](../../design-recording/digitization/)). Every spatial
+step depends on them: topographic maps, interpolation of bad channels, the surface Laplacian, source
+localization. A montage that does not match the data produces no error message, only maps that look
+wrong, so check one map of a pattern whose topography you know.
+
+<Demo title="Does the montage make sense?" dataset="erpcore" caption="Real data, participant 13: the average of 52 blinks. With the correct positions the largest value, 87 µV at FP1, is at the front of the head, as it must be for a blink. Swap front and back: the same value is drawn at O1, impossible for a blink. Off by one, where every channel gets its neighbour’s position: it is drawn at F3. Swapping left and right leaves the blink map plausible (FP1 drawn at FP2); switch to Horizontal saccades to catch it: the HEOG shows a movement to the right (−77 µV), but the positive pole (12 µV at F8) is now drawn on the left.">
+  <IIMontageCheck client:visible />
+</Demo>
+
+## Events and annotations
+
+Events are the link between the EEG and the experiment. Check them now: the codes present
+(`mne.events_from_annotations()` or `mne.find_events()`), their number per condition against the design,
+the intervals between them, and the responses. Missing or duplicated events, codes that differ from
+the documentation and a constant delay between the code and the stimulus are all easier to find before
+epoching than after. The ERP CORE files, used on this page, store event codes as recorded; the
+ERP CORE documentation shifts stimulus codes 26 ms later to account for the delay of the monitor,
+measured with a photosensor <Cite id="kappenman2021" /> (see
+[triggers and timing](../../design-recording/triggers-timing/)).
+
+## Scroll through the recording
+
+Then look at the signals, in windows of about 10 s, with all channels and the EOG on screen
+(`raw.plot()` in MNE). Look for:
+
+- **Flat or near-flat channels**: a disconnected electrode or a bridged pair.
+- **Channels much noisier than their neighbours**: a poorly attached electrode, often with line noise.
+- **Slow drifts**: sweat, electrode polarization, movement of the cables; often on one channel only.
+- **Line noise**: a regular 50 or 60 Hz oscillation, on all channels or on a few.
+- **Blinks and saccades**: large deflections at frontal sites, mirrored in the EOG channels.
+- **Muscle activity**: bursts of high-frequency activity, largest at temporal and frontal sites.
+- **Pops and discontinuities**: sudden jumps on one channel, or on all channels at the same moment (a
+  break in the recording or a lost sample).
+- **The task structure**: where the blocks and the breaks are. Breaks are usually the noisiest part of a
+  recording and can be excluded rather than cleaned.
+
+The [artifact gallery](../artifact-gallery/) shows each of these in real recordings. Two settings
+matter while scrolling. The **vertical scale**: too large and every channel looks flat, too small and
+every channel looks clipped. A **display high-pass filter** (`raw.plot(highpass=...)`) removes drifts from
+the screen without changing the data, so that everything else becomes visible.
+
+<Demo title="Scrolling through a raw recording" dataset="erpcore" caption="Real data. At the default (participant 13, 0–10 s, P9/P10 reference, 100 µV between traces) you see three blinks at FP1 and FP2, mirrored in the VEOG, a saccade at 7.3 s in the HEOG and the start of a break (shaded); FP1 has the largest range, 237 µV. Jump to Slow drift (Fz): Fz spans 362 µV, and its trace runs off its row. Turn on the 0.1 Hz display high-pass and the drift disappears from the screen; the largest channel is FP1 again (178 µV, the blinks). Then switch to participant 31: F3 and C4 (red) are thickened by 60 Hz line noise. Try As recorded to see the data before re-referencing.">
+  <IIRawBrowser client:visible />
+</Demo>
+
+## The power spectrum of every channel
+
+The power spectrum summarizes a whole recording in one plot per channel (see
+[power spectra](../../analysis/power-spectra/)). Jas and colleagues, in a worked MNE group analysis,
+write that power spectra of all channels *“provide a convenient way to check for spectral artifacts and,
+in some cases, bad channels”*, and recommend plotting each channel separately *“rather than an average
+across 150 channels, as this facilitates spotting outlier channels”*; a logarithmic frequency axis helps
+too <Cite id="jas2018" />. With this plot they found potentially bad channels that the dataset's original
+authors had missed <Cite id="jas2018" />. In MNE: `raw.compute_psd().plot()`.
+
+What to look for: a channel whose spectrum lies far above or below the others across all frequencies
+(bad contact, bridging), narrow peaks at the line frequency and its harmonics, and how they differ
+between channels, excess power at high frequencies (muscle) and at the lowest frequencies (drifts). A
+channel that stands out is a candidate, not a verdict: frontal channels stand out at low frequencies
+because of blinks. Look at its traces before marking it bad (see [bad channels](../bad-channels/)).
+
+<Demo title="The power spectrum of every channel" dataset="erpcore" caption="Real data, 150 s per recording. At the default (participant 31, P9/P10 reference, 60 Hz band) C4 and F3 stand out, 28.0 and 26.0 dB above the median channel at 59–61 Hz; the authors interpolated both. FP1 and FP2 are flagged too: click EEG, where they lie 11.0 and 12.0 dB above the median, because of blinks, not bad contact. Switch to participant 13: no channel stands out at 60 Hz (highest FC3, +7.6 dB), but F3 is 10.5 dB above the median at 70–120 Hz (High), and with the average reference F3, F7 and FC3 are flagged. The authors kept all three: flags are candidates to check in the traces.">
+  <IIChannelSpectra client:visible />
+</Demo>
+
+## Write it down
+
+Record what you found for each recording: bad channels and why, segments to exclude, anomalies in the
+events, anything unusual noted during the session. Store it with the data rather than in your head:
+`raw.info["bads"]` and annotations in MNE (saved with the file), the `status` column of `channels.tsv` in
+BIDS <Cite id="pernet2019" />, or a text file next to the raw data. Never overwrite the raw file; keep
+every decision in a script or a log, so that the analysis can be rerun from the raw data. The COBIDAS
+MEEG recommendations encourage sharing raw and derived data in BIDS together with the processing
+scripts <Cite id="pernet2020" />.
+
+## A classic result
+
+<ClassicResult cite="delorme2023" title="EEG is better left alone">
+#### The study
+Delorme <Cite id="delorme2023" /> asked how much each common preprocessing step helps, using a single
+criterion: how many channels show a statistically significant difference between two conditions. For
+three public datasets (a visual go/no-go task, a face task and an auditory oddball task), each step was
+varied in turn, and the percentage of channels with p &lt; 0.05 in a 100 ms window was computed from
+random draws of 50 trials per condition, repeated 20,000 times.
+
+#### What they found
+High-pass filtering had the largest effect of all steps, improving the percentage of significant
+channels by 13% (face), 47% (oddball) and 57% (go/no-go); the best cutoffs were 0.1, 0.5 and 0.75 Hz.
+Apart from high-pass filtering and the interpolation of bad channels, the automated corrections tested
+had no effect or decreased significance. Re-referencing did not increase it in any dataset, and removing
+a pre-stimulus baseline did not significantly improve it either <Cite id="delorme2023" />.
+
+#### Why it matters
+More processing is not better processing. A minimal pipeline (a high-pass filter, bad channels
+handled) is a strong baseline, and every additional step should earn its place. Delorme's own
+introduction notes that visual inspection, the method most software recommends, is time-consuming and
+imprecise <Cite id="delorme2023" />; inspecting the data does not mean cleaning everything by hand, but
+knowing what the data contain before choosing what to do.
+
+<Demo title="Minimal pipelines on the ERP CORE oddball data" dataset="erpcore" caption="Real data from all 40 ERP CORE participants, analysed with Delorme’s measure; the 100 ms window, 400–500 ms, was chosen as in the paper. At the default (0.5 Hz, P9/P10 reference, no baseline) the median percentage of significant channels rises from 6.9% without a filter to 42.8%, the highest of all cutoffs, and every participant (40 of 40) improves. Choose Average: 41.0%, 1.8 percentage points lower. Choose the −200 to 0 ms baseline: 36.5% at 0.5 Hz, 6.3 points lower, although without a filter the baseline helps (33.0%): it removes the slow offsets that the filter would otherwise remove.">
+  <IIClassicDelorme client:visible />
+</Demo>
+
+#### Later developments
+The measure rewards anything that increases the difference between conditions, including artifacts that
+differ between them, so it complements rather than replaces checks of data quality. It was computed on
+three tasks; the best settings depend on the data and the effect of interest.
+</ClassicResult>
+
+## Common pitfalls
+
+<Pitfalls>
+- **Processing before looking.** A wrong unit, an EOG channel typed as EEG or a mismatched montage
+  passes silently through every later step.
+- **Trusting the channel labels.** Labels and data can be shifted against each other (an off-by-one
+  after a channel was removed) or follow a different naming convention than the montage. A map of a
+  known pattern, such as blinks, catches it.
+- **Judging single-ended data without re-referencing.** BioSemi recordings, and others stored without a
+  reference, still contain the signals common to all channels, line noise among them, until they are
+  re-referenced.
+- **Marking channels bad on the spectrum alone.** Frontal channels have more low-frequency power because
+  of blinks, and a channel near a muscle has more high-frequency power; neither is broken.
+- **Not counting the events.** A wrong number of trials per condition is much easier to find at import
+  than after averaging.
+- **Cleaning by hand without writing it down.** Decisions that live only in an interactive session cannot
+  be reported or reproduced.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+raw = mne.io.read_raw("sub-01_task-oddball_eeg.bdf", preload=True)  # reader chosen from the extension
+print(raw)  # duration, number of channels
+print(raw.info)  # sampling rate, filters applied during recording, bad channels
+
+# Channel types and electrode positions
+raw.set_channel_types({"EXG1": "eog", "EXG2": "eog"})  # names depend on the system
+raw.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
+raw.plot_sensors(show_names=True)  # do the positions look right?
+
+# Events
+events, event_id = mne.events_from_annotations(raw)  # or mne.find_events(raw) for a stimulus channel
+print(event_id)
+mne.viz.plot_events(events, raw.info["sfreq"], event_id=event_id)
+
+# Look at the data: re-reference for display if the data have no reference (e.g. BioSemi)
+raw_view = raw.copy().set_eeg_reference("average")
+raw_view.plot(duration=10, n_channels=40, highpass=0.1)  # display filter only
+raw_view.compute_psd(fmax=120).plot()  # spectrum of every channel
+
+# Document what you found, in the data
+raw.info["bads"] = ["F3", "C4"]
+raw.annotations.append(onset=67.9, duration=9.2, description="BAD_break")
+raw.save("sub-01_task-oddball_raw.fif")  # a new file: the original stays untouched
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+Inspection itself is rarely reported, but what it leads to must be. The COBIDAS MEEG recommendations
+note that many papers omit basic acquisition details: *“acquisition system type, number of sensors and
+their spatial layout, and acquisition type: continuous vs epoched, sampling rate and analog filter
+bandwidth (low-pass and high-pass)”* <Cite id="pernet2020" />. They define a bad channel as one *“that
+is producing a consistently artifactual or low-quality signal”*, and stress that reporting how missing
+data, such as bad channels or intervals with artifacts, were treated is crucial <Cite id="pernet2020" />.
+Report:
+
+- the recording system, the number and layout of electrodes, the reference and ground, the sampling rate
+  and the hardware filters;
+- the source of the electrode positions (template or digitized);
+- how bad channels and segments were identified (visual inspection, an algorithm, both), how many, and
+  what was done with them;
+- the software and its version.
+
+> *"EEG was recorded with a BioSemi ActiveTwo system from 30 scalp electrodes (10-20 positions) and three
+> EOG electrodes, at 1024 Hz, with no hardware high-pass filter. Each recording was inspected visually
+> and with per-channel power spectra (MNE-Python 1.13); channels with persistent noise were marked as
+> bad and interpolated (numbers per participant in Table S1), and breaks between blocks were excluded."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['delorme2023', 'jas2018', 'pernet2019', 'appelhoff2019', 'oostenveld2001', 'kappenman2021', 'pernet2020', 'gramfort2013']}
+  notes={{
+    delorme2023: 'How much each preprocessing step helps, measured on three datasets: high-pass filtering most of all.',
+    jas2018: 'A complete MNE group analysis with quality checks at every step, including per-channel power spectra.',
+    pernet2019: 'EEG-BIDS: file formats, channels, electrodes and events files.',
+    appelhoff2019: 'MNE-BIDS, for reading and writing BIDS datasets with MNE.',
+    oostenveld2001: 'The 10-5 electrode system and its naming.',
+    kappenman2021: 'ERP CORE, the recordings used on this page.',
+    pernet2020: 'COBIDAS MEEG: what to report about acquisition and bad data.',
+    gramfort2013: 'MNE-Python, whose readers and plots this page uses.',
+  }}
+/>
