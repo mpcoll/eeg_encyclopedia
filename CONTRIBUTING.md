@@ -36,7 +36,7 @@ What gets indexed:
 |---|---|
 | `src/data/structure.ts` | Sections, groups and topics: the single source of truth for navigation and URLs |
 | `src/content/topics/<section>/<slug>.mdx` | Written pages. A topic without a file shows a "planned" placeholder |
-| `src/components/blocks/` | Page-template blocks (`<TLDR>`, `<ClassicResult>`, `<Choosing>`, `<Decisions>`, `<Pitfalls>`, `<Reporting>`, `<TheMath>`, `<Term>`, `<Demo>`, `<Cite>`, `<References>`), available in every MDX page without importing |
+| `src/components/blocks/` | Page-template blocks (`<TLDR>`, `<ClassicResult>`, `<Choosing>`, `<Decisions>`, `<Pitfalls>`, `<Reporting>`, `<TheMath>`, `<Term>`, `<Demo>`, `<Figure>`, `<Cite>`, `<References>`), available in every MDX page without importing |
 | `src/components/demos/` | Interactive demos (React). Shared sliders and plots in `ui.tsx` |
 | `src/data/glossary.ts` | Glossary terms used by `<Term id="…">` |
 | `src/data/references.ts` | Bibliography used by `<Cite id="…">` and `<References ids={[…]}>`; DOIs checked with `data/scripts/verify_references.py` |
@@ -68,7 +68,11 @@ What gets indexed:
    Canonical frequency bands follow COBIDAS: delta 0.1 to <4 Hz, theta 4 to <8 Hz, alpha 8 to
    <13 Hz, beta 13 to 30 Hz, gamma >30 to 80 Hz. In code, a band includes its lower edge and
    excludes its upper edge (beta includes 30 Hz).
-5. Demos: write a React component in `src/components/demos/`, import it in the MDX file and
+5. Figures: static illustrations go in `<Figure>` (no import needed). Draw SVGs as Astro components in
+   `src/components/figures/<section>/` with the `--fig-*` colour tokens (they switch with dark mode), a
+   `viewBox`, `role="img"` and an `aria-label`. Images from elsewhere go in `public/images/` with a
+   `credit` line (author, source, licence); use only public-domain or openly licensed images.
+6. Demos: write a React component in `src/components/demos/`, import it in the MDX file and
    use it with `client:visible` inside a `<Demo>` frame.
 
 ## References

@@ -43,6 +43,21 @@ import SineDemo from '../../../components/demos/SineDemo.tsx';
 </Demo>
 ```
 
+Static illustrations (anatomy, block diagrams, schematics) go in a `<Figure>` frame. Draw them as
+SVG Astro components in `src/components/figures/`, using the `--fig-*` colour tokens from
+`src/styles/global.css` so they follow light and dark mode. Third-party images go in
+`public/images/` and need a `credit` line with author, source and licence.
+
+```mdx
+import PyramidalNeuron from '../../../components/figures/foundations/PyramidalNeuron.astro';
+
+<Figure title="A pyramidal neuron as a current dipole" caption="Schematic, not to scale. …">
+  <PyramidalNeuron />
+</Figure>
+
+<Figure title="…" src="/images/foundations/example.jpg" alt="…" credit="Author, year. Source. Licence." />
+```
+
 ## 4. The math
 
 <TheMath>

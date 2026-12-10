@@ -39,6 +39,19 @@
   --sidebar-w: 270px;
   --toc-w: 220px;
   --content-w: 760px;
+
+  /* Static illustrations (<Figure>): use these instead of fixed colours so figures follow the theme. */
+  --fig-ink: #1d1f23;          /* outlines, text */
+  --fig-muted: #8a909c;        /* secondary lines, guides */
+  --fig-pos: #c2410c;          /* positive potential, current source, condition A */
+  --fig-neg: #2f5fd0;          /* negative potential, current sink, condition B */
+  --fig-accent: #0e8a6a;       /* highlights, third series */
+  --fig-scalp: #f3d9c4;
+  --fig-skull: #e9e4d6;
+  --fig-csf: #d6ecf3;
+  --fig-brain-gray: #d9d2e3;
+  --fig-brain-white: #f4f1f7;
+  --fig-neuron: #6b4fa0;
 }
 
 :root[data-theme='dark'] {
@@ -71,6 +84,18 @@
   --s-about: #a5adbb;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+
+  --fig-ink: #e6e7ea;
+  --fig-muted: #8f96a3;
+  --fig-pos: #f59e6b;
+  --fig-neg: #7ea2ff;
+  --fig-accent: #3fc9a3;
+  --fig-scalp: #5a4436;
+  --fig-skull: #4d4a40;
+  --fig-csf: #23414c;
+  --fig-brain-gray: #3d3550;
+  --fig-brain-white: #2a2733;
+  --fig-neuron: #b79cf0;
 }
 
 /* ---------- Base ---------- */

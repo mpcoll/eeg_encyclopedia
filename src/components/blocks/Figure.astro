@@ -1,0 +1,71 @@
+---
+/** Frame for a static illustration: an inline SVG component (preferred) or an image file.
+ *  title: short heading; caption: what the figure shows; credit: source/licence line for
+ *  third-party images (required for anything not drawn for this site).
+ *  Draw SVGs with the --fig-* colour tokens in global.css so they follow light/dark mode,
+ *  give them role="img" and an aria-label or <title>, and a viewBox so they scale. */
+interface Props { title?: string; caption?: string; credit?: string; src?: string; alt?: string; maxWidth?: string }
+const { title, caption, credit, src, alt = '', maxWidth } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const imgSrc = src && src.startsWith('/') ? `${base}${src}` : src;
+---
+<figure class="fig">
+  {title && <div class="fig-head"><span class="fig-tag">Figure</span> {title}</div>}
+  <div class="fig-body" style={maxWidth ? `max-width:${maxWidth}` : undefined}>
+    {imgSrc ? <img src={imgSrc} alt={alt} loading="lazy" decoding="async" /> : <slot />}
+  </div>
+  {(caption || credit) && (
+    <figcaption>
+      {caption}
+      {credit && <span class="fig-credit">{credit}</span>}
+    </figcaption>
+  )}
+</figure>
+
+<style>
+  .fig {
+    margin: 1.8rem 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    overflow: hidden;
+  }
+  .fig-head {
+    padding: 0.55rem 1rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-muted);
+  }
+  .fig-tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+    margin-right: 0.4rem;
+    vertical-align: 2px;
+  }
+  .fig-body {
+    padding: 1rem;
+    margin: 0 auto;
+  }
+  .fig-body :global(svg),
+  .fig-body img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  figcaption {
+    padding: 0 1rem 0.9rem;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+  .fig-credit {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+  }
+</style>
