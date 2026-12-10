@@ -36,7 +36,7 @@ CACHE = Path.home() / "mne_data" / "eeg-encyclopedia-headmodels"
 RATIOS = [15, 25, 50, 80]
 BRAIN = 0.3
 PAIRS = [  # (true, assumed)
-    ("bem25", "bem80"), ("bem25", "bem50"), ("bem25", "bem15"), ("bem50", "sphere"),
+    ("bem25", "bem80"), ("bem25", "bem15"), ("bem50", "sphere"),
 ]
 FIT_IDX = np.arange(0, 1284, 4)  # dipole fits at every 4th ico-3 source (321), to keep the run short
 

@@ -19,7 +19,8 @@ export function montagePy(montage: MontageName): string {
 /**
  * Template forward model: fsaverage ico-4 surface source space, 3-layer BEM, standard 10-10
  * positions, average reference, fixed orientation normal to the cortex. Defines `info`, `src`,
- * `fwd` (fixed), `G` (µV per nA·m, average-referenced, n_channels × 5124) and `subjects_dir`.
+ * `fwd` (fixed, its gain average-referenced in place), `G` (µV per nA·m, average-referenced,
+ * n_channels × 5124) and `subjects_dir`. `fwd_free` (with free: true) stays reference-free.
  */
 export function fsaverageForwardPy(montage: MontageName, opts: { free?: boolean; spacing?: 'ico4' | 'ico3' } = {}): string {
   const spacing = opts.spacing ?? 'ico4';
@@ -39,8 +40,9 @@ info.set_montage(mne.channels.make_standard_montage("colin27_1005"))
 src = mne.setup_source_space("fsaverage", spacing="${spacing}", subjects_dir=subjects_dir, add_dist=False)
 fwd${opts.free ? '_free' : ''} = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False, mindist=0.0)
 ${opts.free ? `fwd = mne.convert_forward_solution(fwd_free, surf_ori=True, force_fixed=True)  # normal to the cortex` : `fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)  # normal to the cortex`}
-G = fwd["sol"]["data"] * 1e-3  # V/(A·m) -> µV per nA·m, shape (n_channels, ${spacing === 'ico4' ? 5124 : 1284})
-G = G - G.mean(axis=0)  # average reference
+# Average reference, like the data: inverse operators built from fwd (and their depth weights) use this gain
+fwd["sol"]["data"] -= fwd["sol"]["data"].mean(axis=0)
+G = fwd["sol"]["data"] * 1e-3  # V/(A·m) -> µV per nA·m, average-referenced, shape (n_channels, ${spacing === 'ico4' ? 5124 : 1284})
 vertices = np.concatenate([s["vertno"] for s in fwd["src"]])  # FreeSurfer vertex numbers (lh, then rh)
 `;
 }

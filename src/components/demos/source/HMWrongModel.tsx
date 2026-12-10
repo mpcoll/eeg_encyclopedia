@@ -16,7 +16,6 @@ type True = 'bem25' | 'bem50';
 const ASSUMED: Record<True, { value: string; label: string }[]> = {
   bem25: [
     { value: 'bem80', label: 'BEM 1:80' },
-    { value: 'bem50', label: 'BEM 1:50' },
     { value: 'bem15', label: 'BEM 1:15' },
   ],
   bem50: [{ value: 'sphere', label: 'Sphere (1:50)' }],

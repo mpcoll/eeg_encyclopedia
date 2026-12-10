@@ -69,7 +69,7 @@ describe('source-space demos', () => {
     let s = 0;
     for (let c = 0; c < hm.nChan; c++) s += hm.G.bem25[c * hm.nSrc + 10];
     expect(Math.abs(s)).toBeLessThan(1e-4);
-    expect(hm.pairs.length).toBe(4);
+    expect(hm.pairs.length).toBe(3);
     for (const p of hm.pairs) expect(hm.fits[p].disp.length).toBe(3 * hm.fitIdx.length);
   });
 });
