@@ -1,0 +1,327 @@
+---
+description: "EEG recording hardware: the electrode–skin junction (Ag/AgCl, gel, skin potentials, sweat), electrode impedance and why it matters relative to the amplifier’s input impedance, common-mode rejection, ground, driven-right-leg and CMS/DRL circuits, active, passive and dry electrodes, DC offsets and anti-aliasing filters, with the raw ERP CORE recordings and the Kappenman & Luck impedance study."
+status: review
+updated: 2026-12-10
+---
+import HWCommonMode from '../../../components/demos/design/HWCommonMode.tsx';
+import HWRealAmp from '../../../components/demos/design/HWRealAmp.tsx';
+import HWSkinNoise from '../../../components/demos/design/HWSkinNoise.tsx';
+import HWCircuitFig from '../../../components/figures/design/HWCircuitFig.astro';
+
+<TLDR>
+Scalp EEG is a few tens of µV riding on electrode offsets of tens of mV and on line-frequency voltages
+that reach the whole body. The recording works because the amplifier measures **differences**: a
+voltage common to every electrode is rejected, as long as each electrode connects to the amplifier in the
+same way. <Term id="electrode-impedance">Electrode impedance</Term> matters for two reasons. Relative to
+the amplifier’s input impedance it decides how much of the common-mode voltage leaks into a channel (with
+modern amplifiers, little), and it goes with the **skin potentials** that add slow noise, more in a warm
+room (with any amplifier, a lot). <Term id="active-electrode">Active electrodes</Term>, high input
+impedance and a <Term id="driven-right-leg">driven-right-leg</Term> loop make line noise largely a solved
+problem; low-frequency skin noise is not, and it costs trials. Lower the impedance by preparing the skin
+when you can, keep the room cool, record at DC or with a low hardware high-pass, and report the system,
+the impedances and the filters.
+</TLDR>
+
+## The electrode on the skin
+
+An EEG electrode is a junction between a metal, where current is carried by electrons, and the body,
+where it is carried by ions. A silver–silver chloride (Ag/AgCl) electrode in a chloride-containing gel
+makes that exchange easy and stable: it has a small, steady **half-cell potential** and passes slow
+signals without drifting much. Among commercial electrodes and gels compared for slow EEG potentials,
+sintered Ag/AgCl electrodes performed best, and gels needed chloride for a stable junction
+<Cite id="tallgren2005" />. Electrodes of other metals, or Ag/AgCl worn bare, polarize: their offset
+drifts and they filter out slow activity.
+
+The skin adds its own layers. The outer, dead layer (the stratum corneum) holds most of the
+impedance, and the skin generates a voltage of its own, the <Term id="skin-potential">skin
+potential</Term>, which changes with sweat-gland activity and arousal <Cite id="picton1972" />. Abrading
+the skin under the electrode short-circuits both the high impedance and much of that voltage.
+
+<Figure title="What sits between the brain and the amplifier">
+  <HWCircuitFig />
+  <Fragment slot="caption">Schematic. Left: a simplified equivalent circuit of a wet electrode. Two batteries (the electrode’s half-cell potential and the skin potential) give the <Term id="dc-offset">DC offset</Term>; two resistor–capacitor pairs (the electrode–gel interface and the outer skin layer) and two resistances make up the impedance. Right: the mains couples a common-mode voltage v_cm onto the body; it reaches both amplifier inputs through the electrode impedances Ze1 and Ze2 and the input impedance Zin of each input. The amplifier passes only v1 − v2, so v_cm cancels unless Ze1 and Ze2 differ. A ground electrode, or a driven-right-leg (DRL) electrode, ties the body to the amplifier’s common and keeps v_cm small.</Fragment>
+</Figure>
+
+Electrodes come in three families that differ in how they deal with this junction:
+
+- **Passive wet electrodes** are plain Ag/AgCl contacts wired to the amplifier. Their leads carry the
+  tiny EEG current through a high source impedance, so they pick up interference from nearby mains wiring
+  and from cable movement unless the impedance is low.
+- **Active wet electrodes** carry a buffer amplifier on the electrode itself. The lead is then driven by
+  a low impedance and picks up much less. In the same amplifier system, passive electrodes gave the
+  cleanest data only at very low impedance (2 kΩ or less), and active electrodes did better at every
+  higher impedance; but during fast voltage changes the active electrodes followed the EEG less
+  accurately <Cite id="laszlo2014" />.
+- **Dry electrodes** need no gel, which makes them fast to apply, but their contact impedance is very
+  high. Active dry electrodes measured spectra and ERP components comparable to wet ones, with much
+  higher single-trial noise that demanded more trials for the same statistical power
+  <Cite id="mathewson2017" />.
+
+## Impedance and the common mode
+
+The body is a conductor sitting in the electric field of the mains wiring, so a line-frequency
+**common-mode voltage** $v_\text{cm}$ appears on all of it at once, relative to the amplifier’s common.
+A differential amplifier amplifies the difference between its inputs, so in principle $v_\text{cm}$
+cancels. Three things let some of it through <Cite id="huhta1973" /> <Cite id="mettingvanrijn1990" />:
+
+1. **Impedance mismatch.** Each input sees $v_\text{cm}$ through a potential divider formed by its
+   electrode impedance and the amplifier’s input impedance. If the two electrode impedances differ, the
+   two inputs see slightly different fractions of $v_\text{cm}$, and the difference is amplified as if it
+   were EEG. The leak grows with the mismatch and shrinks with the input impedance.
+2. **The amplifier’s own <Term id="cmrr">common-mode rejection</Term>**, finite even with perfectly
+   matched electrodes.
+3. **Currents coupled into the leads** of passive electrodes, which produce different voltages across
+   different electrode impedances. Active electrodes remove most of this path.
+
+The **ground electrode** ties the body to the amplifier’s common and so sets the size of $v_\text{cm}$.
+A <Term id="driven-right-leg">driven-right-leg</Term> circuit goes further: it senses the common-mode
+voltage and drives the body with its inverse through that electrode, dividing $v_\text{cm}$ by the loop
+gain <Cite id="winter1983" />. BioSemi’s CMS/DRL pair is a version of this loop, and its amplifiers record
+every channel against the CMS electrode, **single-ended**, leaving the reference to the analysis
+<Cite id="kappenman2021" />.
+
+<Demo title="How line noise gets into a channel" caption="Simulated, with illustrative component values: 0.5 µA of line current coupled into the body, 0.5 nA into each passive lead, a loop gain of 100 for the DRL. With 5 and 50 kΩ electrodes, a 100 MΩ input impedance and a 20 kΩ ground, the body sits at 10 mV of 60 Hz; the mismatch lets 4.5 µV through, the amplifier’s 100 dB CMRR 0.1 µV and the passive leads 22.5 µV, so the line is plainly visible on the trace. Switch to active electrodes and the lead term vanishes; add the DRL and the common-mode voltage drops to 0.1 mV, taking the mismatch term down to 0.045 µV. Drag electrode 2 to match electrode 1 and the mismatch term falls to zero; lower the input impedance to 1 MΩ, as in old amplifiers, and the mismatch dominates. The terms are added as amplitudes, an upper bound, because their phases need not agree.">
+  <HWCommonMode client:visible />
+</Demo>
+
+With a modern high-input-impedance amplifier, the mismatch term is small even for intact skin. Ferree
+and colleagues found no significant change in the amplitude of any EEG band as impedance rose from below
+10 kΩ (abraded skin) to 40 kΩ (intact skin), and line noise that was nearly independent of the impedance
+mismatch <Cite id="ferree2001" />. But line noise is the easy part: the next sections show what impedance still
+does to the slow end of the spectrum.
+
+## What the amplifier records
+
+A **DC-coupled** amplifier records everything down to 0 Hz, including the offsets of the electrodes,
+which are about a thousand times larger than the EEG. It therefore needs a wide input range and fine
+resolution at once, which is what 24-bit converters provide. An **AC-coupled** amplifier removes the
+offsets with a hardware high-pass (typically 0.01 to 0.1 Hz) and needs less range, but that filter is
+then part of every recording and cannot be undone. Before sampling, every amplifier must also filter out
+what lies above half the sampling rate, the [Nyquist frequency](../../foundations/signal-basics/);
+delta-sigma converters do this largely digitally, with steep sinc-shaped filters.
+
+The ERP CORE recordings show all of this <Cite id="kappenman2021" />. They were made with a BioSemi
+ActiveTwo (active electrodes, CMS at PO1 and DRL at PO2), single-ended and without a high-pass, through a
+fifth-order sinc filter with a half-power cutoff at 204.8 Hz, sampled at 1024 Hz with 24 bits.
+
+<Demo title="What a DC-coupled amplifier sees" dataset="erpcore" caption="Real data: the 40 raw ERP CORE P3 recordings, exactly as stored (single-ended, before any filter or reference). The offsets of the 1200 channels are spread over tens of mV: median |offset| 10.1 mV, 90th percentile 23.9 mV, largest 41.3 mV, all well inside the ±262 mV range of the converter. Within a recording they drift: the 1-s means of a channel span a median of 0.76 mV (90th percentile 3.0 mV), and 3 of the 1200 channels drift by more than 20 mV, one of them by 280 mV. The spectrum shows the hardware too: single-ended, the median 60 Hz amplitude is 1.33 µV/√Hz, and re-referencing to the average of the 30 scalp channels takes it down to 0.40 µV/√Hz, because the line noise is mostly common to all channels; above about 200 Hz the spectrum falls steeply, with a shape close to that of a fifth-order sinc filter.">
+  <HWRealAmp client:visible />
+</Demo>
+
+Two practical points follow. First, the offset of an electrode can matter more than its impedance:
+BioSemi users check that offsets stay within a few tens of mV (Kappenman and Luck kept them below 40 mV
+<Cite id="kappenman2010" />), because a drifting offset is a drifting baseline. Second, single-ended
+data are not ready to look at: the noise they share disappears only once a reference is chosen, as on the
+[referencing page](../../preprocessing/referencing/).
+
+## The math
+
+<TheMath>
+**Common-mode leak through a mismatch.** With electrode impedances $Z_{e1}$, $Z_{e2}$ and an input
+impedance $Z_\text{in}$ from each input to the amplifier’s common, each input sees the fraction
+$Z_\text{in}/(Z_\text{in} + Z_{ei})$ of the common-mode voltage, so the amplified difference is
+
+$$
+v_1 - v_2 = v_\text{cm}\,\frac{Z_\text{in}\,(Z_{e2} - Z_{e1})}{(Z_\text{in} + Z_{e1})(Z_\text{in} + Z_{e2})} \approx v_\text{cm}\,\frac{Z_{e2} - Z_{e1}}{Z_\text{in}} \quad (Z_{ei} \ll Z_\text{in}).
+$$
+
+With $v_\text{cm} = 10$ mV, a 45 kΩ mismatch and $Z_\text{in} = 100$ MΩ this is 4.5 µV. The amplifier’s
+own rejection adds $v_\text{cm} / 10^{\text{CMRR}/20}$ (0.1 µV at 100 dB), and a current $i$ coupled
+into each passive lead adds about $i\,|Z_{e1} - Z_{e2}|$. The ground electrode sets
+$v_\text{cm} = i_\text{body} Z_g$; a driven-right-leg loop of gain $A$ divides it by $1 + A$.
+
+**Slow noise and trial counts.** A mean-amplitude measure (the mean from 350 to 650 ms minus the mean
+of the 400 ms baseline) is a linear filter with frequency response $W(f)$. If the single-trial noise
+has a one-sided power spectrum $S(f)$ and the data pass a high-pass with response $H(f)$, the variance of
+the single-trial measure is
+
+$$
+\sigma^2 = \int_0^\infty S(f)\,|H(f)|^2\,|W(f)|^2\,df .
+$$
+
+The averaged measure has variance $\sigma^2/N$, so for a fixed effect $\delta$ the number of trials needed
+for a given power scales as $(\sigma/\delta)^2$. Skin potentials add a large, steep term to $S(f)$ below
+1 Hz; a high-pass removes it but also shrinks $\delta$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="kappenman2010" title="High impedance costs trials, through low-frequency noise">
+#### The study
+Kappenman and Luck recorded 12 participants with a BioSemi ActiveTwo (active electrodes, with high input
+impedance) in a visual oddball task (20% rare targets). For each participant, the electrodes over one
+hemisphere were applied after abrading the skin (impedance below 5 kΩ) and those over the other without
+(10 to 190 kΩ), and each participant was recorded in a cool, dry room (about 21 °C) and in a warm, humid
+one (about 26 to 28 °C), 640 trials in each <Cite id="kappenman2010" />.
+
+#### What they found
+Line noise was low in every condition: the recording booth was shielded. Low-frequency noise, in
+contrast, was larger at the high-impedance sites, especially in the warm room. In Monte Carlo
+simulations that drew subsets of trials, the P3 difference (350 to 650 ms) reached 80% power with about
+12 trials per participant at low impedance and needed about 35 at high impedance. A high-pass filter
+recovered much of the loss: 0.5 Hz worked best for the high-impedance data, whereas filtering hardly
+mattered for the low-impedance data, and a 1 Hz cutoff roughly halved the amplitude of the P3
+<Cite id="kappenman2010" />.
+
+#### Why it matters for this method
+Modern amplifiers make high impedance safe for line noise, not for skin noise. Skin potentials are slow
+and grow with sweating, so the cost appears in the low frequencies and in warm rooms, exactly where an
+ERP’s baseline and slow components live.
+
+#### Later critique
+The size of the cost depends on the system, the room and the measure. Their booth was shielded and
+their electrodes active, so their line-noise result belongs to that setup; Ferree and colleagues, with
+another high-impedance system, found no loss in the standard EEG bands up to 40 kΩ
+<Cite id="ferree2001" />. The result concerns low frequencies and ERP mean amplitudes, not a universal
+impedance threshold.
+</ClassicResult>
+
+<Demo title="Skin noise, filters and trials (a calibrated model)" caption="Simulated, not their data: a single-trial noise spectrum made of background EEG plus a skin-potential term below 1 Hz, whose size is chosen so that without filtering the high-impedance conditions need about 2.5 (cool) and 3.2 (warm) times as many trials as the low-impedance one, close to the roughly threefold cost (12 vs 35 trials) that Kappenman and Luck measured. The measure is theirs. With that calibration, the model reproduces the rest of their pattern: a 0.1 Hz high-pass barely helps (warm room ×2.8), 0.5 Hz brings the warm-room cost down to ×1.9 and the cool-room cost to ×1.6, low-impedance data gain nothing from filtering (×1.03 at 0.5 Hz), and 1 Hz halves the simulated P3 peak (9 → 4.5 µV) so that even low-impedance data then need 1.3 times the trials.">
+  <HWSkinNoise client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** a differential amplifier rejects what is common to its inputs only as well as the inputs
+  are matched; skin potentials are slow, so their cost lands on low frequencies and slow components.
+- **Use:** active or passive wet Ag/AgCl electrodes with chloride gel for laboratory ERPs; abrade or
+  soak the skin when slow components or small trial counts matter; dry electrodes when speed of setup or
+  long recordings matter more than noise, with more trials budgeted <Cite id="mathewson2017" />.
+- **It fails when:** impedances are high and the room is warm (slow noise), passive electrodes with
+  high impedance meet an unshielded room (line noise), or one electrode bridges to its neighbour through
+  too much gel.
+- **Alternatives:** a cooler room and a fan, a low hardware high-pass or an offline high-pass at about
+  0.1 Hz, more trials, and checking impedances or offsets again during the session.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Electrode type | Wet Ag/AgCl, active if available | Passive is cleanest only at very low impedance <Cite id="laszlo2014" />; dry needs more trials <Cite id="mathewson2017" /> |
+| Impedance target | The manufacturer’s figure for your amplifier; lower (abraded skin, a few kΩ) for slow components | Abrasion takes time and, if it breaks the skin, carries an infection risk <Cite id="ferree2001" /> |
+| Room | Cool and dry | Warm, humid rooms raise skin-potential noise <Cite id="kappenman2010" /> |
+| Coupling and hardware high-pass | DC, or the lowest hardware high-pass offered | AC coupling removes offsets but its filter is permanent |
+| Sampling rate and anti-aliasing | Several times the highest frequency of interest; the anti-aliasing filter comes with the rate | Higher rates make larger files; see [signal basics](../../foundations/signal-basics/) |
+| Ground and reference | The system’s ground or CMS/DRL; record the reference as a channel; never physically linked mastoids <Cite id="pernet2020" /> | Any reference can be chosen offline if the original one is kept |
+| When to check impedance | Before, and again at a break | Impedance drifts as gel soaks in and the skin sweats |
+</Decisions>
+
+<Pitfalls>
+- **Treating a low impedance number as the goal.** It matters relative to the amplifier’s input
+  impedance and to the noise in the room; with active, high-input-impedance systems the offset and its
+  stability are often the more useful check.
+- **Forgetting the room.** A warm, humid session can triple the trials needed at high impedance
+  <Cite id="kappenman2010" />.
+- **Mixing impedances across conditions or groups.** If one group (children, patients) is recorded with
+  higher impedance, noise differs systematically between groups.
+- **Gel bridges.** Too much gel joins neighbouring electrodes into one channel; see the
+  [artifact gallery](../../preprocessing/artifact-gallery/).
+- **Reading single-ended data as referenced.** Data recorded against CMS still carry the common-mode
+  noise: line noise drops by more than a factor of three in ERP CORE once any reference is applied.
+- **Trusting the file for the hardware filter.** MNE reports `lowpass` = 512 Hz (the Nyquist frequency)
+  for the raw ERP CORE files: the 204.8 Hz anti-aliasing filter is not in the file. Take it from the
+  amplifier’s documentation and report it.
+- **A hardware high-pass that is too high.** 0.5 Hz or more in hardware distorts slow ERP components
+  permanently; filter offline instead, where you can choose and change it
+  <Cite id="kappenman2010" />.
+</Pitfalls>
+
+## MNE-Python code
+
+One raw ERP CORE recording (participant 13, the one in the drift plot): what MNE knows about the
+hardware, the offsets and drift of the channels, and line noise before and after re-referencing. Each
+demo’s code panel reproduces that demo, the real-data one for all 40 participants.
+
+<CodeToggle>
+
+```python
+from pathlib import Path
+
+import mne
+import numpy as np
+import pooch
+from scipy.signal import welch
+
+# ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# participant 13's raw P3 recording from OSF (about 67 MB)
+folder = Path(pooch.os_cache("erpcore_raw"))
+for ext, osf_id in ((".fdt", "cmnrp"), (".set", "ezhq7")):
+    pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=f"13_P3{ext}", path=folder)
+raw = mne.io.read_raw_eeglab(folder / "13_P3.set", preload=True, verbose="error")
+
+# What the file says about the hardware: nothing about the 204.8 Hz anti-aliasing filter
+print(raw.info["sfreq"], raw.info["highpass"], raw.info["lowpass"])   # 1024.0 0.0 512.0
+
+eeg = [ch for ch in raw.ch_names if ch not in ("HEOG_left", "HEOG_right", "VEOG_lower")]
+x = raw.get_data(picks=eeg) * 1e6                                      # µV, single-ended (vs CMS)
+offset = np.median(x, axis=1) / 1000                                   # mV
+sec = x[:, : x.shape[1] // 1024 * 1024].reshape(len(eeg), -1, 1024).mean(axis=2)
+drift = (sec.max(axis=1) - sec.min(axis=1)) / 1000
+print(f"|offset| median {np.median(np.abs(offset)):.1f} mV, max {np.abs(offset).max():.1f} mV")  # 13.2, 23.4
+print(f"drift median {np.median(drift):.2f} mV, max {drift.max():.2f} mV")                      # 0.54, 1.35
+
+# Line noise is mostly common to all channels: any reference removes most of it
+avg = x - x.mean(axis=0)
+kw = dict(fs=1024, window="hann", nperseg=2048, noverlap=1024, detrend="constant")
+f, p_se = welch(x, **kw)
+_, p_avg = welch(avg, **kw)
+k = np.argmin(np.abs(f - 60))
+print(f"60 Hz: {np.median(np.sqrt(p_se[:, k])):.2f} µV/√Hz single-ended, "
+      f"{np.median(np.sqrt(p_avg[:, k])):.2f} average reference")       # 0.90, 0.24
+
+# Before any analysis: choose a reference, e.g. the authors' P9/P10
+raw.set_eeg_reference(["P9", "P10"])
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. The OSF ids are those of the [import page](../../preprocessing/import-inspection/)’s
+loader; the real-data demo’s panel downloads all 40 recordings.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations ask for the “acquisition system type, number of sensors and their
+spatial layout, and acquisition type: continuous vs epoched, sampling rate and analog filter bandwidth
+(low-pass and high-pass)”. Because “a ground electrode serves as a way to reduce non-common mode signals
+in the EEG, for example, line noise or electrical stimulation artifacts”, “the reference and ground
+electrode locations must therefore always be reported”. And because “optimal electrode impedances vary
+relative to an amplifier’s input impedance and, to a lesser extent, with electrode type (passive or
+active) and ambient noise level”, they ask for “a statement on acceptable electrode impedances (for
+example, manufacturer’s recommendation) for the specific setup, as well as actual values (on average or
+an upper bound) and the time(s) when impedances were measured during the experiment (for example, start,
+middle, end)”, noting that for active electrode systems this may not always be possible
+<Cite id="pernet2020" />. In practice:
+
+- amplifier make and model, electrode type (active or passive, wet or dry, material) and gel;
+- number of electrodes and layout (see [montages](../montages/)), reference and ground (or CMS/DRL)
+  positions;
+- coupling (DC or AC) and the hardware high-pass and low-pass (anti-aliasing) filters, with their
+  type and cutoffs; sampling rate and resolution;
+- the impedance criterion and where it comes from, the values achieved and when they were checked, or,
+  for active systems, the offset criterion;
+- skin preparation, and the room’s temperature if it was controlled.
+
+Example (the ERP CORE settings, with an illustrative offset criterion): “EEG was recorded from 30 active Ag/AgCl electrodes (BioSemi ActiveTwo) in an elastic cap,
+single-ended with respect to the CMS electrode (CMS at PO1, DRL at PO2), DC-coupled, with a fifth-order
+sinc anti-aliasing filter (half power at 204.8 Hz), at 1024 Hz and 24 bits. Electrode offsets were kept
+within ±40 mV, checked at the start and at the midpoint break.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['kappenman2010', 'pernet2020', 'ferree2001', 'huhta1973', 'mettingvanrijn1990', 'winter1983', 'laszlo2014', 'mathewson2017', 'tallgren2005', 'picton1972', 'kappenman2021']}
+  notes={{
+    kappenman2010: 'The classic result: high impedance adds low-frequency noise, more in a warm room, and costs trials; a 0.5 Hz high-pass recovers much of it.',
+    pernet2020: 'The COBIDAS MEEG recommendations, including what to report about the system, filters, ground and impedances.',
+    ferree2001: 'With a high-input-impedance amplifier, EEG band amplitudes and line noise barely changed from abraded to intact skin.',
+    huhta1973: 'The classic analysis of how line interference enters a biopotential recording.',
+    mettingvanrijn1990: 'A review of interference mechanisms and their remedies, including guarding and the driven right leg.',
+    winter1983: 'How to design a driven-right-leg circuit.',
+    laszlo2014: 'Active and passive electrodes compared in one amplifier system.',
+    mathewson2017: 'Dry, active wet and passive wet electrodes compared on a P3 task.',
+    tallgren2005: 'Which electrodes and gels record slow potentials stably.',
+    picton1972: 'Skin potentials as a source of slow artifacts in EEG.',
+    kappenman2021: 'ERP CORE: the recordings used on this page and their acquisition settings.',
+  }}
+/>

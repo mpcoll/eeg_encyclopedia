@@ -1,0 +1,65 @@
+---
+/**
+ * Spatial sampling in one dimension: a scalp potential profile with a broad and a narrow feature,
+ * sampled every 6 cm and every 2 cm and joined by straight lines.
+ */
+const v = (x: number) => Math.exp(-((x - 13) ** 2) / (2 * 5 ** 2)) - 0.9 * Math.exp(-((x - 19.5) ** 2) / (2 * 1.3 ** 2));
+const W = 640;
+const rowH = 130;
+const L = 50;
+const Rm = 34;
+const X0 = 0;
+const X1 = 30;
+const sx = (x: number) => L + ((x - X0) / (X1 - X0)) * (W - L - Rm);
+const sy = (row: number, y: number) => 24 + row * (rowH + 44) + (1 - (y + 0.7) / 1.8) * rowH;
+const truePath = (row: number) => {
+  let d = '';
+  for (let i = 0; i <= 300; i++) {
+    const x = X0 + ((X1 - X0) * i) / 300;
+    d += `${i ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(row, v(x)).toFixed(1)}`;
+  }
+  return d;
+};
+const rows = [
+  { step: 6, start: 5, title: 'Electrodes 6 cm apart (about a 19-electrode cap)' },
+  { step: 2, start: 0, title: 'Electrodes 2 cm apart (about 128 to 256 electrodes)' },
+];
+const samples = rows.map((r) => {
+  const xs: number[] = [];
+  for (let x = r.start; x <= X1 + 1e-9; x += r.step) xs.push(x);
+  return xs;
+});
+const H = 24 + 2 * (rowH + 44) + 4;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" class="mt-alias" aria-label="Two copies of the same potential profile along the scalp, 30 cm long, with a broad positive bump and a narrow negative dip. Sampled every 6 cm, the dip falls between electrodes and disappears from the line joining the samples, which keeps only the broad bump. Sampled every 2 cm, the samples follow the dip closely.">
+  {rows.map((r, i) => (
+    <g>
+      <text x={L} y={sy(i, 1.1) - 6} class="t-title">{r.title}</text>
+      <line x1={L} x2={W - Rm} y1={sy(i, 0)} y2={sy(i, 0)} class="zero" />
+      <path d={truePath(i)} class="truth" />
+      <path d={samples[i].map((x, k) => `${k ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(i, v(x)).toFixed(1)}`).join('')} class="recon" />
+      {samples[i].map((x) => (
+        <circle cx={sx(x)} cy={sy(i, v(x))} r="4.5" class="dot" />
+      ))}
+      {[0, 10, 20, 30].map((x) => (
+        <text x={sx(x)} y={sy(i, -0.7) + 14} class="t-tick" text-anchor="middle">{x} cm</text>
+      ))}
+    </g>
+  ))}
+  <g transform={`translate(${W - 250}, ${H - 8})`}>
+    <line x1="0" x2="22" y1="-4" y2="-4" class="truth" />
+    <text x="28" y="0" class="t-tick">true potential</text>
+    <line x1="120" x2="142" y1="-4" y2="-4" class="recon" />
+    <text x="148" y="0" class="t-tick">from the samples</text>
+  </g>
+</svg>
+
+<style>
+  .mt-alias { font-family: var(--font-sans); }
+  .truth { fill: none; stroke: var(--fig-neg); stroke-width: 2.2; }
+  .recon { fill: none; stroke: var(--fig-pos); stroke-width: 1.8; stroke-dasharray: 6 4; }
+  .dot { fill: var(--fig-pos); stroke: var(--bg-elev); stroke-width: 1.5; }
+  .zero { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 2 3; }
+  .t-title { fill: var(--fig-ink); font-size: 14px; font-weight: 600; }
+  .t-tick { fill: var(--fig-muted); font-size: 12px; }
+</style>

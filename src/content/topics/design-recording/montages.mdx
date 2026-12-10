@@ -1,0 +1,293 @@
+---
+description: "EEG electrode montages: how the 10-20 system is built from skull landmarks, the 10-10 and 10-5 extensions and their names, geodesic and other high-density layouts, coverage of the lower head, and what electrode density buys (topographies, the average reference, the CSD, source localization), with a spatial-sampling simulation checked against MNE-Python."
+status: review
+updated: 2026-12-10
+---
+import MT1020 from '../../../components/demos/design/MT1020.tsx';
+import MTMontages from '../../../components/demos/design/MTMontages.tsx';
+import MTSpatialSampling from '../../../components/demos/design/MTSpatialSampling.tsx';
+import MTAliasFig from '../../../components/figures/design/MTAliasFig.astro';
+
+<TLDR>
+A <Term id="montage-layout">montage</Term> is a sampling grid for the scalp potential. The
+<Term id="ten-twenty-system">10-20 system</Term> places 19 electrodes at 10% and 20% steps between the
+nasion, the inion and the ears, so that the same name lands on the same part of every head; the 10-10
+and 10-5 systems subdivide the same lines for denser caps. How many electrodes you need depends on what
+you will do with the map. Scoring an ERP at a few sites needs few; topographies, the
+<Term id="average-reference">average reference</Term>, the current source density and source
+localization need dense, even coverage that reaches down the sides and back of the head. Sampling too
+sparsely does not only blur the map: features smaller than the spacing are lost or misplaced
+(<Term id="spatial-aliasing">spatial aliasing</Term>), and no interpolation can recover them. Choose
+the density for the analysis, cover the lower head if sources or the average reference matter, and
+record the positions you actually used.
+</TLDR>
+
+## The 10-20 system and its extensions
+
+Heads differ in size and shape, so electrode positions are defined relative to landmarks on the skull
+rather than in centimetres. The 10-20 system, recommended by the International Federation in 1958,
+measures the arc from the nasion to the inion and the arc between the preauricular points, and places
+electrodes at 10% and 20% of these distances <Cite id="jasper1958" />. The names give the region (Fp
+frontopolar, F frontal, C central, P parietal, O occipital, T temporal) and the side: odd numbers on the
+left, even on the right, z on the midline.
+
+<Demo title="Building the 10-20 system" caption="The construction, step by step, drawn on the template head used across this site (MNE’s 10-5 positions on fsaverage, seen from above, nose at the top). The midline and ear-to-ear arcs give Fpz, Fz, Cz, Pz, Oz and T7, C3, C4, T8; the circumference through Fpz, T7, Oz and T8 gives the outer ring; F3, F4, P3 and P4 fill the gaps, for 19 electrodes. The last step shows the 86 positions of the 10-10 system. Click an electrode to decode its name, and tick the box to see the old names of the four temporal sites.">
+  <MT1020 client:visible />
+</Demo>
+
+Two extensions keep the same logic at higher density. The **10-10 system** (the ten percent system)
+halves every step, adding intermediate rows such as AF, FC, CP and PO and intermediate columns
+<Cite id="chatrian1985" />; it also renamed T3, T4, T5 and T6 to T7, T8, P7 and P8, so that every
+electrode on one front-to-back line shares a number, the nomenclature that clinical guidelines now use
+<Cite id="acharya2016" />. The **10-5 system** halves the steps again, extending the 74 locations of the
+extended 10-20 system to 345, and proposes a subset suited to 128-channel systems
+<Cite id="oostenveld2001" />. On MR images of 17 heads, positions defined this way were precise as long
+as the rules for setting the landmarks were detailed, and 241 of the 10-5 positions could be placed
+without overlapping their neighbours, while the 10-10 positions were well separated
+<Cite id="jurcak2007" />.
+
+Not every cap follows the 10-x scheme. **Geodesic nets** place their sensors at the vertices of a
+geodesic tension structure, which spreads them evenly over the accessible head surface; Tucker argued
+that dense arrays of 64, 128 or 256 sensors appear necessary to sample the scalp fields adequately and
+avoid spatial aliasing <Cite id="tucker1993" />. Other manufacturers use equidistant layouts with their
+own numbering. Such layouts must be described by their measured positions, since their names do not map
+onto 10-10 sites.
+
+## Coverage: the lower head
+
+Standard caps stop at the circumference through Fpz, T7, Oz and T8 or just below it, and so they miss
+much of the lower head. For clinical recordings this matters because the anterior and basal temporal
+lobes are the most frequent source of epileptic activity; the IFCN now recommends a basic array of 25
+electrodes that adds an inferior temporal chain <Cite id="seeck2017" />. For research it matters in two
+ways: sources on the underside of the brain (fusiform, ventral temporal and orbitofrontal cortex) project
+largely to the lower head, and the average reference approximates a reference at infinity only when the
+electrodes surround the head, so caps that cover only the upper half bias it <Cite id="junghofer1999" />.
+Electrodes at the mastoids (TP9/TP10), on the cheeks or below the eyes (often recorded as EOG) and in the
+inferior rows (F9, T9, P9, PO9, the I row) are what extends coverage.
+
+<Demo title="Common layouts compared" dataset="fsaverage" caption="Seven layouts on the template head. The 19-electrode 10-20 cap has neighbours 59 mm apart (median) and leaves a hole of 50 mm inside the 10-20 ring; its lowest electrode is 95° from Cz, barely below the circumference. ERP CORE’s 30 electrodes are 36 mm apart, with P9 and P10 reaching 116° down the back of the head, but leave a 43 mm hole at the front. The common 32-electrode cap spaces them 47 mm apart. The 64-electrode EEGBCI layout and the full 86-electrode 10-10 set are both about 30 mm apart, with the same largest hole (27 mm): the 22 extra 10-10 positions mostly lie below the ring, which adds coverage rather than density. Evenly spread sets of 128 and 256 positions bring the spacing down to 24 and 16.5 mm.">
+  <MTMontages client:visible />
+</Demo>
+
+## What density buys
+
+Electrodes sample the potential at points; everything between them is interpolated. Whether that is
+enough depends on how fast the potential changes over the scalp. The skull smooths the field of every
+source, so the scalp potential contains mostly broad features, but a source close to the scalp still
+produces a peak a few centimetres wide.
+
+<Figure title="Sampling a scalp potential too sparsely">
+  <MTAliasFig />
+  <Fragment slot="caption">Schematic, in one dimension. The same potential profile, with a broad positive bump and a narrow negative dip, sampled by electrodes 6 cm apart (top) and 2 cm apart (bottom). With the wider spacing the dip falls between electrodes and is missing from anything built from the samples: no interpolation can restore what was not sampled. With the narrower spacing the samples follow it. In two dimensions the same loss also misplaces features and leaks their energy into broader, false patterns.</Fragment>
+</Figure>
+
+How fine is the scalp EEG? Freeman and colleagues recorded with a 64-electrode linear array with
+electrodes 3 mm apart, on the forehead or the back of the head of 9 participants, and computed spatial
+spectra. The spectra fell off more quickly than those recorded on the brain’s surface, smeared by the
+dura, skull and scalp, but showed peaks at 0.1 to 0.4 cycles per cm, from which they suggested that an
+optimal spacing might be about 1 cm to capture components with the texture of gyri
+<Cite id="freeman2003" />. Srinivasan and colleagues addressed the same question in terms of the
+spatial Nyquist rate of the human EEG <Cite id="srinivasan1998" />.
+
+The simulation below asks a more practical question: for a source of a given depth, how far is the map
+interpolated from a montage (with spherical splines, as MNE does) from the true map?
+
+<Demo title="Spatial sampling of one source" caption="Simulated data: one 10 nA·m dipole in a four-shell spherical head (9 cm radius), the electrodes at the 10-5 positions of the template head moved onto the sphere. The error is the relative RMS difference between the interpolated and the true potential over 846 points inside the 10-20 ring. For a radial source 2 cm below the scalp under C3 (peak 3.5 µV), 19 electrodes leave 41% of the map wrong and 32 electrodes 18%; 64, 86, 128 and 256 electrodes bring it to 15, 15, 14 and 11%. Deeper sources make broader maps: at 4 cm the same montages give 9.1, 4.9, 4.3, 4.3, 3.2 and 2.3%. Where the electrodes are matters as much as how many: under FC4, where the 32-electrode cap has a hole, 32 electrodes leave 25% at 2 cm. The code panel reproduces each number with MNE’s forward model and interpolate_bads.">
+  <MTSpatialSampling client:visible />
+</Demo>
+
+Three things follow. First, the first steps matter most: going from 19 to 64 electrodes removes most of
+the error for all but the shallowest sources, and beyond that each doubling buys less. Second, the error
+is not spread evenly: it sits where the electrodes are sparse, and a source in a hole of the cap is
+mapped worst. Third, what counts as good enough depends on the analysis:
+
+- **Scoring an ERP at a few sites** needs electrodes where the component is largest, not a dense cap.
+  The 30 ERP CORE electrodes serve seven components <Cite id="kappenman2021" />.
+- **Topographies and their comparison** need an even, reasonably dense grid; a hole in the cap turns into
+  a smooth, invented region on the map.
+- **The average reference** needs dense coverage that surrounds the head
+  <Cite id="junghofer1999" />; see the [referencing page](../../preprocessing/referencing/).
+- **The current source density** estimates second spatial derivatives, which amplify interpolation
+  errors, so it is most useful with dense caps and least reliable at the edge of the cap.
+- **Source localization** gains most from density and coverage: high-density arrays of 64 to 256
+  electrodes allow source imaging with sub-lobar precision <Cite id="seeck2017" />, and the
+  [low-density page](../../source/low-density/) shows what is lost with fewer. Measured positions matter
+  as much as their number (see [digitization](../digitization/)).
+
+Smaller heads do not need fewer electrodes: because children’s skulls are thinner, their scalp fields
+are less smoothed, and at least as many electrodes as in adults are recommended to avoid spatial aliasing
+<Cite id="seeck2017" />.
+
+## The math
+
+<TheMath>
+**Spherical-spline interpolation.** With electrode unit vectors $\mathbf{r}_i$ ($i = 1 \dots n$) and
+measured potentials $v_i$, the potential at a unit vector $\mathbf{r}$ is modelled as
+
+$$
+\hat v(\mathbf{r}) = c_0 + \sum_{i=1}^{n} c_i\, g(\mathbf{r}\cdot\mathbf{r}_i), \qquad
+g(x) = \frac{1}{4\pi} \sum_{\ell=1}^{\infty} \frac{2\ell + 1}{\left(\ell(\ell+1)\right)^m}\, P_\ell(x),
+$$
+
+with $m = 4$ and the sum truncated at 50 terms in MNE. The coefficients solve
+$\left(\mathbf{G} + \alpha \mathbf{I}\right)\mathbf{c} + c_0 \mathbf{1} = \mathbf{v}$ and
+$\mathbf{1}^\top \mathbf{c} = 0$, where $G_{ij} = g(\mathbf{r}_i \cdot \mathbf{r}_j)$ and a small
+$\alpha$ ($10^{-5}$) regularizes the system, letting the surface miss the measured values slightly
+(the small error at the electrodes themselves in the demo). The high powers of $\ell(\ell+1)$ make the
+interpolant as smooth as the data allow: features that the electrodes do not sample are replaced by the
+smoothest surface through the samples.
+
+**Spatial sampling.** Electrodes a distance $d$ apart can represent spatial frequencies up to
+$1/(2d)$ cycles per unit length, the spatial Nyquist frequency. At $d = 6$ cm (a 19-electrode cap) that is
+0.08 cycles/cm; at $d = 2$ cm, 0.25 cycles/cm. Anything faster is aliased.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="freeman2003" title="The scalp potential has structure on the scale of a centimetre">
+#### The study
+How densely must the scalp be sampled? Freeman, Holmes, Burke and Vanhatalo measured the spatial
+structure of the scalp EEG directly: they recorded EEG from 9 people with a linear array of 64 electrodes
+3 mm apart, placed along or across the forehead or the back of the head, at rest with eyes open or
+closed, and with deliberate muscle activity, and computed temporal and spatial power spectra
+<Cite id="freeman2003" />.
+
+#### What they found
+The temporal spectra resembled those recorded from the brain’s surface, falling roughly as
+$1/f^\alpha$. The spatial spectra fell off non-linearly and more rapidly than on the brain’s surface,
+because the dura, skull and scalp smear the field, but they showed peaks at 0.1 to 0.4 cycles per cm.
+The authors suggested that the optimal electrode spacing might be about 1 cm, to capture non-local
+components with the texture of gyri. Muscle activity had a flatter temporal spectrum, and filtering
+removed it unsatisfactorily <Cite id="freeman2003" />.
+
+#### Why it matters for this method
+A spacing of 1 cm over the whole head would mean several hundred electrodes, far denser than the
+1.5 to 6 cm of the layouts above. Whatever spacing you use sets the finest detail your maps can hold, and the
+skull does not smooth the scalp field enough to make the question go away.
+
+#### Later critique
+The recordings were one-dimensional strips over the forehead and occiput in 9 people, and the
+conclusion about spacing is framed as a suggestion. Most of the power of the scalp EEG still lies at low
+spatial frequencies, so the practical gain from very dense arrays depends on the analysis: large for
+source imaging and the CSD <Cite id="seeck2017" />, small for ERP amplitudes at a few sites, as in the
+simulation above.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** electrode names stand for the same place on every head only if the cap fits and is put
+  on with the landmarks; an interpolated map is only as fine as the grid.
+- **Use:** 19 to 32 electrodes for ERP amplitudes at known sites; 64 or more, evenly spread, for
+  topographic analyses, the average reference and the CSD; 128 to 256, with lower-head coverage and
+  measured positions, for source localization.
+- **It fails when:** a component of interest falls in a hole of the cap, the cap stops at the
+  circumference and the average reference or ventral sources matter, or the cap was put on off-centre.
+- **Alternatives:** reference-free and reference-independent measures, analyses at a few predefined
+  sites, or source analysis with measured positions on the participant’s own head.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Number of electrodes | 64 for most cognitive studies; 128 to 256 for source localization <Cite id="seeck2017" /> | More electrodes: longer setup, more bridges and bad channels |
+| Layout | 10-10 positions, or an equidistant or geodesic net with its measured positions | Equidistant nets have no 10-10 names <Cite id="tucker1993" /> |
+| Lower-head coverage | Mastoids and inferior rows (or a cap that extends below the circumference) | Lower electrodes pick up more muscle activity |
+| Electrodes on the face | EOG above and below one eye and at both outer canthi | Needed for artifact correction; see the [artifact gallery](../../preprocessing/artifact-gallery/) |
+| Children | At least as many electrodes as for adults <Cite id="seeck2017" /> | Smaller caps, more care in setup |
+| Positions | Digitize them, or at least check the cap’s centring at Cz | Template positions misplace sources (see [digitization](../digitization/)) |
+</Decisions>
+
+<Pitfalls>
+- **Reading interpolated detail as data.** A map from 19 electrodes is a smooth guess between points
+  6 cm apart; a focal-looking peak may sit wherever the nearest electrode is.
+- **Holes in the cap.** Many 32-electrode caps leave gaps over frontal and temporal regions; a source
+  there is mapped worst, whatever the total count.
+- **Average reference with upper-head caps.** It approximates a reference at infinity only with
+  coverage that surrounds the head <Cite id="junghofer1999" />.
+- **Mixing old and new names.** T3/T4/T5/T6 and T7/T8/P7/P8 are the same sites
+  <Cite id="acharya2016" />; check which a file uses before matching channels.
+- **Assuming names give positions.** Names are a scheme; the actual positions depend on the cap, its
+  size and how it was put on. Template positions are approximations
+  (see [coregistration](../../source/coregistration/)).
+- **Ignoring the reference and ground positions.** They are part of the montage and must be reported
+  <Cite id="pernet2020" />.
+</Pitfalls>
+
+## MNE-Python code
+
+Built-in montages, the spacing of the 10-20 and 10-10 sets on the template head (matching the table
+above), and how to give a recording the positions of its own layout.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+mont = mne.channels.make_standard_montage("colin27_1005")  # "standard_1005" before MNE 1.13
+pos = mont.get_positions()["ch_pos"]
+print(len(pos))                                            # 343 10-5 positions
+
+ten_twenty = ["Fp1", "Fp2", "F7", "F3", "Fz", "F4", "F8", "T7", "C3", "Cz", "C4", "T8",
+              "P7", "P3", "Pz", "P4", "P8", "O1", "O2"]
+ten_ten = list(pos)[:86]                                   # the 86 10-10 positions come first
+
+
+def spacing(names):
+    """Median distance from each electrode to its nearest neighbour (mm)."""
+    P = np.array([pos[n] for n in names]) * 1000
+    D = np.linalg.norm(P[:, None] - P[None], axis=-1)
+    np.fill_diagonal(D, np.inf)
+    return np.median(D.min(axis=1))
+
+
+for label, names in [("10-20", ten_twenty), ("10-10", ten_ten)]:
+    print(f"{label}: {len(names)} electrodes, nearest neighbour {spacing(names):.1f} mm")  # 59.3, 30.3
+
+# Give a recording the positions of its layout (template positions; digitized ones are better)
+info = mne.create_info(ten_twenty, 250.0, "eeg")
+info.set_montage(mont)                                     # matches channels by name
+mne.viz.plot_sensors(info, show_names=True)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13. The spatial-sampling demo’s code panel reproduces that simulation with
+`make_forward_dipole` and `interpolate_bads`.
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations list the “acquisition system type, number of sensors and their spatial
+layout” among the acquisition details to report, and state that “the reference and ground electrode
+locations must therefore always be reported” <Cite id="pernet2020" />. In practice:
+
+- the number of electrodes and the layout (10-20, 10-10 subset, 10-5, or the manufacturer’s
+  equidistant or geodesic net), with the cap model and how its size was chosen;
+- the reference and ground (or CMS/DRL) positions, and any electrodes on the face, ears or mastoids;
+- whether positions were digitized or taken from a template (see [digitization](../digitization/));
+- for topographic and source analyses, how missing or bad electrodes were interpolated.
+
+Example: “EEG was recorded from 64 Ag/AgCl electrodes at 10-10 positions (elastic cap, sized to head
+circumference), plus electrodes at both mastoids and EOG electrodes below the right eye and at both outer
+canthi. The reference was FCz and the ground AFz. Electrode positions were digitized after the
+session.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['jasper1958', 'chatrian1985', 'oostenveld2001', 'jurcak2007', 'acharya2016', 'seeck2017', 'tucker1993', 'freeman2003', 'srinivasan1998', 'junghofer1999', 'pernet2020']}
+  notes={{
+    jasper1958: 'The 10-20 system as recommended by the International Federation.',
+    chatrian1985: 'The ten percent (10-10) system.',
+    oostenveld2001: 'The 10-5 system: 345 positions and a 128-channel subset.',
+    jurcak2007: 'How precise 10-20, 10-10 and 10-5 positions are on real heads.',
+    acharya2016: 'The ACNS guideline on electrode nomenclature (T7/T8/P7/P8).',
+    seeck2017: 'The IFCN standard array with inferior temporal electrodes, and when high density is needed.',
+    tucker1993: 'The geodesic sensor net and the case for dense, even sampling.',
+    freeman2003: 'The classic result: spatial spectra of scalp EEG measured with electrodes 3 mm apart.',
+    srinivasan1998: 'Estimating the spatial Nyquist rate of the EEG.',
+    junghofer1999: 'Why the average reference needs coverage that surrounds the head.',
+    pernet2020: 'The COBIDAS MEEG recommendations on reporting the layout, reference and ground.',
+  }}
+/>

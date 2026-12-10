@@ -550,4 +550,51 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'design-recording/formats-bids',
   },
   /* end design-recording/digitization + design-recording/formats-bids */
+  /* design-recording/hardware + design-recording/montages */
+  'electrode-impedance': {
+    term: 'Electrode impedance',
+    definition: 'The opposition of the electrode–gel–skin junction to an alternating current, usually measured at a few tens of Hz and quoted in kΩ. Most of it sits in the outer layer of the skin, which abrasion or gel soaking lowers. What matters is how it compares with the amplifier’s input impedance and how much it differs between electrodes.',
+    see: 'design-recording/hardware',
+  },
+  'cmrr': {
+    term: 'Common-mode rejection (CMRR)',
+    definition: 'How strongly a differential amplifier suppresses a voltage that is common to both inputs, expressed as the ratio of differential to common-mode gain in dB (100 dB = a factor of 100 000). The rejection of the whole recording is lower than the amplifier’s own when the electrode impedances differ.',
+    see: 'design-recording/hardware',
+  },
+  'driven-right-leg': {
+    term: 'Driven right leg (DRL)',
+    definition: 'A feedback circuit that senses the common-mode voltage of the body on the recording electrodes and drives it back towards the amplifier’s common through an extra electrode, reducing line interference. BioSemi’s CMS/DRL pair is a variant: CMS is the sensing point to which every channel is recorded.',
+    see: 'design-recording/hardware',
+  },
+  'active-electrode': {
+    term: 'Active electrode',
+    definition: 'An electrode with an amplifier (a buffer) mounted on it, so the lead to the amplifier is driven by a low impedance and picks up little interference from cable movement or nearby mains wiring. Passive electrodes are plain metal contacts whose high-impedance leads pick up more.',
+    see: 'design-recording/hardware',
+  },
+  'skin-potential': {
+    term: 'Skin potential',
+    definition: 'A slowly varying voltage across the skin, generated mostly by sweat glands and the outer skin layer. It adds low-frequency noise and drift to EEG, more in warm rooms and at high-impedance (unabraded) electrodes.',
+    see: 'design-recording/hardware',
+  },
+  'dc-offset': {
+    term: 'DC offset (electrode)',
+    definition: 'The constant voltage between an electrode and the amplifier common caused by half-cell and skin potentials, typically tens of mV, a thousand times larger than EEG. DC-coupled amplifiers record it and need a wide input range; AC-coupled ones remove it with a hardware high-pass filter.',
+    see: 'design-recording/hardware',
+  },
+  'ten-twenty-system': {
+    term: '10-20 system',
+    definition: 'The international scheme for placing EEG electrodes at 10% and 20% steps of the distances between nasion, inion and the preauricular points, with names that give the region (Fp, F, C, P, O, T) and side (odd = left, even = right, z = midline). The 10-10 and 10-5 systems subdivide the same lines into finer steps.',
+    see: 'design-recording/montages',
+  },
+  'montage-layout': {
+    term: 'Montage (electrode layout)',
+    definition: 'The set and positions of electrodes recorded, such as a 32-channel 10-10 subset or a 128-channel geodesic net. In clinical EEG, montage also means the set of channel pairs displayed (bipolar or referential).',
+    see: 'design-recording/montages',
+  },
+  'spatial-aliasing': {
+    term: 'Spatial aliasing',
+    definition: 'The error from sampling the scalp potential with electrodes too far apart for its finest detail: the interpolated map misses or misplaces features and their energy appears as broader, false patterns, the spatial counterpart of temporal aliasing.',
+    see: 'design-recording/montages',
+  },
+  /* end design-recording/hardware + design-recording/montages */
 };

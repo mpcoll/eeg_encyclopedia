@@ -1,0 +1,271 @@
+---
+description: "EEG file formats (EDF and EDF+, BDF, BrainVision, EEGLAB, FIF, Neuroscan CNT, XDF) and what each loses, with a demonstration of EDF's 16-bit resolution and physical range on a real raw BioSemi recording that reproduces MNE-Python's EDF export exactly; then organizing a dataset with EEG-BIDS: the layout, the sidecar files, the validator, and what MNE-BIDS writes by default and what you must add by hand, on a real ERP CORE recording."
+status: review
+updated: 2026-12-10
+---
+import FBQuantize from '../../../components/demos/design/FBQuantize.tsx';
+import FBBidsExplorer from '../../../components/demos/design/FBBidsExplorer.tsx';
+import FBEdfRange from '../../../components/figures/design/FBEdfRange.astro';
+
+<TLDR>
+An EEG file holds samples, and around them the information needed to use them: units, channel names
+and types, events, the sampling rate, sometimes positions. Formats differ in what they keep. **EDF**
+stores 16-bit integers between a physical minimum and maximum per channel, so a recording with large DC
+offsets (any DC-coupled system without a high-pass, such as BioSemi) loses resolution or is clipped
+when converted carelessly: in the demo, MNE’s default export of a real BioSemi recording keeps 0.6 µV
+steps, 19 times coarser than the original, and a fixed ±3.2 mV range flattens 30 of 33 channels.
+**EEG-BIDS** <Cite id="pernet2019" /> organizes a dataset into named folders and files, with the metadata
+in small text <Term id="sidecar">sidecar files</Term>. Tools such as MNE-BIDS <Cite id="appelhoff2019" />
+write most of it, but not the facts only you know (amplifier, reference, filters, what the event codes
+mean), and the validator checks the structure, not the truth: a dataset with a wrong manufacturer and
+template positions labelled as measured passes with no errors.
+</TLDR>
+
+## What a file must keep
+
+Whatever the format, five things must survive from the amplifier to the analysis: the **samples** at
+their full resolution; the **units and scaling** that turn them into volts; the **channels** (names,
+types, which are bad); the **events** (codes and their exact sample times); and the **acquisition
+details** (sampling rate, reference, hardware filters, amplifier). Electrode positions are a sixth, when
+they were measured (see [Electrode digitization](../digitization/)). Most conversion problems are one of
+these getting lost or changed on the way, often without an error message. COBIDAS MEEG notes that many
+papers omit basic acquisition details: *“acquisition system type, number of sensors and their spatial
+layout, and acquisition type: continuous vs epoched, sampling rate and analog filter bandwidth (low-pass
+and high-pass)”* <Cite id="pernet2020" />; a good file and a good dataset keep them for you.
+
+## Common formats
+
+| Format | Files | Samples | Events | Notes |
+|---|---|---|---|---|
+| EDF / EDF+ | .edf | 16-bit integers, physical range per channel in the header | EDF+: time-stamped text annotations | Open, simple, widely read; designed for sleep and clinical recordings <Cite id="kemp1992,kemp2003" /> |
+| BDF | .bdf | 24-bit integers (BioSemi’s variant of EDF) | A Status channel with the trigger bits | Native format of BioSemi; keeps the amplifier’s resolution |
+| BrainVision | .vhdr (text header), .vmrk (markers), .eeg (binary) | 16-bit integers or 32-bit floats | Text marker file | The header names the other two files; renaming one breaks the set |
+| EEGLAB | .set (+ .fdt) | 32-bit floats | In the .set (MATLAB structure) | Channel locations and epochs too; the data may be in the .fdt <Cite id="delorme2004" /> |
+| FIF | .fif | 32-bit floats by default | Stim channel and/or annotations | MNE-Python’s and Neuromag/MEGIN’s format; keeps the full measurement info <Cite id="gramfort2013" /> |
+| Neuroscan CNT | .cnt | 16- or 32-bit integers | In the file | The header does not always say which: MNE has a `data_format` option to override its guess |
+| XDF | .xdf | Any type, per stream | Separate marker streams | Lab Streaming Layer: several streams, each with its own time stamps, to be synchronized when read |
+
+EEG-BIDS recommends two formats, EDF and the BrainVision Core Data Format, because they are widely used,
+openly documented with readers and writers in several languages, and precise enough, and it also allows
+EEGLAB and BDF files <Cite id="pernet2019" />. MNE-Python reads all of the formats above except XDF
+(`mne.io.read_raw_edf`, `read_raw_bdf`, `read_raw_brainvision`, `read_raw_eeglab`, `read_raw_fif`,
+`read_raw_cnt`), and writes FIF, EDF/BDF, BrainVision and EEGLAB (`mne.export.export_raw`).
+
+## EDF’s 16 bits
+
+An EDF file stores each sample as an integer from −32 768 to 32 767 and writes, for each channel, the
+<Term id="physical-range">physical minimum and maximum</Term>, the voltages that the extreme integers
+stand for. The resolution is the range divided by 65 535. EDF was designed to exchange sleep recordings
+<Cite id="kemp1992" />, and traditional recorders reject DC and the lowest frequencies <Cite id="kemp2010" />;
+for such signals a range of ±3.2 mV (the clipping level of some clinical amplifiers, which a comment in
+MNE-Python’s code gives as an example) in 0.1 µV steps is plenty. A DC-coupled amplifier
+without a high-pass, such as the BioSemi ActiveTwo, records the electrode offsets too: tens of
+millivolts, different for every channel and drifting slowly. Kemp and colleagues put the problem
+plainly: the standard format “cannot handle large DC electrode offset voltages” <Cite id="kemp2010" />.
+
+<Figure title="One channel in 65 535 steps">
+  <FBEdfRange />
+  <Fragment slot="caption">Schematic. Left: a physical range that fits the signal gives fine steps. Middle: a range shared by channels with offsets from −23 to +15 mV (MNE’s default, one range per channel type) gives steps of 0.6 µV, and each channel uses a thin slice of it. Right: a fixed range that does not contain the offset clips the channel to its edge, and the file stores a flat line.</Fragment>
+</Figure>
+
+<Demo title="Write a raw recording to EDF and read it back" dataset="erpcore" caption="Real data: 3 s of ERP CORE participant 13’s raw P3 recording (BioSemi, 1024 Hz, no high-pass; offsets from −23.3 to +15.5 mV), written and read back as MNE-Python 1.13 does (tested to 10⁻⁶ µV against MNE’s own files). At the default (as recorded, EDF, physical_range=‘auto’), all 30 EEG channels share one range, −23 294.4 to 15 502.74 µV, so a step is 0.59 µV, 19 times the BioSemi’s 31.25 nV, and FP1 comes back with an RMS error of 0.17 µV (0.30 µV at most): invisible in the 3 s trace, a staircase in the zoom. ‘channelwise’ gives each channel its own range: 0.002 µV steps. BDF with ‘auto’: 0.002 µV. A fixed ±3200 µV range (a clinical amplifier’s clipping level) does not contain the offsets, and 30 of the 33 channels are clipped for the whole segment: flat lines, 7 mV wrong. Remove the offsets first and every option works: ±3200 µV gives 0.1 µV steps, ‘auto’ 0.002 µV.">
+  <FBQuantize client:visible />
+</Demo>
+
+Three lessons follow. Removing the offsets before exporting (a high-pass filter, or subtracting each
+channel’s mean or a slow drift) makes EDF adequate for most EEG. If the offsets must be kept, use BDF or
+a floating-point format such as BrainVision or FIF. And never give a fixed physical range without
+checking it against the data: MNE warns when it clips, but the file it writes has lost the signal.
+
+Two more things are lost in EDF more often than resolution. **Events**: plain EDF has no events at all,
+and EDF+ stores them as text annotations <Cite id="kemp2003" />; a stim channel may be written as a data
+channel, and codes may be renamed on the way. **Positions and channel types**: EDF stores labels and units,
+not positions, and types are guessed from labels (“EEG Fp1”). After any conversion, compare the number of
+channels and events and the sampling rate with the original (see
+[Import and inspection](../../preprocessing/import-inspection/)).
+
+## EEG-BIDS
+
+The Brain Imaging Data Structure started with MRI <Cite id="gorgolewski2016" /> and was extended to EEG
+<Cite id="pernet2019" />. It does not define a new data format; it says how to name and arrange the files
+of a dataset and where to put the metadata, so that a person or a program can use the data without
+asking:
+
+- at the top, `dataset_description.json` (name, authors, licence), `README`, `participants.tsv` and
+  `participants.json`;
+- one folder per participant (and session), with an `eeg` folder holding the recording,
+  `sub-01_task-x_eeg.edf` (or .vhdr/.vmrk/.eeg, .set, .bdf);
+- next to it, the sidecar files: `_eeg.json` (task, amplifier, reference, ground, filters, line
+  frequency), `_channels.tsv` (name, type, units, cutoffs, status good or bad), `_events.tsv` (onset,
+  duration, trial type, value) with `_events.json` saying what the values mean, and, if positions are
+  known, `_electrodes.tsv` with `_coordsystem.json`;
+- a `sourcedata` folder for the original files, and `code` for the conversion scripts.
+
+EEG-BIDS also makes two distinctions worth keeping in mind: an *electrode* is a contact on the skin while
+a *channel* is an amplified, digitized potential difference (the reference and ground are electrodes, not
+channels), and *fiducials* are markers placed on the head (such as vitamin E capsules seen on an MRI)
+while *anatomical landmarks* are points of the head itself, such as the nasion <Cite id="pernet2019" />.
+
+The **BIDS validator** checks a dataset against the specification: file names, required files and
+fields, formats of values. Repositories such as OpenNeuro require a valid dataset.
+
+<Demo title="What MNE-BIDS writes, and what it cannot know" dataset="erpcore" caption="Real data: the whole P3 recording of ERP CORE participant 13, converted with MNE-BIDS 0.21 and checked with the BIDS validator 3.1. With defaults only, the dataset is valid (no errors, 57 warnings about recommended fields), yet its name and authors are placeholders, it says the data were recorded with a Brain Products amplifier (the BioSemi data were written in Brain Products’ file format), it gives the Nyquist frequency as the low-pass cutoff, and it stores the template positions set with set_montage in a CapTrak electrodes file, as if they had been measured. Switch to ‘Completed by hand’: the same tool, with the metadata added through make_dataset_description and update_sidecar_json and a few lines of Python, is also valid (no errors, 39 warnings). What the validator does catch: describing the event values with one key, ‘11-55’, instead of one key per value is an error, because it checks those keys against the integers in the value column.">
+  <FBBidsExplorer client:visible />
+</Demo>
+
+The defaults are a good start and a poor end. MNE-BIDS fills every field it can derive from the file;
+the rest needs a person: the amplifier and cap, the reference and ground, hardware filters, what each
+event value means, delays to correct (here, the 26 ms of the monitor), participant information, and
+whether the positions are measured or a template. The validator cannot tell a correct dataset from a
+well-formed wrong one, and warnings about recommended fields are easy to ignore; read the sidecars
+yourself before sharing.
+
+## A classic result
+
+<ClassicResult cite="kemp2010" title="Fitting fullband EEG into EDF">
+#### The study
+Kemp and colleagues wanted to record and exchange fullband EEG, down to DC, with ordinary equipment and in
+the standard format. Traditional recorders reject low frequencies and DC, and dedicated fullband
+recorders used non-standard formats “because the standard format (EDF) cannot handle large DC electrode
+offset voltages” <Cite id="kemp2010" />. They added a simple filter that attenuates the DC component by a
+factor of 10 before recording, and software that undoes it on review.
+
+#### What they found
+In recordings of 0.5 to 24 hours in 46 participants, the attenuated signals fitted into EDF, and the
+original fullband EEG was reconstructed within ±100 mV at a resolution of 0.3 µV. With sintered Ag/AgCl
+electrodes, the DC level in moving participants ranged over ±32 mV <Cite id="kemp2010" />.
+
+#### Why it matters for this method
+Electrode offsets of tens of millivolts are normal, and 16 bits cannot cover them at sub-microvolt
+resolution unless something removes or compresses the DC first. The demo shows the same arithmetic on a
+modern 24-bit recording: either remove the offsets before writing EDF, or use a format with more bits.
+
+#### Later critique
+The attenuator is hardware; most labs now solve the problem in software, by high-pass filtering before
+export or by keeping 24-bit or floating-point formats (BDF, BrainVision, FIF), which EEG-BIDS also
+accepts <Cite id="pernet2019" />. The point that survives is to check the physical range of every EDF
+you write.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the format can hold the samples at the amplifier’s resolution and range, the events and
+  the metadata you need, and that the conversion keeps them.
+- **Use:** the amplifier’s native format for the raw archive (in `sourcedata`), and BrainVision (32-bit
+  floats) or EDF (after removing DC offsets) for the shared EEG-BIDS dataset; BDF for BioSemi data you
+  must keep unfiltered; FIF inside an MNE-Python pipeline.
+- **It fails when:** EDF is written from DC-coupled data with a shared or fixed physical range; events
+  live in a channel that the target format drops; positions or bad channels are kept only in software
+  state; the metadata are left at their defaults.
+- **Alternatives:** keeping the native format in `sourcedata` alongside a converted copy; EEGLAB .set for
+  epoched or processed data (BIDS derivatives).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Format for sharing | BrainVision (float32), or EDF after removing offsets | EDF is the most widely read but 16-bit; BrainVision needs three files kept together |
+| EDF physical range | ‘channelwise’ for DC-coupled data, or remove offsets first | ‘auto’ shares one range per channel type; a fixed range clips |
+| Raw originals | Keep them in `sourcedata` | Doubles the storage |
+| Events | events.tsv with every value described in events.json, delays stated | Stim channels and codes do not survive every conversion |
+| Positions | electrodes.tsv only if measured; say so | Template positions written as measured mislead the next user |
+| Metadata | Fill manufacturer, reference, ground, filters, task, participants by hand | Defaults are wrong in places and pass the validator |
+| Validation | Run the validator, then read the sidecars | Valid is not the same as correct |
+</Decisions>
+
+<Pitfalls>
+- **16 bits with DC offsets.** EDF from a DC-coupled recording with a shared range keeps coarse steps;
+  with a fixed range it clips whole channels. Remove the offsets, use ‘channelwise’, or use BDF.
+- **Physical range rounding and units.** EDF header fields are 8 characters wide, so the physical range is
+  rounded (outward, by MNE’s writer); the unit string (uV, µV, mV) decides the scaling on reading.
+- **Lost events.** Plain EDF has no events; trigger channels may be dropped or renamed. Count events
+  before and after conversion.
+- **Broken BrainVision sets.** The .vhdr names the .vmrk and .eeg files; renaming one by hand breaks the
+  set (MNE-BIDS and pybv rename consistently).
+- **Two-file EEGLAB datasets.** A .set without its .fdt has no data.
+- **Neuroscan bit depth.** 16- and 32-bit CNT files are not always told apart by the header; check
+  amplitudes, and set `data_format` if they are absurd.
+- **Defaults taken as facts.** MNE-BIDS inferred the manufacturer from the output format, wrote the
+  low-pass of `raw.info` (set to the Nyquist frequency when the file does not say) as the cutoff, and
+  wrote whatever positions the recording carried.
+- **Valid but wrong.** The validator checks names, required fields and formats; it cannot check the
+  amplifier, the reference or the meaning of an event value.
+- **Events with no explanation.** A values column of 11–55 is useless without events.json saying what the
+  digits mean, and stray events (responses before the first trial) should be described, not deleted.
+</Pitfalls>
+
+## MNE-Python code
+
+Exporting, converting and writing EEG-BIDS. Each demo’s code panel reproduces that demo with the same
+ERP CORE recording.
+
+<CodeToggle>
+
+```python
+import mne
+import mne_bids  # pip install mne-bids
+
+raw = mne.io.read_raw_bdf("sub-01.bdf", preload=True)  # or read_raw_brainvision, read_raw_eeglab...
+
+# --- EDF export without losing resolution ------------------------------------------------
+raw_hp = raw.copy().filter(l_freq=0.01, h_freq=None)  # removes DC offsets (or keep BDF)
+mne.export.export_raw("sub-01.edf", raw_hp, physical_range="channelwise", overwrite=True)
+back = mne.io.read_raw_edf("sub-01.edf", preload=True)
+print(len(raw.annotations), len(back.annotations), raw.info["sfreq"], back.info["sfreq"])
+
+# --- EEG-BIDS ----------------------------------------------------------------------------
+events = mne.find_events(raw, stim_channel="Status")   # BioSemi trigger channel
+event_id = {"stimulus/rare": 11, "stimulus/frequent": 12, "response/correct": 201}
+bids_path = mne_bids.BIDSPath(subject="01", task="oddball", datatype="eeg", root="bids")
+mne_bids.write_raw_bids(raw, bids_path, events=events, event_id=event_id, format="BrainVision",
+                        allow_preload=True, overwrite=True)  # preloaded data must be converted
+mne_bids.make_dataset_description(path="bids", name="Oddball study", authors=["A. Author"],
+                                  data_license="CC0", overwrite=True)
+mne_bids.update_sidecar_json(bids_path.copy().update(suffix="eeg", extension=".json"), {
+    "Manufacturer": "BioSemi", "ManufacturersModelName": "ActiveTwo",
+    "EEGReference": "CMS/DRL", "CapManufacturer": "BioSemi",
+})
+mne_bids.print_dir_tree("bids")
+raw_bids = mne_bids.read_raw_bids(bids_path)  # back, with events as annotations
+# Validate: pip install bids-validator-deno, then: bids-validator-deno bids
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13 and MNE-BIDS 0.21.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG lists acquisition details that papers often omit: *“acquisition system type, number of
+sensors and their spatial layout, and acquisition type: continuous vs epoched, sampling rate and analog
+filter bandwidth (low-pass and high-pass)”* <Cite id="pernet2020" />. A BIDS dataset holds them, but the
+paper should still say:
+
+- the amplifier and recording software, the native file format and any conversions (tool, version,
+  options such as the EDF physical range);
+- where the data are shared, in which standard (EEG-BIDS version), under which licence;
+- what was changed on conversion (offsets removed, channels renamed, events recoded or shifted).
+
+Example: “Data were recorded with a BioSemi ActiveTwo (24 bits, 1024 Hz, no high-pass) and converted from
+BDF to EEG-BIDS (BrainVision, 32-bit floating point) with MNE-BIDS 0.21 (MNE-Python 1.13), keeping the
+original files in sourcedata. The dataset passed the BIDS validator (3.1) and is available on OpenNeuro
+under CC0.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['pernet2019', 'gorgolewski2016', 'appelhoff2019', 'kemp1992', 'kemp2003', 'kemp2010', 'delorme2004', 'gramfort2013', 'kappenman2021', 'pernet2020']}
+  notes={{
+    pernet2019: 'EEG-BIDS: the layout, the sidecars, the recommended formats (EDF, BrainVision) and the allowed ones (EEGLAB, BDF).',
+    gorgolewski2016: 'The original Brain Imaging Data Structure, for MRI.',
+    appelhoff2019: 'MNE-BIDS, which writes EEG-BIDS datasets from MNE-Python.',
+    kemp1992: 'The European Data Format (EDF).',
+    kemp2003: 'EDF+, with annotations and interrupted recordings.',
+    kemp2010: 'The classic result: EDF cannot hold large DC offsets, and a DC attenuator that makes it.',
+    delorme2004: 'EEGLAB, and its .set/.fdt format.',
+    gramfort2013: 'MNE-Python, and its FIF format.',
+    kappenman2021: 'ERP CORE, the recording used in both demos (CC BY-SA 4.0).',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+  }}
+/>

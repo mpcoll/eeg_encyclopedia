@@ -125,7 +125,7 @@ export default function DGCheck() {
         30° from the head’s. Checks: (1) two points closer than 3 mm; (2) a rotation, translation and single scale that bring the points onto the
         template, started from the fiducials alone (so that the labels cannot pull it) and refitted three times with the fiducials and the
         electrodes within the threshold, then every electrode still farther than the threshold; (3) electrodes more than 10 mm from the template
-        scalp after that fit. Even a clean digitization is a few millimetres from the template (here a median of 2.5 mm), because heads differ.
+        scalp after that fit. Even a clean digitization is a few millimetres from the template (here a median of 2.6 mm), because heads differ.
       </p>
       <CodeBlock title="Run the same checks in Python" code={checkCode(params)} />
     </div>

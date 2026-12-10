@@ -41,7 +41,8 @@ const X = 110; // left chain
 const W = 700;
 const H = 380;
 ---
-<svg viewBox={`0 0 ${W} ${H}`} role="img" class="hw-circ" aria-label="Left: equivalent circuit of a wet electrode on skin, from the electrode lead down: the electrode's half-cell potential, the electrode–gel interface (a resistance in parallel with a capacitance), the gel resistance, the skin potential, the outer skin layer (resistance in parallel with capacitance, which abrasion short-circuits) and the body. Right: a common-mode voltage on the body, coupled from the mains, reaches the two amplifier inputs through electrode impedances Ze1 and Ze2; each input has an impedance Zin to the amplifier common; a ground or driven-right-leg electrode with impedance Zg ties the body to the common. The amplifier outputs the difference of the two inputs, so unequal electrode impedances turn part of the common-mode voltage into a difference.">
+<div class="hw-circ-wrap">
+<svg viewBox={`0 0 272 345`} role="img" class="hw-circ hw-left" aria-label="Equivalent circuit of a wet electrode on skin, from the electrode lead down: the electrode’s half-cell potential, the electrode–gel interface (a resistance in parallel with a capacitance), the gel resistance, the skin potential, the outer skin layer (resistance in parallel with capacitance, which abrasion short-circuits) and the body.">
   <text x="8" y="18" class="t-head">Electrode on skin</text>
   <rect x={X - 34} y="34" width="68" height="22" rx="4" class="box" />
   <text x={X} y="49" class="t-small" text-anchor="middle">Ag/AgCl</text>
@@ -67,7 +68,8 @@ const H = 380;
   <path d={`M${X},304 L${X},318`} class="wire" />
   <text x={X} y="334" class="t-lab" text-anchor="middle">body</text>
 
-  <line x1="262" x2="262" y1="10" y2={H - 10} class="divider" />
+</svg>
+<svg viewBox={`262 0 ${W - 262} ${H}`} role="img" class="hw-circ hw-right" aria-label="A common-mode voltage on the body, coupled from the mains, reaches the two amplifier inputs through electrode impedances Ze1 and Ze2; each input has an impedance Zin to the amplifier common; a ground or driven-right-leg electrode with impedance Zg ties the body to the common. The amplifier outputs the difference of the two inputs, so unequal electrode impedances turn part of the common-mode voltage into a difference.">
 
   <text x="278" y="18" class="t-head">Differential amplifier inputs</text>
   <text x="300" y="44" class="t-note">mains, coupled</text>
@@ -119,9 +121,13 @@ const H = 380;
   <text x="346" y="350" class="t-note">ties the body to the common</text>
   <text x="278" y="372" class="t-note">the common symbol is the amplifier’s own common, not earth</text>
 </svg>
+</div>
 
 <style>
+  .hw-circ-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 0; }
   .hw-circ { font-family: var(--font-sans); }
+  .hw-left { flex: 272 1 220px; max-width: 340px; }
+  .hw-right { flex: 438 1 300px; max-width: 560px; }
   .wire { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; stroke-linejoin: round; }
   .box { fill: var(--bg-muted); stroke: var(--fig-ink); stroke-width: 1.2; }
   .amp { fill: var(--bg-muted); stroke: var(--fig-accent); stroke-width: 2; }

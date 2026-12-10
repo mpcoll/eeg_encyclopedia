@@ -1,0 +1,70 @@
+---
+/**
+ * Left: MNE's head coordinate frame from the three fiducials (top view). Right: candidate "ear points"
+ * on the side of the head, which labs define differently (schematic, not to scale).
+ */
+const W = 680, H = 300;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" class="dg-frame" aria-label="Left: the head seen from above with the nasion at the front and the left and right preauricular points at the sides. The x axis runs from LPA through RPA, the y axis runs from the x axis through the nasion at right angles, z points up, and the origin lies between the ears, on the LPA–RPA line. Right: the side of the head near the ear, with three points that are all called the ear point in different labs: the preauricular point at the root of the zygomatic arch in front of the tragus, the tragus, and the entrance of the ear canal, which can be 5 to 20 mm apart.">
+  <defs>
+    <marker id="dgf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="fill-ink" />
+    </marker>
+  </defs>
+  <!-- top view -->
+  <g transform="translate(160 160)">
+    <ellipse cx="0" cy="0" rx="100" ry="120" class="head" />
+    <path d="M-14 -118 L0 -138 L14 -118" class="head" />
+    <path d="M-100 -14 q-14 14 0 28" class="head" />
+    <path d="M100 -14 q14 14 0 28" class="head" />
+    <line x1="-100" y1="0" x2="128" y2="0" class="axis" marker-end="url(#dgf-arrow)" />
+    <line x1="0" y1="0" x2="0" y2="-150" class="axis" marker-end="url(#dgf-arrow)" />
+    <circle cx="0" cy="0" r="5" class="zdot" />
+    <circle cx="0" cy="0" r="1.8" class="fill-ink" />
+    <text x="132" y="5" class="t-axis">x</text>
+    <text x="8" y="-146" class="t-axis">y</text>
+    <text x="10" y="18" class="t-small">z up, origin</text>
+    <circle cx="0" cy="-120" r="6" class="fid" />
+    <text x="12" y="-124" class="t-lab">nasion</text>
+    <circle cx="-100" cy="0" r="6" class="fid" />
+    <text x="-150" y="-12" class="t-lab">LPA</text>
+    <circle cx="100" cy="0" r="6" class="fid" />
+    <text x="110" y="-12" class="t-lab">RPA</text>
+    <text x="0" y="138" text-anchor="middle" class="t-title">Head frame (from above)</text>
+  </g>
+  <!-- ear close-up -->
+  <g transform="translate(510 150)">
+    <path d="M-30 -95 C 40 -110, 75 -60, 70 -10 C 66 40, 40 80, 0 95 C -15 100, -25 85, -18 70 C -8 50, -2 30, -10 10 C -18 -10, -40 -20, -40 -50 C -40 -75, -38 -90, -30 -95 Z" class="ear" />
+    <path d="M-38 -10 q -16 8 -8 26 q 6 8 14 2" class="ear" />
+    <path d="M-150 -40 Q -95 -48 -52 -30" class="arch" />
+    <text x="-150" y="-50" class="t-small">zygomatic arch</text>
+    <circle cx="-58" cy="-28" r="6" class="fid" />
+    <circle cx="-44" cy="4" r="6" class="cand" />
+    <circle cx="-22" cy="2" r="6" class="cand" />
+    <line x1="-64" y1="-28" x2="-120" y2="-8" class="lead" />
+    <text x="-178" y="2" class="t-lab">preauricular point</text>
+    <text x="-178" y="18" class="t-small">(in front of the tragus)</text>
+    <line x1="-48" y1="9" x2="-110" y2="48" class="lead" />
+    <text x="-150" y="62" class="t-lab">tragus</text>
+    <line x1="-20" y1="8" x2="-40" y2="88" class="lead" />
+    <text x="-108" y="102" class="t-lab">ear canal</text>
+    <text x="-30" y="138" text-anchor="middle" class="t-title">Which ear point? 5–20 mm apart</text>
+  </g>
+</svg>
+
+<style>
+  .dg-frame { font-family: var(--font-sans); width: 100%; height: auto; }
+  .head { fill: none; stroke: var(--fig-ink); stroke-width: 1.6; }
+  .ear { fill: var(--fig-scalp); stroke: var(--fig-ink); stroke-width: 1.4; }
+  .arch { fill: none; stroke: var(--fig-muted); stroke-width: 3; stroke-linecap: round; }
+  .axis { stroke: var(--fig-accent); stroke-width: 1.8; }
+  .zdot { fill: none; stroke: var(--fig-accent); stroke-width: 1.5; }
+  .fid { fill: var(--fig-accent); stroke: var(--fig-ink); stroke-width: 1; }
+  .cand { fill: var(--bg-elev); stroke: var(--fig-pos); stroke-width: 2; }
+  .lead { stroke: var(--fig-muted); stroke-width: 1; }
+  .t-axis { fill: var(--fig-accent); font-size: 15px; font-weight: 700; font-style: italic; }
+  .t-lab { fill: var(--fig-ink); font-size: 13px; font-weight: 600; }
+  .t-small { fill: var(--fig-muted); font-size: 12px; }
+  .t-title { fill: var(--fig-ink); font-size: 14px; font-weight: 600; }
+  .fill-ink { fill: var(--fig-ink); }
+</style>

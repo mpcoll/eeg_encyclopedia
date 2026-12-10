@@ -4005,6 +4005,14 @@ const core: Record<string, Reference> = {
     pages: '1992–1997',
     doi: '10.1016/j.clinph.2010.05.006',
   },
+  fieldtripLpa: {
+    authors: 'FieldTrip development team',
+    short: 'FieldTrip',
+    year: 2025,
+    title: 'How are the left and right pre-auricular (LPA and RPA) points defined? (FAQ)',
+    source: 'FieldTrip toolbox documentation',
+    url: 'https://www.fieldtriptoolbox.org/faq/source/anat_landmarks/',
+  },
   /* end design-recording/digitization + design-recording/formats-bids */
 };
 

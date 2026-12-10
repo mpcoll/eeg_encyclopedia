@@ -15,7 +15,7 @@ const NOTES: Record<Ver, Record<string, string>> = {
     'sub-013/eeg/sub-013_task-P3_eeg.json':
       'Manufacturer “Brain Products” is wrong: the data were recorded with a BioSemi ActiveTwo, and the value comes from the output format (BrainVision). EEGReference and EEGGround are n/a.',
     'sub-013/eeg/sub-013_task-P3_channels.tsv':
-      'high_cutoff 512 Hz is the Nyquist frequency, not the amplifier’s anti-aliasing filter (204.8 Hz). low_cutoff 0 is right: no high-pass.',
+      'high_cutoff 512 Hz is the Nyquist frequency (what MNE puts in raw.info when the file gives no low-pass), not the amplifier’s anti-aliasing filter (204.8 Hz). low_cutoff 0 is right: no high-pass.',
     'sub-013/eeg/sub-013_space-CapTrak_electrodes.tsv':
       'Template positions (colin27_1005, set with set_montage), written in a CapTrak space as if they had been measured on this participant.',
     'sub-013/eeg/sub-013_space-CapTrak_coordsystem.json':

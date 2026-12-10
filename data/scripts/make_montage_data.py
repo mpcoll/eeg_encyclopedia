@@ -1,6 +1,6 @@
 """Electrode positions of the 10-5 system on the fsaverage head, for the design-recording/montages page.
 
-MNE's "colin27_1005" montage (called "standard_1005" before MNE 1.13) holds the 345 positions of the
+MNE's "colin27_1005" montage (called "standard_1005" before MNE 1.13) holds 343 positions of the
 10-5 system (Oostenveld & Praamstra, 2001) on the template head that the source pages use (fsaverage
 MRI coordinates). For each position we store:
   * pos_mm: position (mm, fsaverage MRI coordinates: +x right, +y anterior, +z superior);
@@ -14,7 +14,7 @@ Two denser montages are added, built here because the 10-5 system defines positi
     geodesic nets, but they are not any manufacturer's layout.
 
 Test fixture (src/lib/dsp/__tests__/fixtures/montage_mne.json): a dipole in a four-shell sphere
-(mne.make_sphere_model(r0=(0, 0, 0), head_radius=0.09)), its potential at all 345 positions
+(mne.make_sphere_model(r0=(0, 0, 0), head_radius=0.09)), its potential at all 343 positions
 (electrodes at 9 cm along u) from mne.make_forward_dipole, and, for the 19- and 32-channel montages,
 the potential at the other positions interpolated by Evoked.interpolate_bads (spherical splines,
 origin at the sphere centre), which the browser code must reproduce.

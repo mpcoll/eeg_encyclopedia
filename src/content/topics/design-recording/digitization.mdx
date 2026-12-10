@@ -1,0 +1,358 @@
+---
+description: "Measuring where the electrodes are: the fiducials and how labs define them, electromagnetic digitizers, photogrammetry and 3D scanners with their measured accuracy, head-shape points, a digitization protocol, how to check a digitization for skipped, swapped or misplaced points, the position file formats (.elc, .sfp, CapTrak, BIDS electrodes.tsv) and MNE-Python's readers, with simulations on the fsaverage template checked against MNE-Python."
+status: review
+updated: 2026-12-10
+---
+import DGFiducial from '../../../components/demos/design/DGFiducial.tsx';
+import DGCheck from '../../../components/demos/design/DGCheck.tsx';
+import DGHeadFrame from '../../../components/figures/design/DGHeadFrame.astro';
+
+<TLDR>
+Source analysis needs to know where each electrode was on each head. **Digitizing** measures those
+positions, together with three anatomical landmarks, the <Term id="fiducials">fiducials</Term> (nasion
+and the two preauricular points), and a cloud of <Term id="head-shape-points">head-shape points</Term>
+on the scalp and face. The fiducials define the head’s coordinate frame and start the
+<Term id="coregistration">coregistration</Term> with the MRI, so they must be the *same* points on the
+head and on the MRI: in the simulation below, ear points taken 10 mm below where they were marked on
+the MRI tilt the whole montage by 5° and move the electrodes by 11 mm on average, and head-shape points
+on the face are what corrects it. Photogrammetry and 3D scanners are more accurate than the classic
+electromagnetic stylus (about 1 mm against 7–8 mm on a replica head). Whatever the device, check every
+digitization for skipped, doubled and swapped points before the participant leaves.
+</TLDR>
+
+## Why digitize
+
+A forward model is computed for a set of electrode positions, and a source estimate is only as right
+as those positions. Without a measurement, software places each label at its standard 10-10 position
+on a template head <Cite id="oostenveld2001" />, which is wrong by about a centimetre for a real cap
+on a real head <Cite id="homolle2019" />. How much that, or a coregistration error, moves a source
+estimate is the subject of [Electrode positions and coregistration](../../source/coregistration/); this
+page is about the measurement itself: what to measure, with what, and how to check it.
+
+Digitizing is worth the few minutes it costs whenever the positions will be used for more than a
+topographic map: source analysis with an individual MRI, a claim about specific gyri, or a cap that
+does not follow the 10-10 layout. For sensor-level ERP work with a standard cap, a template is enough,
+and a carefully placed cap matters more than a digitizer.
+
+## The fiducials and the head frame
+
+Three landmarks are measured on every head and found again on the MRI:
+
+- the **nasion**, the deepest point of the bridge of the nose, where the frontal and nasal bones meet;
+- the left and right **preauricular points** (LPA, RPA). The anatomical definition is “a point of the
+  posterior root of the zygomatic arch lying immediately in front of the upper end of the tragus”; it
+  is easiest to feel while the participant opens and closes the mouth <Cite id="fieldtripLpa" />.
+
+Strictly, these are *anatomical landmarks*; EEG-BIDS reserves *fiducials* for markers placed on the
+head, such as vitamin E capsules that show on an MRI <Cite id="pernet2019" />. Most software, MNE-Python
+included, calls the landmarks fiducials, and so does this page.
+
+From them, MNE-Python (like most EEG and MEG software) builds the **head coordinate frame**: the *x* axis
+runs from LPA through RPA, the *y* axis from that line through the nasion at a right angle, and *z*
+points up; the origin is on the line between the ears. EEG-BIDS calls this convention CapTrak.
+
+<Figure title="The head frame, and three candidates for the ear point">
+  <DGHeadFrame />
+  <Fragment slot="caption">Schematic. Left: the three fiducials define the head frame, with the origin on the line between the ears. Right: the preauricular point proper is in front of the tragus, at the root of the zygomatic arch; some labs use the tragus itself or the entrance of the ear canal instead (in MEG, often with ear plugs or molds). The conventions differ by 5–20 mm, so the same point has to be used on the head and on the MRI, and written down.</Fragment>
+</Figure>
+
+The ear point is the weak spot. Labs mean different things by it, in front of the ear, on the tragus or
+in line with the ear canal, and the difference “can be 5-20 mm”; what matters is that the digitized and
+the MRI landmarks are the same <Cite id="fieldtripLpa" />. The nasion is easy to see on an MRI and easy
+to touch. The preauricular points are neither: they are under skin that moves with the jaw, and on a
+T1-weighted image the tragus is clearer than the bone in front of it. Mark them on the skin (a dot of
+eyeliner, or a vitamin-E capsule if the MRI is acquired the same day) and use the same point on the MRI.
+
+<Demo title="Which ear point?" dataset="fsaverage" caption="Simulated: the 86 template electrodes on the fsaverage scalp, measured exactly; only the ear points differ from the MRI marks. At the default (both ear points 10 mm below the MRI marks, fiducials only), the fit tilts the montage by 5.0° about the left–right axis and moves the electrodes by 11.1 mm on average, 18.0 mm at most (Oz): the back of the head pays for a small error at the ears. Choose ‘Behind’ instead: the same 10 mm moves every electrode by 1.7 mm and rotates nothing, because sliding both ears backward changes the triangle’s shape, not its orientation, and the nasion (weight 10) holds the fit. Left ear only, 10 mm below: 4.3°, 7.7 mm on average. Switch to ICP: 40 head-shape points on the scalp reduce the error to 6.8 mm but do not remove it (3.7°), and even without the fiducials they stop at 5.5° (7.8 mm), because a round scalp hardly resists a rotation. Tick the 40 face points: 0.3 mm, with or without the fiducials.">
+  <DGFiducial client:visible />
+</Demo>
+
+The demo makes two points. A *symmetric* error along the front–back direction is almost harmless,
+because the nasion dominates the fit and no rotation can fix a change of shape. A *vertical* error at the
+ears tilts the whole montage, and a tilt hurts most far from the fiducials, at the back of the head.
+And head-shape points help only if they constrain the rotation: points spread over a nearly spherical
+scalp can slide along it, while points on the nose, brow and cheeks cannot. Facial points are what made
+photogrammetry-based coregistration accurate in the classic study below <Cite id="clausner2017" />.
+
+## Devices
+
+| Device | How it works | Accuracy reported | Time and cost |
+|---|---|---|---|
+| Electromagnetic digitizer | A transmitter makes a magnetic field; a stylus touched to each electrode is tracked, relative to a sensor fixed on the head | Mean 6.8 mm <Cite id="dalal2014" /> and 7.8 mm <Cite id="clausner2017" /> on replica heads | Several minutes per cap, one point at a time; metal nearby distorts the field |
+| Photogrammetry | Many photographs from around the head, a 3D model, electrodes found on it (by hand or automatically) | 1.3 mm on a replica head; coregistration error 0.8 mm with facial surface matching <Cite id="clausner2017" /> | A camera; minutes of photographs, then processing; some electrodes need manual correction |
+| 3D scanner | Structured light or infrared depth camera; a textured surface model, electrodes found on it | Electrode localization below 1.4 mm, coregistration below 3 mm, for 128-electrode caps <Cite id="taberna2019" />; a median error of 9.4 mm in another study, against 10.9 mm for cap-specific and 13.8 mm for the manufacturer’s template positions <Cite id="homolle2019" /> | About half the time of an electromagnetic digitizer <Cite id="taberna2019" /> |
+| Template | Labels placed at standard positions | About 1 cm, and up to several cm <Cite id="homolle2019" /> | Free; no measurement |
+
+A review of electrode localization methods <Cite id="koessler2007" /> and a comparison of five
+digitizing methods on a mannequin <Cite id="shirazi2019" /> cover more devices; the numbers above differ
+because the studies define error differently (against a reference scan, after coregistration, per
+electrode or for the whole montage). Compare devices within a study, not across studies.
+
+## A protocol
+
+1. **Place the cap by measurement**: nasion to inion and preauricular point to preauricular point, Cz at
+   both midpoints. A well-placed cap makes the template a better fallback if the digitization fails.
+2. **Mark the fiducials** on the skin, with the definition your lab uses for the MRI.
+3. **Fix the head sensor** (electromagnetic systems) firmly, so that head movements are followed; for
+   photographs or scans, keep the participant still, eyes closed, and hair under the cap.
+4. **Digitize the fiducials first**, then the electrodes in a fixed order that the software expects
+   (the same order every time), then head-shape points: 50–100 on the forehead, nose, brow and cheeks and
+   over the cap, avoiding hair and cables.
+5. **Check before the participant leaves** (next section): point count, duplicates, distances to the
+   template, a look at the result in 3D.
+6. **Save the raw file** of the device as well as the positions you use, with the units and the
+   coordinate frame written down.
+
+## Checking a digitization
+
+Most digitization errors are bookkeeping, not geometry: a skipped electrode that shifts every later
+label, a point recorded twice, two cables swapped, the stylus lifted off an electrode, a head that moved
+after the head sensor slipped. Each leaves a recognizable trace when the points are compared with a
+template, after a fit that the error cannot pull: start it from the fiducials, then refit with only the
+electrodes that agree.
+
+<Demo title="Check a digitization" dataset="fsaverage" caption="Simulated: a participant whose head is the template stretched 5% left–right and 2% shorter vertically, digitized in a fixed order (Fp1 … I2). A clean digitization is 2.6 mm from the template (median; 5.5 mm at most), because heads differ, so nothing passes the 12 mm threshold. Skipped C3 (the default): every point from C3 on carries the next electrode’s label, and the 47 electrodes from C3 to I2 are flagged; the distance plot jumps at point 40. FC1 recorded twice: two points 0.0 mm apart, then 56 electrodes flagged. CP1 and CP2 swapped: those two, 74 and 76 mm from their template positions. Stylus off F6: 18 mm from the template and 22 mm off the scalp. Head moved after point 50: 21 electrodes on the right and back flagged, by 10 to 17 mm, because a 4° turn moves points far from the axis most. Lower the threshold below the clean digitization’s maximum and true positions start to be flagged: the threshold has to sit above normal head-to-template differences.">
+  <DGCheck client:visible />
+</Demo>
+
+The checks in the demo are simple enough to run at the end of every session: the number of points
+against the number of labels, pairs of points closer than a few millimetres, the distance of each
+electrode from its template position after a fit with scaling, and the distance from the scalp. The
+distance plotted in recording order says what went wrong: a jump that persists is a skip or a double
+press, two isolated spikes are a swap, a step in a region is movement. Then look at the electrodes on
+the head in 3D; a check that passed is not a substitute for looking.
+
+## Position files and software
+
+Positions are stored in many formats, most of them plain text:
+
+- **.elc** (ASA, ANT Neuro; also FieldTrip’s templates), **.sfp** (BESA/EGI: label x y z),
+  **.loc/.locs/.eloc** (EEGLAB, polar or Cartesian), **.bvef** (BrainVision), **.csd**, **.elp**,
+  **.xyz**, **.csv/.tsv**: MNE-Python reads them all with `mne.channels.read_custom_montage()`.
+- **Device formats**: CapTrak (`.bvct`, `read_dig_captrak`), Polhemus (`read_dig_polhemus_isotrak`,
+  `read_polhemus_fastscan`), EGI (`read_dig_egi`), Curry (`read_dig_curry`), Localite
+  (`read_dig_localite`), FIF (`read_dig_fif`).
+- **EEG-BIDS**: `_electrodes.tsv` (name, x, y, z) with `_coordsystem.json`, which names the coordinate
+  system, the units and the fiducials <Cite id="pernet2019" />. See
+  [Data formats and EEG-BIDS](../formats-bids/).
+
+Three details cause most trouble. **Units**: metres, centimetres and millimetres all occur, and a
+montage in the wrong unit puts the electrodes far inside or outside the head. **Frames**: positions
+straight from a device are in its own frame until they are expressed relative to the fiducials;
+`make_dig_montage(..., coord_frame="unknown")` tells MNE to do that. **Rescaling**:
+`read_custom_montage()` rescales positions to a 95 mm sphere unless you pass `head_size=None`, which is
+right for template files and wrong for measured positions.
+
+## The math
+
+<TheMath>
+**Fitting matched points.** Given digitized points $\mathbf{p}_i$, target points $\mathbf{q}_i$ (the MRI
+fiducials, or scalp points) and weights $w_i$, coregistration finds the rotation $\mathbf{R}$, translation
+$\mathbf{t}$ and, optionally, scale $s$ that minimize
+
+$$
+E = \sum_i w_i \,\lVert s\mathbf{R}\mathbf{p}_i + \mathbf{t} - \mathbf{q}_i \rVert^2 .
+$$
+
+With the weighted centroids $\bar{\mathbf{p}}$, $\bar{\mathbf{q}}$ and the cross-covariance
+$\mathbf{S} = \sum_i w_i (\mathbf{p}_i - \bar{\mathbf{p}})(\mathbf{q}_i - \bar{\mathbf{q}})^\top$ (weights
+summing to 1), the best rotation is given by the unit quaternion that is the leading eigenvector of a
+symmetric 4 × 4 matrix built from $\mathbf{S}$ (Horn’s closed-form solution, which
+`mne.transforms.fit_matched_points` uses); then
+$s = \sqrt{\sum_i w_i \lVert \mathbf{q}_i - \bar{\mathbf{q}} \rVert^2 / \sum_i w_i \lVert \mathbf{p}_i - \bar{\mathbf{p}} \rVert^2}$
+and $\mathbf{t} = \bar{\mathbf{q}} - s\mathbf{R}\bar{\mathbf{p}}$. MNE weights the nasion 10 times more
+than each ear point by default, so the translation follows the nasion.
+
+**Why a symmetric front–back error does not rotate.** If both ear points move by the same vector
+$\mathbf{d}$ along *y*, the digitized triangle is the MRI triangle stretched along *y*. No rotation turns
+one into the other, so the fit only translates, by the weighted mean of the errors,
+$\tfrac{2}{12}\lVert\mathbf{d}\rVert$ with weights 1, 10, 1 (1.7 mm for 10 mm). A vertical error tilts the
+line from the ears to the nasion by about $\arctan(d / 114\ \text{mm})$ on this head, 5.0° for
+$d$ = 10 mm, and every electrode at distance $r$ from the axis moves by about $r\,\theta$.
+
+**Iterative closest point.** Each iteration replaces the target of every head-shape point by the
+nearest point of the MRI scalp under the current transform and solves the fit again
+<Cite id="besl1992" />. Each step cannot increase the error, but it converges to the nearest local
+minimum: on a surface that is nearly spherical, a rotation about the centre barely changes the
+distances, so the error has a long flat valley along the rotations, and the fit stops wherever the
+start put it. Points on the face, where the surface curves sharply, close the valley.
+
+**Checking.** For each label $k$ with digitized point $\mathbf{p}_k$ and template position
+$\mathbf{q}_k$, the residual after the robust fit is $r_k = \lVert s\mathbf{R}\mathbf{p}_k + \mathbf{t} -
+\mathbf{q}_k \rVert$. A skip at position $m$ in the recording order makes $\mathbf{p}_k$ the position of
+electrode $k+1$ for every $k \ge m$, so $r_k$ jumps to about the distance between neighbours (20–40 mm
+in a 10-10 cap) and stays there.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="clausner2017" title="One camera beats the electromagnetic stylus">
+#### The study
+Clausner, Dalal and Crespo-García compared the standard electromagnetic digitizer with photogrammetry from a
+single digital camera, on a replica head. For
+human heads they recommended at least 20 camera perspectives and more than 35 photographs; electrodes were found on the reconstructed model semi-automatically <Cite id="clausner2017" />.
+
+#### What they found
+On the replica head, photogrammetry localized the electrodes with an error of 1.3 mm (SD 0.6), against
+7.8 mm for the electromagnetic digitizer. Coregistering by matching the facial surface gave an error of
+0.78 mm (SD 0.24), against 6.14 mm (SD 0.65) with the fiducials alone. About 5% of the electrodes needed
+a manual correction <Cite id="clausner2017" />.
+
+#### Why it matters for this method
+The stylus is not the gold standard it is often taken to be, and fiducials alone are the weakest way to
+coregister: the face carries more information about orientation than three points do, which is what the
+demo shows with face points.
+
+#### Later critique
+The replica head is rigid and bald; on real heads hair, cap fabric and movement during the photographs
+add error, and the time saved in the lab moves to processing. Structured-light 3D scanners reach similar
+accuracy with less processing <Cite id="taberna2019" />, but in another study the scanner’s positions
+still had a median error of 9.4 mm <Cite id="homolle2019" />: the device matters less than how the
+electrodes are found on the scan.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** each digitized point is the electrode it is labelled as, the fiducials are the same
+  anatomical points on the head and on the MRI, and the head did not move relative to the reference.
+- **Use:** photogrammetry or a 3D scanner with fiducials and face points when an individual MRI will be
+  used; an electromagnetic digitizer if that is what you have, with many head-shape points on the face;
+  a carefully placed cap and template positions for sensor-level work.
+- **It fails when:** the ear points are defined differently at digitization and on the MRI; labels shift
+  after a skipped or repeated point; the head sensor slips; head-shape points are on hair or cables.
+- **Alternatives:** template positions with a measured cap placement; warping a template head to the
+  digitized points when there is no MRI (see [Electrode positions and coregistration](../../source/coregistration/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Device | Photogrammetry or a 3D scanner | Electromagnetic digitizers err by 7–8 mm on replica heads <Cite id="dalal2014,clausner2017" />; scans need processing |
+| Ear points | The preauricular point proper, marked on the skin and used on the MRI too | Tragus or ear canal are easier to find; any is fine if both sides of the coregistration use it <Cite id="fieldtripLpa" /> |
+| Head-shape points | 50–100, many on the forehead, nose and cheeks | Points only on the round scalp leave the rotation free |
+| Order | Fiducials, then electrodes in a fixed order, then head-shape points | A fixed order makes skips and double presses detectable |
+| Check | Count, duplicates, distance to the template (threshold above normal head differences, here 12 mm), a look in 3D | A threshold too low flags correct points, too high misses swaps of neighbours |
+| File | The device’s raw file plus electrodes.tsv and coordsystem.json | Units and frame must be written down |
+</Decisions>
+
+<Pitfalls>
+- **Different ear points on the head and the MRI.** A vertical difference tilts the whole montage; in
+  the simulation, 10 mm at both ears moves the electrodes by 11 mm on average.
+- **A skipped or doubled point.** Every later label is wrong, by a neighbour’s distance. Digitize in a
+  fixed order and count the points before the participant leaves.
+- **Neighbouring electrodes swapped.** Two labels exchanged a few centimetres apart can stay below a
+  loose threshold; look at the plot of residuals in recording order and at the 3D view.
+- **The head moved.** If the head sensor slipped, every point after it is off; re-digitize a few early
+  points at the end and compare.
+- **Head-shape points on hair or on the cap.** They sit above the scalp and pull the fit outward; take
+  them on skin, or remove those far from the scalp and refit (MNE: `omit_head_shape_points`).
+- **Units and rescaling.** A file in millimetres read as metres, or `read_custom_montage()` rescaling
+  measured positions to a 95 mm sphere (pass `head_size=None`).
+- **Template positions saved as if measured.** A template written into a BIDS `electrodes.tsv` looks like
+  a measurement to the next user; say in `coordsystem.json` and the README that it is a template, or do
+  not write it.
+- **Left and right exchanged.** LPA and RPA swapped mirror the montage; the fit converges anyway.
+</Pitfalls>
+
+## MNE-Python code
+
+Reading a digitization, building a montage from coordinates, checking it and coregistering it with an
+MRI. Each demo’s code panel reproduces that demo with its current settings, with
+`mne.transforms.fit_matched_points` for every fit.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+# --- Read positions -------------------------------------------------------------------------
+montage = mne.channels.read_dig_captrak("sub-01_CapTrak.bvct")            # Brain Products CapTrak
+# montage = mne.channels.read_dig_polhemus_isotrak("sub-01.elp", ch_names=names)  # Polhemus
+# montage = mne.channels.read_custom_montage("sub-01.elc", head_size=None)  # measured: no rescaling!
+
+# Or from your own table (here in mm, in the digitizer's frame, fiducials included)
+table = np.loadtxt("sub-01_positions.csv", delimiter=",", usecols=(1, 2, 3)) / 1000  # mm -> m
+labels = list(np.loadtxt("sub-01_positions.csv", delimiter=",", usecols=0, dtype=str))
+pos = dict(zip(labels, table))
+montage = mne.channels.make_dig_montage(
+    ch_pos={k: v for k, v in pos.items() if k not in ("nasion", "lpa", "rpa", "hsp")},
+    nasion=pos["nasion"], lpa=pos["lpa"], rpa=pos["rpa"],
+    coord_frame="unknown",  # device frame: MNE converts everything to the head frame of the fiducials
+)
+
+# --- Check it against a template -------------------------------------------------------------
+raw = mne.io.read_raw_brainvision("sub-01_task-x.vhdr")
+raw.set_montage(montage)
+measured = raw.get_montage().get_positions()["ch_pos"]
+template = mne.channels.make_standard_montage("colin27_1005").get_positions()["ch_pos"]
+names = [n for n in measured if n in template]
+src = np.array([measured[n] for n in names])
+tgt = np.array([template[n] for n in names])
+T = mne.transforms.fit_matched_points(src, tgt, scale=True)  # rotation, translation, one scale
+resid = np.linalg.norm(mne.transforms.apply_trans(T, src) - tgt, axis=1) * 1000
+for n, r in sorted(zip(names, resid), key=lambda x: -x[1])[:5]:
+    print(f"{n}: {r:.1f} mm from the template")
+d = np.linalg.norm(src[:, None] - src[None], axis=2) + np.eye(len(src))
+print("pairs closer than 3 mm:", [(names[i], names[j]) for i, j in zip(*np.where(np.triu(d < 0.003)))])
+mne.viz.plot_alignment(raw.info, dig=True, eeg="original", coord_frame="head")  # and look
+
+# --- Coregister with the MRI ------------------------------------------------------------------
+coreg = mne.coreg.Coregistration(raw.info, subject="sub-01", subjects_dir="/path/to/subjects",
+                                 fiducials="auto")
+coreg.fit_fiducials()                     # weights: LPA 1, nasion 10, RPA 1
+coreg.fit_icp(n_iterations=20)            # head-shape points (and EEG positions) onto the scalp
+coreg.omit_head_shape_points(distance=5 / 1000)
+coreg.fit_icp(n_iterations=20)
+print("median distance to the scalp: %.1f mm" % (1000 * np.median(coreg.compute_dig_mri_distances())))
+mne.write_trans("sub-01-trans.fif", coreg.trans, overwrite=True)
+```
+
+</CodeToggle>
+
+Tested with MNE-Python 1.13.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks that “details on the forward model (head model, numerical method (boundary or finite
+element), and conductivity), source model (distributed or focal) and the source localization method
+with parameters used (for example, the regularization parameter) must be reported along with the
+software used (and which version)” <Cite id="pernet2020" />; electrode positions and their coregistration
+are part of the forward model. Report:
+
+- whether positions were measured, and with what (device, model, software), or taken from a template
+  (which file);
+- the anatomical definition of the fiducials, on the head and on the MRI;
+- the number and placement of head-shape points;
+- the checks applied and how many points or participants were corrected or excluded;
+- the coregistration procedure and its residual (e.g. the median distance from the head-shape points to
+  the scalp), and the software and version;
+- where the positions are shared (e.g. BIDS `electrodes.tsv` and `coordsystem.json`).
+
+Example: “Electrode positions, the nasion and both preauricular points (anterior to the tragus, marked
+on the skin and identified at the same place on the MRI), and 80 head-shape points (40 on the face) were
+recorded with a structured-light 3D scanner. Each digitization was checked against a template (point
+count, duplicates, distance after a similarity fit; threshold 12 mm); two participants were
+re-digitized. Coregistration used the fiducials and iterative closest point (MNE-Python 1.13); the
+median residual was 1.9 mm (range 1.3–2.7 mm).”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['clausner2017', 'dalal2014', 'homolle2019', 'taberna2019', 'shirazi2019', 'koessler2007', 'fieldtripLpa', 'besl1992', 'oostenveld2001', 'pernet2019', 'appelhoff2019', 'pernet2020']}
+  notes={{
+    clausner2017: 'The classic result: single-camera photogrammetry against an electromagnetic digitizer, and facial surface matching against fiducials.',
+    dalal2014: 'Electromagnetic digitizers err by about 7 mm on a replica head.',
+    homolle2019: 'A structured-light 3D scanner against template and cap-specific positions.',
+    taberna2019: 'Automatic electrode detection on 3D scans of 128-electrode caps, in about half the time.',
+    shirazi2019: 'Five digitizing methods compared on a mannequin.',
+    koessler2007: 'A review of electrode localization methods.',
+    fieldtripLpa: 'The anatomical definition of the preauricular points and why lab conventions must match.',
+    besl1992: 'The iterative closest point algorithm.',
+    oostenveld2001: 'The 10-5 system behind the template positions.',
+    pernet2019: 'EEG-BIDS, including electrodes.tsv and coordsystem.json.',
+    appelhoff2019: 'MNE-BIDS, which writes them.',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+  }}
+/>
