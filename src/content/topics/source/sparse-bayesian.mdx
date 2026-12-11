@@ -193,7 +193,7 @@ an extended one, as the patch in the demo shows.
 | Penalty | MxNE; irMxNE (`n_mxne_iter` above 1) for less bias and better source selection | Non-convex: the result depends on the starting point <Cite id="strohmeier2016" /> |
 | Time window | Around the component of interest (for example the P1–N1, 80–200 ms) | A long window forces one active set on several responses; TF-MxNE relaxes this <Cite id="gramfort2013b" /> |
 | Depth weighting | `depth=0.8`, as for minimum norm | Without it superficial sources are favoured |
-| Orientation | Fixed normal to the cortex with an individual MRI; `loose=0.2` to `1` with a template | Free orientations triple the number of unknowns |
+| Orientation | Loose (`loose=0.2`, MNE’s default), or fixed normal to the cortex if the normals are accurate, with an individual MRI; `loose=0.2` to `1` or free with a template | Free orientations triple the number of unknowns |
 | Noise covariance | From the pre-stimulus baseline, regularized (`method="shrunk"`) | A poor estimate shifts α’s meaning, especially for Gamma-MAP |
 </Decisions>
 

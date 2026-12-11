@@ -242,7 +242,7 @@ affected by the reference in the first place, and the CSD avoids the question by
 | Reference for maps, sources and dense caps | Average (64 or more channels), or REST | Biased toward the covered region with sparse caps <Cite id="junghofer1999" /> |
 | Reference for connectivity | CSD, or REST/average with measures insensitive to zero-lag coupling | Single sites add shared signal to every pair <Cite id="nunez1997" /> |
 | Bad channels | Interpolate or drop before the average, REST or CSD | Interpolated channels lower the rank further <Cite id="kim2023" /> |
-| When to re-reference | After removing or interpolating bad channels and before ICA (ICLabel expects the average reference <Cite id="li2022" />); ICA with no more components than the rank | Re-referencing after ICA is also valid, since both are linear |
+| When to re-reference | After removing or interpolating bad channels; before ICA if you label components with ICLabel, which expects the average reference <Cite id="li2022" />; ICA with no more components than the rank | Otherwise re-referencing after ICA, as in the [order of operations](../pipeline-order/), is also valid, since both are linear |
 | CSD settings | Spherical splines, order 4, λ = 10⁻⁵ (MNE’s defaults) | Larger λ smooths more; edge channels are less reliable <Cite id="perrin1989" /> |
 </Decisions>
 

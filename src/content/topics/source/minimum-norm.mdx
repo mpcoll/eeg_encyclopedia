@@ -240,7 +240,7 @@ from each participant’s pre-stimulus single trials ([Noise covariance](../nois
 | Method | dSPM or sLORETA for maps of evoked responses; MNE or eLORETA for current time courses | dSPM drifts deep; sLORETA’s exact peaks hold only for one noiseless source <Cite id="wagner2004" /> |
 | $\lambda^2$ | $1/9$ (SNR 3) for averages; $1$ for single trials and raw data | Larger: smoother, weaker, less noise; smaller: noisier |
 | Depth weighting | `depth=0.8` for MNE, dSPM and sLORETA; none for eLORETA | A heuristic that helps deep sources and can hurt superficial ones <Cite id="lin2006" /> |
-| Orientation | Fixed normal to the cortex with an individual MRI; loose (0.2) or free with a template | Fixed orientations need accurate normals; free ones lose the sign |
+| Orientation | Loose (0.2, MNE’s default), or fixed normal to the cortex if the normals are accurate, with an individual MRI; loose (0.2 to 1) or free with a template | Fixed orientations need accurate normals; free ones lose the sign |
 | Noise covariance | Pre-stimulus baseline of the single trials, regularized, scaled to the number of averaged trials | A wrong scale changes dSPM values directly ([Noise covariance](../noise-covariance/)) |
 | Reference | Average reference projection on data, covariance and forward model alike | Mixing references breaks the model |
 | Check | Point-spread and cross-talk functions for your montage and region of interest | Zero localization error says nothing about spread <Cite id="hauk2011" /> |

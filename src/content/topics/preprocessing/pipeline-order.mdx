@@ -87,7 +87,7 @@ channels have been dealt with.
 | **1. Import and inspect** | Read the data, find events at the original rate, correct trigger delays, annotate bad segments | Everything later depends on correct events (see [epoching](../epoching-baseline/)). |
 | **2. Mark bad channels** | `raw.info["bads"]`, by eye and with automated checks | Before any step that combines channels. |
 | **3. Filter the continuous data** | High-pass ≤0.1 Hz for ERPs, low-pass as needed, line noise if needed | Before epoching (edges) and before data-driven steps (drifts). |
-| **4. ICA** | Fit on a 1 Hz high-passed copy without the bad channels and segments; apply to the data from step 3 | Drifts degrade the decomposition; the analysed data keep their own filter. |
+| **4. ICA** | Fit on a 1 Hz high-passed copy without the bad channels and segments; apply to the data from step 3. If you label components with ICLabel, set the average reference before this step ([referencing](../referencing/)) | Drifts degrade the decomposition; the analysed data keep their own filter. |
 | **5. Interpolate, re-reference** | `interpolate_bads()`, then the reference you want | Bad channels repaired first, so they do not leak into the reference. |
 | **6. Epoch and baseline** | `mne.Epochs(..., baseline=(-0.2, 0), decim=...)` | After filtering and correction; decimate here if you downsample. |
 | **7. Reject or repair epochs** | Thresholds or Autoreject on the cleaned epochs | Only what ICA could not fix. |
