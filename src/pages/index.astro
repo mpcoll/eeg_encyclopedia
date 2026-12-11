@@ -2,14 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PipelineMap from '../components/PipelineMap.astro';
 import { learningPaths } from '../data/paths';
-import { allTopics } from '../data/structure';
-import { getWrittenIds } from '../lib/nav';
 import { url } from '../lib/paths';
 import { MNE_VERSION } from '../data/versions';
-
-const written = await getWrittenIds();
-const total = allTopics.filter((t) => t.section.id !== 'about').length;
-const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.id) || t.custom)).length;
 ---
 
 <BaseLayout title="EEG Encyclopedia">
@@ -34,20 +28,6 @@ const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.
     <section>
       <h2 class="home-h2">The pipeline</h2>
       <PipelineMap />
-      <p class="progress">
-        Work in progress: {done} of {total} pages written so far. Planned pages are shown in grey.
-      </p>
-    </section>
-
-    <section>
-      <h2 class="home-h2">What every page gives you</h2>
-      <div class="card-grid">
-        <div class="card"><h3>⇄ Choices and trade-offs</h3><p>No method in isolation: assumptions, when it wins, when it fails, and what to use instead. Compare pages run competing methods on the same data.</p></div>
-        <div class="card"><h3>Interactive demos</h3><p>Move the sliders and see what a parameter actually does to the data, before you run it on your own.</p></div>
-        <div class="card"><h3>The math, when you want it</h3><p>Each page explains the intuition first; the equations are one click away.</p></div>
-        <div class="card"><h3>MNE-Python code and notebooks</h3><p>Copyable snippets and companion notebooks on open datasets, ready for Colab.</p></div>
-        <div class="card"><h3>How to report it</h3><p>What reviewers expect to see, with suggested wording for your methods section.</p></div>
-      </div>
     </section>
 
     <section>
@@ -116,9 +96,5 @@ const done = allTopics.filter((t) => t.section.id !== 'about' && (written.has(t.
   }
   .home-h2 {
     margin-top: 2.8rem;
-  }
-  .progress {
-    font-size: 0.88rem;
-    color: var(--text-muted);
   }
 </style>
