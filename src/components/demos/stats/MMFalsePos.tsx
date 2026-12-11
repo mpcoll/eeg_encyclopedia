@@ -189,7 +189,7 @@ export default function MMFalsePos() {
           </div>
         </>
       ) : (
-        <p className="demo-readout">Press “Run simulations” (about 10 s for 200 experiments with the default settings).</p>
+        <p className="demo-readout">Press “Run simulations” (about 5 s for 200 experiments with the default settings).</p>
       )}
       <p className="demo-note">
         Every participant sees every image once; participant intercept SD {SD_INTERCEPT} µV and trial noise SD {SD_RESID} µV are fixed. The image

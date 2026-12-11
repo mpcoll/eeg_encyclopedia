@@ -2,7 +2,7 @@
 /**
  * The significance filter: the sampling distribution of an estimate of a small true effect, with
  * the regions beyond ±1.96 standard errors (the significant, publishable estimates) shaded.
- * True effect 0.2, standard error 0.33 (two groups of 18): power 0.09, type M 3.9, type S 0.04
+ * True effect 0.2, standard error 0.33 (two groups of 18): power 0.09, type M 4.0, type S 0.06
  * (closed form in src/lib/dsp/smallStudies.ts).
  */
 import { designErrors } from '../../../lib/dsp/smallStudies';
@@ -38,8 +38,8 @@ const ticks = [-1, -0.5, 0, 0.5, 1, 1.5];
   <line x1={sx(-crit)} x2={sx(-crit)} y1={sy(0.55)} y2={sy(0)} class="crit" />
   <text x={sx(crit) + 4} y={sy(0.5)} class="note">p &lt; .05 beyond here</text>
   <line x1={sx(meanSig)} x2={sx(meanSig)} y1={sy(0.32)} y2={sy(0)} class="msig" />
-  <text x={sx(meanSig) + 4} y={sy(0.28)} class="lab-sig">average significant</text>
-  <text x={sx(meanSig) + 4} y={sy(0.28) + 15} class="lab-sig">estimate {meanSig.toFixed(2)} ({e.typeM.toFixed(1)} ×)</text>
+  <text x={sx(meanSig) + 4} y={sy(0.28)} class="lab-sig">significant estimates</text>
+  <text x={sx(meanSig) + 4} y={sy(0.28) + 15} class="lab-sig">average |d| {meanSig.toFixed(2)} ({e.typeM.toFixed(1)} ×)</text>
   <text x={sx(-crit) - 4} y={sy(0.2)} class="lab-wrong" text-anchor="end">wrong sign</text>
   <text x={sx(-crit) - 4} y={sy(0.2) + 15} class="lab-wrong" text-anchor="end">({(100 * e.typeS).toFixed(0)}% of significant)</text>
   <text x={(m.l + W - m.r) / 2} y={H - 8} class="lab" text-anchor="middle">Estimated effect (Cohen’s d), two groups of 18</text>

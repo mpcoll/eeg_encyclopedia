@@ -63,8 +63,15 @@ def n170_fixtures():
     df["g"] = 1
     slope = {"s": "0 + C(s)", "sc": "0 + C(s):c"}
     crossed = {"i": "0 + C(item)", "s": "0 + C(s)", "sc": "0 + C(s):c"}
+    # participant intercept only: statsmodels' grouped form (its one-group variance-component form fails to converge here)
+    ri = smf.mixedlm("amp ~ c", df, groups="s").fit(reml=True)
+    m1 = smf.mixedlm("amp ~ c", df, groups="s").fit(reml=False)
+    m0 = smf.mixedlm("amp ~ 1", df, groups="s").fit(reml=False)
     out = {
         "n": len(df),
+        "int_reml": {"beta": [float(v) for v in ri.fe_params], "se": [float(v) for v in ri.bse_fe],
+                     "vc": [float(ri.cov_re.values[0, 0])], "scale": float(ri.scale)},
+        "int_lrt": {"chi2": float(2 * (m1.llf - m0.llf)), "llf1": float(m1.llf), "llf0": float(m0.llf)},
         "slope_reml": mixedlm_fit(df, slope, True),
         "crossed_reml": mixedlm_fit(df, crossed, True),
         "slope_ml": mixedlm_fit(df, slope, False),

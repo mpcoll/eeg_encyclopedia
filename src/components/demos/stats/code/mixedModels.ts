@@ -25,21 +25,23 @@ print("F1:", stats.ttest_rel(f1[0.5], f1[-0.5]))
 f2 = df.groupby("item")["amp"].mean()
 print("F2:", stats.ttest_ind(f2[f2.index >= 40], f2[f2.index < 40]))
 
-# Mixed models with independent variance components
+# Mixed models with independent variance components. Participants only: group by participant.
+# Crossed participants and images: one group, every effect a variance component.
 models = {
-    "(1 | participant)": {"s": "0 + C(s)"},
-    "(1 + cond || participant)": {"s": "0 + C(s)", "sc": "0 + C(s):c"},
-    "(1 + cond || participant) + (1 | image)": {"s": "0 + C(s)", "sc": "0 + C(s):c", "i": "0 + C(item)"},
+    "(1 | participant)": dict(groups="s"),
+    "(1 + cond || participant)": dict(groups="s", re_formula="1", vc_formula={"sc": "0 + c"}),
+    "(1 + cond || participant) + (1 | image)": dict(
+        groups="g", re_formula="0", vc_formula={"s": "0 + C(s)", "sc": "0 + C(s):c", "i": "0 + C(item)"}),
 }
-for name, vc in models.items():
-    fit = smf.mixedlm("amp ~ c", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=True, method="lbfgs")
+for name, kw in models.items():
+    fit = smf.mixedlm("amp ~ c", df, **kw).fit(reml=True, method="lbfgs")
     # likelihood-ratio test of the condition effect: ML fits with and without it
-    ml1 = smf.mixedlm("amp ~ c", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=False, method="lbfgs")
-    ml0 = smf.mixedlm("amp ~ 1", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=False, method="lbfgs")
+    ml1 = smf.mixedlm("amp ~ c", df, **kw).fit(reml=False, method="lbfgs")
+    ml0 = smf.mixedlm("amp ~ 1", df, **kw).fit(reml=False, method="lbfgs")
     chi2 = 2 * (ml1.llf - ml0.llf)
+    sds = {"re": np.sqrt(np.diag(fit.cov_re)).round(2), "vc": np.sqrt(fit.vcomp).round(2)}
     print(name, "beta = %.3f, SE = %.2f" % (fit.fe_params["c"], fit.bse_fe["c"]),
-          "chi2(1) = %.2f, p = %.1e" % (chi2, stats.chi2.sf(chi2, 1)),
-          "SDs:", dict(zip(fit.model.exog_vc.names, np.sqrt(fit.vcomp).round(2))), "resid %.2f" % np.sqrt(fit.scale))
+          "chi2(1) = %.2f, p = %.1e" % (chi2, stats.chi2.sf(chi2, 1)), sds, "resid %.2f" % np.sqrt(fit.scale))
 
 # The same models in R (lme4 + lmerTest):
 #   lmer(amp ~ c + (1 + c || s) + (1 | item), data = df, REML = TRUE)

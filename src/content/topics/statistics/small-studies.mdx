@@ -33,7 +33,7 @@ ones that sampling error pushed far above it.
 
 <Figure title="The significance filter">
   <SSSignificanceFilterFig />
-  <Fragment slot="caption">The sampling distribution of Cohen’s d for a true effect of 0.2 with two groups of 18 (standard error ≈ 0.33). Only estimates beyond ±1.96 standard errors are significant: 9% of studies (the power). The significant positive estimates average 0.78, about four times the true value, and 4% of significant results point the wrong way. Closed-form values from a normal approximation; the demo below simulates them.</Fragment>
+  <Fragment slot="caption">The sampling distribution of Cohen’s d for a true effect of 0.2 with two groups of 18 (standard error ≈ 0.33). Only estimates beyond ±1.96 standard errors are significant: 9% of studies (the power). The significant estimates average |d| = 0.80, four times the true value, and 6% of significant results point the wrong way. Closed-form values from a normal approximation; the demo below simulates them.</Fragment>
 </Figure>
 
 <Cite id="gelman2014" narrative /> named the two errors that the figure shows:
@@ -45,8 +45,8 @@ ones that sampling error pushed far above it.
 
 The same mechanism is called the **winner’s curse**: an effect selected because it passed a
 threshold is overestimated, so the discovery is larger than later replications
-<Cite id="ioannidis2008" />. <Cite id="button2013" narrative /> estimated that the median power of
-neuroscience studies was low and listed the consequences: fewer true effects detected, a smaller
+<Cite id="ioannidis2008" />. <Cite id="button2013" narrative /> concluded that the average power of
+neuroscience studies is very low and listed the consequences: fewer true effects detected, a smaller
 chance that a significant result reflects a true effect, and inflated effect sizes. How to plan a
 sample size is covered under [Experimental design](../../design-recording/experimental-design/)
 and [Effect sizes and power](../effect-sizes-power/).
@@ -202,7 +202,7 @@ For Cohen’s d from two groups of $n$, $s \approx \sqrt{2/n}$. This is the clos
 simulation in <Cite id="gelman2014" />; the demo’s lower plot uses it.
 
 **Critical effect.** A two-sample t-test with $n$ per group is significant when
-$|d| > t_{0.975,\,2n-2}\sqrt{2/n}$: 1.40 for $n = 5$, 0.78 for $n = 14$ and 0.20 for $n = 200$.
+$|d| > t_{0.975,\,2n-2}\sqrt{2/n}$: 1.46 for $n = 5$, 0.78 for $n = 14$ and 0.20 for $n = 200$.
 Any significant study with 14 per group reports $|d| > 0.78$, whatever the true effect.
 
 **Attenuation.** With reliability $\rho$ the observed standardized difference is $d\sqrt{\rho}$, and
@@ -279,10 +279,10 @@ d_true, rel = 0.2, 0.7
 for n in (14, 50, 200, 800):  # participants per group
     power, type_s, type_m = design(d_true * np.sqrt(rel), np.sqrt(2 / n))
     print(f"n = {n:3d}: power {power:.2f}, type S {type_s:.3f}, exaggeration ratio {type_m:.1f}")
-# n =  14: power 0.07, type S 0.104, exaggeration ratio 5.5
-# n =  50: power 0.14, type S 0.012, exaggeration ratio 2.8
-# n = 200: power 0.41, type S 0.000, exaggeration ratio 1.5
-# n = 800: power 0.93, type S 0.000, exaggeration ratio 1.0
+# n =  14: power 0.07, type S 0.112, exaggeration ratio 5.4
+# n =  50: power 0.13, type S 0.019, exaggeration ratio 2.9
+# n = 200: power 0.39, type S 0.000, exaggeration ratio 1.6
+# n = 800: power 0.92, type S 0.000, exaggeration ratio 1.0
 ```
 
 </CodeToggle>
@@ -309,7 +309,7 @@ parameters for CSD), the spectral method and its parameters, and the exact band 
 electrode pairs and sign convention, the amount of artefact-free data per condition, left and
 right power and not only the score, and the reliability of the scores.
 
-> *"With 40 participants per group, the study had 80% power for d = 0.63 and 23% power for
+> *"With 40 participants per group, the study had 80% power for d = 0.63 and 20% power for
 > d = 0.25, the pooled estimate of previous large studies; at d = 0.25 a significant result would
 > overestimate the effect by a factor of about 2. Asymmetry (ln F4 − ln F3 alpha power, 8 to
 > &lt;13 Hz) after current source density did not differ between groups (d = 0.12, 95% CI −0.32 to
