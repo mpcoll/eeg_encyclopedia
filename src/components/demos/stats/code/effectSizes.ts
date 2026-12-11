@@ -5,11 +5,12 @@
 
 export function esTrialsCode(): string {
   return `import json
+from urllib.request import urlopen
 import numpy as np
 import pandas as pd
 
 # Single-trial N170 amplitudes (PO8, 110-150 ms), from data/scripts/make_mixed_models_data.py
-meta = json.load(open("mm_n170_items.json"))
+meta = json.load(urlopen("https://mpcoll.github.io/eeg_encyclopedia/data/mm_n170_items.json"))
 df = pd.DataFrame(meta["rows"], columns=meta["columns"])
 df["car"] = df["item"] >= 40
 cells = [[g[g.car == c]["amp"].to_numpy() for c in (False, True)] for _, g in df.groupby("s")]
@@ -37,6 +38,7 @@ for k in (8, 48, np.inf):
 
 export function esPlannerCode(p: { d: number; alpha: number; power: number }): string {
   return `import json
+from urllib.request import urlopen
 import numpy as np
 from scipy import optimize, special, stats
 from statsmodels.stats.power import TTestPower
@@ -47,7 +49,7 @@ print(f"N = {np.ceil(n):.0f} (exact {n:.2f})")
 print("power if the effect is half as large:", TTestPower().power(${(p.d / 2).toFixed(3)}, np.ceil(n), ${p.alpha}))
 
 # ERP CORE effects: d_z, its CI (noncentral t), d_av, Hedges' g_av, d_rm, partial eta squared
-effects = json.load(open("stats_effects.json"))["effects"]  # data/scripts/make_stats_effects_data.py
+effects = json.load(urlopen("https://mpcoll.github.io/eeg_encyclopedia/data/stats_effects.json"))["effects"]  # data/scripts/make_stats_effects_data.py
 for e in effects:
     if e["source"] != "authors":
         continue

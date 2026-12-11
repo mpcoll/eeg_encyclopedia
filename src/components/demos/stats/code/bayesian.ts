@@ -5,13 +5,14 @@
  */
 
 const LOAD = `import json
+from urllib.request import urlopen
 import numpy as np
 import pingouin as pg
 from scipy import stats, integrate
 
 # Per-participant mean amplitudes of the two conditions (µV), from the ERP CORE authors' scores and
-# per-participant averages: data/scripts/make_stats_effects_data.py (public/data/stats_effects.json)
-effects = {e["id"]: e for e in json.load(open("stats_effects.json"))["effects"]}`;
+# per-participant averages: data/scripts/make_stats_effects_data.py (the file the demo loads)
+effects = {e["id"]: e for e in json.load(urlopen("https://mpcoll.github.io/eeg_encyclopedia/data/stats_effects.json"))["effects"]}`;
 
 export function bayesRealCode(p: { id: string; label: string; r: number; rope: number; n: number }): string {
   return `${LOAD}

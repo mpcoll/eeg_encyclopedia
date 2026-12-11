@@ -11,5 +11,6 @@ declare module 'node:fs' {
 }
 declare module 'node:path' {
   export function resolve(...parts: string[]): string;
+  export function dirname(path: string): string;
 }
 declare const __dirname: string;

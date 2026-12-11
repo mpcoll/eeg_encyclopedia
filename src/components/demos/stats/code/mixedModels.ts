@@ -4,14 +4,15 @@
  */
 
 const LOAD_ITEMS = `import json
+from urllib.request import urlopen
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
 
 # Single-trial N170 amplitudes (PO8, 110-150 ms) with the image shown on each trial, made from the
-# ERP CORE epochs by data/scripts/make_mixed_models_data.py (public/data/mm_n170_items.json)
-meta = json.load(open("mm_n170_items.json"))
+# ERP CORE epochs by data/scripts/make_mixed_models_data.py (the file the demo loads)
+meta = json.load(urlopen("https://mpcoll.github.io/eeg_encyclopedia/data/mm_n170_items.json"))
 df = pd.DataFrame(meta["rows"], columns=meta["columns"])  # s, item, amp, pos
 df["c"] = np.where(df["item"] >= 40, 0.5, -0.5)           # cars +0.5, faces -0.5
 df["g"] = 1                                               # one group: crossed effects as variance components`;

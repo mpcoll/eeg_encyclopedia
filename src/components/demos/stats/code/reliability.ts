@@ -109,7 +109,7 @@ s2 = true + SHIFT + ERROR_SD * rng.standard_normal(N)  # session 2: everyone shi
 df = pd.DataFrame({"subject": np.tile(np.arange(N), 2), "session": np.repeat([1, 2], N),
                    "score": np.concatenate([s1, s2])})
 icc = pg.intraclass_corr(df, targets="subject", raters="session", ratings="score")
-print(icc[["Type", "Description", "ICC", "CI95"]])  # ICC(A,1) = ICC(2,1), ICC(C,1) = ICC(3,1)
+print(icc[["Type", "ICC", "CI95"]])  # ICC(A,1) = ICC(2,1), ICC(C,1) = ICC(3,1)
 print("Pearson r =", round(np.corrcoef(s1, s2)[0, 1], 3))
 print("population reliability = 1 / (1 + ERROR_SD**2) =", round(1 / (1 + ERROR_SD**2), 3))`;
 }

@@ -9,3 +9,6 @@ __pycache__/
 # Generated in CI by data/scripts/make_eegbci_data.py and make_eegbci_rest_data.py
 public/data/eegbci_motor.*
 public/data/eegbci_rest.*
+code-check/
+code-report*.json
+a11y-report.json

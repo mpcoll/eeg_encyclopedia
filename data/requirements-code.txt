@@ -1,0 +1,24 @@
+# Packages used by the site's code panels and code blocks, besides those in requirements.txt.
+# Installed together with it by the "Site checks" workflow (data/scripts/run_code.py).
+python-picard~=0.8.3
+mne-connectivity~=0.9.0
+mne-icalabel~=0.10.0
+onnxruntime  # backend for mne-icalabel
+mne-bids~=0.21.0
+edfio~=0.4.18
+pyprep~=0.10.0
+pycrostates~=0.7.0
+meegkit~=0.2.0
+mtrf~=2.1.2
+specparam==2.0.0rc7  # the pages use the 2.0 API
+rsatoolbox~=1.0.0
+pingouin~=0.7.0
+antropy~=0.2.3
+networkx~=3.7
+nibabel~=5.5.0  # surfaces (fsaverage)
+colorspacious~=1.1.2
+scikit-learn~=1.10.0
+statsmodels~=0.15.0
+scipy~=1.18.1
+pandas~=3.0.5
+pooch~=1.9.0

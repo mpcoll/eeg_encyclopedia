@@ -146,12 +146,18 @@ A minimal, copyable snippet, inside `<CodeToggle>` so that it is hidden until th
 Longer examples live in a companion notebook (set `notebook:` in the page frontmatter to add
 *View on GitHub* / *Open in Colab* links at the end of the page).
 
+A weekly check (`data/scripts/run_code.py`, in the *Site checks* workflow) runs every code panel at the
+demo's default settings and every page's code against the pinned MNE version, and compares the numbers
+they print with the last accepted run. Code that uses an `epochs` or `raw` made earlier, or the
+reader's own recording, is checked without running it, so prefer code that runs as it stands: load
+the data it needs, from MNE's datasets or the files the demos use.
+
 <CodeToggle>
 
 ```python
 import mne
 
-raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif")
+raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif", preload=True)
 raw.pick("eeg").filter(l_freq=0.1, h_freq=40.0)
 ```
 

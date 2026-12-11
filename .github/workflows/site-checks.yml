@@ -1,0 +1,127 @@
+name: Site checks
+
+# Weekly, and by hand: slower checks of the built site that are not run on every push.
+#  - code: runs the Python a reader can copy (demo code panels at their default settings and the code
+#    blocks in the pages) against the pinned MNE, and against the latest MNE as an early warning.
+#  - a11y: axe accessibility rules on every page, light and dark.
+on:
+  schedule:
+    - cron: '17 4 * * 1'  # Mondays, 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MNE_DATA: /home/runner/mne_data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data/requirements.txt
+      - name: Restore MNE datasets
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/mne_data
+          key: mne-data-eegbci-v2
+          restore-keys: mne-data-eegbci-
+      - run: pip install -r data/requirements.txt
+      - run: mkdir -p "$MNE_DATA"
+      - name: Generate real-data demo files
+        run: |
+          for s in make_eegbci_data make_eegbci_rest_data; do
+            for i in 1 2 3; do python data/scripts/$s.py --out public/data --mne-data "$MNE_DATA" && break; [ $i = 3 ] && exit 1; sleep 60; done
+          done
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
+
+  code:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        mne: [pinned, latest]
+    continue-on-error: ${{ matrix.mne == 'latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: data/requirements*.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: Collect the site's Python
+        run: node scripts/extract-code.mjs --out code-check
+      - name: Datasets the code downloads (MNE's, and ERP CORE files fetched with pooch)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/mne_data
+            ~/.cache/erpcore
+            ~/.cache/erpcore_raw
+          key: site-code-data-v1-${{ github.run_id }}
+          restore-keys: site-code-data-v1-
+      - run: mkdir -p "$MNE_DATA"
+      - run: pip install -r data/requirements.txt -r data/requirements-code.txt
+      - if: matrix.mne == 'latest'
+        run: pip install --upgrade mne
+      - name: Run it
+        run: python data/scripts/run_code.py code-check --report code-report-${{ matrix.mne }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: code-report-${{ matrix.mne }}
+          path: |
+            code-report-${{ matrix.mne }}.json
+            code-check
+
+  a11y:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: node scripts/a11y.mjs --out a11y-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a11y-report
+          path: a11y-report.json
