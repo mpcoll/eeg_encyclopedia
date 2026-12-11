@@ -1,16 +1,22 @@
 ---
 /** Frame for an interactive demo. Put a hydrated React component inside.
  *  dataset: id from src/data/datasets.ts, or several (e.g. ['erpcore', 'fsaverage']), for demos on
- *  real data (adds one linked source line per dataset). */
+ *  real data (adds one linked source line per dataset).
+ *  why: one sentence under the title giving the point of the demo, i.e. the insight a reader should leave with.
+ *  task: one short instruction saying what to change first and what to watch. */
 import { DATASETS, type DatasetId } from '../../data/datasets';
 import Cite from './Cite.astro';
-interface Props { title: string; caption?: string; dataset?: DatasetId | DatasetId[]; datasetLabel?: string }
-const { title, caption, dataset, datasetLabel = 'Data' } = Astro.props;
+interface Props { title: string; why: string; task: string; caption?: string; dataset?: DatasetId | DatasetId[]; datasetLabel?: string }
+const { title, why, task, caption, dataset, datasetLabel = 'Data' } = Astro.props;
 const dsList = (dataset === undefined ? [] : Array.isArray(dataset) ? dataset : [dataset]).map((d) => DATASETS[d]);
 const ds = dsList.length > 0;
 ---
 <figure class="demo">
-  <div class="demo-head"><span class="demo-tag">Interactive</span> {title}</div>
+  <div class="demo-head">
+    <div class="demo-title"><span class="demo-tag">Interactive</span> {title}</div>
+    <p class="demo-why">{why}</p>
+    <p class="demo-task"><span class="demo-task-label">Try</span> {task}</p>
+  </div>
   <div class="demo-body" data-pagefind-ignore="all"><slot /></div>
   {(caption || ds) && (
     <figcaption>
@@ -39,6 +45,28 @@ const ds = dsList.length > 0;
     font-size: 0.95rem;
     border-bottom: 1px solid var(--border);
     background: var(--bg-muted);
+  }
+  .demo-why {
+    margin: 0.3rem 0 0;
+    font-weight: 400;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .demo-task {
+    margin: 0.3rem 0 0;
+    font-weight: 400;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+  .demo-task-label {
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-right: 0.3rem;
   }
   .demo-tag {
     font-size: 0.68rem;

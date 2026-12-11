@@ -81,10 +81,15 @@ def new_fig(size=SIZE):
     return mne.viz.create_3d_figure(size=size, bgcolor="white", show=False)
 
 
-def shot(fig, azimuth, elevation, distance, focalpoint=(0.0, 0.0, 0.0), roll=None):
+def shot(fig, azimuth, elevation, distance, focalpoint=(0.0, 0.0, 0.0), roll=None, parallel=False, camera=None):
     """Set the camera, render and return the pixels as a PIL image."""
     mne.viz.set_3d_view(fig, azimuth=azimuth, elevation=elevation, distance=distance,
                         focalpoint=focalpoint, roll=roll)
+    if camera is not None:  # explicit (eye, focal point, view-up), in metres
+        fig.plotter.camera_position = camera
+    if parallel:
+        fig.plotter.enable_parallel_projection()
+        fig.plotter.camera.parallel_scale = distance * 0.27
     fig.plotter.render()
     if hasattr(fig, "_process_events"):
         fig._process_events()
@@ -106,7 +111,7 @@ def trim(img, pad=12, thresh=250):
 def save_webp(img, name, width=None, quality=85):
     if not isinstance(img, Image.Image):
         b = io.BytesIO()
-        img.savefig(b, format="png", facecolor="white", dpi=img.dpi)
+        img.savefig(b, format="png", facecolor="white", dpi=img.dpi, bbox_inches="tight", pad_inches=0.06)
         img = Image.open(io.BytesIO(b.getvalue()))
     img = img.convert("RGB")
     if width and img.width > width:
@@ -207,7 +212,7 @@ def part_src():
     mne.viz.plot_alignment(subject="fsaverage", subjects_dir=sd, surfaces=dict(inner_skull=0.2, white=1.0),
                            coord_frame="mri", fig=fig)
     recolor(fig, {0.2: BRAIN})
-    add_points(fig, np.vstack([s["rr"][s["vertno"]] for s in surf]), size=4.0)
+    add_points(fig, np.vstack([s["rr"][s["vertno"]] for s in surf]), size=5.0)
     imgs.append(trim(shot(fig, 150, 70, 0.42)))
     mne.viz.close_all_3d_figures()
     # right: inner skull with every point of the 10-mm grid
@@ -215,12 +220,14 @@ def part_src():
     mne.viz.plot_alignment(subject="fsaverage", subjects_dir=sd, surfaces=dict(inner_skull=0.2),
                            coord_frame="mri", fig=fig)
     recolor(fig, {0.2: BRAIN})
-    add_points(fig, vol[0]["rr"][vol[0]["vertno"]], size=4.0)
-    imgs.append(trim(shot(fig, 150, 70, 0.42)))
+    rr = vol[0]["rr"][vol[0]["vertno"]]
+    left = rr[:, 0] <= 0.0005  # the left half, so the cut face shows the grid
+    add_points(fig, rr[left], size=5.5)
+    imgs.append(trim(shot(fig, 0, 90, 0.42, camera=[(0.30, 0.22, 0.20), (0.0, -0.018, 0.015), (0, 0, 1)])))
     mne.viz.close_all_3d_figures()
     n_surf = sum(int(s["nuse"]) for s in surf)
     titles = [f"Surface, oct6: {n_surf:,} sources on the white surface",
-              f"Volume, 10 mm: {int(vol[0]['nuse']):,} points inside the inner skull"]
+              f"Volume, 10 mm: {int(vol[0]['nuse']):,} points (left half shown)"]
     fig = panels(imgs, titles, 2, 11, title_size=12)
     save_webp(fig, "align_source_space.webp", width=1400)
     plt.close(fig)
@@ -235,7 +242,7 @@ def part_spacing():
         fig = new_fig()
         mne.viz.plot_alignment(subject="fsaverage", subjects_dir=sd, surfaces=dict(white=1.0),
                                coord_frame="mri", fig=fig)
-        add_points(fig, src[0]["rr"][src[0]["vertno"]], size=4.5)
+        add_points(fig, src[0]["rr"][src[0]["vertno"]], size=8.0)
         imgs.append(trim(shot(fig, 180, 90, 0.36, focalpoint=(-0.03, -0.018, 0.015))))
         mne.viz.close_all_3d_figures()
         titles.append(sp + (" (MNE default)" if sp == "oct6" else ""))
@@ -247,14 +254,14 @@ def part_spacing():
         mne.viz.plot_alignment(subject="fsaverage", subjects_dir=sd, surfaces=dict(inner_skull=0.25),
                                coord_frame="mri", fig=fig)
         recolor(fig, {0.25: BRAIN})
-        add_points(fig, layer, size=4.5)
+        add_points(fig, layer, size=8.0)
         imgs.append(trim(shot(fig, 180, 40, 0.42, focalpoint=(0.0, -0.018, 0.012))))
         mne.viz.close_all_3d_figures()
         titles.append(f"volume, {int(pos)} mm")
         subs.append(f"{int(vol[0]['nuse']):,} in all; one layer (z = {z0 * 1000:.0f} mm) shown")
         print(f"vol{int(pos)} layer z={z0:.4f}, {len(layer)} points", flush=True)
     fig = panels(imgs, titles, 4, 14, title_size=12, sub=subs)
-    save_webp(fig, "src_spacing_3d.webp", width=1600)
+    save_webp(fig, "src_spacing_3d.webp", width=1600, quality=78)
     plt.close(fig)
 
 
@@ -308,7 +315,7 @@ def part_bemmesh():
         pl.close()
         titles.append(f"ico={ico}: {ntri:,} triangles per surface" + (" (default)" if ico == 4 else ""))
     fig = panels(imgs, titles, 3, 13, title_size=12)
-    save_webp(fig, "bem_mesh_3d.webp", width=1500)
+    save_webp(fig, "bem_mesh_3d.webp", width=1500, quality=78)
     plt.close(fig)
 
 
@@ -316,7 +323,7 @@ def part_coreg():
     _, sd = fsaverage()
     info = eeg_info(MONTAGES["64"])
     good = mne.read_trans(Path(sd) / "fsaverage" / "bem" / "fsaverage-trans.fif")
-    rot = mne.transforms.rotation(x=np.deg2rad(8))  # pitch: nose down
+    rot = mne.transforms.rotation(x=np.deg2rad(8))  # 8 degrees about the left-right axis, nose up
     shift = mne.transforms.translation(y=-0.015)  # 15 mm backward
     bad = mne.transforms.Transform("head", "mri", good["trans"] @ shift @ rot)
     imgs = []
@@ -324,10 +331,11 @@ def part_coreg():
         fig = new_fig()
         mne.viz.plot_alignment(info, trans=tr, subject="fsaverage", subjects_dir=sd,
                                surfaces=dict(head=0.9), eeg=dict(original=1.0), dig="fiducials",
-                               mri_fiducials=True, coord_frame="mri", fig=fig, sensor_scales=dict(eeg=0.006))
+                               mri_fiducials=True, coord_frame="mri", fig=fig, sensor_scales=dict(eeg=0.006),
+                               sensor_colors=dict(eeg="#2b4c9b"))
         imgs.append(trim(shot(fig, 180, 90, 0.5)))
         mne.viz.close_all_3d_figures()
-    fig = panels(imgs, ["trans='fsaverage'", "Moved 15 mm back, tilted 8°"], 2, 10)
+    fig = panels(imgs, ["trans='fsaverage'", "Shifted 15 mm back, rotated 8°"], 2, 10)
     save_webp(fig, "coreg_check.webp", width=1300)
     plt.close(fig)
 
