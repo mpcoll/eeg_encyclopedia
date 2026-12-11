@@ -14,12 +14,15 @@ Writes WebP images to public/images/source/:
   orientations_3d.webp   Fixed, loose and free orientations drawn as arrows at the sources of a patch of
                          the white surface (pyvista).
   sensitivity_maps.webp  mne.sensitivity_map (EEG, fixed and free) on the left hemisphere.
+  leadfield_rank.webp    Singular values (divided by the square root of the number of sources) of the
+                         average-referenced, fixed-orientation leadfield: 64 electrodes with oct4, ico4,
+                         oct6 and ico5, and oct6 with 19, 32 and 64 electrodes.
 
 Run, from the repository root, under a virtual X server:
 
   QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1600x1200x24" python data/scripts/make_head_model_figures.py [names]
 
-where [names] optionally picks some of: sphere fem lfcols orient sensmap.
+where [names] optionally picks some of: sphere fem lfcols orient sensmap rank.
 
 Needs what make_source_3d_figures.py needs (MNE >= 1.13, pyvista, pyvistaqt, a Qt binding, vtk, nibabel,
 matplotlib, Pillow) and, for the FEM illustration, the tetgen Python package (pip install tetgen).
@@ -375,8 +378,70 @@ def part_sensmap():
     plt.close(fig)
 
 
+def part_rank():
+    """Singular values of the average-referenced, fixed-orientation leadfield (µV per nA·m)."""
+    fs_dir, sd = fsaverage()
+    bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+
+    def spectrum(chans, spacing):
+        info = eeg_info(chans)
+        src = mne.setup_source_space("fsaverage", spacing, subjects_dir=sd, add_dist=False)
+        fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False,
+                                        mindist=0.0)
+        fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)
+        G = fwd["sol"]["data"] * 1e-3
+        G = G - G.mean(axis=0)
+        sv = np.linalg.svd(G, compute_uv=False)
+        energy = np.cumsum(sv ** 2) / np.sum(sv ** 2)
+        out = dict(n_src=G.shape[1], sv=sv / np.sqrt(G.shape[1]), rank=int(np.linalg.matrix_rank(G)),
+                   d99=int(np.searchsorted(energy, 0.99) + 1), d999=int(np.searchsorted(energy, 0.999) + 1))
+        print(len(chans), spacing, "N", out["n_src"], "rank", out["rank"], "99%", out["d99"], "99.9%", out["d999"],
+              "last/first", f"{sv[-1] / sv[0]:.1e}", flush=True)
+        return out
+
+    spacings = [("oct4", "#9ecae1"), ("ico4", "#4292c6"), ("oct6", "#08519c"), ("ico5", "#e3007d")]
+    by_spacing = {sp: spectrum(MONTAGES["64"], sp) for sp, _ in spacings}
+    by_chans = {m: spectrum(MONTAGES[m], "oct6") for m in ("19", "32", "64")}
+
+    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
+    f, axes = plt.subplots(1, 2, figsize=(12, 4.4), dpi=150, gridspec_kw=dict(width_ratios=[1.25, 1]))
+    ax = axes[0]
+    for sp, col in spacings:
+        d = by_spacing[sp]
+        k = np.arange(1, len(d["sv"]) + 1)
+        ax.semilogy(k, d["sv"], marker="o", ms=3, lw=1.3 if sp != "ico5" else 1.0, color=col,
+                    label=f"{sp}: N = {d['n_src']:,}, rank {d['rank']}", zorder=3 if sp == "ico5" else 2,
+                    ls="-" if sp != "ico5" else "--")
+    ref = by_spacing["oct6"]
+    for key, lab in (("d99", "99%"), ("d999", "99.9%")):
+        ax.axvline(ref[key], color="#777", lw=0.9, ls=":")
+        ax.text(ref[key] + 0.6, ref["sv"][0] * 0.8, f"{lab} of the energy\nin {ref[key]} dimensions",
+                fontsize=8.5, color="#444", va="top")
+    ax.annotate("64th value: numerical zero\n(average reference: rank 63)",
+                xy=(64, ref["sv"][63]), xytext=(45.5, ref["sv"][63] * 30), fontsize=8.5, color="#444",
+                arrowprops=dict(arrowstyle="->", color="#777", lw=0.8))
+    ax.set_xlabel("Singular value number")
+    ax.set_ylabel("Singular value / √N  (µV per nA·m)")
+    ax.set_title("64 electrodes, four source spacings", fontsize=11)
+    ax.set_xlim(0, 66)
+    ax.legend(fontsize=8.5, frameon=False, loc="lower left")
+    ax = axes[1]
+    for (m, col) in zip(("19", "32", "64"), ("#fd8d3c", "#d94801", "#08519c")):
+        d = by_chans[m]
+        k = np.arange(1, len(d["sv"]) + 1)
+        ax.semilogy(k, d["sv"], "o-", ms=3, lw=1.3, color=col, label=f"{m} electrodes: rank {d['rank']}")
+    ax.set_xlabel("Singular value number")
+    ax.set_title("oct6 (N = 8,196), three montages", fontsize=11)
+    ax.set_xlim(0, 66)
+    ax.set_ylim(axes[0].get_ylim())
+    ax.legend(fontsize=8.5, frameon=False, loc="lower left")
+    f.tight_layout()
+    save_webp(f, "leadfield_rank.webp", width=1500)
+    plt.close(f)
+
+
 if __name__ == "__main__":
     mne.viz.set_3d_backend("pyvistaqt")
-    names = sys.argv[1:] or ["sphere", "fem", "lfcols", "orient", "sensmap"]
+    names = sys.argv[1:] or ["sphere", "fem", "lfcols", "orient", "sensmap", "rank"]
     for n in names:
         globals()[f"part_{n}"]()
