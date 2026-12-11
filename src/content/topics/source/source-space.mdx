@@ -117,6 +117,10 @@ calculations, consider using a 3-layer BEM instead”.
   mandatory for modeling”). Data recorded against another reference can be re-referenced to the average
   without losing anything but the one dimension that no reference can recover.
 
+<Figure title="Four columns for one place" src="/images/source/leadfield_columns.webp" alt="Two rows of scalp maps, each with a small view of the cortex on the left. Top row, a source on a gyral crown with its normal arrow pointing out of the brain: the fixed-orientation map is a single positive peak over the left central scalp. Bottom row, a source on a sulcal wall 4.5 mm away with its normal pointing backward and down: the fixed map has a positive pole over the left posterior scalp and a weaker negative pole in front of it. In both rows the three free-orientation maps look the same: x a negative left and positive right split, y a negative back and positive front split, z a central positive peak." maxWidth="1000px" credit="Computed with mne.make_forward_solution and drawn with mne.viz.plot_topomap and pyvista (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
+  <Fragment slot="caption">The leadfield columns of two sources 4.5 mm apart in the left central region (fsaverage, ico4 source space, three-layer BEM, 64 electrodes at template positions, average reference, µV per nA·m): one on a gyral crown whose normal is 22° from radial, one on a sulcal wall whose normal is tangential (89°). The free leadfield holds three columns per source, the maps of unit dipoles along x, y and z of the head frame; for neighbouring sources they are almost identical. The fixed column is the combination of the three along the normal (black arrow), so the crown gives one peak and the wall two opposite poles, at the same strength here (peaks 0.14 µV per nA·m) because the two sources are equally far from the electrodes.</Fragment>
+</Figure>
+
 ### Size and rank
 
 The leadfield grows in proportion to the number of sources, and so does the time to compute it: on this
@@ -237,6 +241,10 @@ With a surface source space the orientation can be:
   `loose=0.2` gives them 0.2 of the variance of the normal component) <Cite id="lin2006" />;
 - **free**: three equal components, as in a volume source space.
 
+<Figure title="What each orientation model lets a source do" src="/images/source/orientations_3d.webp" alt="Three copies of the same small patch of folded white-matter surface with magenta source points. Left: one black arrow per source, perpendicular to the surface. Middle: the same black arrows plus two short orange arrows per source lying in the surface. Right: three equal arrows per source along fixed directions, red left–right, green back–front and blue up, whatever the folding." maxWidth="1000px" credit="Rendered with pyvista from mne.setup_source_space (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
+  <Fragment slot="caption">80 ico4 sources on a patch of fsaverage’s left white-matter surface in the central region. Fixed: one dipole per source along the cortical normal, one leadfield column. Loose (`loose=0.2`): the normal plus two tangential components whose prior variance is 0.2 times that of the normal, drawn as arrows of length $\sqrt{0.2} \approx 0.45$ (a standard deviation); the leadfield keeps three columns per source and only the prior changes. Free: three equal components along the axes of the head frame (red x, green y, blue z), independent of the anatomy.</Fragment>
+</Figure>
+
 Fixed orientation is right only if the normals are right. They depend on a mesh that is coarse compared
 with the real folds and on the <Term id="coregistration">coregistration</Term> of electrodes and MRI,
 and with a template they belong to someone else’s brain. Small errors cost little; large ones change
@@ -264,6 +272,10 @@ electrode to 0.351 for sources 60–100 mm away, while the log norm correlates o
 the source is. Gyral sources (median 0.455) are only slightly stronger than sulcal ones (0.408). By
 region, precentral (0.469), lateral occipital (0.459) and superior parietal (0.454) cortex lead, and
 the parahippocampal (0.328), fusiform (0.320) and entorhinal (0.252) cortices trail.
+
+<Figure title="MNE’s sensitivity maps, fixed and free" src="/images/source/sensitivity_maps.webp" alt="Four views of the inflated left hemisphere of fsaverage coloured from dark purple (low) to pale yellow (high). Left column, fixed orientation: a patchy map whose colour changes from fold to fold, brightest on the lateral frontal and central cortex, darkest on the medial and inferior temporal surface. Right column, free orientation: a smooth map, bright over the lateral convexity and darker towards the medial and inferior surfaces." maxWidth="900px" credit="Computed with mne.sensitivity_map and rendered with mne.viz.Brain (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
+  <Fragment slot="caption">`mne.sensitivity_map(fwd, ch_type="eeg", mode="fixed")` and `mode="free"` for the forward model above (ico4, 64 electrodes, three-layer BEM), on the inflated left hemisphere. Each source’s value is the norm of its leadfield column (fixed) or of its three columns (free), divided by the largest; median 0.58 (5th–95th percentile 0.36–0.76) for fixed and 0.67 (0.55–0.84) for free. The free map changes smoothly, mostly with the distance to the electrodes; the fixed map adds the orientation of each source and becomes patchy from one fold to the next. Few sources fall below a third of the maximum: EEG sees the whole cortex, deep and medial sources more weakly.</Fragment>
+</Figure>
 
 Two consequences follow. An estimate that keeps the total source power small, the minimum-norm
 estimate, prefers strong columns and so places activity too superficially; depth weighting divides
