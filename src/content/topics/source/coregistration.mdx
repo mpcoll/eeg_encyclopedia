@@ -87,6 +87,10 @@ MNE, the `-trans.fif` file). The usual steps:
 4. **Look at it.** Electrodes should sit on the scalp all round the head, not float above the forehead
    or sink into the occiput, and the nose should be where the nose is.
 
+<Figure title="What a wrong transform looks like" src="/images/source/coreg_check.webp" alt="Two left views of the fsaverage scalp with 64 dark blue electrodes and fiducial markers. Left: the electrodes sit on the scalp, and the montage’s fiducial spheres coincide with the MRI’s diamonds at the nasion and the left ear. Right: the occipital electrodes float in the air behind the head, the frontal ones have sunk under the scalp, and the montage’s left preauricular sphere sits a centimetre behind the MRI’s diamond." maxWidth="900px" credit="Rendered with mne.viz.plot_alignment (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">`mne.viz.plot_alignment` of 64 electrodes at MNE’s template positions on the fsaverage scalp, left view. Left: with `trans="fsaverage"`, the transform the template positions were made for, every electrode touches the scalp and the montage’s fiducials (spheres: nasion green, left preauricular point red) fall on the MRI’s (diamonds). Right: the same electrodes after shifting the head frame 15 mm backward and rotating it 8° about the left–right axis, an error of the kind a mismarked fiducial produces: electrodes float behind the occiput and sink into the forehead, and the fiducial pairs come apart. This is the picture to look for in step 4.</Fragment>
+</Figure>
+
 Without an individual MRI there are two options. Template positions on the template head need no
 coregistration (MNE: `trans="fsaverage"`), at the cost of the template’s position errors.
 Digitized positions can be brought onto the template by aligning the fiducials and scaling the template

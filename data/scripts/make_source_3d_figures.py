@@ -333,7 +333,7 @@ def part_coreg():
                                surfaces=dict(head=0.9), eeg=dict(original=1.0), dig="fiducials",
                                mri_fiducials=True, coord_frame="mri", fig=fig, sensor_scales=dict(eeg=0.006),
                                sensor_colors=dict(eeg="#2b4c9b"))
-        imgs.append(trim(shot(fig, 180, 90, 0.5)))
+        imgs.append(trim(shot(fig, 180, 90, 0.66, focalpoint=(0.0, -0.01, 0.0))))
         mne.viz.close_all_3d_figures()
     fig = panels(imgs, ["trans='fsaverage'", "Shifted 15 mm back, rotated 8°"], 2, 10)
     save_webp(fig, "coreg_check.webp", width=1300)

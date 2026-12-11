@@ -41,7 +41,7 @@ phase (5–7 Hz) and 80 Hz amplitude (73–87 Hz, wide enough for the side bands
 surrogates in which the amplitude is circularly shifted by at least 1 s. Two scenarios compare two
 conditions with the same coupling and different power.
 
-<Demo title="Six estimators, many recordings" caption="Simulated data, computed in your browser. Top: one dot per recording and estimator, the z-score of its value against its own surrogates (dashed line: z = 1.64). Table: mean ± SD of the raw values, and the percentage of recordings with a permutation p &lt; 0.05: power when there is coupling, the false-positive rate when there is none (orange when above 10 %). Two-condition scenarios show both, and the ratio of their mean raw values. Tick the box to fill in an overview of every scenario.">
+<Demo title="Six estimators, many recordings" why="PAC estimators differ in power, false positives and what they confound; a raw value means little until it is tested against surrogates in realistic scenarios." task="In ‘Scenario’, pick ‘Sawtooth rhythm, no coupling’, then ‘Same coupling, more fast power’, and see which estimators flag coupling or a difference that is not there." caption="Simulated data, computed in your browser. Top: one dot per recording and estimator, the z-score of its value against its own surrogates (dashed line: z = 1.64). Table: mean ± SD of the raw values, and the percentage of recordings with a permutation p &lt; 0.05: power when there is coupling, the false-positive rate when there is none (orange when above 10 %). Two-condition scenarios show both, and the ratio of their mean raw values. Tick the box to fill in an overview of every scenario.">
   <CpaArena client:visible />
 </Demo>
 
@@ -150,7 +150,7 @@ the MI, is not uniform.
 
 ## Decision guide
 
-<Demo title="Which phase-amplitude coupling estimator?" caption="A starting point, not a rule. Whatever you choose, test against surrogates and check power and waveform shape.">
+<Demo title="Which phase-amplitude coupling estimator?" why="The controls matter more than the estimator: whichever you choose, test it against surrogates, check statistical power and rule out non-sinusoidal waveforms." task="Answer the questions about your data and design to reach a suggested estimator and the checks that go with it." caption="A starting point, not a rule. Whatever you choose, test against surrogates and check power and waveform shape.">
   <DecisionGuide
     client:visible
     start="shape"
