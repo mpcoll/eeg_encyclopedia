@@ -7,6 +7,9 @@ import SSOrientation from '../../../components/demos/source/SSOrientation.tsx';
 import SSDepthBias from '../../../components/demos/source/SSDepthBias.tsx';
 import SSCancellation from '../../../components/demos/source/SSCancellation.tsx';
 import SSSourceSpaces from '../../../components/figures/source/SSSourceSpaces.astro';
+import SSForwardPipeline from '../../../components/figures/source/SSForwardPipeline.astro';
+import SSSpacingViewer from '../../../components/demos/source/SSSpacingViewer.tsx';
+import SSSpacingEffect from '../../../components/demos/source/SSSpacingEffect.tsx';
 
 <TLDR>
 Before any inverse method can run, two things are fixed: the <Term id="source-space">source space</Term>,
@@ -17,8 +20,12 @@ perpendicular to it (<Term id="fixed-orientation">fixed orientation</Term>); a v
 orientations per point is needed for deep or non-cortical structures. The leadfield is not uniform:
 sources far from the electrodes have columns several times weaker than superficial ones, and sources
 whose maps are opposite cancel when active together, even within one small patch of folded cortex.
-Both facts shape every source estimate. Choose the source space for the question, keep the leadfield
-referenced like the data, and report the spacing, the orientation constraint and the anatomy used.
+Both facts shape every source estimate. MNE computes the leadfield from four pieces (source space, BEM
+solution, coregistration, electrode positions); its rank never exceeds the number of electrodes minus
+one, so a denser source space (MNE’s default oct6 has 8,196 sources, about 4.5 mm apart) removes the
+quantization of a coarse grid but describes the same blur more finely rather than sharpening it.
+Choose the source space for the question, keep the leadfield referenced like the data, and report the
+spacing, the orientation constraint and the anatomy used.
 </TLDR>
 
 ## The leadfield: one scalp map per source
@@ -65,6 +72,67 @@ strongly source $j$ reaches the electrodes; the depth weighting of minimum-norm 
 power of it <Cite id="lin2006" />.
 </TheMath>
 
+### How MNE computes it
+
+A column of $\mathbf{G}$ is a physical quantity: the potential, at each electrode, of a current dipole
+of unit moment (1 A·m in MNE, 1 nA·m here) placed at one point of the source space and pointing in one
+direction, with the head conducting it from the cortex to the scalp. Computing it takes four inputs,
+each made by a different MNE function:
+
+<Figure title="From an MRI to a leadfield in MNE-Python" maxWidth="720px">
+  <SSForwardPipeline />
+  <Fragment slot="caption">Schematic. FreeSurfer reconstructs the cortical surfaces from a T1-weighted MRI <Cite id="dale1999" />; `setup_source_space` places the sources on the white-matter surface at the chosen spacing. The skull and scalp surfaces come from FreeSurfer’s watershed algorithm or from FLASH images, and `make_bem_model` and `make_bem_solution` turn them into a solved boundary element model (see [Head models](../head-models/#bem-options-in-mne)). The electrode positions are in the head coordinate frame defined by the fiducials; the coregistration (the `trans`) maps that frame onto the MRI (see [Electrode positions and coregistration](../coregistration/)). `make_forward_solution` combines the four. The BEM solution depends only on the head; the source space and the electrodes can change without recomputing it.</Fragment>
+</Figure>
+
+The **BEM solution** is the expensive, head-only part. MNE uses linear collocation: the potential is
+represented by its values at the vertices of the three BEM surfaces, and `make_bem_solution` inverts,
+once, the matrix that links the potential in an infinite medium to the potential on the surfaces once
+every conductivity jump is accounted for <Cite id="hamalainen1989" /> <Cite id="mosher1999" />. For
+fsaverage’s three surfaces of 2,562 vertices each, that matrix is 7,686 × 7,686. Because the skull
+conducts so much worse than the brain, the inner-skull potential would be swamped by numerical error;
+the *isolated problem* approach first solves for the brain as if the skull were an insulator and then
+adds the correction <Cite id="hamalainen1989" />. MNE applies it when the skull-to-brain conductivity
+ratio is 0.1 or less, which is always the case with realistic values (0.006/0.3 = 0.02).
+
+`make_forward_solution` then does the cheap part for every source: the dipole’s potential in an
+infinite medium at every BEM vertex, multiplied by the BEM solution, gives the potential on the scalp
+surface; each electrode is projected onto the nearest scalp triangle and its potential interpolated
+from that triangle’s three vertices. EEG needs all three layers because the scalp potential is shaped by
+the skull; MEG is nearly blind to the skull and needs only the inner skull. MNE refuses an EEG forward
+model on a single-layer BEM: “Cannot use a homogeneous (1-layer BEM) model for EEG forward
+calculations, consider using a 3-layer BEM instead”.
+
+### Shapes, units and the reference
+
+- **Free orientation** (what `make_forward_solution` returns): $M \times 3N$, three columns per source
+  in head coordinates (x, y, z). 64 electrodes and ico4 (5,124 sources) give 64 × 15,372.
+- **Surface-oriented**: `convert_forward_solution(fwd, surf_ori=True)` rotates each triplet into two
+  tangential directions and the cortical normal; `force_fixed=True` then keeps only the normal column,
+  $M \times N$. A **loose** orientation is not a different leadfield: it keeps the three columns and lets
+  the inverse prior give the tangential ones less variance (`loose=0.2`).
+- **Units**: MNE stores V per A·m. Multiplying by $10^{-3}$ gives µV per nA·m, the unit on this site.
+- **Reference**: the columns MNE computes are reference-free. With average-referenced data the
+  leadfield must be average-referenced too; MNE does this through the average-reference projector,
+  which `make_inverse_operator` requires for EEG (“EEG average reference (using a projector) is
+  mandatory for modeling”). Data recorded against another reference can be re-referenced to the average
+  without losing anything but the one dimension that no reference can recover.
+
+### Size and rank
+
+The leadfield grows in proportion to the number of sources, and so does the time to compute it: on this
+template with 64 electrodes, 2.2 s for oct4 (516 sources) and 24 s for ico5 (20,484) on four
+processors (the table below), with the BEM solution computed beforehand. A free-orientation leadfield in
+double precision is 64 × 3 × 8 bytes per source: 7.9 MB for ico4, 32 MB for ico5 and 503 MB for every
+vertex of the white surface (327,684 sources), four times as much with 256 electrodes.
+
+Its **rank** does not grow. An average-referenced leadfield has at most $M - 1$ independent rows: 63 for
+64 electrodes, whatever the spacing. On fsaverage the rank is exactly 63 for oct4, ico3, ico4, oct6 and
+ico5 alike, 99% of the leadfield’s energy lies in 21 or 22 dimensions and 99.9% in 41 to 43, and once
+divided by $\sqrt{N}$ the singular values of the ico4 and ico5 leadfields agree within 2%. More sources
+add columns that are combinations of the ones already there: the data cannot tell them apart, and the
+inverse method’s prior decides between them. This is why a denser source space describes the same blur
+more finely instead of sharpening it.
+
 ## Surface or volume
 
 Most EEG sources are patches of cortex where pyramidal cells fire together, and those cells stand
@@ -80,24 +148,60 @@ dipoles because a grid point has no surface normal.
   <Fragment slot="caption">Schematic, not to scale. Left: a surface source space places points on the grey–white boundary (dashed) of the folded cortex, each with one dipole perpendicular to the surface (fixed orientation), or with loose orientations allowed to tilt a little away from it. Right: a volume source space fills the brain with a grid; each point has three dipoles (left–right, up–down, and out of the page, ringed), so an inverse method estimates three amplitudes per point and the direction of the current along with its strength <Cite id="dale1993" /> <Cite id="baillet2001" />.</Fragment>
 </Figure>
 
-The spacing is set by subdividing an icosahedron (ico) or octahedron (oct) on the inflated sphere and
-mapping its vertices onto the cortex. On fsaverage’s white-matter surface, which has a total area of
-1,304 cm²:
+### Spacing
 
-| MNE spacing | Sources (both hemispheres) | Mean distance between neighbours | Cortex per source |
-|---|---|---|---|
-| `oct5` | 2,052 | 8.6 mm | 64 mm² |
-| `ico4` (used here) | 5,124 | 5.5 mm | 25 mm² |
-| `oct6` (MNE’s default) | 8,196 | 4.5 mm | 16 mm² |
-| `ico5` | 20,484 | 2.8 mm | 6 mm² |
+The spacing is set by subdividing a regular icosahedron (`ico`) or octahedron (`oct`) on FreeSurfer’s
+spherical version of each hemisphere and mapping its vertices back onto the white-matter surface
+<Cite id="fischl1999" />. Each level of subdivision multiplies the number of points by about four.
+`spacing="all"` keeps every vertex of the FreeSurfer surface. On fsaverage, whose white-matter surface
+has a total area of 1,304 cm², with 64 electrodes and the three-layer BEM:
+
+| MNE spacing | Sources per hemisphere | Both hemispheres | Mean distance between neighbours | Cortex per source | Free leadfield, 64 channels | Forward model |
+|---|---|---|---|---|---|---|
+| `oct4` | 258 | 516 | 15.4 mm | 253 mm² | 0.8 MB | 2.2 s |
+| `ico3` | 642 | 1,284 | 10.4 mm | 102 mm² | 2.0 MB | 3.0 s |
+| `oct5` | 1,026 | 2,052 | 8.6 mm | 64 mm² | 3.2 MB | 3.9 s |
+| `ico4` (most demos here) | 2,562 | 5,124 | 5.5 mm | 25 mm² | 7.9 MB | 7.3 s |
+| `oct6` (MNE’s default) | 4,098 | 8,196 | 4.5 mm | 16 mm² | 12.6 MB | 10 s |
+| `ico5` | 10,242 | 20,484 | 2.8 mm | 6.4 mm² | 31.5 MB | 24 s |
+| `all` | 163,842 | 327,684 | 0.7 mm | 0.4 mm² | 503 MB | not run |
+| volume, `pos=10` mm | – | 1,821 | 10 mm | – | 2.8 MB | 3.5 s |
+| volume, `pos=7` mm | – | 5,325 | 7 mm | – | 8.2 MB | 7.0 s |
+| volume, `pos=5` mm | – | 14,629 | 5 mm | – | 22.5 MB | 17 s |
+
+The counts are those of MNE’s documentation, which lists oct5, ico4, oct6 and ico5 with spacings of
+9.9, 6.2, 4.9 and 3.1 mm and 97, 39, 24 and 9.8 mm² per source. Those figures assume 1,000 cm² of
+cortex per hemisphere and give the spacing as the square root of the area per source; fsaverage’s white
+surface has 652 cm² per hemisphere, and the table above gives the mean length of the edges between
+neighbouring sources, so its distances are 8 to 14% shorter. Neither is a resolution. MNE’s
+documentation recommends oct6 for real analyses. No surface source was lost in these forward models
+(`mindist=0`); the volume grids keep only points inside the inner skull and, by default, at least 5 mm
+from it (`mindist=5.0`).
+
+<Demo title="Where the sources go" dataset="fsaverage" caption="fsaverage, left hemisphere (white-matter surface or its inflated version; light grey gyri, dark grey sulci), with the source points that mne.setup_source_space picks for each spacing. At the default, oct6: 4,098 sources in this hemisphere, 4.5 mm apart, a regular sampling of the folded surface including the depths of the sulci. Step down to oct4: 258 points, 15 mm apart, so a gyrus may contain one source or none. ico5 has 10,242 points per hemisphere, 2.8 mm apart. Choose the inflated surface to see the sulcal sources that the folds hide; drag to turn the brain. Data: public/data/src_spacing.*, derived from fsaverage (FreeSurfer licence).">
+  <SSSpacingViewer client:visible />
+</Demo>
+
+The same source spaces in MRI slices, as `mne.viz.plot_bem` draws them, show how a surface source space
+follows the grey–white boundary while a volume grid fills the whole inner skull, including white matter
+and ventricles where no source can be.
+
+<Figure title="Six source spaces in one coronal slab" src="/images/source/bem_src_spacing.webp" alt="Six coronal MRI slices of the fsaverage template, each with the three BEM contours (red inner skull, yellow outer skull, light orange scalp), the white-matter surface in green and magenta dots for the sources within 2 mm of the slice. The oct4 panel has a few scattered dots on the green contour, ico4 and oct6 progressively more, ico5 a dense chain of dots along the whole contour; the 10 mm volume grid is a sparse lattice inside the red contour, the 5 mm grid a dense lattice filling it." maxWidth="900px" credit="Rendered with mne.viz.plot_bem (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_options_data.py.">
+  <Fragment slot="caption">fsaverage T1, coronal slice 118 of 256, with the sources (magenta) that fall within 2 mm of it. Green: the white-matter surface on which surface sources sit; red, yellow and light orange: the inner skull, outer skull and scalp of the BEM. With oct4 the slab holds only a handful of the 516 sources; with ico5 the sources line the grey–white boundary almost continuously. The volume grids (10 mm: 1,821 points; 5 mm: 14,629) ignore the anatomy and need three orientations per point.</Fragment>
+</Figure>
 
 A denser grid does not sharpen the estimate: the spatial resolution of EEG is limited by the number of
-electrodes and the blurring of the skull, so 20,000 sources only describe the same blur more finely.
-Density matters for modelling extended sources, whose cancellation depends on folds smaller than a
-coarse grid can represent (see the classic result below), and for anatomical labels at the edges of
-regions. <Cite id="henson2009" narrative /> compared forward models with Bayesian model evidence on
-MEG data: denser meshes with normal orientations were preferred with sparse priors, while for the
-minimum-norm prior free orientations did best.
+electrodes and the blurring of the skull, and the leadfield’s rank stays at the number of electrodes
+minus one. Density matters for modelling extended sources, whose cancellation depends on folds smaller
+than a coarse grid can represent (see the classic result below), for anatomical labels at the edges of
+regions, and for the **quantization** error of a coarse grid: a source that falls between two grid
+points can at best be placed on one of them. <Cite id="henson2009" narrative /> compared forward models
+with Bayesian model evidence on MEG data: denser meshes with normal orientations were preferred with
+sparse priors, while for the minimum-norm prior free orientations did best.
+
+<Demo title="Denser is not sharper" dataset="fsaverage" caption="Template anatomy (fsaverage, three-layer BEM, 64 electrodes, average reference, fixed orientations); one noise-free source at an ico-4 vertex (black dot), estimated with the full ico4 source space (left) and with its ico3 subset, a quarter of the sources (right; values interpolated to ico4 for display). The leadfield of the true source always comes from the ico4 model, so with ico3 the true location is not in the source space. White noise covariance, λ² = 1/9, depth weighting 0.8. At the default (sLORETA, the gyral crown in the pars triangularis): ico4 places the peak exactly on the source; ico3 peaks 5.3 mm away although its nearest source is 2.5 mm away, and the spatial dispersion is 46 mm with ico4 and 47 mm with ico3. Over 960 true sources that are not in ico3, the median peak error is 0 mm with ico4 and 8.0 mm with ico3 (median distance to the nearest ico3 source 4.9 mm), while the median spatial dispersion is 42.6 mm with both. Switch to dSPM or MNE: their peaks are far off anyway (median 39 and 24 mm with ico4, 38 and 23 mm with ico3), so the quantization of a coarser grid is lost in the method’s own bias, and the blur is again the same. Click the cortex to choose another true source.">
+  <SSSpacingEffect client:visible />
+</Demo>
 
 **Volume source spaces** are needed when sources may lie off the cortex (hippocampus, amygdala,
 thalamus, cerebellum), or when no cortical surface is available. They have more unknowns per point
@@ -112,6 +216,9 @@ this page. The template gets the broad layout of the brain right, but not an ind
 vertex labelled ‘left inferior parietal’ in the template <Cite id="desikan2006" /> sits on that
 participant’s cortex only approximately, and its normal can point in quite a different direction from
 the real cortex underneath. Template results should be read at the scale of lobes and large gyri.
+What fsaverage is, what MNE ships with it, and when another template (or none) is the better choice,
+for infants and children above all, is covered in
+[Head models: choosing a template](../head-models/#choosing-a-template-is-fsaverage-a-good-default).
 
 ## Orientation: fixed, loose or free
 
@@ -224,7 +331,8 @@ estimate is a combination of leadfield columns.
 |---|---|---|
 | **Anatomy** | The participant’s MRI (FreeSurfer surfaces); otherwise a template, with this stated as a limitation | A template is quick and needs no scan, but its folds and normals are not the participant’s. |
 | **Source space** | Cortical surface; add volumes for subcortical structures only when the question needs them | A volume grid has three unknowns per point and no orientation prior. |
-| **Spacing** | `oct6` (8,196 sources, about 4.5 mm), MNE’s default; `ico4` or `oct5` for quick work | Denser spaces cost memory and time without improving resolution; coarser ones misrepresent extended sources. |
+| **Spacing** | `oct6` (8,196 sources, about 4.5 mm), MNE’s default; `ico4` or `oct5` for quick work or many participants; `ico5` only for detailed patch models | Denser spaces cost memory and time (31.5 MB and 24 s for ico5 with 64 channels) without improving resolution; coarser ones quantize locations (8 mm median peak error for sLORETA with ico3) and misrepresent extended sources. |
+| **Volume grid spacing** | 5 mm for beamformers on deep structures; 7 to 10 mm for quick scans | A 5 mm grid has 14,629 points and three orientations each; a 10 mm grid misses small structures. |
 | **Orientation** | Loose (`loose=0.2`) with an individual MRI; loose or free with a template | Fixed is the strongest constraint, and wrong if the normals are; free triples the unknowns and loses the sign. |
 | **Minimum distance to the skull** | Keep all sources (`mindist=0`) and check the forward model; if you exclude, report how many sources were dropped | Sources close to the inner skull can be numerically inaccurate with coarse BEM meshes; excluding them removes cortex. |
 | **Reference** | The same as the data; MNE applies the average reference to the leadfield through its projector | A leadfield relative to infinity applied to average-referenced data mislocates sources. |
@@ -249,6 +357,12 @@ estimate is a combination of leadfield columns.
   cancellation hide much of what they do.
 - **Forgetting cancellation.** The amplitude of a scalp response does not measure how much cortex is
   active; widespread activity with mixed orientations cancels.
+- **Comparing estimates across source spaces point by point.** Two spacings (or a template and an
+  individual brain) have different points; morph to a common space before comparing, and compare
+  summed or averaged regional values rather than single vertices.
+- **Assuming every source survives.** Volume grids drop points within 5 mm of the inner skull by default,
+  and `mindist` can drop surface sources; check `fwd["nsource"]` against the source space and report
+  what was lost.
 - **Free orientations and signs.** With three components per location, estimates are usually reported
   as the length of the vector, always positive: two conditions with opposite currents look alike.
 </Pitfalls>
@@ -267,9 +381,10 @@ subjects_dir = fs_dir.parent
 bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
 
 # Source spaces: number of cortical sources for each spacing
-for spacing in ["oct5", "ico4", "oct6", "ico5"]:
+for spacing in ["oct4", "ico3", "oct5", "ico4", "oct6", "ico5"]:
     src = mne.setup_source_space("fsaverage", spacing=spacing, subjects_dir=subjects_dir, add_dist=False)
-    print(spacing, sum(s["nuse"] for s in src))  # 2052, 5124, 8196, 20484
+    print(spacing, sum(s["nuse"] for s in src))  # 516, 1284, 2052, 5124, 8196, 20484
+    # mne.viz.plot_bem("fsaverage", subjects_dir=subjects_dir, src=src, brain_surfaces="white")  # sources in MRI slices
 
 # A volume source space: a grid inside the inner skull, three orientations per point
 vol = mne.setup_volume_source_space("fsaverage", pos=10.0, bem=bem, subjects_dir=subjects_dir)
@@ -293,6 +408,11 @@ G = fwd_fixed["sol"]["data"] * 1e-3
 G = G - G.mean(axis=0)  # average reference, like the data
 norms = np.linalg.norm(G, axis=0)
 print(f"median {np.median(norms):.3f}, max/min {norms.max() / norms.min():.1f}")  # median 0.424, max/min 7.0
+
+# Rank: at most n_channels - 1 after the average reference, whatever the number of sources
+s = np.linalg.svd(G, compute_uv=False)
+energy = np.cumsum(s ** 2) / np.sum(s ** 2)
+print(np.linalg.matrix_rank(G), np.searchsorted(energy, 0.99) + 1)  # 63, 21
 
 # Sensitivity map: the column norm of every source, relative to the largest
 smap = mne.sensitivity_map(fwd_fixed, ch_type="eeg", mode="fixed")
@@ -332,7 +452,7 @@ interpreted with caution, given that the number of sensors impact localization a
 ## Key references
 
 <References
-  ids={['dale1993', 'ahlfors2010', 'mosher1999', 'baillet2001', 'lin2006', 'dale1999', 'fischl1999', 'desikan2006', 'henson2009', 'murakami2015', 'nunez2006', 'pernet2020']}
+  ids={['dale1993', 'ahlfors2010', 'mosher1999', 'baillet2001', 'lin2006', 'dale1999', 'fischl1999', 'desikan2006', 'henson2009', 'hamalainen1989', 'murakami2015', 'nunez2006', 'pernet2020']}
   notes={{
     dale1993: 'Sources constrained to the MRI cortical surface with normal orientations: the origin of surface source spaces.',
     ahlfors2010: 'The cancellation index for scattered dipoles and cortical patches (the classic result).',
@@ -343,6 +463,7 @@ interpreted with caution, given that the number of sensors impact localization a
     fischl1999: 'The spherical coordinate system and the fsaverage template used on this page.',
     desikan2006: 'The gyral atlas (aparc) used to name template locations.',
     henson2009: 'Model evidence for mesh density, orientation constraints and template versus individual meshes (MEG).',
+    hamalainen1989: 'The boundary element model behind MNE’s forward solution, including the isolated problem approach for the poorly conducting skull.',
     murakami2015: 'Dipole moment density of cortex: how much tissue a given dipole represents.',
     nunez2006: 'Why distance and orientation set the strength of a source at the scalp.',
     pernet2020: 'COBIDAS MEEG: what to report about source modelling.',

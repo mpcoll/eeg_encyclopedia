@@ -81,3 +81,35 @@ radial = np.einsum("ij,ij->i", pos - rr[idx], out) * 1000  # + = towards the sca
 print(f"error mean {err.mean():.1f} mm, median {np.median(err):.1f}, max {err.max():.1f}")
 print(f"{np.mean(radial > 0):.0%} outward, mean radial shift {radial.mean():+.1f} mm; median GOF {np.median(dip.gof):.1f}%")`;
 }
+
+/** BEM mesh resolution: ico-3 vs ico-4 three-layer BEM, leadfields at the 1284 ico-3 sources. */
+export function bemResolutionCode(): string {
+  return `${SETUP}
+from scipy.spatial import cKDTree
+
+cond = (0.3, 0.006, 0.3)
+bem3 = mne.make_bem_solution(mne.make_bem_model("fsaverage", ico=3, conductivity=cond, subjects_dir=subjects_dir))
+bem4 = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"  # the same model at ico=4, shipped with MNE
+
+
+def gain(bem):
+    fwd = mne.make_forward_solution(info, trans=trans, src=src, bem=bem, eeg=True, meg=False, mindist=0.0)
+    G = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)["sol"]["data"]
+    return G - G.mean(axis=0)  # average reference
+
+
+a, b = gain(bem3), gain(bem4)
+rdm = np.linalg.norm(a / np.linalg.norm(a, axis=0) - b / np.linalg.norm(b, axis=0), axis=0)  # 0 = same shape
+mag = np.linalg.norm(a, axis=0) / np.linalg.norm(b, axis=0)  # 1 = same strength
+inner = mne.read_surface(fs_dir / "bem" / "inner_skull.surf")[0] / 1000
+dist = cKDTree(inner).query(rr)[0] * 1000  # mm from each source to the inner skull
+print(f"RDM median {np.median(rdm):.3f}, 95th percentile {np.percentile(rdm, 95):.3f}, max {rdm.max():.3f}")
+print(f"magnitude ratio median {np.median(mag):.3f}; r(RDM, distance) = {np.corrcoef(rdm, dist)[0, 1]:.2f}")
+
+# A single-layer BEM is for MEG only: EEG raises an error
+bem1 = mne.make_bem_solution(mne.make_bem_model("fsaverage", ico=4, conductivity=[0.3], subjects_dir=subjects_dir))
+try:
+    mne.make_forward_solution(info, trans=trans, src=src, bem=bem1, eeg=True, meg=False)
+except RuntimeError as err:
+    print(err)  # Cannot use a homogeneous (1-layer BEM) model for EEG forward calculations, ...`;
+}

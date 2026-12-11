@@ -1,0 +1,140 @@
+{
+ "source": "fsaverage (FreeSurfer, Fischl et al., 1999), left hemisphere; see LICENSE-FreeSurfer.txt",
+ "units": "int16 positions in 0.1 mm, relative to centre (m); sulc int8 in 0.1 mm",
+ "white_centre_m": [
+  -0.029361,
+  -0.02205,
+  0.017362
+ ],
+ "inflated_centre_m": [
+  -0.000915,
+  -0.00417,
+  0.000793
+ ],
+ "nVertices": 10242,
+ "nTris": 20480,
+ "spacings": [
+  {
+   "name": "oct4",
+   "n": 258
+  },
+  {
+   "name": "ico3",
+   "n": 642
+  },
+  {
+   "name": "oct5",
+   "n": 1026
+  },
+  {
+   "name": "ico4",
+   "n": 2562
+  },
+  {
+   "name": "oct6",
+   "n": 4098
+  },
+  {
+   "name": "ico5",
+   "n": 10242
+  }
+ ],
+ "blocks": [
+  {
+   "name": "white",
+   "dtype": "int16",
+   "offset": 0,
+   "length": 30726
+  },
+  {
+   "name": "inflated",
+   "dtype": "int16",
+   "offset": 61452,
+   "length": 30726
+  },
+  {
+   "name": "tris",
+   "dtype": "uint16",
+   "offset": 122904,
+   "length": 61440
+  },
+  {
+   "name": "oct4_white",
+   "dtype": "int16",
+   "offset": 245784,
+   "length": 774
+  },
+  {
+   "name": "oct4_inflated",
+   "dtype": "int16",
+   "offset": 247332,
+   "length": 774
+  },
+  {
+   "name": "ico3_white",
+   "dtype": "int16",
+   "offset": 248880,
+   "length": 1926
+  },
+  {
+   "name": "ico3_inflated",
+   "dtype": "int16",
+   "offset": 252732,
+   "length": 1926
+  },
+  {
+   "name": "oct5_white",
+   "dtype": "int16",
+   "offset": 256584,
+   "length": 3078
+  },
+  {
+   "name": "oct5_inflated",
+   "dtype": "int16",
+   "offset": 262740,
+   "length": 3078
+  },
+  {
+   "name": "ico4_white",
+   "dtype": "int16",
+   "offset": 268896,
+   "length": 7686
+  },
+  {
+   "name": "ico4_inflated",
+   "dtype": "int16",
+   "offset": 284268,
+   "length": 7686
+  },
+  {
+   "name": "oct6_white",
+   "dtype": "int16",
+   "offset": 299640,
+   "length": 12294
+  },
+  {
+   "name": "oct6_inflated",
+   "dtype": "int16",
+   "offset": 324228,
+   "length": 12294
+  },
+  {
+   "name": "ico5_white",
+   "dtype": "int16",
+   "offset": 348816,
+   "length": 30726
+  },
+  {
+   "name": "ico5_inflated",
+   "dtype": "int16",
+   "offset": 410268,
+   "length": 30726
+  },
+  {
+   "name": "sulc",
+   "dtype": "int8",
+   "offset": 471720,
+   "length": 10242
+  }
+ ]
+}

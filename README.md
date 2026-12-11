@@ -24,3 +24,4 @@ and defaults change between versions, so check that they have not changed in you
   - `eegbci_*`: derived from the PhysioNet EEG Motor Movement/Imagery dataset (Open Data Commons Attribution License v1.0).
   - `erpcore_*`: derived from ERP CORE by Emily S. Kappenman and Steven J. Luck (doi:10.18115/D5JW4R), licensed under CC BY-SA 4.0.
   - `src_*`: derived from FreeSurfer's fsaverage template brain (Fischl et al., 1999), as distributed with MNE-Python, under the FreeSurfer Software License; these are modified versions (resampled surfaces and labels, leadfields computed on them). See `public/data/LICENSE-FreeSurfer.txt`.
+- Images in `public/images/source/` are renderings of the same fsaverage template (MRI slices, BEM surfaces and source spaces drawn with MNE-Python) and are covered by the same FreeSurfer Software License notice; each figure on the site carries a credit line.

@@ -18,3 +18,5 @@ their original licences (see README.md); the ERP CORE files (public/data/erpcore
 are licensed under CC BY-SA 4.0.
 The template-anatomy files (public/data/src_*) are modified versions of FreeSurfer's
 fsaverage, distributed under the FreeSurfer Software License (public/data/LICENSE-FreeSurfer.txt).
+The images in public/images/source/ are renderings of fsaverage (MRI slices, BEM surfaces, source
+spaces) and are covered by the same notice.

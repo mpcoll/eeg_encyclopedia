@@ -128,3 +128,62 @@ for i, c in enumerate(ico3):
 for r in (5, 10, 20, 30, 50):
     print(f"radius {r} mm: mean I_C = {ic[:, r - 1].mean():.2f}")`;
 }
+
+/** Spacing viewer: the sources of one MNE spacing on fsaverage, and the numbers of the table. */
+export function spacingViewerCode(o: { spacing: string }): string {
+  return `import mne
+import numpy as np
+
+fs_dir = mne.datasets.fetch_fsaverage()
+subjects_dir = fs_dir.parent
+
+src = mne.setup_source_space("fsaverage", spacing="${o.spacing}", subjects_dir=subjects_dir, add_dist=False)
+lh = src[0]
+print(lh["nuse"], "sources in the left hemisphere,", sum(s["nuse"] for s in src), "in both")
+
+# Mean distance between neighbouring sources: edges of the decimated triangulation (use_tris)
+e = np.unique(np.sort(np.r_[lh["use_tris"][:, [0, 1]], lh["use_tris"][:, [1, 2]], lh["use_tris"][:, [0, 2]]], axis=1), axis=0)
+print(f"{np.linalg.norm(lh['rr'][e[:, 0]] - lh['rr'][e[:, 1]], axis=1).mean() * 1e3:.2f} mm")  # left hemisphere only
+
+# White-matter surface area per source (both hemispheres)
+area = sum(0.5 * np.linalg.norm(np.cross(s["rr"][s["tris"][:, 1]] - s["rr"][s["tris"][:, 0]],
+                                          s["rr"][s["tris"][:, 2]] - s["rr"][s["tris"][:, 0]]), axis=1).sum() for s in src)
+print(f"{area * 1e4:.0f} cm^2 in all, {area / sum(s['nuse'] for s in src) * 1e6:.1f} mm^2 per source")
+
+# Draw the sources on the cortex (needs a 3D backend) or in MRI slices (matplotlib only)
+src.plot(subjects_dir=subjects_dir)  # 3D
+mne.viz.plot_bem("fsaverage", subjects_dir=subjects_dir, orientation="coronal", slices=[114, 118, 122],
+                 brain_surfaces="white", src=src)  # each slice shows the sources nearest to it`;
+}
+
+/** ico4 vs its ico3 subset: the same noise-free source estimated with both source spaces. */
+export function spacingEffectCode(o: { method: string; vertex: number }): string {
+  return `${fsaverageForwardPy('64')}
+names = ch_names
+info = mne.io.RawArray(np.zeros((len(names), 1)), info).set_eeg_reference(projection=True).info
+cov = mne.Covariance(np.eye(len(names)), names, [], [], nfree=1)  # white sensor noise
+
+# The ico3 subset of the ico4 forward model: same leadfield columns, a quarter of the sources
+src3 = mne.setup_source_space("fsaverage", spacing="ico3", subjects_dir=subjects_dir, add_dist=False)
+fwd3 = mne.forward.restrict_forward_to_stc(
+    fwd, mne.SourceEstimate(np.zeros((1284, 1)), [s["vertno"] for s in src3], 0, 1, subject="fsaverage"))
+pos4 = np.concatenate([s["rr"][s["vertno"]] for s in fwd["src"]])
+pos3 = np.concatenate([s["rr"][s["vertno"]] for s in fwd3["src"]])
+
+
+def inverse(f):
+    return mne.minimum_norm.make_inverse_operator(
+        info, f, cov, loose=0.0, fixed=True, rank={"eeg": len(names) - 1},
+        depth=dict(exp=0.8, limit=10.0, allow_fixed_depth=True))
+
+
+inv4, inv3 = inverse(fwd), inverse(fwd3)
+j = ${o.vertex}  # true source: an ico4 source (0-2561 left hemisphere)
+evoked = mne.EvokedArray(G[:, [j]] * 1e-8, info, tmin=0.0, nave=1)  # noise-free, 10 nA.m (V)
+for name, inv, pos in (("ico4", inv4, pos4), ("ico3", inv3, pos3)):
+    f = mne.minimum_norm.apply_inverse(evoked, inv, 1.0 / 9.0, "${o.method}").data[:, 0]
+    d = np.linalg.norm(pos - pos4[j], axis=1)
+    ple = d[np.argmax(np.abs(f))] * 1e3
+    sd = np.sqrt((f ** 2 * d ** 2).sum() / (f ** 2).sum()) * 1e3
+    print(f"{name}: peak error {ple:.1f} mm, spatial dispersion {sd:.1f} mm, nearest source {d.min() * 1e3:.1f} mm")`;
+}
