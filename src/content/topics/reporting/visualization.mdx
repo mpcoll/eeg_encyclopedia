@@ -1,5 +1,5 @@
 ---
-description: "Draft."
+description: "Visualizing EEG results: colour maps (rainbow, perceptually uniform, diverging), butterfly plots and global field power, topographic maps (interpolation, extrapolation, reference, time window, colour limits), ERP waveforms with between- and within-participant confidence intervals, ERP images, masked time-frequency maps and thresholded source maps, with real ERP CORE and motor data, MNE-Python code and the figure items of COBIDAS MEEG."
 status: review
 updated: 2026-12-11
 ---
@@ -11,30 +11,418 @@ import VZTfrMask from '../../../components/demos/reporting/VZTfrMask.tsx';
 import VZSourceThreshold from '../../../components/demos/reporting/VZSourceThreshold.tsx';
 import VZAnatomy from '../../../components/figures/reporting/VZAnatomy.astro';
 
-<Figure title="Anatomy of a group ERP figure">
+<TLDR>
+A figure is often all that readers check, so every choice in it should be deliberate and stated. Use a
+**perceptually uniform** colour map (viridis) for values of one sign, and a **diverging** map (RdBu_r)
+with limits **centred on 0** for signed values such as voltages, differences and baseline-corrected
+power; avoid the rainbow (jet), which invents boundaries and is unreadable in greyscale and for many
+colour-blind readers <Cite id="crameri2020" />. A topographic map is an interpolation of a few dozen
+numbers: report the time window, the reference, the interpolation and how far it extends beyond the
+electrodes, and the colour limits. Show ERP waveforms with an interval whose kind is stated: a
+between-participant interval says nothing about a within-participant effect, so show the difference
+wave with its own interval. Keep the unthresholded time-frequency or source map next to the thresholded
+one, as COBIDAS MEEG asks <Cite id="pernet2020" />, and remember that how focal a source map looks is
+set by the threshold and the method's blur, not by the activity.
+</TLDR>
+
+## What a complete ERP figure contains
+
+Most EEG results reach readers as waveforms, maps and images, and most readers look at the figures
+before (or instead of) the methods. The COBIDAS MEEG recommendations of the Organization for Human
+Brain Mapping open their list of common problems with figures <Cite id="pernet2020" />: waveforms
+should come with a measure of variability and clearly annotated scales, and since EEG effects have a
+topography, the waveforms of all channels should be shown somewhere, in the paper or its supplement.
+The figure below collects the parts that make a group ERP figure readable on its own.
+
+<Figure title="Anatomy of a group ERP figure" caption="Illustrative waveforms, not data. The numbers mark eight parts that make a group ERP figure readable on its own. Polarity (2) needs stating because both conventions are in use; the interval (5) needs its kind given in the caption (between or within participants, t or bootstrap); and the second condition is drawn dashed as well as in another colour (7), so the lines stay distinct in greyscale and for colour-blind readers. The caption (8) gives the number of participants and trials per condition, the filters, the reference and the baseline.">
   <VZAnatomy />
 </Figure>
 
-<Demo title="A" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+## Colour
+
+Colour maps translate numbers into colours, and the translation is only faithful if equal steps in the
+data look like equal steps in colour. Lightness carries most of that impression, so a good map changes
+lightness steadily from one end to the other. Three families matter for EEG:
+
+- **Rainbow maps** (jet, the old default of MATLAB and of many toolboxes) run through blue, cyan,
+  green, yellow and red. Their lightness rises, stays almost flat through cyan, green and yellow, then
+  falls again: the brightest colour is in the middle, not at an end. The eye sees sharp edges where
+  lightness changes fast and a uniform band where it does not.
+- **Perceptually uniform sequential maps** (viridis, the default of matplotlib, and the batlow and
+  related maps of <Cite id="crameri2020" narrative />) change lightness steadily from dark to light.
+  They are for values of one sign: power, F-values, |dSPM|.
+- **Diverging maps** (RdBu_r, MNE's default for signed data) are light in the middle and dark at both
+  ends, with a different hue on each side. They are for values with a meaningful zero: voltages,
+  differences, baseline-corrected power, t-values. The middle colour only means zero if the limits are
+  symmetric around 0.
+
+<ClassicResult cite="crameri2020" title="The misuse of colour in science communication">
+
+#### The question
+
+Rainbow colour maps had been criticized for decades <Cite id="borland2007" />, yet they remained the
+default in many fields. How much do they distort the data, and who can read them at all?
+
+#### What was done
+
+<Cite id="crameri2020" narrative /> reviewed how colour maps represent data, measured how evenly the
+perceived colour changes along common maps, and simulated how readers with colour-vision deficiencies
+see them.
+
+#### What was found
+
+Rainbow maps are not perceptually uniform: yellow, their lightest colour, sits in the middle, and the
+greenish band is so even in lightness that small variations disappear in it, while the transitions on
+either side create boundaries that are not in the data. The authors estimate a visual error above 7%
+for jet. Rainbow maps are also hard or impossible to read for people with a colour-vision deficiency,
+about 0.5% of women and 8% of men. They recommend perceptually uniform maps, diverging maps for data
+centred on a value, and a colour bar on every map.
+
+<Demo title="Rainbow, viridis and a diverging map on the same topography" why="A rainbow map invents boundaries where its lightness jumps and hides change where it stays flat; a diverging map shows sign only with limits centred on 0." task="Switch ‘Data’ to ‘Linear ramp’ and compare ‘Jet (rainbow)’ with ‘Viridis’; then set ‘Seen with’ to ‘Greyscale’ and untick ‘Centre the colour limits on 0’." dataset="erpcore" caption="Real data: the N170 face effect (faces − cars, mean of 110–150 ms) of 37 ERP CORE participants, average reference, from −3.53 µV (occipitotemporal) to 2.89 µV (central). The lightness plot (CIELAB L*) explains the rest. Jet’s lightness rises from 13 to 90 over the first 40% of its colour bar, stays between 90 and 94 until 65%, and falls to 26 at the top: on the linear ramp the bright middle looks like a flat plateau with edges on each side, and in greyscale the most negative and the most positive values are both dark. Viridis rises steadily from 15 to 91, and simulated deuteranopia barely changes it (16 to 92). RdBu_r goes from 20 at both ends to 97 in the middle, so its sign is carried by hue: red and blue stay distinct with simulated deuteranopia or protanopia but not in greyscale. Untick the centring and the limits become −3.53 to 2.89 µV: white now marks −0.32 µV, not 0.">
   <VZColormaps client:visible />
 </Demo>
 
-<Demo title="B" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+#### Why it matters for the method
+
+A map's colours are part of the result. With a rainbow, readers locate the edge of an effect where the
+map turns from cyan to green or from yellow to red, which is where the colour map changes, not the data.
+Topographies, time-frequency maps and source maps all suffer, and EEG readers include the 8% of men with
+a colour-vision deficiency.
+
+#### Evidence from a user study
+
+<Cite id="borkin2011" narrative /> tested medical experts reading artery visualizations for heart
+disease: 2D views were more accurate and efficient than 3D views, and a perceptually appropriate
+colour map led to fewer diagnostic mistakes than the rainbow map that was the default in that
+domain.
+
+</ClassicResult>
+
+Practical rules follow. Use viridis (or another uniform map) for one-signed data and a diverging map
+with symmetric limits for signed data. Give every map a colour bar with units. Check the figure in
+greyscale and with a colour-vision simulator before submitting. For two condition lines, pair colour
+with line style or lightness (a dark solid line and a light dashed one), as in the figure above.
+
+## Topographic maps
+
+A topographic map shows one number per electrode, interpolated over a drawing of the head. The
+<Term id="butterfly-plot">butterfly plot</Term>, every channel's waveform overlaid, and the
+<Term id="gfp">global field power</Term> (GFP), the standard deviation across electrodes at each time
+point, are the natural companions: they show when the scalp field is strong, which is when a map is
+worth drawing. GFP does not depend on the reference <Cite id="lehmann1980" />, which makes it a fair way
+to pick latencies (see [microstates](../../analysis/microstates/)).
+
+Every topographic map embodies five choices:
+
+- **Time window.** A single sample is noisy; a window averages the map over time (MNE's `average`
+  argument of `plot_topomap`). Too long a window mixes components.
+- **Interpolation.** Between electrodes the values are estimated, here with spherical splines
+  <Cite id="perrin1989" />. MNE's `plot_topomap` instead interpolates the projected electrode values with
+  a cubic (Clough–Tocher) scheme (`image_interp="cubic"`), so its maps can differ from spline maps in
+  detail. Nearest-neighbour shading (`image_interp="nearest"`) shows how far each measured value
+  reaches.
+- **Extent.** Outside the outermost electrodes there is no data at all. MNE offers `extrapolate="local"`
+  (the convex hull of the electrodes plus half the median spacing), `"head"` (out to the head outline;
+  the default for EEG) and `"box"` (a square around the head). The farther the map reaches beyond the
+  electrodes, the more of it is invented.
+- **Reference.** Re-referencing subtracts the same number from every electrode at each time point. It
+  changes the zero of the map, and so its colours, but not its shape
+  (see [re-referencing](../../preprocessing/referencing/) and
+  [Compare: references](../../preprocessing/compare-references/)).
+- **Colour limits.** MNE's default is symmetric, ± the largest absolute value of the map shown; fixed
+  limits shared across maps (for example ± the maximum over the epoch) make maps comparable at the cost
+  of contrast.
+
+<Demo title="Butterfly plot, GFP and the topographic map" why="A topographic map interpolates a few dozen numbers, so its extent, interpolation, reference, time window and colour limits are choices that must be reported." task="Set ‘Reference’ to ‘Cz’ and watch the map turn blue while the GFP stays put; then try ‘Whole box’ and ‘17 of the 10-20 system’." dataset="erpcore" caption="Real data: grand averages of four ERP CORE paradigms, 28 electrodes. The default is the N170 face effect at 130 ms, averaged over 110–150 ms: electrode values run from −3.53 to 2.89 µV and the GFP peaks at 2.74 µV. Set ‘Reference’ to ‘Cz’: every electrode becomes negative or zero (−6.38 to 0.04 µV), the map turns blue, yet the contours keep their shape and the GFP stays at 2.74 µV. Recomputing the average reference over these 28 electrodes shifts every value by about −0.35 µV, because the files’ average was not computed over exactly these channels. Shorten ‘Averaging window’ to 0 ms and the map is a single sample (−4.71 to 3.60 µV); widen it to 200 ms and it mixes the P1 with the N170 until little is left (−0.69 to 0.64 µV). ‘± max of the whole epoch’ fixes the limits at ±4.71 µV, the N170 peak, so the 40 ms average looks paler. With the 17 electrodes of the 10-20 system PO8 is gone, the most negative value is −3.21 µV, and the map is interpolated over larger gaps. ‘Whole box’ fills the corners with values that no electrode measured.">
   <VZTopoExplorer client:visible />
 </Demo>
 
-<Demo title="C" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+Electrode density limits what a map can show: scalp patterns finer than the electrode spacing can
+resolve are lost or misplaced (<Term id="spatial-aliasing">spatial aliasing</Term>), and no interpolation
+recovers them (see [montages](../../design-recording/montages/)). Mark the electrode positions on the map,
+and state the interpolation and extrapolation in the caption.
+
+## ERP waveforms and their uncertainty
+
+An ERP figure answers two questions at once: what the waveforms look like, and how sure we can be about
+the difference between conditions. The second question needs an interval, and the kind of interval
+matters.
+
+- A **between-participant interval** around each condition's grand average (mean ± t × SD / √n at each
+  time) reflects how much participants differ from each other, including differences in overall
+  amplitude that a within-participant comparison removes.
+- A **<Term id="within-subject-ci">within-participant interval</Term>** removes each participant's mean
+  over conditions before computing the interval <Cite id="cousineau2005" />, then widens it by
+  √(J/(J − 1)) for J conditions <Cite id="morey2008" />. With two conditions, its half-width is exactly
+  the half-width of the difference's interval divided by √2.
+- The **<Term id="difference-wave">difference wave</Term>** with its own interval shows the effect
+  directly, and is the plot to look at for a within-participant effect
+  (see [difference waves](../../analysis/difference-waves/)).
+
+Two overlapping between-participant intervals do not mean that the difference is unreliable
+<Cite id="cumming2014" />. Showing **individual participants** as thin lines, or as dots for a measured
+amplitude, shows how consistent the effect is and how variable the latencies are
+<Cite id="weissgerber2015,rousselet2016" />.
+
+<Demo title="Which interval for an ERP?" why="Between-participant intervals around each condition include the variance between people that a within-participant comparison removes, so overlapping bands do not mean no effect." task="Drag ‘Participants’ down to 12 and compare ‘Between-participant 95% CI’ with ‘Within-participant 95% CI’ and with the difference wave at 130 ms." dataset="erpcore" caption="Real data: ERP CORE N170 averages at PO8 (faces in orange, cars in blue), the first n of 37 participants. With all 37, at 129 ms faces are at 0.16 µV and cars at 4.87 µV; the between-participant half-widths are ±2.14 and ±1.77 µV, the within-participant half-width ±0.90 µV, and the difference −4.71 ± 1.27 µV (1.27 = 0.90 × √2). With 12 participants the between-participant intervals (±3.86 and ±3.38 µV) overlap, yet the difference, −5.14 ± 1.84 µV, is far from 0; with 6 participants the difference (−5.03 ± 3.32 µV) still excludes 0. ‘Every participant’ shows why: the N170 differs in amplitude and latency from one person to the next, and those differences inflate the between-participant intervals. The shading under the difference wave marks single time points whose interval excludes 0, without correction for the number of time points. ‘Negative up’ flips the axis; the label in the corner always says which way is positive.">
   <VZErpUncertainty client:visible />
 </Demo>
 
-<Demo title="D" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+Some conventions carry over from figure to figure:
+
+- **Polarity.** Plotting negative up is a tradition from early ERP research and is still common;
+  positive up matches almost every other plot in science. Either works if the axis is labelled and the
+  convention stated. MNE plots positive up; `invert_y=True` in `plot_compare_evokeds` flips it.
+- **Axes.** Mark time zero, label both axes with units, and keep the same y-range across panels that
+  will be compared. A y-axis that does not include zero, or a range chosen per panel, can make a small
+  effect look large.
+- **Filters and baseline.** The waveform's shape depends on the high-pass and low-pass filters (a
+  strong high-pass can create opposite-polarity bumps around a component) and on the baseline period
+  (see [filtering](../../preprocessing/filtering/) and
+  [epoching and baseline](../../preprocessing/epoching-baseline/)). Give both in the caption, and say if
+  the plotted data were filtered more than the analysed data.
+- **All channels.** Because effects have topographies, show the waveforms of every channel somewhere,
+  for example a butterfly plot or a scalp array (`plot_evoked_topo`) in the supplement
+  <Cite id="pernet2020" />.
+
+## ERP images: every trial at once
+
+An average hides how single trials differ. An <Term id="erp-image">ERP image</Term> stacks the trials
+as rows of colour, optionally sorted by a variable such as response time, and smooths across
+neighbouring rows to bring out structure <Cite id="jung2001" />. If a component is locked to the
+response rather than to the stimulus, it lines up with the response times once the rows are sorted, and
+the average, which mixes all latencies, is smeared and lower than any single trial. In MNE,
+`epochs.plot_image` draws one, with `order` to sort the rows, `sigma` to smooth across them and
+`overlay_times` to mark an event on each row.
+
+<Demo title="ERP image: every trial, sorted" why="The average hides how single trials vary; sorting the rows by response time shows the P3 shifting with each response, which smears the average." task="Set ‘Sort the rows by’ to ‘Response time’, raise ‘Smoothing across trials (σ)’ to 10, and follow the dark red band along the response dots." dataset="erpcore" caption="Real data: 1143 accepted target (rare) trials at Pz from 34 ERP CORE participants (P3 oddball), with each trial’s button press as a dot. In recording order the image is noisy: colour limits ±35.2 µV (98th percentile of the absolute values). Sorted by response time and smoothed over 10 trials (limits ±16.5 µV), the positive band bends with the response dots: it starts and ends earlier in the fast trials than in the slow ones, so the P3 at Pz shifts with the response, and the average, which mixes all latencies, is broader and lower than the band in any group of similar trials. The median response time is 414 ms for targets and 349 ms for the 5015 standard (frequent) trials. Pooling participants mixes between-participant with within-participant variation in latency; MNE’s plot_epochs_image is usually run per participant.">
   <VZErpImage client:visible />
 </Demo>
 
-<Demo title="E" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="eegbci" caption="x">
+## Time-frequency maps
+
+A time-frequency map is coloured by baseline-corrected power, so the colour scale inherits the choice
+of normalization (see [baseline normalization](../../analysis/baseline-normalization/)). Decibels
+place a halving and a doubling of power at −3 and +3, symmetric around 0, and suit a diverging map with
+symmetric limits. Percent change is asymmetric (a halving is −50%, a doubling +100%), so decreases look
+smaller than increases of the same size. z-scores depend on the variability of the baseline.
+
+The statistics bring a second choice: whether to show only significant pixels. A mask is the result of
+a test (its threshold, its correction for multiple comparisons and its sample size), not a property of
+the brain. COBIDAS MEEG therefore recommends showing thresholded maps with a description of the
+thresholding method in the paper, and providing the unthresholded maps <Cite id="pernet2020" />. Two
+conventions keep both visible in one figure: fading the non-significant pixels instead of hiding them
+(MNE's `mask_style="mask"` with a `mask_alpha` above 0), or drawing an outline around the significant
+pixels over the full map (`mask_style="contour"`). For the corrections themselves, see
+[multiple comparisons](../../statistics/multiple-comparisons/) and
+[cluster-based permutation](../../statistics/cluster-permutation/).
+
+<Demo title="Masking a time-frequency map" why="A significance mask depends on the threshold and the number of trials as much as on the effect, so show the unthresholded map beside it." task="Choose ‘Outline significant pixels’, then step ‘Trials’ from ‘All 219’ to ‘First 20’ and compare ‘p < .05’ with ‘Bonferroni’." dataset="eegbci" caption="Real data: cued right-fist movements, channel C3, Morlet power in dB relative to −1.5 to −0.5 s. With all 219 trials the map (−3.9 to 3.5 dB) shows the mu and beta decrease during the movement, and the pixel-wise test across trials declares 98% of the 3144 pixels significant at p < .05, 96% at p < .001 and 92% after Bonferroni correction (p < 1.6 × 10⁻⁵): masking hides almost nothing. With the first 60 trials (participants 1–3) 30% survive Bonferroni; with the first 20 (participant 1) 63% at p < .05, 13% at p < .001 and 1% (31 pixels) after Bonferroni, although the map still shows the same decrease. ‘Percent’ shows the asymmetry of percent change (−59% to +122% for the same data), and ‘Minimum to maximum’ moves the white middle of the colour bar away from 0. Trials from several participants are pooled here for display; a group-level test uses one map per participant.">
   <VZTfrMask client:visible />
 </Demo>
 
-<Demo title="F" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset={['erpcore', 'fsaverage']} caption="x">
+## Source maps
+
+A source estimate assigns a value to every point of the cortex, and the map that readers see depends on
+the threshold below which values are left grey. EEG inverse solutions are blurred: the estimate of a
+single active point spreads over centimetres, a spread described by the method's
+<Term id="point-spread-function">point-spread function</Term> (see
+[resolution analysis](../../source/resolution-analysis/)). A high threshold cuts the blur away and
+leaves a small, tidy blob, the **hot-blob illusion**: the blob's size reflects the threshold and the
+method, not the extent of the activity <Cite id="hauk2022" />.
+
+The surface matters too. On the folded (pial or white-matter) surface, sources inside sulci are hidden;
+the **inflated** surface shows them all but distorts distances and makes neighbouring banks of a sulcus
+look far apart. Report the surface, the threshold and what the values are (current, dSPM, a
+t-statistic), and show the map with a low threshold, or none, in the supplement.
+
+<Demo title="How the threshold shapes a source map" why="A thresholded source map looks focal because of the threshold: even one point source covers a quarter of the cortex at 20% of its maximum." task="Lower ‘Threshold’ from 80 to 20 % of the maximum, then switch ‘Map’ to ‘One point source’ and tick ‘Inflated surface’." dataset={['erpcore', 'fsaverage']} caption="Real data: the dSPM estimate of the ERP CORE N170 effect (faces − cars, 37 participants, 110–150 ms, 28 electrodes) on the fsaverage template, as an absolute value relative to its maximum, and the point-spread function of a single source at that maximum through the same inverse operator. At 80% of the maximum, 57 of 5124 sources (1.1%) are coloured for the N170 and 5 for the point source: both look focal. At 50%: 397 and 170 sources. At 20%: 1764 sources (34%) for the N170 and 1257 (25%) for the single point source. The dSPM maximum lies on the right medial wall, a cut through the corpus callosum and deep structures rather than cortex, as on the page comparing inverse methods: with 28 electrodes and a template head, the peak location is only a hint. ‘Inflated surface’ reveals the sources hidden in sulci.">
   <VZSourceThreshold client:visible />
 </Demo>
+
+For source-space statistics and how to report them, see
+[source-level group statistics](../../source/source-group-stats/) and
+[Compare: inverse methods](../../source/compare-inverse/).
+
+<Choosing>
+- **Colour maps:** viridis (or another perceptually uniform map) for one-signed values such as power,
+  F or |dSPM|; RdBu_r (or another diverging map) with limits symmetric around 0 for voltages,
+  differences, baseline-corrected power and t-values. Avoid jet and other rainbows.
+- **Topographies:** show the butterfly plot or GFP to justify the latencies, average the map over a
+  stated window, mark the electrodes, prefer `extrapolate="local"` or `"head"` to `"box"`, and use the
+  same colour limits for maps that will be compared.
+- **ERP waveforms:** show the difference wave with its interval for within-participant effects; state
+  which interval each band shows; add individual participants when n is small.
+- **Single trials:** use an ERP image, sorted by a behavioural variable, when latency variability is
+  part of the question.
+- **Time-frequency and source maps:** show the unthresholded map, with significance as an outline or a
+  partial fade; give the threshold and the correction.
+- **Alternatives:** for a measured amplitude or latency, a dot plot of individual participants with the
+  mean and interval says more than a bar chart <Cite id="weissgerber2015" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Colour map** | RdBu_r for signed data, viridis for one-signed data | Rainbow maps look vivid but distort gradients and fail in greyscale. |
+| **Colour limits** | Symmetric around 0, the same for all maps compared | Per-map limits maximize contrast but make maps incomparable. |
+| **Topomap extent** | `extrapolate="local"` or `"head"` (MNE default for EEG) | `"box"` fills the figure with extrapolated values. |
+| **Topomap window** | A window around the peak, e.g. 40 ms, stated | A single sample is noisy; long windows mix components. |
+| **Interval on ERPs** | Difference wave with a 95% interval; within-participant intervals on the conditions | Between-participant bands are larger and do not show the within-participant effect. |
+| **Polarity** | Either, stated on the axis | Negative up is traditional; positive up is universal outside ERP research. |
+| **Significance on maps** | Outline over the unthresholded map | Hiding non-significant pixels removes the effect sizes and the context. |
+| **Source surface** | Inflated for overview, folded for anatomy | Inflated shows sulci but distorts distances. |
+</Decisions>
+
+<Pitfalls>
+- **Rainbow colour maps.** Edges appear where the colour map changes, not where the data do, and the
+  map is unreadable in greyscale and for many colour-blind readers.
+- **A diverging map with off-centre limits.** White no longer means zero; readers will take the light
+  areas for zero.
+- **Extrapolated topographies.** With `extrapolate="box"`, or with few electrodes, much of the map lies
+  outside any electrode. Mark the electrodes and limit the extent.
+- **Comparing maps with different colour limits.** Two maps with their own limits can look alike even
+  when one is twice as strong. Use shared limits and a colour bar.
+- **Forgetting the reference.** A map, and every single-electrode waveform, changes with the reference;
+  GFP and the map's shape do not. State the reference in the caption.
+- **Overlapping between-participant intervals read as no effect.** For a within-participant effect,
+  look at the interval of the difference.
+- **Unlabelled polarity or units.** Readers from other fields will assume positive up.
+- **Thresholded maps only.** The mask reflects the threshold, the correction and the sample size;
+  without the unthresholded map readers cannot judge the effect.
+- **Tidy source blobs.** A high threshold makes every inverse solution look focal; report the
+  threshold and show the map without it.
+- **3D for its own sake.** 3D renderings and perspective make values harder to compare than flat views
+  <Cite id="borkin2011" />.
+</Pitfalls>
+
+## MNE-Python code
+
+Each demo has a ‘Show MNE-Python code’ panel that reproduces its current settings. The script below
+collects the main plotting calls for a typical ERP study.
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from scipy import stats
+
+# evokeds["faces"], evokeds["cars"]: one Evoked per participant (e.g. the ERP CORE N170)
+ga = {c: mne.grand_average(evokeds[c]) for c in ("faces", "cars")}
+diff = mne.combine_evoked([ga["faces"], ga["cars"]], weights=[1, -1])
+
+# 1) Butterfly plot with GFP, then the joint plot: waveforms plus maps at chosen latencies
+diff.plot(gfp=True, spatial_colors=True)
+diff.plot_joint(times=[0.13], ts_args=dict(gfp=True),
+                topomap_args=dict(average=0.04, extrapolate="head", contours=6))
+
+# 2) One topographic map: state the window, the extent and the colour limits (in µV)
+lim = 3.5
+diff.plot_topomap(times=0.13, average=0.04, extrapolate="local", sensors=True,
+                  vlim=(-lim, lim), cmap="RdBu_r", contours=6, units="µV")
+
+# 3) All channels, for the supplement
+mne.viz.plot_evoked_topo([ga["faces"], ga["cars"]], color=["C1", "C0"])
+
+# 4) Waveforms with intervals. ci=0.95 bootstraps a between-participant interval;
+#    a callable gives a within-participant (Cousineau-Morey) interval on normalized data.
+def t_interval(x, n_conditions=2):
+    n = x.shape[0]
+    half = stats.t.ppf(0.975, n - 1) * x.std(axis=0, ddof=1) / np.sqrt(n)
+    half *= np.sqrt(n_conditions / (n_conditions - 1))
+    m = x.mean(axis=0)
+    return np.array([m - half, m + half])
+
+grand = (ga["faces"].data + ga["cars"].data) / 2
+norm = {c: [] for c in ("faces", "cars")}
+for f, c in zip(evokeds["faces"], evokeds["cars"]):
+    subj_mean = (f.data + c.data) / 2
+    for name, ev in (("faces", f), ("cars", c)):
+        e = ev.copy()
+        e.data = ev.data - subj_mean + grand
+        norm[name].append(e)
+mne.viz.plot_compare_evokeds(norm, picks="PO8", ci=t_interval, invert_y=False,
+                             colors=dict(faces="C1", cars="C0"), linestyles=dict(cars="--"))
+
+diffs = [mne.combine_evoked([f, c], weights=[1, -1]) for f, c in zip(evokeds["faces"], evokeds["cars"])]
+mne.viz.plot_compare_evokeds({"faces - cars": diffs}, picks="PO8", ci=0.95)
+
+# 5) ERP image of one participant's epochs, sorted by response time (rt in seconds)
+epochs.plot_image(picks="Pz", order=np.argsort(rt), sigma=10, overlay_times=rt)
+
+# 6) Time-frequency map with the significant pixels outlined
+#    power: AverageTFR baseline-corrected in dB; mask: boolean, freqs x times (see the demo's code)
+power.plot(picks="C3", vlim=(-4, 4), cmap="RdBu_r", mask=mask, mask_style="contour")
+
+# 7) Source map: the first limit is the threshold below which nothing is drawn
+#    (kind="value" gives limits in data units; kind="percent" would give percentiles)
+vmax = np.abs(stc.data).max()
+stc.plot(subject="fsaverage", surface="inflated", hemi="split", views=["lateral", "ventral"],
+         transparent=True, clim=dict(kind="value", lims=[0.2 * vmax, 0.6 * vmax, vmax]))
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG states for figures: “In figures depicting neurophysiological waveforms, we advocate the
+inclusion of variability measures (for example, confidence intervals) and clearly annotated scales for
+all displayed data attributes. Moreover, since MEEG activity is characterized by its topography, it is
+recommended that waveforms or spectra of the full set of channels are shown (either in the main
+document or in supplementary materials).” For statistics, “the test statistic (for example, F-values,
+t-values, Bayes factors) must be displayed”, and for maps: “providing only thresholded maps limits
+reproducibility. We recommend displaying thresholded maps in manuscripts (with description of
+thresholding method), while providing raw maps for all channels and time or frequency frames in
+supplementary materials (ideally as a data matrix in a repository and not just a figure)”
+<Cite id="pernet2020" />. A checklist for each figure:
+
+- **Every figure:** axes labelled with units; a colour bar with units on every map; colour maps that
+  are perceptually uniform (sequential) or diverging with limits centred on 0; colours that survive
+  greyscale and colour-vision deficiencies.
+- **Waveforms:** the electrode or channel group, shown on a head; the polarity convention; time zero
+  and the baseline; the kind of interval (between- or within-participant, t or bootstrap, 95%); the
+  difference wave with its interval; the window tested; n participants and trials per condition;
+  filters and reference in the caption; all channels in the supplement.
+- **Topographies:** the time point or window, the reference, the interpolation and extrapolation, the
+  colour limits, and the electrode positions marked.
+- **Time-frequency maps:** the normalization and baseline window, units on the colour bar, the
+  threshold, correction and test behind any mask, and the unthresholded map.
+- **Source maps:** the method and what the values are, the surface (pial, white, inflated), the
+  threshold and how it was chosen, and the unthresholded map.
+- **Data:** the matrices behind the figures (all channels, times and frequencies) in a repository, as
+  COBIDAS MEEG recommends.
+
+Example caption: “Grand-average ERPs at PO8 (inset) for faces and cars (n = 37 participants; 0.1 Hz
+high-pass, no low-pass; average reference; baseline −200 to 0 ms), positive up. Bands: 95%
+within-participant confidence intervals (Cousineau–Morey). Below: the difference wave with its 95%
+confidence interval; grey: the 110–150 ms window tested. Maps: mean of 110–150 ms, spherical-spline
+interpolation within the electrodes, colour limits ±3.5 µV.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['pernet2020', 'crameri2020', 'borland2007', 'borkin2011', 'machado2009', 'perrin1989', 'lehmann1980', 'cousineau2005', 'morey2008', 'cumming2014', 'weissgerber2015', 'rousselet2016', 'jung2001', 'keil2014', 'hauk2022', 'kappenman2021', 'schalk2004', 'goldberger2000']}
+  notes={{
+    pernet2020: 'The published COBIDAS MEEG recommendations: variability measures and annotated scales on waveforms, all channels shown, unthresholded maps provided.',
+    crameri2020: 'The classic result above: why rainbow colour maps distort data and exclude colour-blind readers, and which maps to use instead.',
+    borland2007: 'An earlier, influential critique of the rainbow colour map in visualization.',
+    borkin2011: 'User study with medical experts: 2D views and a perceptually appropriate colour map led to fewer diagnostic errors than 3D views and a rainbow map.',
+    machado2009: 'The model used here to simulate colour-vision deficiencies.',
+    perrin1989: 'Spherical splines, the interpolation used for the topographic maps in the demos.',
+    lehmann1980: 'Global field power, a reference-independent measure of the strength of the scalp field.',
+    cousineau2005: 'Within-participant confidence intervals by removing each participant’s mean.',
+    morey2008: 'The correction factor that makes Cousineau intervals the right width.',
+    cumming2014: 'Confidence intervals and how to read them, including overlapping intervals.',
+    weissgerber2015: 'Why bar and line graphs hide the distribution of the data, and what to show instead.',
+    rousselet2016: 'Editorial on describing group results in neuroscience, with individual data and robust intervals.',
+    jung2001: 'The ERP image: single trials sorted by a behavioural variable.',
+    keil2014: 'Publication guidelines for EEG and MEG studies from the Society for Psychophysiological Research.',
+    hauk2022: 'Resolution metrics (point-spread and cross-talk) for EEG and MEG inverse methods.',
+    kappenman2021: 'Source of the ERP CORE data used in five of the demos.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the time-frequency demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

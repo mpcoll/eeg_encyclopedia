@@ -124,7 +124,7 @@ export default function VZTopoView(props: {
               opacity={dv !== undefined || hl ? 1 : 0.7}
             />
             {names && (showNames || hl) && (
-              <text x={sx(x)} y={sy(y) - 6} className="tick" textAnchor="middle" style={{ fontSize: 9, fontWeight: hl ? 700 : 400 }}>{names[j]}</text>
+              <text x={sx(x)} y={sy(y) - 6} className="tick" textAnchor="middle" style={{ fontSize: 9, fontWeight: hl ? 700 : 400, fill: '#111', paintOrder: 'stroke', stroke: 'rgba(255,255,255,0.85)', strokeWidth: 2.5 }}>{names[j]}</text>
             )}
           </g>
         );

@@ -65,7 +65,7 @@ export default function VZBandPlot(props: {
         s.lo && s.hi ? (
           <path
             key={`b${i}`}
-            d={`${path(x, s.hi, sx, sy)} ${Array.from(s.lo, (v, j) => j)
+            d={`${path(x, s.hi, sx, sy)} ${Array.from(s.lo, (_, j) => j)
               .reverse()
               .map((j) => `L${sx(x[j]).toFixed(1)},${sy(s.lo![j]).toFixed(1)}`)
               .join('')} Z`}

@@ -38,7 +38,8 @@ const marks: [number, number][] = [
   [x1 - 10, 300],
 ];
 ---
-<svg viewBox="0 0 870 320" role="img"
+<div class="vza">
+<svg viewBox="0 0 570 320" role="img"
   aria-label="An illustrative group ERP figure with eight numbered parts: labelled axes with units; a statement of polarity; time zero and the baseline period; the electrode named and marked on a small head; 95% confidence bands; the analysis window shaded; colours that remain distinct in greyscale and for colour-blind readers; and a caption giving the number of participants, filters, reference and baseline.">
   <!-- baseline period and analysis window -->
   <rect x={sx(-0.2)} y={yTop} width={sx(0) - sx(-0.2)} height={yBot - yTop} class="base" />
@@ -80,23 +81,21 @@ const marks: [number, number][] = [
       <text x={x} y={y + 4} class="t numt mid">{i + 1}</text>
     </g>
   ))}
-  <!-- legend of the parts -->
-  {notes.map((n, i) => (
-    <g transform={`translate(590 ${46 + i * 30})`}>
-      <circle cx="0" cy="-4" r="8" class="num" />
-      <text x="0" y="0" class="t numt mid">{i + 1}</text>
-      <text x="14" y="0" class="t note">{n}</text>
-    </g>
-  ))}
 </svg>
+<ol class="vza-notes">
+  {notes.map((n) => <li>{n}</li>)}
+</ol>
+</div>
 
 <style>
-  svg { font-family: var(--font-sans); }
+  .vza { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; }
+  .vza svg { flex: 1 1 380px; min-width: 0; font-family: var(--font-sans); }
+  .vza-notes { flex: 0 1 15rem; margin: 0; padding-left: 1.6rem; font-size: 0.85rem; line-height: 1.5; }
+  .vza-notes li::marker { color: var(--fig-accent); font-weight: 700; }
   .t { fill: var(--fig-ink); }
   .lab { font-size: 14px; }
   .small { font-size: 12px; }
   .tick { font-size: 12px; fill: var(--fig-muted); }
-  .note { font-size: 12.5px; }
   .mid { text-anchor: middle; }
   .end { text-anchor: end; }
   .grid { stroke: var(--fig-muted); stroke-width: 0.6; opacity: 0.35; }
