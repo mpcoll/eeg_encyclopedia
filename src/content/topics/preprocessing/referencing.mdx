@@ -1,12 +1,13 @@
 ---
 description: "Re-referencing EEG: why every channel is a difference, what changing the reference does (and does not) change, single sites, linked mastoids, the average reference, REST and the CSD (surface Laplacian), their effect on ERPs, topographies and connectivity, bad channels and data rank, with real ERP CORE data and simulations against a known truth."
 status: review
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 import RFExplorer from '../../../components/demos/preproc/RFExplorer.tsx';
 import RFInfinity from '../../../components/demos/preproc/RFInfinity.tsx';
 import RFConnectivity from '../../../components/demos/preproc/RFConnectivity.tsx';
 import RFClassicN170 from '../../../components/demos/preproc/RFClassicN170.tsx';
+import RKRank from '../../../components/demos/preproc/RKRank.tsx';
 
 <TLDR>
 An EEG channel is the voltage between an electrode and a <Term id="eeg-reference">reference</Term>, so
@@ -118,6 +119,28 @@ connectivity](../../analysis/connectivity-intro/).
   <RFConnectivity client:visible />
 </Demo>
 
+## A reference costs one dimension: rank
+
+The <Term id="data-rank">rank</Term> of a recording is the number of independent directions in which its
+channels vary. Plot each sample as a point whose coordinates are the voltages of the channels: with three
+independent channels the points fill a volume, and the rank is 3. If one channel is a fixed combination
+of the others, every point lies on a plane, and the rank is 2, whatever the number of channels says. A
+re-reference does exactly that: after an average reference the channels sum to zero at every sample, and
+after a reference to P9 and P10 those two channels are each other’s negative, so one channel can always
+be computed from the rest. Each interpolated channel is a weighted sum of its neighbours, and each removed
+ICA component takes one more direction away. The rank is read from the singular values of the data:
+directions without variance have singular values at the level of rounding error, about 10⁻¹⁵ of the
+largest, and are counted as zero below a tolerance.
+
+The rank matters wherever the data are inverted or decomposed. ICA can find at most as many components as
+the rank (more produces duplicated ‘ghost’ components <Cite id="kim2023" />), and the noise covariance
+used for whitening and source analysis must be inverted with the rank, not the number of channels (see
+[Noise covariance](../../source/noise-covariance/)).
+
+<Demo title="Rank: the shape of the data" why="A channel computed from other channels adds no new direction, so re-referencing, interpolation and ICA cleaning lower the rank, and every later decomposition must use it." task="Rotate the ‘Average reference’ cloud and press ‘View the plane edge-on’; then pick ‘Fz and Cz bridged’ and raise the tolerance until the rank drops to 2." caption="Top, simulated: 400 samples of three sources mixed into Fz, Cz and Pz. Independent channels give singular values of 1, 0.72 and 0.22 (relative to the largest) and rank 3. The average reference, Cz interpolated as the mean of Fz and Pz, and the removal of one ICA component each leave a third singular value of about 10⁻¹⁶ (rank 2): the cloud is flat, and seen edge-on it is a line. A gel bridge between Fz and Cz (Cz = Fz plus 2% noise) leaves 0.01: rank 3 at numpy’s default tolerance (9 × 10⁻¹⁴ of the largest), rank 2 above 0.01. Bottom, real data: the 30 scalp channels of ERP CORE participant 13 (150 s at 256 Hz) have rank 30 as recorded (BioSemi, relative to CMS/DRL), 29 with a P9/P10 or an average reference, 27 with two channels interpolated before the average reference, and 26 with the average reference and three ICA components removed; the dropped singular values are below 10⁻¹⁴ of the largest, the smallest kept ones above 0.005. MNE’s compute_rank gives the same numbers except after ica.apply (27): the ICA’s mean is added back along the removed directions as a constant offset, which counts as a direction unless each channel’s mean is removed." dataset="erpcore">
+  <RKRank client:visible />
+</Demo>
+
 ## The math
 
 <TheMath>
@@ -130,7 +153,7 @@ $$
 
 For a single site $k$, $\mathbf{w}$ is 1 at $k$ and 0 elsewhere; for linked mastoids, 1/2 at each; for
 the average reference, $1/n$ everywhere. The matrix $\mathbf{I} - \mathbf{1}\mathbf{w}^\top$ sends the
-constant vector $\mathbf{1}$ to zero, so it has rank $n-1$: after any re-reference the channels are
+constant vector $\mathbf{1}$ to zero, so it has rank $n-1$ (see [the rank demo](#a-reference-costs-one-dimension-rank)): after any re-reference the channels are
 linearly dependent (they sum to zero under the average reference), and an ICA or any covariance-based
 method can extract at most $n-1$ components <Cite id="kim2023" />. Re-referencing again with another
 $\mathbf{w}'$ composes to $\mathbf{I} - \mathbf{1}\mathbf{w}'^\top$: the second reference replaces the

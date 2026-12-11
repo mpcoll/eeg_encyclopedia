@@ -115,7 +115,8 @@ potential that standard settings left behind <Cite id="dimigen2020" />.
 **Respect the rank.** ICA can only find as many components as the data have independent
 dimensions. Re-referencing to the average removes one dimension, and every interpolated channel
 removes another (see [bad channels](../bad-channels/) and [re-referencing](../referencing/)). Asking
-for more components than the rank produces near-duplicate "ghost" components <Cite id="kim2023" />.
+for more components than the rank produces near-duplicate "ghost" components <Cite id="kim2023" />
+([the rank demo](../referencing/#a-reference-costs-one-dimension-rank) shows the lost dimensions).
 MNE's default (`n_components=None`) keeps the principal components that explain 99.9999% of the
 variance, which drops the dimensions lost to referencing and interpolation. Reducing the data further
 with PCA to save time is not free: keeping 95% of the variance cut the mean number of dipolar

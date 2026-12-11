@@ -8,7 +8,7 @@
  * without squaring the data (an eigendecomposition of X Xᵀ puts them near √eps · s_max instead), so this
  * module uses a Householder QR of Xᵀ followed by a one-sided Jacobi SVD of the small R factor.
  */
-import { gaussian, rng } from './random';
+import { gaussian, rng } from "./random";
 
 export const EPS = 2 ** -52;
 
@@ -17,7 +17,7 @@ export const EPS = 2 ** -52;
 export function qrR(rows: ArrayLike<number>[], center = true): Float64Array {
   const m = rows.length;
   const n = rows[0].length;
-  if (m > n) throw new Error('qrR: needs at least as many samples as channels');
+  if (m > n) throw new Error("qrR: needs at least as many samples as channels");
   // columns of the tall matrix Xᵀ (n × m) = the channels
   const cols = rows.map((r) => {
     const c = Float64Array.from(r);
@@ -56,9 +56,15 @@ export function qrR(rows: ArrayLike<number>[], center = true): Float64Array {
 
 /** Singular values of a small square matrix (row-major, m × m), descending, by one-sided Jacobi
  * rotations on its columns: accurate to machine precision relative to the largest. */
-export function jacobiSingularValues(A: ArrayLike<number>, m: number, maxSweeps = 60): Float64Array {
+export function jacobiSingularValues(
+  A: ArrayLike<number>,
+  m: number,
+  maxSweeps = 60,
+): Float64Array {
   // work on the columns
-  const c = Array.from({ length: m }, (_, j) => Float64Array.from({ length: m }, (_, i) => A[i * m + j]));
+  const c = Array.from({ length: m }, (_, j) =>
+    Float64Array.from({ length: m }, (_, i) => A[i * m + j]),
+  );
   for (let sweep = 0; sweep < maxSweeps; sweep++) {
     let rotated = false;
     for (let p = 0; p < m - 1; p++)
@@ -76,7 +82,8 @@ export function jacobiSingularValues(A: ArrayLike<number>, m: number, maxSweeps 
         if (g === 0 || Math.abs(g) <= EPS * Math.sqrt(a * b)) continue;
         rotated = true;
         const zeta = (b - a) / (2 * g);
-        const t = Math.sign(zeta || 1) / (Math.abs(zeta) + Math.sqrt(1 + zeta * zeta));
+        const t =
+          Math.sign(zeta || 1) / (Math.abs(zeta) + Math.sqrt(1 + zeta * zeta));
         const cs = 1 / Math.sqrt(1 + t * t);
         const sn = cs * t;
         for (let i = 0; i < m; i++) {
@@ -88,12 +95,15 @@ export function jacobiSingularValues(A: ArrayLike<number>, m: number, maxSweeps 
       }
     if (!rotated) break;
   }
-  const s = c.map((col) => Math.hypot(...col));
+  const s = c.map((col) => Math.sqrt(col.reduce((acc, v) => acc + v * v, 0)));
   return Float64Array.from(s.sort((u, v) => v - u));
 }
 
 /** Singular values of the (channels × samples) data, descending; rows centred by default. */
-export function singularValues(rows: ArrayLike<number>[], center = true): Float64Array {
+export function singularValues(
+  rows: ArrayLike<number>[],
+  center = true,
+): Float64Array {
   return jacobiSingularValues(qrR(rows, center), rows.length);
 }
 
@@ -111,8 +121,9 @@ export function rankOf(s: ArrayLike<number>, tol: number): number {
 
 /* ---------------- three simulated channels ---------------- */
 
-export type CloudKind = 'independent' | 'average' | 'interpolated' | 'bridged' | 'ica';
-export const CLOUD_CHANNELS = ['Fz', 'Cz', 'Pz'] as const;
+export type CloudKind =
+  "independent" | "average" | "interpolated" | "bridged" | "ica";
+export const CLOUD_CHANNELS = ["Fz", "Cz", "Pz"] as const;
 export const CLOUD_N = 400;
 /** Relative size of the difference between the bridged channels (SD of the leak / SD of Fz). */
 export const BRIDGE_LEAK = 0.02;
@@ -159,19 +170,19 @@ export function simulateCloud(kind: CloudKind): Cloud {
       return y;
     });
   let x = mix([0, 1, 2]);
-  if (kind === 'average') {
+  if (kind === "average") {
     const avg = new Float64Array(n);
     for (const c of x) for (let t = 0; t < n; t++) avg[t] += c[t] / 3;
     x = x.map((c) => c.map((v, t) => v - avg[t]));
-  } else if (kind === 'interpolated') {
+  } else if (kind === "interpolated") {
     x[1] = x[0].map((v, t) => 0.5 * v + 0.5 * x[2][t]);
-  } else if (kind === 'bridged') {
+  } else if (kind === "bridged") {
     let sd = 0;
     for (const v of x[0]) sd += v * v;
     sd = Math.sqrt(sd / n);
     const gl = gaussian(rng(23));
     x[1] = x[0].map((v) => v + BRIDGE_LEAK * sd * gl());
-  } else if (kind === 'ica') {
+  } else if (kind === "ica") {
     x = mix([0, 1, 2].filter((k) => k !== ICA_REMOVED));
   }
   const s = singularValues(x);
@@ -180,7 +191,9 @@ export function simulateCloud(kind: CloudKind): Cloud {
 
 /** Unit directions (in channel space) of the principal axes of a 3-channel cloud, by Jacobi
  * eigendecomposition of the 3 × 3 covariance; descending variance. */
-export function principalDirections(x: ArrayLike<number>[]): [number, number, number][] {
+export function principalDirections(
+  x: ArrayLike<number>[],
+): [number, number, number][] {
   const n = x[0].length;
   const mu = x.map((c) => {
     let m = 0;
@@ -201,13 +214,16 @@ export function principalDirections(x: ArrayLike<number>[]): [number, number, nu
   ];
   for (let sweep = 0; sweep < 50; sweep++) {
     let off = 0;
-    for (let p = 0; p < 2; p++) for (let q = p + 1; q < 3; q++) off += C[p][q] ** 2;
+    for (let p = 0; p < 2; p++)
+      for (let q = p + 1; q < 3; q++) off += C[p][q] ** 2;
     if (off < 1e-30) break;
     for (let p = 0; p < 2; p++)
       for (let q = p + 1; q < 3; q++) {
         if (Math.abs(C[p][q]) < 1e-300) continue;
         const theta = (C[q][q] - C[p][p]) / (2 * C[p][q]);
-        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+        const t =
+          Math.sign(theta || 1) /
+          (Math.abs(theta) + Math.sqrt(theta * theta + 1));
         const c = 1 / Math.sqrt(t * t + 1);
         const s = t * c;
         for (let k = 0; k < 3; k++) {
@@ -231,5 +247,7 @@ export function principalDirections(x: ArrayLike<number>[]): [number, number, nu
       }
   }
   const order = [0, 1, 2].sort((a, b) => C[b][b] - C[a][a]);
-  return order.map((k) => [V[0][k], V[1][k], V[2][k]] as [number, number, number]);
+  return order.map(
+    (k) => [V[0][k], V[1][k], V[2][k]] as [number, number, number],
+  );
 }

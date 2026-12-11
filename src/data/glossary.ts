@@ -1098,4 +1098,11 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'statistics/effect-sizes-power',
   },
   /* end mixed-models, bayesian, effect-sizes-power (fork Y) */
+  /* rank (fork R) */
+  'data-rank': {
+    term: 'Rank (of the data)',
+    definition: 'The number of independent directions in which the channels vary: the number of non-zero singular values of the channels × samples matrix. A channel that is a combination of others (after a re-reference, an interpolation or the removal of ICA components) adds no direction, so the rank is lower than the number of channels; ICA, whitening and beamformers must use the rank, not the channel count.',
+    see: 'preprocessing/referencing',
+  },
+  /* end rank (fork R) */
 };
