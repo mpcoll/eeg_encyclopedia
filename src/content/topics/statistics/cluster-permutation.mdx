@@ -256,8 +256,10 @@ MNE then enumerates every sign pattern. `n_permutations="all"` draws a random su
 ## How to report it
 
 <Reporting>
-COBIDAS MEEG asks that cluster-based tests be reported with every parameter needed to reproduce them
-<Cite id="pernet2020" />:
+COBIDAS MEEG notes that thresholds based on permutation or bootstrap null distributions control the
+familywise error rate well, and asks that thresholded maps come with a description of the thresholding
+method and the unthresholded maps in the supplementary material <Cite id="pernet2020" />. To make a cluster
+test reproducible, report:
 
 - the test statistic and design (paired t on condition differences), the data entering the test (channels,
   time window, frequencies) and why that window;
