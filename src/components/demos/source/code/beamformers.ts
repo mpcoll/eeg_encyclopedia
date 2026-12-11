@@ -5,6 +5,7 @@
  */
 import type { CsdBand, CsdTask } from '../../../../lib/data/eegbciCsd';
 import { fsaverageForwardPy } from './sourceModel';
+import { toyModel } from './inverseProblem';
 
 /** Forward model on the 64 EEGBCI electrodes, in µV and nA·m, plus the background-noise covariance. */
 function preamble(): string {
@@ -195,4 +196,43 @@ w1, w2 = filters([src1, src2])
 c = np.array([[w1 @ Cw @ w1, w1 @ Cw @ w2], [w2 @ Cw @ w1, w2 @ Cw @ w2]])
 s = c - np.array([[w1 @ w1, w1 @ w2], [w2 @ w1, w2 @ w2]])
 print(f"estimated correlation {s[0, 1] / np.sqrt(s[0, 0] * s[1, 1]):.2f} (raw outputs {c[0, 1] / np.sqrt(c[0, 0] * c[1, 1]):.2f})")` : ''}`;
+}
+
+/** NumPy code for the toy beam-pattern demo (src/lib/dsp/bfToy.ts), built from the demo's controls. */
+export function beamPatternCode(p: { target: number; second: number; a2: number; rho: number }): string {
+  return `${toyModel(32)}
+
+# Two active sources (indices along the arc), their RMS amplitudes (nA.m) and correlation,
+# plus white noise at every electrode (uV)
+target, second = ${p.target}, ${p.second}          # ${(((p.target - 30) * 2.5 * Math.PI) / 180 * 7).toFixed(1)} and ${(((p.second - 30) * 2.5 * Math.PI) / 180 * 7).toFixed(1)} cm from the vertex
+a1, a2, rho, sigma = 10.0, ${p.a2.toFixed(1)}, ${p.rho.toFixed(2)}, 0.5
+g1, g2 = L[:, target], L[:, second]
+C = (a1**2 * np.outer(g1, g1) + a2**2 * np.outer(g2, g2)
+     + rho * a1 * a2 * (np.outer(g1, g2) + np.outer(g2, g1)) + sigma**2 * np.eye(32))
+
+# The spatial filters: one weight per electrode, unit gain at the target
+x = np.linalg.solve(C, g1)
+filters = {"LCMV": x / (g1 @ x),               # adapts to the data covariance
+           "fixed": g1 / (g1 @ g1)}            # the leadfield alone
+
+for name, w in filters.items():
+    pattern = w @ L                            # beam pattern: gain for a unit source at every location
+    parts = dict(target=(a1 * (w @ g1))**2, second=(a2 * (w @ g2))**2,
+                 cross=2 * rho * a1 * a2 * (w @ g1) * (w @ g2), noise=sigma**2 * w @ w)
+    print(f"{name}: gain at the target {w @ g1:.2f}, at the second source {w @ g2:.3f}; "
+          f"output RMS {np.sqrt(sum(parts.values())):.1f} nA.m (target alone {a1:.0f})")
+
+# With a real forward solution and an mne.Covariance, mne.beamformer.make_lcmv builds this unit-gain
+# filter with weight_norm=None; across locations, prefer weight_norm="unit-noise-gain" (see below).
+
+import matplotlib.pyplot as plt
+for name, w in filters.items():
+    plt.plot(arc_cm, w @ L, label=name)
+plt.axvline(arc_cm[target], color="k", lw=0.8)
+plt.axvline(arc_cm[second], color="r", lw=0.8)
+plt.axhline(0, color="0.6", lw=0.5)
+plt.xlabel("position along the cortex (cm)")
+plt.ylabel("gain")
+plt.legend()
+plt.show()`;
 }

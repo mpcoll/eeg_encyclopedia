@@ -2,7 +2,7 @@
 import type { Preset } from '../ipShared';
 
 /** Builds the toy leadfield with MNE's spherical head model (shared by all snippets). */
-function toyModel(nElec: number): string {
+export function toyModel(nElec: number): string {
   return `import numpy as np
 import mne
 

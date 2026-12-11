@@ -1,8 +1,9 @@
 ---
 description: "Beamformers for EEG source analysis: spatial filters with unit gain at one location and minimum output variance, the LCMV beamformer for time-domain data and DICS for oscillatory power, the data covariance and how many samples it needs, regularization, weight normalization and the depth bias of unit-gain filters, the failure with correlated sources and the nulling and multi-source beamformers that avoid it, and contrasts between conditions, with a real-data DICS map of movement-related mu and beta desynchronization."
 status: review
-updated: 2026-12-10
+updated: 2026-12-11
 ---
+import BFBeamPattern from '../../../components/demos/source/BFBeamPattern.tsx';
 import BFCorrelation from '../../../components/demos/source/BFCorrelation.tsx';
 import BFSettings from '../../../components/demos/source/BFSettings.tsx';
 import BFRealDics from '../../../components/demos/source/BFRealDics.tsx';
@@ -43,6 +44,20 @@ This works with no assumption about how many sources there are. The assumption i
 covariance: the filter can only cancel activity that is *uncorrelated* with the activity at its own
 location. If another source is correlated with it, cancelling that source would also cancel part of its
 own, and the filter instead removes both.
+
+The demo shows a single filter on the small head of [The inverse problem](../inverse-problem/): 61
+sources on an arc of cortex, 32 electrodes on the scalp above them, a target and a second active
+source. The filter is a set of weights, one per electrode, and its output is the weighted sum of the
+electrodes. Its **beam pattern**, the gain it has for a source at each location, shows what it lets
+through: exactly 1 at the target by construction and, for the beamformer, a null at the second
+source. A fixed filter built from the target's leadfield alone has the same unit gain but no null.
+
+<Demo title="A spatial filter and its beam pattern" why="A beamformer weights the electrodes to pass its target with gain one and uses the data to null other active sources, unless they are correlated with it." task="Compare ‘Beamformer (LCMV)’ with ‘Fixed (leadfield only)’ at the second source, then raise ‘Correlation between the two sources’ and watch the output shrink." caption="Simulated data on the toy head (MNE’s four-shell sphere, radial sources 2 cm below the scalp, 32 electrodes, average reference): a target 1.5 cm left of the vertex along the cortex, 10 nA·m RMS, a second source 1.5 cm right, 20 nA·m RMS, and 0.5 µV of white noise at each electrode; exact data covariance, no regularization. Both filters have gain 1 at the target. With uncorrelated sources the beamformer’s gain at the second source is 0.001, so the output (10.0 nA·m RMS) is the target plus a little noise; the fixed filter has a gain of 0.43 there and lets 8.6 nA·m RMS of the second source through (output 13.2 nA·m RMS). Where nothing is active the beamformer’s gain is left free, because nothing there needs suppressing: it reaches −0.69 at 6.4 cm right of the vertex and 1.06 at 2.4 cm left, just beside the target. As the correlation grows the beamformer turns the second source against the target: its gain there becomes −0.25 at ρ = 0.5, −0.45 at 0.9 and −0.49 at 0.99, and the output falls to 8.7, 4.5 and 1.8 nA·m RMS. The time courses use one slow target wave and an 11 Hz oscillation mixed with it to give the chosen correlation.">
+  <BFBeamPattern client:visible />
+</Demo>
+
+Scanning the target across the cortex and repeating this for every location gives the beamformer map;
+the next sections show it on a realistic head.
 
 ## Correlated sources cancel
 
