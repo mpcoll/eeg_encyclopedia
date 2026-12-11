@@ -112,8 +112,6 @@ export const VIEW_PRESETS: Record<string, [number, number]> = {
   Medial: [0, 0],
   Top: [-90, 89.9],
   Bottom: [90, -89.9],
-  Front: [90, 0],
-  Back: [-90, 0],
 };
 
 /** Apply a viewRotation matrix to n × 3 positions: returns n × 3 (screen x, screen y, depth). */

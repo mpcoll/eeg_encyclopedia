@@ -5,17 +5,17 @@
 const BW = 150, BH = 72;
 const X = [6, 172, 338, 504];
 const Y = [18, 134, 250];
-interface Box { id: string; x: number; y: number; title: string; fn: string; par: string; key?: boolean }
+interface Box { id: string; x: number; y: number; title: string; fn: string; par: string; key?: boolean; prose?: boolean }
 const boxes: Box[] = [
-  { id: 'mri', x: X[0], y: 76, title: 'T1-weighted MRI', fn: 'participant or template', par: '(fsaverage)' },
+  { id: 'mri', x: X[0], y: 76, title: 'T1-weighted MRI', fn: 'participant or template', par: '(e.g. fsaverage)', prose: true },
   { id: 'fs', x: X[1], y: Y[0], title: 'Cortical surfaces', fn: 'FreeSurfer recon-all', par: 'white, pial, sphere' },
   { id: 'ws', x: X[1], y: Y[1], title: 'Skull, scalp', fn: 'make_watershed_bem', par: 'or make_flash_bem' },
-  { id: 'el', x: X[0], y: Y[2], title: 'Electrodes', fn: 'digitized or montage', par: 'head coordinates' },
+  { id: 'el', x: X[0], y: Y[2], title: 'Electrodes', fn: 'digitized or standard', par: 'head coordinates', prose: true },
   { id: 'tr', x: X[1], y: Y[2], title: 'Coregistration', fn: 'trans: head ↔ MRI', par: 'mne coreg' },
   { id: 'src', x: X[2], y: Y[0], title: 'Source space', fn: 'setup_source_space', par: 'spacing="oct6"' },
-  { id: 'bem', x: X[2], y: Y[1], title: 'BEM solution', fn: 'make_bem_model/_solution', par: 'ico=4, σ = 0.3/0.006/0.3' },
+  { id: 'bem', x: X[2], y: Y[1], title: 'BEM solution', fn: 'make_bem_solution', par: 'ico=4, 0.3/0.006/0.3 S/m' },
   { id: 'fwd', x: X[3], y: Y[1], title: 'Forward model', fn: 'make_forward_solution', par: 'once per montage', key: true },
-  { id: 'lf', x: X[3], y: Y[2], title: 'Leadfield G', fn: 'n_channels × 3 n_sources', par: 'V per A·m', key: true },
+  { id: 'lf', x: X[3], y: Y[2], title: 'Leadfield G', fn: 'n_chan × 3 n_src', par: 'V per A·m', key: true },
 ];
 const B = Object.fromEntries(boxes.map((b) => [b.id, b]));
 type Side = 'l' | 'r' | 't' | 'b';
@@ -32,7 +32,7 @@ const paths = arrows.map(([a, sa, b, sb]) => {
   const [x2, y2] = pt(b, sb);
   if (a === 'src' && b === 'fwd') return `M${x1},${y1} H${x2} V${y2 - 2}`;
   if (a === 'mri' && b === 'el') return `M${x1},${y1} V${y2 - 2}`;
-  if (a === 'tr' && b === 'fwd') return `M${x1},${y1} H${x1 + 40} L${x2 - 26},${y2 + 14} L${x2 - 2},${y2 + 14}`;
+  if (a === 'tr' && b === 'fwd') return `M${x1},${y1} H${x2 - 9} V${y2 + 14} H${x2 - 2}`;
   if (a === 'bem' && b === 'fwd') return `M${x1},${y1 - 10} H${x2 - 2}`;
   const mx = (x1 + x2) / 2;
   return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 2},${y2}`;
@@ -50,7 +50,7 @@ const paths = arrows.map(([a, sa, b, sb]) => {
     <g>
       <rect x={b.x} y={b.y} width={BW} height={BH} rx="8" class={b.key ? 'box key' : 'box'} />
       <text x={b.x + BW / 2} y={b.y + 24} class="t title mid">{b.title}</text>
-      <text x={b.x + BW / 2} y={b.y + 44} class="t fn mid">{b.fn}</text>
+      <text x={b.x + BW / 2} y={b.y + 44} class={b.prose ? "t prose mid" : "t fn mid"}>{b.fn}</text>
       <text x={b.x + BW / 2} y={b.y + 61} class="t par mid">{b.par}</text>
     </g>
   ))}
@@ -60,7 +60,8 @@ const paths = arrows.map(([a, sa, b, sb]) => {
   svg { font-family: var(--font-sans); }
   .t { fill: var(--fig-ink); }
   .title { font-size: 15px; font-weight: 600; }
-  .fn { font-size: 12px; font-family: var(--font-mono, monospace); }
+  .fn { font-size: 11px; font-family: var(--font-mono, monospace); }
+  .prose { font-size: 12.5px; }
   .par { font-size: 12px; fill: var(--fig-muted); }
   .mid { text-anchor: middle; }
   .box { fill: var(--fig-brain-white); stroke: var(--fig-muted); stroke-width: 1.2; }

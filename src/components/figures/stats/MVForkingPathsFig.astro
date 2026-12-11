@@ -1,0 +1,52 @@
+---
+/**
+ * The forks of the N170 multiverse on this page: six choices, each with a few defensible options,
+ * multiply to 576 specifications. The registered path is highlighted.
+ */
+const forks = [
+  { title: 'Reference', opts: ['average', 'Cz'], pick: 0 },
+  { title: 'Low-pass', opts: ['none', '30 Hz', '20 Hz'], pick: 0 },
+  { title: 'Baseline', opts: ['−200–0', '−100–0'], pick: 0 },
+  { title: 'Electrode', opts: ['PO8', 'P8', 'PO8+P8', 'O2'], pick: 0 },
+  { title: 'Window (ms)', opts: ['110–150', '120–170', '100–200', '140–180'], pick: 0 },
+  { title: 'Measure', opts: ['mean', 'peak', 'adaptive'], pick: 0 },
+];
+const W = 600, colW = 96, x0 = 8, rowH = 24, y0 = 40;
+const H = y0 + 4 * rowH + 40;
+let running = 1;
+const cum = forks.map((f) => (running *= f.opts.length));
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Six columns of analysis choices: reference (2 options), low-pass (3), baseline (2), electrode (4), window (4) and measure (3). Their combinations number 2 × 3 × 2 × 4 × 4 × 3 = 576. The registered path, the first option of each column, is highlighted." class="mv-fork">
+  {forks.map((f, i) => {
+    const x = x0 + i * (colW + 3);
+    return (
+      <g>
+        <text x={x + colW / 2} y={16} class="title" text-anchor="middle">{f.title}</text>
+        <text x={x + colW / 2} y={31} class="count" text-anchor="middle">× {f.opts.length}</text>
+        {f.opts.map((o, j) => (
+          <g>
+            <rect x={x + 4} y={y0 + j * rowH} width={colW - 8} height={rowH - 5} rx="4" class={j === f.pick ? 'opt opt-key' : 'opt'} />
+            <text x={x + colW / 2} y={y0 + j * rowH + 14} class="otext" text-anchor="middle">{o}</text>
+          </g>
+        ))}
+        {i < forks.length - 1 && (
+          <line x1={x + colW - 4} y1={y0 + 9} x2={x + colW + 7} y2={y0 + 9} class="path" />
+        )}
+        <text x={x + colW / 2} y={H - 10} class="cum" text-anchor="middle">{cum[i]}</text>
+      </g>
+    );
+  })}
+  <text x={x0} y={H - 26} class="note">specifications so far:</text>
+</svg>
+
+<style>
+  .mv-fork { font-family: var(--font-sans); }
+  .title { fill: var(--fig-ink); font-size: 13px; font-weight: 600; }
+  .count { fill: var(--fig-muted); font-size: 12px; }
+  .opt { fill: var(--bg-muted); stroke: var(--fig-muted); stroke-width: 1; }
+  .opt-key { stroke: var(--fig-accent); stroke-width: 2; }
+  .otext { fill: var(--fig-ink); font-size: 12px; }
+  .path { stroke: var(--fig-accent); stroke-width: 2; }
+  .cum { fill: var(--fig-ink); font-size: 14px; font-weight: 600; }
+  .note { fill: var(--fig-muted); font-size: 12px; }
+</style>

@@ -1,0 +1,108 @@
+---
+/** cluster-permutation: the six steps of a cluster-based permutation test, on one channel (time
+ *  only) for clarity. Schematic: t-curve → threshold → clusters → masses → the permutation
+ *  distribution of the largest mass → p-values. */
+const W = 640, H = 330;
+const PW = 190, PH = 92; // panel plot size
+const cols = [20, 230, 440];
+const rows = [34, 196];
+const N = 60;
+// A schematic t-curve: one broad positive effect, one small positive bump, one small negative dip.
+const tv = Array.from({ length: N }, (_, i) => {
+  const x = i / (N - 1);
+  return 4.2 * Math.exp(-((x - 0.42) ** 2) / (2 * 0.08 ** 2)) + 2.6 * Math.exp(-((x - 0.8) ** 2) / (2 * 0.025 ** 2)) - 2.5 * Math.exp(-((x - 0.15) ** 2) / (2 * 0.03 ** 2)) + 0.5 * Math.sin(17 * x) * 0.6;
+});
+const thr = 2.1;
+const sx = (x0: number, i: number) => x0 + (i / (N - 1)) * PW;
+const sy = (y0: number, v: number) => y0 + PH / 2 - (v / 5) * (PH / 2);
+const path = (x0: number, y0: number) => tv.map((v, i) => `${i ? 'L' : 'M'}${sx(x0, i).toFixed(1)},${sy(y0, v).toFixed(1)}`).join('');
+// Supra-threshold runs (clusters).
+const runs: { a: number; b: number; sign: number; mass: number }[] = [];
+for (let i = 0; i < N; ) {
+  const s = tv[i] > thr ? 1 : tv[i] < -thr ? -1 : 0;
+  if (!s) { i++; continue; }
+  let j = i;
+  let mass = 0;
+  while (j < N && s * tv[j] > thr) { mass += tv[j]; j++; }
+  runs.push({ a: i, b: j - 1, sign: s, mass });
+  i = j;
+}
+const colors = ['var(--fig-pos)', 'var(--fig-accent)', 'var(--fig-neg)'];
+const runColor = (k: number) => colors[k % colors.length];
+const area = (x0: number, y0: number, r: { a: number; b: number }) => {
+  const pts = [] as string[];
+  for (let i = r.a; i <= r.b; i++) pts.push(`${sx(x0, i).toFixed(1)},${sy(y0, tv[i]).toFixed(1)}`);
+  for (let i = r.b; i >= r.a; i--) pts.push(`${sx(x0, i).toFixed(1)},${sy(y0, Math.sign(tv[i]) * thr).toFixed(1)}`);
+  return pts.join(' ');
+};
+// Permutation distribution of the largest |mass| (schematic gamma-like histogram).
+const bins = Array.from({ length: 18 }, (_, k) => {
+  const x = (k + 0.5) / 18;
+  return Math.pow(x * 6, 1.6) * Math.exp(-x * 9);
+});
+const bmax = Math.max(...bins);
+const maxMass = Math.max(...runs.map((r) => Math.abs(r.mass)));
+const histX = (x0: number, m: number) => x0 + (m / (maxMass * 1.1)) * PW;
+const labels = ['1  t-map: one test per sample', '2  threshold (not a test)', '3  clusters: neighbours above it', '4  one number per cluster: Σt', '5  sign flips: largest |Σt| each time', '6  p = share of flips ≥ observed'];
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Six steps of a cluster-based permutation test on one channel. 1: a t-value at every time point. 2: horizontal lines at plus and minus the cluster-forming threshold. 3: runs of neighbouring points beyond the threshold form three clusters, two positive and one negative. 4: each cluster is summarized by the sum of its t-values, its mass. 5: the data are permuted many times (random sign flips) and the largest absolute cluster mass of each permutation is collected into a histogram. 6: the large observed cluster lies far in the tail of that histogram (small p); the two small clusters lie inside its bulk (large p)." class="cp-pipe">
+  {labels.map((l, k) => {
+    const x0 = cols[k % 3];
+    const y0 = rows[Math.floor(k / 3)];
+    return <text x={x0} y={y0 - 12} class="t-head">{l}</text>;
+  })}
+  {[0, 1, 2, 3].map((k) => {
+    const x0 = cols[k % 3];
+    const y0 = rows[Math.floor(k / 3)];
+    return (
+      <g>
+        <line x1={x0} x2={x0 + PW} y1={sy(y0, 0)} y2={sy(y0, 0)} class="axis" />
+        {k >= 1 && <line x1={x0} x2={x0 + PW} y1={sy(y0, thr)} y2={sy(y0, thr)} class="thr" />}
+        {k >= 1 && <line x1={x0} x2={x0 + PW} y1={sy(y0, -thr)} y2={sy(y0, -thr)} class="thr" />}
+        {k >= 2 && runs.map((r, j) => <polygon points={area(x0, y0, r)} style={`fill: ${runColor(j)}; opacity: 0.35`} />)}
+        <path d={path(x0, y0)} class="curve" style={k >= 1 ? 'opacity: 0.55' : ''} />
+        {k === 3 && runs.map((r, j) => (
+          <text x={sx(x0, (r.a + r.b) / 2)} y={r.sign > 0 ? sy(y0, tv[Math.round((r.a + r.b) / 2)]) - 6 : sy(y0, -thr) + 14} class="t-mass" text-anchor="middle" style={`fill: ${runColor(j)}`}>{r.mass.toFixed(0)}</text>
+        ))}
+        {k === 0 && <text x={x0 + PW} y={sy(y0, 0) + 14} class="t-col" text-anchor="end">time →</text>}
+        {k === 1 && <text x={x0 + PW} y={sy(y0, thr) - 4} class="t-col" text-anchor="end">e.g. |t| at p &lt; .05</text>}
+      </g>
+    );
+  })}
+  {[4, 5].map((k) => {
+    const x0 = cols[k % 3];
+    const y0 = rows[1];
+    const base = y0 + PH;
+    return (
+      <g>
+        {bins.map((b, j) => (
+          <rect x={x0 + (j / 18) * PW * 0.62 + 1} width={(PW * 0.62) / 18 - 2} y={base - (b / bmax) * (PH - 14)} height={(b / bmax) * (PH - 14)} class="bar" />
+        ))}
+        <line x1={x0} x2={x0 + PW} y1={base} y2={base} class="axis" />
+        <text x={x0 + PW} y={base + 14} class="t-col" text-anchor="end">largest |Σt| per permutation →</text>
+        {k === 5 && runs.map((r, j) => (
+          <g>
+            <line x1={histX(x0, Math.abs(r.mass))} x2={histX(x0, Math.abs(r.mass))} y1={y0 + 4} y2={base} style={`stroke: ${runColor(j)}`} class="obs" />
+            <text x={histX(x0, Math.abs(r.mass)) + (Math.abs(r.mass) === maxMass ? -4 : 4)} y={y0 + 12 + j * 12} class="t-col" text-anchor={Math.abs(r.mass) === maxMass ? 'end' : 'start'} style={`fill: ${runColor(j)}`}>{Math.abs(r.mass) === maxMass ? 'p small' : 'p large'}</text>
+          </g>
+        ))}
+      </g>
+    );
+  })}
+  <text x={cols[1] + PW * 0.66} y={rows[1] + PH / 2 - 26} class="t-note">repeat 1000×:</text>
+  <text x={cols[1] + PW * 0.66} y={rows[1] + PH / 2 - 12} class="t-note">steps 1–4 on</text>
+  <text x={cols[1] + PW * 0.66} y={rows[1] + PH / 2 + 2} class="t-note">flipped data</text>
+</svg>
+
+<style>
+  .cp-pipe { font-family: var(--font-sans); }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .thr { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 4 3; }
+  .curve { fill: none; stroke: var(--fig-ink); stroke-width: 1.6; }
+  .bar { fill: var(--fig-muted); opacity: 0.6; }
+  .obs { stroke-width: 2; }
+  .t-head { fill: var(--fig-ink); font-size: 11.5px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 10.5px; }
+  .t-mass { font-size: 11px; font-weight: 600; }
+  .t-note { fill: var(--fig-muted); font-size: 10.5px; font-style: italic; }
+</style>

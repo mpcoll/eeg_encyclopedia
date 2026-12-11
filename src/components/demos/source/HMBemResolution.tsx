@@ -75,7 +75,7 @@ export default function HMBemResolution() {
             values={values}
             colormap="sequential"
             limits={[0, 0.1]}
-            views={['lateral-left', 'medial-left', 'ventral']}
+            views={['lateral-left', 'lateral-right', 'medial-left', 'ventral']}
             columns={2}
             markers={markers}
             onPick={onPick}
@@ -87,7 +87,7 @@ export default function HMBemResolution() {
           {data && <Scatter x={data.dist_mm} y={metric === 'rdm' ? data.rdm : data.mag} metric={metric} sel={sel} />}
           {data && (
             <p className="demo-note">
-              Selected source: {fmt(data.dist_mm[sel], 2)} mm from the inner skull; RDM {fmt(data.rdm[sel], 2)}, magnitude ratio {fmt(data.mag[sel], 3)}. Over all 1,284 sources: median RDM {fmt(data.summary.rdm_median, 2)} (95th percentile {fmt(data.summary.rdm_p95, 2)}, maximum {fmt(data.summary.rdm_max, 2)}), median magnitude ratio {fmt(data.summary.mag_median, 3)}; RDM correlates r = {fmt(data.summary.corr_rdm_dist, 2)} with the distance to the inner skull.
+              Selected source: {fmt(data.dist_mm[sel], 2)} mm from the inner skull; RDM {fmt(data.rdm[sel], 2)}, magnitude ratio {fmt(data.mag[sel], 2)}. Over all 1,284 sources: median RDM {fmt(data.summary.rdm_median, 2)} (95th percentile {fmt(data.summary.rdm_p95, 2)}, maximum {fmt(data.summary.rdm_max, 2)}), median magnitude ratio {fmt(data.summary.mag_median, 2)}; RDM correlates r = {fmt(data.summary.corr_rdm_dist, 2)} with the distance to the inner skull.
             </p>
           )}
         </div>

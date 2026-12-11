@@ -248,7 +248,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   'multiverse-analysis': {
     term: 'Multiverse analysis',
     definition: 'Running the same analysis through every combination of defensible processing choices and reporting the whole distribution of results, instead of one pipeline chosen among many.',
-    see: 'preprocessing/pipeline-order',
+    see: 'statistics/multiverse',
   },
   /* end preprocessing/epoching-baseline + pipeline-order */
   /* preprocessing/artifact-correction */
@@ -420,12 +420,12 @@ export const glossary: Record<string, GlossaryEntry> = {
   'cluster-permutation': {
     term: 'Cluster-based permutation test',
     definition: 'A test that controls the familywise error rate over many sources, channels or time points: neighbours exceeding a cluster-forming threshold are grouped, each cluster is scored (e.g. summed t), and its p-value is the share of random permutations (sign flips for a one-sample test) whose largest cluster score is as large.',
-    see: 'source/source-group-stats',
+    see: 'statistics/cluster-permutation',
   },
   fwer: {
     term: 'Familywise error rate (FWER)',
     definition: 'The probability of at least one false positive among all the tests of an analysis (e.g. all sources). Bonferroni, maximum-statistic permutation tests and cluster tests control it at, typically, 5%.',
-    see: 'source/source-group-stats',
+    see: 'statistics/multiple-comparisons',
   },
   morphing: {
     term: 'Morphing (source space)',
@@ -935,4 +935,105 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'analysis/complexity',
   },
   /* end analysis/microstates + analysis/complexity */
+  /* statistics: multiple comparisons, FDR / Bonferroni / maxT, cluster permutation (fork W) */
+  fdr: {
+    term: 'False discovery rate (FDR)',
+    definition: 'The expected proportion of false positives among the tests declared significant (zero when nothing is declared). Controlling it at 5% (Benjamini–Hochberg) allows some false positives in exchange for power, unlike the familywise error rate.',
+    see: 'statistics/fdr-bonferroni',
+  },
+  'max-statistic': {
+    term: 'Maximum-statistic (maxT) correction',
+    definition: 'A permutation correction that compares each test with the distribution of the largest |t| over all tests in each permutation. It controls the familywise error rate like Bonferroni but adapts to correlation between tests, so its threshold is lower when the tests are correlated.',
+    see: 'statistics/fdr-bonferroni',
+  },
+  'cluster-forming-threshold': {
+    term: 'Cluster-forming threshold',
+    definition: 'The point-wise statistic (e.g. |t| at p < .05 uncorrected) that a sample must exceed to join a cluster in a cluster-based permutation test. It sets which effects the test is sensitive to (broad and weak, or focal and strong) but is not itself a significance threshold.',
+    see: 'statistics/cluster-permutation',
+  },
+  'weak-fwer': {
+    term: 'Weak vs strong FWER control',
+    definition: 'Weak control: the familywise error rate is held at α only when there is no effect anywhere. Strong control: it is held for any subset of true null hypotheses, so each significant sample can be trusted on its own. Cluster tests give weak control at the level of samples; Bonferroni, Holm and maxT give strong control.',
+    see: 'statistics/multiple-comparisons',
+  },
+  /* end statistics (fork W) */
+  /* statistics: tfce, compare-corrections (fork X) */
+  tfce: {
+    term: 'Threshold-free cluster enhancement (TFCE)',
+    definition: 'A transform of a statistic map in which each point’s score sums, over all thresholds h up to its own value, the extent of the cluster it belongs to raised to E times h raised to H (usually E = 0.5, H = 2). Tested against the permutation distribution of the maximum score, it gives a p-value at every point without a cluster-forming threshold.',
+    see: 'statistics/tfce',
+  },
+  'familywise-power': {
+    term: 'Familywise power',
+    definition: 'The probability that a mass-univariate analysis finds at least one significant test (or cluster) when an effect is present: the power to detect that there is an effect somewhere, not to delineate it.',
+    see: 'statistics/compare-corrections',
+  },
+  /* end statistics (fork X) */
+  /* statistics: small studies, reliability, multiverse (fork Z) */
+  'split-half-reliability': {
+    term: 'Split-half reliability',
+    definition: 'The correlation across participants between scores computed from two halves of each participant’s trials, corrected with the Spearman–Brown formula to the reliability of the full set. Averaging over many random splits (permutation split-half) removes the dependence on one particular split.',
+    see: 'statistics/reliability',
+  },
+  'spearman-brown': {
+    term: 'Spearman–Brown formula',
+    definition: 'The reliability of a score made k times longer, from the reliability r of the original: kr ÷ (1 + (k − 1)r). With k = 2 it turns the correlation between two half-scores into the reliability of the whole.',
+    see: 'statistics/reliability',
+  },
+  'icc': {
+    term: 'Intraclass correlation (ICC)',
+    definition: 'A reliability coefficient from an analysis of variance: between-participant variance as a share of total variance. Its forms differ in whether systematic differences between sessions or raters count as error (absolute agreement) or not (consistency), and whether one or the average of k measurements is scored.',
+    see: 'statistics/reliability',
+  },
+  'cronbach-alpha': {
+    term: 'Cronbach’s alpha',
+    definition: 'Internal consistency of a score made of k parts (items, or parcels of trials): k ÷ (k − 1) × (1 − sum of part variances ÷ variance of the total). It equals the consistency ICC of the average, ICC(3,k).',
+    see: 'statistics/reliability',
+  },
+  'attenuation': {
+    term: 'Attenuation (of a correlation)',
+    definition: 'The shrinking of an observed correlation by measurement error: the expected observed correlation is the true correlation times √(reliability of x × reliability of y).',
+    see: 'statistics/reliability',
+  },
+  'type-m-error': {
+    term: 'Type M error (exaggeration ratio)',
+    definition: 'The factor by which a statistically significant estimate overstates the true effect, on average. It is large when power is low: small studies can only reach significance with overestimated effects.',
+    see: 'statistics/small-studies',
+  },
+  'type-s-error': {
+    term: 'Type S error',
+    definition: 'A statistically significant estimate with the wrong sign. Its probability is negligible at reasonable power but not when the true effect is small relative to the standard error.',
+    see: 'statistics/small-studies',
+  },
+  'winners-curse': {
+    term: 'Winner’s curse',
+    definition: 'The overestimation of effects that were selected because they passed a threshold, such as p < .05. The first, significant report of an effect tends to be larger than later replications.',
+    see: 'statistics/small-studies',
+  },
+  'publication-bias': {
+    term: 'Publication bias',
+    definition: 'The selective publication of studies with significant or striking results. A meta-analysis of the published studies then overestimates the effect.',
+    see: 'statistics/small-studies',
+  },
+  'funnel-plot': {
+    term: 'Funnel plot',
+    definition: 'A scatter plot of each study’s effect size against its sample size or precision. Without bias it is a symmetric funnel around the true effect; a missing corner of small, non-significant studies suggests publication bias or small-study effects.',
+    see: 'statistics/small-studies',
+  },
+  'frontal-alpha-asymmetry': {
+    term: 'Frontal alpha asymmetry',
+    definition: 'The difference of log alpha power between a right and a left frontal electrode, usually ln(F4) − ln(F3), from resting EEG; positive values are read as relatively greater left frontal activity. Its link with depression has not held up in large samples.',
+    see: 'statistics/small-studies',
+  },
+  'researcher-degrees-of-freedom': {
+    term: 'Researcher degrees of freedom',
+    definition: 'The many defensible choices in collecting, processing and analysing data. When they are made after seeing the data, they raise the false-positive rate even without any intent to deceive (the garden of forking paths).',
+    see: 'statistics/multiverse',
+  },
+  'specification-curve': {
+    term: 'Specification curve',
+    definition: 'A plot of the result of every reasonable specification of an analysis, sorted by effect size, with the choices of each specification marked underneath.',
+    see: 'statistics/multiverse',
+  },
+  /* end small studies, reliability, multiverse (fork Z) */
 };

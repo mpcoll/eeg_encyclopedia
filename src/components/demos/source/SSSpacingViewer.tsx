@@ -93,7 +93,7 @@ export default function SSSpacingViewer() {
       const cy = H / 2 + (s * (y0 + y1)) / 2;
       const { order, shade } = paintOrder(rv, data.tris, rp, surface === 'white' ? 0.9 : 0.6);
       const base = dark ? [0.42, 0.3] : [0.86, 0.66]; // gyral, sulcal grey
-      const r = Math.max(1.1, Math.min(4, s * Math.min(1.1, 0.24 * SPACING_TABLE[spacing].edgeMm)));
+      const r = Math.max(1.1, Math.min(4.5, s * 0.14 * SPACING_TABLE[spacing].edgeMm));
       const ptFill = dark ? '#ffb347' : '#d9480f';
       const ptEdge = dark ? '#1b1b1b' : '#ffffff';
       const t = data.tris;
@@ -102,8 +102,9 @@ export default function SSSpacingViewer() {
         if (o >= 0) {
           const a = t[3 * o], b = t[3 * o + 1], c = t[3 * o + 2];
           const sul = (data.sulc[a] + data.sulc[b] + data.sulc[c]) / 3;
-          const g = sul > 0 ? base[1] : base[0];
-          const lum = Math.round(255 * g * (0.45 + 0.55 * shade[o]));
+          const u = Math.max(0, Math.min(1, 0.5 + sul / 2.4));
+          const g = base[0] + (base[1] - base[0]) * u;
+          const lum = Math.round(255 * g * (0.62 + 0.38 * shade[o]));
           const col = `rgb(${lum},${lum},${Math.min(255, lum + 4)})`;
           ctx.fillStyle = col;
           ctx.strokeStyle = col;
@@ -154,6 +155,8 @@ export default function SSSpacingViewer() {
     <div>
       <div className="demo-controls" style={{ marginTop: 0 }}>
         <Segmented label="Spacing" options={SPACING_NAMES.map((n) => ({ value: n, label: n }))} value={spacing} onChange={setSpacing} />
+      </div>
+      <div className="demo-controls">
         <Segmented label="Surface" options={[{ value: 'white', label: 'White matter' }, { value: 'inflated', label: 'Inflated' }]} value={surface} onChange={setSurface} />
         <Segmented
           label="View"

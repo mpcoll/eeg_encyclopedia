@@ -1,0 +1,118 @@
+"""Fixtures for src/lib/dsp/tfce.ts (statistics/tfce and statistics/compare-corrections).
+
+Writes
+- src/lib/dsp/__tests__/fixtures/tfce_mne.json: small simulated data sets with MNE-Python's
+  TFCE scores, cluster-mass results and exact sign-flip p-values, which the browser must match
+  exactly. n_permutations is set above the number of distinct flips, so MNE enumerates them all
+  and no random numbers are involved (n_permutations="all" does NOT do this in MNE 1.13: it
+  draws all but one of the flips at random);
+- src/lib/data/erpcoreAdjacency.ts: the channel adjacency MNE finds for the 28 ERP CORE scalp
+  channels of the demo files (Delaunay triangulation of the 10-05 positions).
+
+Run with MNE-Python 1.13:  python data/scripts/make_tfce_fixtures.py
+"""
+
+import json
+from pathlib import Path
+
+import mne
+import numpy as np
+from mne.stats import permutation_cluster_1samp_test
+
+ROOT = Path(__file__).resolve().parents[2]
+CHANNELS = ['Fp1', 'F3', 'F7', 'FC3', 'C3', 'C5', 'P3', 'P7', 'PO7', 'PO3', 'O1', 'Oz', 'Pz', 'CPz',
+            'Fp2', 'Fz', 'F4', 'F8', 'FC4', 'FCz', 'Cz', 'C4', 'C6', 'P4', 'P8', 'PO8', 'PO4', 'O2']
+
+mne.set_log_level("ERROR")
+
+
+def channel_adjacency():
+    info = mne.create_info(CHANNELS, 256.0, "eeg")
+    montages = mne.channels.get_builtin_montages()
+    # 'standard_1005' was renamed 'colin27_1005' in MNE 1.13 (same positions)
+    info.set_montage("colin27_1005" if "colin27_1005" in montages else "standard_1005")
+    adj, names = mne.channels.find_ch_adjacency(info, "eeg")
+    assert list(names) == CHANNELS
+    adj = adj.toarray().astype(bool)
+    return [[int(j) for j in np.flatnonzero(adj[i]) if j != i] for i in range(len(CHANNELS))], adj
+
+
+def run(X, threshold, tail=0, adjacency=None):
+    t_obs, clusters, p, H0 = permutation_cluster_1samp_test(
+        X, threshold=threshold, n_permutations=10**7, tail=tail, adjacency=adjacency, out_type="indices", seed=0)
+    out = {"t_obs": np.round(t_obs.ravel(), 10).tolist(), "p": np.round(p, 12).tolist(),
+           "H0": np.round(H0, 10).tolist()}
+    if not isinstance(threshold, dict):
+        out["clusters"] = [np.sort(np.ravel_multi_index(c, X.shape[1:])).tolist() for c in clusters]
+    return out
+
+
+def main():
+    neighbors, adj = channel_adjacency()
+    rng = np.random.default_rng(7)
+
+    # 1-D: 12 participants x 60 time points, smooth noise plus a 15-sample effect
+    n, T = 12, 60
+    noise = rng.standard_normal((n, T + 4))
+    noise = (noise[:, :-4] + noise[:, 1:-3] + noise[:, 2:-2] + noise[:, 3:-1] + noise[:, 4:]) / 5 ** 0.5
+    effect = np.zeros(T)
+    effect[20:35] = 0.9 * np.hanning(15)
+    effect[45:50] = -0.6
+    X1 = np.round(noise + effect, 4)
+
+    cases = []
+    for name, thr, tail in [
+        ("tfce_default", dict(start=0, step=0.2), 0),
+        ("tfce_E1_H2_start1", dict(start=1.0, step=0.25, e_power=1.0, h_power=2.0), 0),
+        ("tfce_E05_H1", dict(start=0, step=0.1, e_power=0.5, h_power=1.0), 0),
+        ("tfce_tail1", dict(start=0, step=0.2), 1),
+        ("cluster_t2", 2.0, 0),
+        ("cluster_t2_tail1", 2.0, 1),
+    ]:
+        cases.append({"name": name, "kind": "1d", "threshold": thr, "tail": tail, **run(X1, thr, tail)})
+
+    # Channels x time: 10 participants x 30 time points x 28 channels, spatially smooth noise
+    n2, T2, C = 10, 30, len(CHANNELS)
+    W = adj.astype(float) / adj.sum(axis=1, keepdims=True)
+    noise2 = rng.standard_normal((n2, T2, C)) @ W.T
+    noise2 /= noise2.std()
+    eff2 = np.zeros((T2, C))
+    post = [CHANNELS.index(c) for c in ("P8", "PO8", "O2", "PO4", "P4")]
+    eff2[10:18, post] = 1.1
+    X2 = np.round(noise2 + eff2, 4)
+    # MNE's spatio-temporal convention: X is participants x times x channels, adjacency over
+    # channels; neighbouring time points of the same channel are linked automatically.
+    from scipy import sparse
+    ch_adj = sparse.csr_matrix(adj)
+    for name, thr, tail in [
+        ("st_tfce", dict(start=0, step=0.5), 0),
+        ("st_cluster_t2", 2.0, 0),
+    ]:
+        cases.append({"name": name, "kind": "st", "threshold": thr, "tail": tail, **run(X2, thr, tail, ch_adj)})
+
+    fixture = {
+        "source": f"MNE-Python {mne.__version__}, permutation_cluster_1samp_test(n_permutations='all')",
+        "channels": CHANNELS,
+        "neighbors": neighbors,
+        "X1": X1.tolist(),
+        "X2": X2.reshape(n2, -1).tolist(),  # participants x (time-major: t * C + c)
+        "shape2": [n2, T2, C],
+        "cases": cases,
+    }
+    out = ROOT / "src/lib/dsp/__tests__/fixtures/tfce_mne.json"
+    out.write_text(json.dumps(fixture, separators=(",", ":")))
+    print(out, out.stat().st_size)
+
+    ts = ROOT / "src/lib/data/erpcoreAdjacency.ts"
+    ts.write_text(
+        "/**\n * Channel adjacency of the 28 ERP CORE scalp channels in the demo files, as MNE-Python\n"
+        f" * {mne.__version__} finds it (mne.channels.find_ch_adjacency: Delaunay triangulation of the 10-05\n"
+        " * positions). Generated by data/scripts/make_tfce_fixtures.py; do not edit by hand.\n */\n"
+        f"export const ERPCORE_ADJ_CHANNELS = {json.dumps(CHANNELS)};\n\n"
+        "/** neighbors[i] = indices of the channels adjacent to channel i (in ERPCORE_ADJ_CHANNELS order). */\n"
+        f"export const ERPCORE_NEIGHBORS: number[][] = {json.dumps(neighbors)};\n")
+    print(ts)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,346 @@
+---
+description: "Why small studies that reach significance overestimate effects and replicate poorly: power, the winner’s curse, type M and type S errors, publication bias and funnel plots, with frontal alpha asymmetry and depression as a case study on real resting EEG."
+status: review
+updated: 2026-12-11
+---
+import SSSignificanceFilterFig from '../../../components/figures/stats/SSSignificanceFilterFig.astro';
+import SSFunnel from '../../../components/demos/stats/SSFunnel.tsx';
+import ASRealData from '../../../components/demos/spectral/ASRealData.tsx';
+import ASClassicGroups from '../../../components/demos/spectral/ASClassicGroups.tsx';
+
+<TLDR>
+A study with low **power** rarely detects a true effect, and when it does, the estimate is
+almost always **too large**: only the samples that happened to overestimate the effect cross
+p &lt; .05. The **exaggeration ratio** (type M error) of a significant result grows as power falls,
+and at very low power some significant results even have the **wrong sign** (type S error). When
+journals publish mainly significant results, the literature inherits this inflation, the first
+reports are the largest (**winner’s curse**), meta-analyses of published studies are biased, and
+**funnel plots** become asymmetric. **Unreliable measures** make it worse by shrinking the true
+effect that a study can see. Frontal alpha asymmetry and depression follow this pattern: early
+studies of 15 to 30 people found clear group differences, meta-analyses of thousands found almost
+none. Before trusting a small significant study, ask what effect size is plausible, what power the
+design had for it, and how reliable the measure is.
+</TLDR>
+
+## Intuition
+
+Run the same experiment many times and the estimated effect varies around the true value: the
+smaller the sample, the wider the spread. A significance test keeps only estimates far enough
+from zero, beyond about two standard errors. With a large sample the cut-off is close to zero and
+almost every estimate passes, so the significant ones are, on average, accurate. With a small
+sample the cut-off lies well beyond a modest true effect, and the only estimates that pass are the
+ones that sampling error pushed far above it.
+
+<Figure title="The significance filter">
+  <SSSignificanceFilterFig />
+  <Fragment slot="caption">The sampling distribution of Cohen’s d for a true effect of 0.2 with two groups of 18 (standard error ≈ 0.33). Only estimates beyond ±1.96 standard errors are significant: 9% of studies (the power). The significant positive estimates average 0.78, about four times the true value, and 4% of significant results point the wrong way. Closed-form values from a normal approximation; the demo below simulates them.</Fragment>
+</Figure>
+
+<Cite id="gelman2014" narrative /> named the two errors that the figure shows:
+
+- **Type M (magnitude):** the expected size of a significant estimate divided by the true effect,
+  the **exaggeration ratio**. Close to 1 when power is high; 2, 4 or more when power is low.
+- **Type S (sign):** the probability that a significant estimate has the wrong sign. Negligible
+  above about 30% power, but not when the true effect is small relative to the standard error.
+
+The same mechanism is called the **winner’s curse**: an effect selected because it passed a
+threshold is overestimated, so the discovery is larger than later replications
+<Cite id="ioannidis2008" />. <Cite id="button2013" narrative /> estimated that the median power of
+neuroscience studies was low and listed the consequences: fewer true effects detected, a smaller
+chance that a significant result reflects a true effect, and inflated effect sizes. How to plan a
+sample size is covered under [Experimental design](../../design-recording/experimental-design/)
+and [Effect sizes and power](../effect-sizes-power/).
+
+## A literature of small studies
+
+The demo builds a literature: 400 studies of the same true effect, each comparing two groups of
+between 5 and 200 participants. Plotting each study’s estimate against its size gives a
+**funnel plot**.
+
+<Demo title="A simulated literature, with and without publication bias" caption="Simulated: 400 two-group studies of the same true effect, with 5 to 200 participants per group (log-uniform), each tested with a two-sample t-test. With the defaults (d = 0.20), 71 studies are significant. A fixed-effect meta-analysis of all 400 recovers d = 0.21; restricted to the 71 significant ones (tick ‘Publish only studies with p < .05’), it gives 0.37, almost twice the truth, and the significant studies with 20 or fewer per group report a mean |d| of 1.29, more than six times the true effect. Without bias the funnel is symmetric around the true value; publication removes its lower corner, which Egger’s regression detects as a positive intercept. Set d to 0: 15 studies (4%) are still significant, four with the ‘wrong’ sign, and the published meta-analysis finds d = 0.18 where there is nothing. At d = 0.5, power reaches 0.94 at 100 per group and the exaggeration ratio falls to about 1. The lower plot gives power and type M against group size for the chosen d.">
+  <SSFunnel client:visible />
+</Demo>
+
+Three things follow:
+
+- **Significant small studies are not small effects found early.** They are large estimates of
+  whatever the true effect is. Their size says more about the sample size than about the effect.
+- **The bias survives aggregation.** A meta-analysis averages what was published. If small
+  non-significant studies stay in file drawers, the average is pulled up, and adding more biased
+  studies only narrows the confidence interval around the wrong value.
+- **Funnel asymmetry is a symptom, not a proof.** <Cite id="egger1997" narrative /> proposed
+  regressing each study’s standardized effect on its precision: an intercept far from zero means
+  small studies report larger effects than large ones. Publication bias is one cause; real
+  differences between small and large studies (populations, protocols, recording length) are
+  others.
+
+### Unreliable measures make small studies smaller
+
+A group difference or a correlation is diluted by measurement error. If a score has reliability
+$\rho$, a true standardized difference $d$ is observed as $d\sqrt{\rho}$, and a correlation is
+attenuated by the square root of the product of the two reliabilities (see
+[Reliability](../reliability/)). A measure with reliability 0.5 thus turns a true d of 0.4 into an
+observable 0.28, and the sample size needed for 80% power roughly doubles. Low reliability and
+small samples compound: the study detects less often and, when it does, exaggerates more.
+
+## Case study: frontal alpha asymmetry and depression
+
+**Frontal alpha asymmetry** is the difference between the log alpha power of a right and a left
+frontal electrode in resting EEG, usually
+
+$$
+A = \ln P_{\mathrm{F4}} - \ln P_{\mathrm{F3}},
+$$
+
+with $P$ the mean power spectral density in the alpha band (8 to &lt;13 Hz in the COBIDAS MEEG
+recommendations <Cite id="pernet2020" />; see
+[Frequency bands and individual alpha frequency](../../analysis/bands-alpha/)). Alpha is taken as
+an inverse index of cortical activity, so a positive score, more alpha on the right, is read as
+relatively greater **left** frontal activity. The approach/withdrawal model links left frontal
+activity to approach motivation and right frontal activity to withdrawal, with resting asymmetry as
+a trait-like disposition <Cite id="davidson1992" />. Depression, a disorder of reduced approach,
+should then show relatively less left activity.
+
+The score is easy to compute and depends on many choices: the electrode pairs, the band, the
+spectral estimate, eyes open or closed, artefact handling and, above all, the reference
+<Cite id="allen2004,smith2017" />. The demo computes it on real resting EEG.
+
+<Demo title="Asymmetry scores of 20 participants" dataset="eegbci" caption="Real data: one minute of eyes-open and one minute of eyes-closed resting EEG from each of 20 participants. Each dot is one participant’s ln(right) − ln(left) alpha score; the dashed line marks equal scores. With the defaults (F4 − F3, average reference over the 64 electrodes, alpha 8 to below 13 Hz, Welch with 2 s Hamming segments), scores cluster near zero (eyes closed: mean −0.05, SD 0.23), with a few participants far below it. Eyes-open and eyes-closed scores correlate at r = 0.78, and the two halves of the eyes-closed minute at r = 0.87 (Spearman–Brown reliability 0.93 for the whole minute): within one session the score is consistent. The reference is another matter. Recomputed against Cz, the eyes-closed scores correlate only r = 0.54 with the average-reference scores, and 9 of 20 participants change sign, most of them close to zero. With eyes open, or for F8 − F7, the two references agree better (r = 0.82 to 0.97). The band (fixed or IAF ± 2 Hz) and the segment length change these numbers much less. ‘Show MNE-Python code’ reproduces the current settings from the PhysioNet files.">
+  <ASRealData client:visible />
+</Demo>
+
+Two properties of the score matter for the statistics:
+
+- **It depends on the reference.** Re-referencing to Cz adds the alpha at Cz to both frontal
+  channels, and linked ears or mastoids add whatever alpha reaches them. In recordings
+  re-referenced to Cz, averaged ears, the average reference and current source density, anterior
+  asymmetry scores agreed poorly across references while posterior scores agreed well
+  <Cite id="hagemann2001" />. The reference, a noisy electrode and the physics behind them are
+  shown in [Compare: re-referencing schemes](../../preprocessing/compare-references/). Every
+  reference is one more fork in the analysis (see
+  [Researcher degrees of freedom and multiverse analysis](../multiverse/)).
+- **It mixes trait and state.** In 85 women recorded twice, three weeks apart, resting anterior
+  asymmetry showed acceptable test–retest stability and excellent internal consistency, but was
+  less stable than absolute alpha power <Cite id="tomarken1992" />. A latent state–trait analysis
+  of four sessions attributed about 60% of the variance to a stable trait and about 40% to the
+  occasion <Cite id="hagemann2002" />. High agreement between halves of one minute, as in the demo,
+  is not stability across days.
+
+<ClassicResult cite="henriques1991" title="Left frontal hypoactivation in depression">
+
+#### The question
+
+If depression involves reduced approach motivation, and approach depends on the left frontal
+cortex, depressed people should show less left frontal activity at rest, that is, relatively more
+left frontal alpha. <Cite id="henriques1991" narrative /> compared resting EEG of clinically
+depressed participants and controls.
+
+#### What was done
+
+Resting EEG was recorded from 15 clinically depressed participants and 13 controls, with three
+different reference montages. Power in all bands was compared between the left and right
+hemispheres across scalp regions.
+
+#### What was found
+
+A Group × Hemisphere interaction at **mid-frontal** sites, in the **alpha** band only: the
+depressed group had relatively more left alpha, interpreted as left frontal hypoactivation.
+
+<Demo title="Small group comparisons, simulated" caption="Simulated studies, not the original recordings. Each of 200 studies compares 14 ‘controls’ with 14 ‘depressed’ participants drawn from populations whose true difference in asymmetry is d, with scores of the chosen reliability, which shrinks the expected observed difference to d × √reliability. With the defaults (d = 0.20, reliability 0.70, expected d = 0.17), 7% of studies reach p < .05 in the expected direction and 1% in the opposite one, and the significant studies report a mean |d| of 0.96, more than five times the true effect. Set d to 0: about 5% are still significant, in either direction. A true d of 0.5 with 14 per group is detected in only about one study in six. With 100 per group and perfect reliability, 96% of studies detect it, and the significant ones estimate it without inflation (mean |d| = 0.52). The power curve uses a normal approximation.">
+  <ASClassicGroups client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The study set the template that followed: a few minutes of resting EEG, a log alpha ratio at
+F4/F3 and a comparison of two small groups. With about 14 participants per group, only a large
+true difference is detected reliably, and the significant results that reach print overestimate
+whatever the true difference is.
+
+#### Later critiques
+
+A meta-analysis found moderate effects for depression and anxiety, and larger effects in adult
+studies with **shorter** recordings, which is not what a robust trait marker would show
+<Cite id="thibodeau2006" />. A later meta-analysis of 16 studies with 1883 people with major
+depression and 2161 controls found no overall difference once heterogeneity was resolved
+(d = −0.007, 95% CI −0.090 to 0.075), with an interaction of sex, age and severity
+<Cite id="vandervinne2017" />. In the iSPOT-D trial, asymmetry did not differ between 1008
+people with major depression and 336 controls, although it interacted with sex and drug class in
+predicting treatment response <Cite id="arns2016" />, a subgroup finding that itself awaits
+replication. A multiverse analysis of five data sets combined plausible choices of reference,
+electrode pair, band, eyes condition and definition of depression: 13 of 270 analyses were
+significant <Cite id="kolodziej2021" />. In 306 participants recorded on four occasions,
+lifetime depression was associated with relatively less left frontal activity after current
+source density, while the average and linked-mastoid references gave less consistent results
+<Cite id="stewart2010" />, so the reference remains part of the story. Methodological reviews
+pointed to the reference, artefacts, many electrode pairs and bands tested without correction,
+and state variance <Cite id="hagemann2004,allen2004" />.
+
+</ClassicResult>
+
+The asymmetry literature shows each mechanism of this page: small samples, a measure whose
+reliability across days is moderate, many defensible analysis choices, and early significant
+reports that larger and pooled samples did not confirm. None of this shows that asymmetry is
+unrelated to emotion or depression; it shows that the small studies could not have told.
+
+<TheMath>
+**Design analysis.** Let an estimate $\hat\theta$ be normally distributed around the true effect
+$D > 0$ with standard error $s$, and significant when $|\hat\theta| > z\,s$ with $z = 1.96$.
+Writing $\mu = D/s$ and $\Phi$, $\varphi$ for the standard normal CDF and density,
+
+$$
+\text{power} = 1 - \Phi(z - \mu) + \Phi(-z - \mu), \qquad
+\text{type S} = \frac{\Phi(-z - \mu)}{\text{power}},
+$$
+
+$$
+\text{type M} = \frac{\mathrm{E}\!\left[\,|\hat\theta| \;\middle|\; |\hat\theta| > z s\right]}{D}
+= \frac{\mu\,[1 - \Phi(z-\mu)] + \varphi(z-\mu) + \varphi(z+\mu) - \mu\,\Phi(-z-\mu)}{\mu \cdot \text{power}}.
+$$
+
+For Cohen’s d from two groups of $n$, $s \approx \sqrt{2/n}$. This is the closed form of the
+simulation in <Cite id="gelman2014" />; the demo’s lower plot uses it.
+
+**Critical effect.** A two-sample t-test with $n$ per group is significant when
+$|d| > t_{0.975,\,2n-2}\sqrt{2/n}$: 1.40 for $n = 5$, 0.78 for $n = 14$ and 0.20 for $n = 200$.
+Any significant study with 14 per group reports $|d| > 0.78$, whatever the true effect.
+
+**Attenuation.** With reliability $\rho$ the observed standardized difference is $d\sqrt{\rho}$, and
+the required sample size for a given power scales roughly as $1/(d^2\rho)$.
+
+**Asymmetry score.** $A = \ln P_{\mathrm{R}} - \ln P_{\mathrm{L}}$ is unchanged when both powers
+are scaled by the same factor. Re-referencing to Cz gives
+$P_i^{(\mathrm{Cz})}(f) = P_i(f) + P_{\mathrm{Cz}}(f) - 2\,\mathrm{Re}\,S_{i,\mathrm{Cz}}(f)$, which adds
+$P_{\mathrm{Cz}}$ to both sides and an asymmetric cross-spectral term.
+</TheMath>
+
+<Choosing>
+- **Judge a significant small study by its design, not its p-value.** Ask what effect is plausible
+  from large studies or meta-analyses, and compute power, type M and type S for that effect at the
+  study’s sample size.
+- **Plan for the effect you expect, discounted.** Published effects from small studies are
+  inflated; planning a replication on them gives an underpowered replication.
+- **Use reliable measures.** Average more trials or minutes, more sessions for trait claims, and
+  report the reliability in your sample.
+- **Fix the analysis in advance.** Pre-register the electrodes, band, reference and test, or show
+  the whole multiverse; flexibility multiplies the chances of a small study finding something.
+- **Pool and replicate.** Multi-site samples, open data and registered reports (results published
+  whatever their direction) remove the filter at its source.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Sample size** | From a power analysis for a plausible, not published, effect size; see [Effect sizes and power](../effect-sizes-power/) | Larger samples cost more; underpowered studies cost more in false leads. |
+| **Interpreting a small significant effect** | Report the design analysis (power, type M) for plausible effects alongside the estimate | Readers may prefer the striking number. |
+| **Measure** | One with known, adequate reliability in the population studied | Reliable measures may need longer recordings. |
+| **Analysis flexibility** | Pre-registered choices, or a multiverse showing all defensible ones | Pre-registration requires decisions before the data are seen. |
+| **Synthesis** | Meta-analysis with a funnel plot, a test for small-study effects and, where possible, unpublished studies | Funnel asymmetry has causes other than bias. |
+| **Asymmetry scores** | F4/F3 and F8/F7 fixed in advance; CSD with the average reference reported alongside; eyes open and closed separately; several minutes, several sessions for trait claims | Each added pair, band or reference is another test. |
+</Decisions>
+
+<Pitfalls>
+- **Taking the effect size of a small significant study at face value.** It is selected to be
+  large. In the demo, significant studies with 20 per group report several times the true d.
+- **Reading a non-significant replication as a failure of the replicators.** When the original
+  estimate is inflated, a replication with the same sample size has much less power than its
+  authors assumed.
+- **Counting significant studies as evidence.** Ten significant small studies can come from
+  nothing when many more stayed unpublished, or when each chose among several analyses.
+- **Ignoring the sign.** At low power, a significant result in the unexpected direction is not
+  a surprising discovery; it is a type S error waiting to happen.
+- **Correcting for attenuation in small samples.** Dividing a noisy correlation by a low
+  reliability amplifies its sampling error as well; correct the expectation, not the claim.
+- **Treating within-session reliability as stability.** For asymmetry, two halves of one minute
+  can agree closely while scores still change between days.
+</Pitfalls>
+
+## Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+from scipy import stats
+
+
+def design(D, s, alpha=0.05):
+    """Power, type S and type M for an estimate ~ N(D, s^2), D > 0 (Gelman & Carlin, 2014)."""
+    z = stats.norm.ppf(1 - alpha / 2)
+    mu = D / s
+    p_hi, p_lo = stats.norm.sf(z - mu), stats.norm.cdf(-z - mu)
+    power = p_hi + p_lo
+    e_abs = mu * p_hi + stats.norm.pdf(z - mu) + stats.norm.pdf(z + mu) - mu * p_lo
+    return power, p_lo / power, e_abs / (power * mu)
+
+
+# Example: a plausible true group difference d = 0.2 in an asymmetry score with reliability 0.7
+d_true, rel = 0.2, 0.7
+for n in (14, 50, 200, 800):  # participants per group
+    power, type_s, type_m = design(d_true * np.sqrt(rel), np.sqrt(2 / n))
+    print(f"n = {n:3d}: power {power:.2f}, type S {type_s:.3f}, exaggeration ratio {type_m:.1f}")
+# n =  14: power 0.07, type S 0.104, exaggeration ratio 5.5
+# n =  50: power 0.14, type S 0.012, exaggeration ratio 2.8
+# n = 200: power 0.41, type S 0.000, exaggeration ratio 1.5
+# n = 800: power 0.93, type S 0.000, exaggeration ratio 1.0
+```
+
+</CodeToggle>
+
+The real-data asymmetry demo has its own code panel (MNE-Python, PhysioNet files), as do the two
+simulations.
+
+<Reporting>
+For any study, and especially a small one:
+
+- **The sample size and how it was chosen**, with the effect size assumed in the power analysis
+  and where it came from.
+- **Every effect size with its confidence interval**, not only the p-value, and the
+  reliability of the measures in the sample (see [Reliability](../reliability/)).
+- **All analyses run**, or a pre-registration that fixed them; for a set of defensible choices,
+  the whole multiverse.
+- **For a meta-analysis:** a funnel plot, a test of small-study effects such as Egger’s
+  regression, and how unpublished studies were sought.
+
+For asymmetry, start from the COBIDAS MEEG recommendations <Cite id="pernet2020" />: whether the
+eyes were open or closed (and whether there was a fixation point), the participant’s position and
+instructions, the reference and ground locations and any re-referencing (with the software and
+parameters for CSD), the spectral method and its parameters, and the exact band edges. Add the
+electrode pairs and sign convention, the amount of artefact-free data per condition, left and
+right power and not only the score, and the reliability of the scores.
+
+> *"With 40 participants per group, the study had 80% power for d = 0.63 and 23% power for
+> d = 0.25, the pooled estimate of previous large studies; at d = 0.25 a significant result would
+> overestimate the effect by a factor of about 2. Asymmetry (ln F4 − ln F3 alpha power, 8 to
+> &lt;13 Hz) after current source density did not differ between groups (d = 0.12, 95% CI −0.32 to
+> 0.56; average reference: d = 0.08). Split-half reliability was 0.91 within the session and the
+> two-week test–retest ICC(3,1) was 0.62."* (Illustrative numbers.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['button2013', 'gelman2014', 'ioannidis2008', 'egger1997', 'henriques1991', 'davidson1992', 'thibodeau2006', 'vandervinne2017', 'arns2016', 'kolodziej2021', 'stewart2010', 'hagemann2001', 'tomarken1992', 'hagemann2002', 'allen2004', 'hagemann2004', 'smith2017', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    button2013: 'Low power in neuroscience: fewer true effects found, inflated effect sizes, less reproducible results.',
+    gelman2014: 'Design analysis with type S (sign) and type M (magnitude) errors.',
+    ioannidis2008: 'Why newly discovered associations tend to be inflated (the winner’s curse).',
+    egger1997: 'Funnel plot asymmetry and the regression test for small-study effects.',
+    henriques1991: 'The classic result: relatively more left frontal alpha in 15 depressed participants than 13 controls.',
+    davidson1992: 'The approach/withdrawal model of anterior asymmetry.',
+    thibodeau2006: 'Meta-analysis: moderate effects for depression and anxiety, larger with shorter recordings.',
+    vandervinne2017: 'Meta-analysis of 16 studies, 1883 patients and 2161 controls: no overall difference.',
+    arns2016: 'iSPOT-D: no asymmetry difference between 1008 patients and 336 controls; sex-specific prediction of treatment response.',
+    kolodziej2021: 'Multiverse analysis of five data sets: 13 of 270 analyses significant.',
+    stewart2010: 'Large sample, four sessions: depression effects clearer with CSD than with other references.',
+    hagemann2001: 'Anterior asymmetry scores agree poorly across Cz, ears, average reference and CSD.',
+    tomarken1992: 'Test–retest stability and internal consistency of resting asymmetry.',
+    hagemann2002: 'Latent state–trait analysis: about 60% trait and 40% occasion-specific variance.',
+    allen2004: 'From raw signals to asymmetry metrics: reference, artefacts, transforms, recording.',
+    hagemann2004: 'Methodological problems of asymmetry research and solutions.',
+    smith2017: 'Updated primer on recording, processing and interpreting frontal asymmetry.',
+    pernet2020: 'The published COBIDAS MEEG recommendations: bands, reference and what to report.',
+    schalk2004: 'Source of the EEG Motor Movement/Imagery dataset used in the real-data demo (cite with Goldberger et al., 2000).',
+    goldberger2000: 'PhysioNet, which hosts the EEG Motor Movement/Imagery dataset.',
+  }}
+/>

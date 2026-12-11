@@ -1,0 +1,62 @@
+---
+/**
+ * The significance filter: the sampling distribution of an estimate of a small true effect, with
+ * the regions beyond ±1.96 standard errors (the significant, publishable estimates) shaded.
+ * True effect 0.2, standard error 0.33 (two groups of 18): power 0.09, type M 3.9, type S 0.04
+ * (closed form in src/lib/dsp/smallStudies.ts).
+ */
+import { designErrors } from '../../../lib/dsp/smallStudies';
+const D = 0.2;
+const SE = Math.sqrt(2 / 18);
+const e = designErrors(D, SE);
+const W = 560, H = 230, m = { l: 20, r: 20, t: 24, b: 44 };
+const x0 = -1.2, x1 = 1.6;
+const sx = (v: number) => m.l + ((v - x0) / (x1 - x0)) * (W - m.l - m.r);
+const pdf = (v: number) => Math.exp(-0.5 * ((v - D) / SE) ** 2);
+const sy = (p: number) => H - m.b - p * (H - m.t - m.b);
+const crit = 1.96 * SE;
+const pts = (a: number, b: number) => {
+  const out: string[] = [];
+  for (let i = 0; i <= 120; i++) { const v = a + ((b - a) * i) / 120; out.push(`${sx(v).toFixed(1)},${sy(pdf(v)).toFixed(1)}`); }
+  return out;
+};
+const curve = `M${pts(x0, x1).join('L')}`;
+const area = (a: number, b: number) => `M${sx(a).toFixed(1)},${sy(0)}L${pts(a, b).join('L')}L${sx(b).toFixed(1)},${sy(0)}Z`;
+// mean of the significant estimates (positive side), to mark the exaggeration
+const meanSig = D * e.typeM;
+const ticks = [-1, -0.5, 0, 0.5, 1, 1.5];
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Normal sampling distribution of an estimate centred on a true effect of 0.2. Only the two tails beyond plus or minus 1.96 standard errors are significant. The right tail lies above 0.65, more than three times the true effect; the small left tail has the wrong sign." class="ss-filter">
+  <path d={area(crit, x1)} class="sig" />
+  <path d={area(x0, -crit)} class="wrong" />
+  <path d={curve} class="curve" />
+  <line x1={sx(x0)} x2={sx(x1)} y1={sy(0)} y2={sy(0)} class="axis" />
+  {ticks.map((v) => (<g><line x1={sx(v)} x2={sx(v)} y1={sy(0)} y2={sy(0) + 4} class="axis" /><text x={sx(v)} y={sy(0) + 17} class="tick" text-anchor="middle">{v < 0 ? `−${-v}` : v}</text></g>))}
+  <line x1={sx(D)} x2={sx(D)} y1={m.t - 6} y2={sy(0)} class="truth" />
+  <text x={sx(D)} y={m.t - 10} class="lab" text-anchor="middle">true effect {D}</text>
+  <line x1={sx(crit)} x2={sx(crit)} y1={sy(0.55)} y2={sy(0)} class="crit" />
+  <line x1={sx(-crit)} x2={sx(-crit)} y1={sy(0.55)} y2={sy(0)} class="crit" />
+  <text x={sx(crit) + 4} y={sy(0.5)} class="note">p &lt; .05 beyond here</text>
+  <line x1={sx(meanSig)} x2={sx(meanSig)} y1={sy(0.32)} y2={sy(0)} class="msig" />
+  <text x={sx(meanSig) + 4} y={sy(0.28)} class="lab-sig">average significant</text>
+  <text x={sx(meanSig) + 4} y={sy(0.28) + 15} class="lab-sig">estimate {meanSig.toFixed(2)} ({e.typeM.toFixed(1)} ×)</text>
+  <text x={sx(-crit) - 4} y={sy(0.2)} class="lab-wrong" text-anchor="end">wrong sign</text>
+  <text x={sx(-crit) - 4} y={sy(0.2) + 15} class="lab-wrong" text-anchor="end">({(100 * e.typeS).toFixed(0)}% of significant)</text>
+  <text x={(m.l + W - m.r) / 2} y={H - 8} class="lab" text-anchor="middle">Estimated effect (Cohen’s d), two groups of 18</text>
+</svg>
+
+<style>
+  .ss-filter { font-family: var(--font-sans); }
+  .curve { fill: none; stroke: var(--fig-ink); stroke-width: 1.6; }
+  .sig { fill: var(--fig-accent); opacity: 0.35; }
+  .wrong { fill: var(--fig-pos); opacity: 0.45; }
+  .axis { stroke: var(--fig-ink); stroke-width: 1; }
+  .tick { fill: var(--fig-muted); font-size: 12px; }
+  .truth { stroke: var(--fig-ink); stroke-width: 1.4; }
+  .crit { stroke: var(--fig-muted); stroke-dasharray: 4 3; }
+  .msig { stroke: var(--fig-accent); stroke-width: 2; }
+  .lab { fill: var(--fig-ink); font-size: 13px; }
+  .note { fill: var(--fig-muted); font-size: 12px; }
+  .lab-sig { fill: var(--fig-accent); font-size: 12.5px; font-weight: 600; }
+  .lab-wrong { fill: var(--fig-pos); font-size: 12.5px; font-weight: 600; }
+</style>

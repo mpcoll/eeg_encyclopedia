@@ -1,0 +1,42 @@
+---
+/**
+ * Observed variance across participants = true-score variance + measurement-error variance
+ * (mean SME²). Reliability is the true share. For a difference of two strongly correlated scores
+ * the true variance shrinks while the error variances add. Values: ERP CORE N170 mean amplitude at
+ * PO8, 110–150 ms, 37 participants, all accepted trials (as in the RLRealData demo).
+ */
+const bars = [
+  { label: 'Faces', sub: 'one condition', trueV: 28.97, err: 0.66 },
+  { label: 'Cars', sub: 'one condition', trueV: 22.44, err: 0.69 },
+  { label: 'Faces − cars', sub: 'difference score', trueV: 6.01, err: 1.35 },
+];
+const W = 560, H = 200, x0 = 130, scale = 9.5, bh = 30, gap = 24, y0 = 30;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Three horizontal stacked bars: true-score variance and measurement-error variance for faces, cars and the faces minus cars difference. The difference has less true variance and more error variance, so a lower reliability." class="rl-var">
+  <text x={x0} y={16} class="lab">variance across participants (µV²)</text>
+  {bars.map((b, i) => {
+    const y = y0 + i * (bh + gap);
+    const rel = b.trueV / (b.trueV + b.err);
+    return (
+      <g>
+        <text x={x0 - 8} y={y + 14} class="name" text-anchor="end">{b.label}</text>
+        <text x={x0 - 8} y={y + 28} class="sub" text-anchor="end">{b.sub}</text>
+        <rect x={x0} y={y} width={b.trueV * scale} height={bh} class="true" />
+        <rect x={x0 + b.trueV * scale} y={y} width={b.err * scale} height={bh} class="err" />
+        <text x={x0 + (b.trueV + b.err) * scale + 8} y={y + 20} class="rel">reliability {rel.toFixed(2)}</text>
+      </g>
+    );
+  })}
+  <rect x={x0} y={H - 22} width="14" height="12" class="true" /><text x={x0 + 20} y={H - 12} class="sub">true differences between people</text>
+  <rect x={x0 + 230} y={H - 22} width="14" height="12" class="err" /><text x={x0 + 250} y={H - 12} class="sub">measurement error (mean SME²)</text>
+</svg>
+
+<style>
+  .rl-var { font-family: var(--font-sans); }
+  .true { fill: var(--fig-accent); opacity: 0.75; }
+  .err { fill: var(--fig-pos); opacity: 0.8; }
+  .name { fill: var(--fig-ink); font-size: 13.5px; font-weight: 600; }
+  .sub { fill: var(--fig-muted); font-size: 12px; }
+  .lab { fill: var(--fig-muted); font-size: 12px; }
+  .rel { fill: var(--fig-ink); font-size: 13px; }
+</style>
