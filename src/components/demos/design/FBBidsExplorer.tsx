@@ -153,7 +153,7 @@ export default function FBBidsExplorer() {
       {cur.binary ? (
         <p className="demo-readout">Binary data (the samples, 33 channels × 386 047 samples as 32-bit floats): not shown.</p>
       ) : (
-        <pre style={ST.pre}>
+        <pre style={ST.pre} tabIndex={0} aria-label={`Contents of ${cur.path}`}>
           {cur.text}
           {cur.more_lines ? `\n… ${cur.more_lines} more lines` : ''}
         </pre>

@@ -66,7 +66,7 @@ export default function CCArena() {
         <Slider label="Coupling strength" value={coupling} min={0.1} max={0.9} step={0.05} format={(v) => v.toFixed(2)} onChange={setCoupling} />
         <Slider label="Lag of Y behind X" value={lagMs} min={0} max={50} step={5} format={(v) => `${v} ms`} onChange={setLagMs} />
       </div>
-      <div style={{ overflowX: 'auto', marginTop: '0.6rem' }}>
+      <div style={{ overflowX: 'auto', marginTop: '0.6rem' }} tabIndex={0} role="region" aria-label="Connectivity measures for the current settings">
         <table className="demo-table cc-table" style={{ borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}>
           <thead>
             <tr>

@@ -254,7 +254,7 @@ export default function APSpectrumBuilder() {
     const alphaB = groups.band[1];
     const alphaP = groups.periodic[1];
     return (
-      <div style={{ opacity: stale ? 0.6 : 1, transition: 'opacity 0.15s' }}>
+      <div style={{ opacity: stale ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={stale}>
         {controls}
         <div className="demo-panel-title">Average spectra ({groups.paired ? `${groups.n} participants` : `${groups.n} per group`}), log10 power</div>
         <LinePlot

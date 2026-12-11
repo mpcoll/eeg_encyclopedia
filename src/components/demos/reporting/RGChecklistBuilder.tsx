@@ -164,10 +164,11 @@ export default function RGChecklistBuilder({ pages, presets, defaultPreset, sour
                 <span className="rgc-count">
                   {n} of {ids.length}
                 </span>
-                <button type="button" className="rgc-all" onClick={(e) => (e.preventDefault(), setMany(ids, n < ids.length))}>
-                  {n < ids.length ? 'all' : 'none'}
-                </button>
               </summary>
+              {/* Outside <summary>, which may not hold another control; CSS puts it on the summary's row. */}
+              <button type="button" className="rgc-all" aria-label={`${n < ids.length ? 'Select all' : 'Select none'}: ${s.title}`} onClick={() => setMany(ids, n < ids.length)}>
+                {n < ids.length ? 'all' : 'none'}
+              </button>
               {s.groups.map((g) => (
                 <div key={g.title} className="rgc-group">
                   {s.groups.length > 1 && <div className="rgc-group-title">{g.title}</div>}

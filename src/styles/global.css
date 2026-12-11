@@ -16,7 +16,7 @@
   /* Block colours (page template) */
   --c-tldr: #2f5fd0;
   --c-choose: #7a4cc2;
-  --c-decide: #0e8a6a;
+  --c-decide: #0b7a5d;  /* ≥ 4.5:1 on --bg, --bg-muted and the block tint (WCAG AA) */
   --c-pitfall: #c2410c;
   --c-report: #4b5563;
   --c-math: #8a6d0e;
@@ -25,7 +25,7 @@
   /* Section colours (pipeline map) */
   --s-foundations: #64748b;
   --s-design-recording: #0e7490;
-  --s-preprocessing: #0e8a6a;
+  --s-preprocessing: #0b7a5d;
   --s-analysis: #2f5fd0;
   --s-source: #7a4cc2;
   --s-statistics: #c2410c;
@@ -176,10 +176,10 @@ pre code {
   padding: 0;
 }
 
-/* Shiki dual themes */
+/* Shiki dual themes (white behind the light theme: its comment grey needs it for 4.5:1 contrast) */
 .astro-code,
 .astro-code span {
-  background-color: var(--shiki-light-bg) !important;
+  background-color: var(--shiki-light-bg, #ffffff) !important;
   color: var(--shiki-light);
 }
 

@@ -85,7 +85,7 @@ export default function CRCortex() {
         <Slider label={kind === 'jitter' ? 'Error per electrode (SD in each direction)' : kind === 'twist' ? 'Displacement at ear level' : 'Displacement at the vertex'} value={d} min={0} max={20} step={1} unit="mm" onChange={setD} />
         <Segmented<MinNormMethod> label="Inverse method" value={method} onChange={setMethod} options={[{ value: 'sLORETA', label: 'sLORETA' }, { value: 'dSPM', label: 'dSPM' }]} />
       </div>
-      <div style={{ marginTop: '0.8rem', opacity: stale ? 0.55 : 1, transition: 'opacity 0.2s' }}>
+      <div style={{ marginTop: '0.8rem', opacity: stale ? 0.55 : 1, transition: 'opacity 0.2s' }} aria-busy={stale}>
         <BrainView
           mesh={mesh}
           values={values}

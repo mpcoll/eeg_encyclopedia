@@ -70,7 +70,7 @@ export default function RealDataTFR() {
   const busy = dSpec !== spec || dCond !== cond || dChan !== chan;
   const end = data.meta.movement_end_s;
   return (
-    <div style={{ opacity: busy ? 0.7 : 1, transition: 'opacity 0.15s' }}>
+    <div style={{ opacity: busy ? 0.7 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
       <div className="demo-controls" style={{ marginTop: 0, marginBottom: '0.6rem' }}>
         <Segmented<Cond> label="Movement" value={cond} onChange={setCond} options={[{ value: 'right', label: 'Right fist' }, { value: 'left', label: 'Left fist' }]} />
         <Segmented<Chan> label="Electrode" value={chan} onChange={setChan} options={[{ value: 'C3', label: 'C3 (left hemisphere)' }, { value: 'C4', label: 'C4 (right hemisphere)' }]} />

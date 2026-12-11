@@ -156,7 +156,7 @@ export default function CMRealData() {
   return (
     <div>
       {controls}
-      <div style={{ opacity: stale ? 0.6 : 1 }}>
+      <div style={{ opacity: stale ? 0.6 : 1 }} aria-busy={stale}>
         <LinePlot
           x={data.timesMs}
           height={220}

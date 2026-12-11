@@ -297,7 +297,7 @@ export default function ICAExplorer() {
           const on = drop.includes(k);
           return (
             <div key={k} style={{ border: `2px solid ${k === sel ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 6, padding: '0.2rem 0.1rem', background: on ? 'var(--bg-elev)' : 'transparent', textAlign: 'center', fontSize: '0.72rem', lineHeight: 1.2 }}>
-              <button type="button" onClick={() => setSel(k)} aria-label={`Inspect ${icName(k)}`} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
+              <button type="button" onClick={() => setSel(k)} aria-pressed={k === sel} title={`Inspect ${icName(k)}`} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
                 <Thumb values={base.maps[k]} size={56} />
                 <div style={{ fontWeight: 600 }}>{icName(k)}</div>
                 <div style={{ color: label(k) === 'brain' ? 'var(--text-muted)' : 'var(--c-pitfall)' }}>{label(k)} {pTop(k).toFixed(2)}</div>

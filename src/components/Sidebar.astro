@@ -10,6 +10,7 @@ interface Props {
 const { currentId, currentSection } = Astro.props;
 const written = await getWrittenIds();
 const activeSection = currentSection ?? currentId?.split('/')[0];
+const anyPlanned = sections.some((s) => s.groups.some((g) => g.topics.some((t) => !written.has(`${s.id}/${t.slug}`) && !t.custom)));
 ---
 
 <nav class="sidebar" aria-label="Encyclopedia sections">
@@ -51,7 +52,7 @@ const activeSection = currentSection ?? currentId?.split('/')[0];
       );
     })
   }
-  <p class="sb-legend"><span class="planned">Grey</span> = planned page</p>
+  {anyPlanned && <p class="sb-legend"><span class="planned">Italic</span> = planned page</p>}
 </nav>
 
 <style>
@@ -115,7 +116,7 @@ const activeSection = currentSection ?? currentId?.split('/')[0];
   }
   a.planned {
     color: var(--text-muted);
-    opacity: 0.75;
+    font-style: italic;
   }
   a.compare::before {
     content: '⇄ ';
@@ -138,6 +139,6 @@ const activeSection = currentSection ?? currentId?.split('/')[0];
     padding-left: 0.4rem;
   }
   .sb-legend .planned {
-    opacity: 0.75;
+    font-style: italic;
   }
 </style>

@@ -100,7 +100,7 @@ export default function AELeakage() {
           <div className="demo-legend">
             <span style={{ ['--sw' as string]: 'var(--accent)' }}>plain AEC</span>
             <span style={{ ['--sw' as string]: 'var(--c-decide)' }}>orthogonalized AEC</span>
-            <span style={{ ['--sw' as string]: 'var(--accent)', opacity: 0.7 }}>dashed: plain AEC of the sources themselves</span>
+            <span style={{ ['--sw' as string]: 'var(--accent)' }}>dashed: plain AEC of the sources themselves</span>
             <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>chance (95%, shifted surrogates)</span>
           </div>
         </div>

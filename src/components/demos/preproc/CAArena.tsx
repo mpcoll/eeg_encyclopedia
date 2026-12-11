@@ -76,7 +76,7 @@ export default function CAArena() {
       {!out || !sim ? (
         <p className="demo-readout">Simulating and cleaning (ICA takes a few seconds)…</p>
       ) : (
-        <div style={{ opacity: busy ? 0.55 : 1 }}>
+        <div style={{ opacity: busy ? 0.55 : 1 }} aria-busy={busy}>
           <table className="demo-table">
             <thead>
               <tr>

@@ -82,15 +82,18 @@ const sourceUrl = origin + url('reporting/reporting-guidelines');
   .rgc-presets .rgc-label { margin-right: 0.2rem; }
   .rgc-presets .demo-button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
   .rgc-picker { border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0.7rem; background: var(--bg); }
-  .rgc-section { border-bottom: 1px solid var(--border); padding: 0.35rem 0; }
+  .rgc-section { border-bottom: 1px solid var(--border); padding: 0.35rem 0; position: relative; }
   .rgc-section:last-child { border-bottom: none; }
-  .rgc-section summary { cursor: pointer; display: flex; align-items: center; gap: 0.6rem; list-style-position: outside; }
+  .rgc-section summary { cursor: pointer; display: flex; align-items: center; gap: 0.6rem; list-style-position: outside; padding-right: 3.4rem; min-height: 1.4rem; }
   .rgc-section summary::-webkit-details-marker { display: none; }
   .rgc-section summary::before { content: '▸'; color: var(--text-muted); font-size: 0.8rem; width: 0.8rem; }
   .rgc-section[open] summary::before { content: '▾'; }
   .rgc-section-title { font-weight: 700; }
   .rgc-count { font-size: 0.8rem; color: var(--text-muted); margin-left: auto; }
   .rgc-all {
+    position: absolute;
+    right: 0;
+    top: 0.45rem;
     font: inherit;
     font-size: 0.78rem;
     background: none;

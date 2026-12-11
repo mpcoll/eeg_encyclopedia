@@ -38,10 +38,14 @@ const items = ids.map((i) => ({ id: i, ref: getReference(i) }));
 }
 
 <style>
+  /* Underlined, not only coloured, so that a citation reads as a link without colour (WCAG 1.4.1). */
   .cite a {
-    text-decoration: none;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 2px;
   }
   .cite a:hover {
-    text-decoration: underline;
+    text-decoration-color: currentColor;
   }
 </style>

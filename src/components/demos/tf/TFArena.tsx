@@ -148,7 +148,7 @@ export default function TFArena() {
       </div>
       {isReal && error && <p className="demo-readout">Real-data files are not available here ({error}).</p>}
       {isReal && !error && !real && <p className="demo-readout">Loading EEG data (~1.5 MB)…</p>}
-      <div className="demo-pair" style={{ opacity: busy ? 0.65 : 1, transition: 'opacity 0.15s' }}>
+      <div className="demo-pair" style={{ opacity: busy ? 0.65 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
         {METHODS.map((m) => {
           const r = results[m];
           return (
