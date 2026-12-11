@@ -166,13 +166,15 @@ A short list of the papers a reader should actually go and read, with a one-line
 References live in `src/data/references.ts`, where every DOI is checked against Crossref
 (`python data/scripts/verify_references.py`). Cite in the text with `<Cite id="cohen2019" />`
 → <Cite id="cohen2019" />, or `<Cite id="cohen2019" narrative />` → <Cite id="cohen2019" narrative />,
-and list them with:
+and list them with the block below. Every id the page links to must be in this list: ids cited in the
+text, in captions and in classic results, and the references a `dataset` prop adds to a demo's
+source line. A test (`src/lib/content/citations.test.ts`) fails the build if one is missing.
 
 ```mdx
 <References ids={['cohen2019']} notes={{ cohen2019: 'Why it is worth reading.' }} />
 ```
 
-<References ids={['cohen2019']} notes={{ cohen2019: 'Why it is worth reading.' }} />
+<References ids={['cohen2019', 'cohen2014', 'tallonbaudry1996', 'pernet2020']} notes={{ cohen2019: 'Why it is worth reading.', cohen2014: 'Example of a book reference, cited in the figure caption above.', tallonbaudry1996: 'Example of a classic-result reference, cited in the classic-result block above.', pernet2020: 'COBIDAS MEEG: cited in every How to report it block.' }} />
 
 ## 12. Previous / next
 

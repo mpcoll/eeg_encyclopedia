@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ref from './fixtures/complexity_antropy.json';
 import {
@@ -14,14 +13,10 @@ import {
 } from '../complexity';
 import { gaussian, rng } from '../random';
 
-// Inputs reproduced exactly as in data/scripts/make_complexity_fixtures.py
-const meta = JSON.parse(readFileSync('public/data/eegbci_rest.json', 'utf8'));
-const buf = readFileSync('public/data/eegbci_rest.bin');
-const ints = new Int16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2);
-const ch = meta.channels.indexOf('O1');
-const nT: number = meta.n_times;
-const off = ch * nT; // eyes open, participant 1
-const eeg = Float64Array.from(ints.subarray(off + 1600, off + 1600 + 4096), (v) => v * meta.scale_uv.open[0][ch]);
+// Inputs reproduced exactly as in data/scripts/make_complexity_fixtures.py. The EEG segment
+// (EEGBCI resting data, participant 1, O1, eyes open, samples 1600–5695) is stored in the fixture
+// as int16 values and their scale, as in public/data/eegbci_rest.bin, which is generated in CI.
+const eeg = Float64Array.from(ref.eeg_input.ints, (v) => v * ref.eeg_input.scale_uv);
 const g = gaussian(rng(1));
 const white = Float64Array.from({ length: 2000 }, () => g());
 

@@ -3,7 +3,10 @@
 Inputs are reproducible in the browser: 4096 samples of the EEGBCI resting
 recording stored in public/data/eegbci_rest.{json,bin} (participant 1, O1,
 eyes open, from 10 s, unfiltered) and white noise drawn with the browser's
-PRNG (mulberry32 + Box-Muller, ported below).
+PRNG (mulberry32 + Box-Muller, ported below). The EEG segment is also written
+to the fixture (int16 values and their scale), so that the tests do not need
+the EEGBCI data, which is generated in CI and not committed (run
+make_eegbci_rest_data.py first to regenerate this fixture).
 
 Usage: python data/scripts/make_complexity_fixtures.py
 Requires antropy 0.2.3, numpy (neurokit2 0.3.0 optional, for a cross-check).
@@ -99,8 +102,9 @@ def main():
     n_ch, n_t = len(meta["channels"]), meta["n_times"]
     ch = meta["channels"].index("O1")
     off = ((0 * len(meta["subjects"]) + 0) * n_ch + ch) * n_t  # open, participant 1
-    eeg = ints[off : off + n_t].astype(float) * meta["scale_uv"]["open"][0][ch]
-    eeg = eeg[1600 : 1600 + 4096]
+    scale = meta["scale_uv"]["open"][0][ch]
+    seg = ints[off + 1600 : off + 1600 + 4096]
+    eeg = seg.astype(float) * scale
 
     g = gaussian(mulberry32(1))
     white = np.array([g() for _ in range(2000)])
@@ -108,6 +112,7 @@ def main():
     surr = phase_randomize(eeg, 7)
     pink = coloured_noise(4096, 160.0, 1.5, 4.0, 3)
     out = dict(
+        eeg_input=dict(ints=seg.tolist(), scale_uv=scale),
         eeg=measures(eeg),
         white=measures(white),
         surrogate=dict(first=surr[:8].tolist(), sum_sq=float(np.sum(surr**2)), measures=measures(surr)),
