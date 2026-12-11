@@ -1,0 +1,104 @@
+---
+description: "The most consequential mistakes in EEG analysis, from circular window selection to decoding leakage, with every pitfall listed on the site gathered in one searchable list, grouped by stage and linked to the page that explains it."
+status: review
+updated: 2026-12-11
+---
+import PitfallIndex from '../../../components/reference/PitfallIndex.astro';
+
+<TLDR>
+Every method page on this site ends with a list of common pitfalls. This page gathers them in one
+place, grouped by stage and searchable, each linked to the page that explains it. Above the full list
+is a short selection of the ten mistakes that do the most damage, because they create effects that do
+not exist (circular selection, uncorrected or misread tests, leakage in decoding), distort the signal
+being measured (filters, baselines, references), or make results impossible to check (incomplete
+reporting, small samples). Most of them are not exotic: they recur across stages under different names,
+and a few questions catch many of them. Was anything chosen by looking at the effect? Do the
+conditions differ in trial count, noise or power? Does the claim go beyond what the test, the montage
+or the model can support?
+</TLDR>
+
+## The ten that matter most
+
+This selection is ours: it ranks pitfalls by how much they can change a conclusion, not by how often
+they occur, which few studies have counted. Where frequencies have been measured, they are given.
+
+1. **Choosing the window, electrodes or frequencies from the effect itself.** Picking the time window
+   where the conditions differ most in the grand average, then testing that window, selects noise and
+   produces significant effects even in null data <Cite id="luck2017,kriegeskorte2009" />. Fix the
+   window from prior work or from a contrast that is independent of the one tested, such as the
+   average of all conditions. See [Multiple comparisons](../../statistics/multiple-comparisons/) and
+   [ERP measurement](../../analysis/erp-measurement/).
+2. **Testing many points, windows or factors without correcting for them, and counting only the tests
+   that are reported.** A three-way ANOVA alone holds seven tests <Cite id="luck2017" />; the family is
+   every test run. See [Multiple comparisons](../../statistics/multiple-comparisons/) and
+   [Compare: correction methods](../../statistics/compare-corrections/).
+3. **Reading a significant cluster as significant samples.** A cluster-based permutation test does not
+   establish when an effect starts or where it is; reporting a cluster’s onset as the effect onset is a
+   common misreading <Cite id="sassenhagen2019" />. See
+   [Cluster-based permutation tests](../../statistics/cluster-permutation/).
+4. **Comparing biased measures across unequal trial counts.** Peak amplitude, ITC, PLV, coherence and
+   other non-linear measures are larger with fewer trials, so the rarer condition looks bigger or more
+   synchronized by chance. Use unbiased measures (mean amplitude, PPC, debiased wPLI²) or equalize the
+   counts. See [Compare: ERP measures](../../analysis/compare-erp-measures/),
+   [Inter-trial coherence](../../analysis/itc/) and
+   [Connectivity: an introduction](../../analysis/connectivity-intro/).
+5. **A strong high-pass filter for slow ERP components.** A 1 Hz high-pass shrinks a P3 and adds
+   opposite-polarity dips before and after it <Cite id="tanner2015" />. Use 0.1 Hz or lower for ERPs,
+   or show that the cutoff does not change the result. See [Filtering](../../preprocessing/filtering/).
+6. **Not looking before time 0.** A difference that is already present in the baseline is not caused by
+   the event, and baseline correction can turn it into an effect of the opposite sign after the event.
+   See [Epoching and baseline correction](../../preprocessing/epoching-baseline/).
+7. **Reading sensor-level connectivity as interaction between areas.** Volume conduction and the
+   reference make neighbouring, and sometimes distant, electrodes coherent without any interaction
+   <Cite id="bastos2016" />. See [Connectivity: an introduction](../../analysis/connectivity-intro/) and
+   [Compare: connectivity measures](../../analysis/compare-connectivity/).
+8. **Leakage in decoding.** Testing on training trials, or fitting scaling, PCA, ICA or channel
+   selection on all trials before cross-validation, lets the test data into training and makes even the
+   baseline decodable. See [Decoding](../../analysis/decoding/) and
+   [Compare: classifiers](../../analysis/compare-classifiers/).
+9. **Claiming more precision than the source estimate has.** With few electrodes and a template head,
+   the estimate spreads over centimetres and its peak moves with the noise: the data support the lobe,
+   not the gyrus. See [Low-density EEG and reporting](../../source/low-density/) and
+   [Resolution analysis](../../source/resolution-analysis/).
+10. **Small samples and incomplete methods.** In 150 ERP articles published between 2011 and 2017, an
+    average of 63% of the reporting guidelines were followed, the average sample was 21 participants per
+    group, and power to detect a small effect was estimated at .10 to .18 <Cite id="clayson2019" />.
+    Plan the sample for the effect you expect, and report every parameter a reader needs to repeat the
+    analysis <Cite id="pernet2020" />. See [Effect sizes and power](../../statistics/effect-sizes-power/)
+    and [Reporting guidelines](../../reporting/reporting-guidelines/).
+
+Two more patterns run through the full list below. **Ignoring a source of variance**: averaging over
+stimuli and testing only across participants ignores the variance between items and inflates false
+positives <Cite id="judd2012" /> (see [Mixed-effects models](../../statistics/mixed-models/)).
+**Changing the reference frame between comparisons**: amplitudes measured with different references,
+filters or montages are different quantities (see [Re-referencing](../../preprocessing/referencing/)).
+
+## Every pitfall on the site
+
+<Demo title="Every pitfall on the site" why="Each page lists the mistakes specific to its method; seen together, the same few errors, such as circular selection or unequal trial counts, recur at every stage." task="Choose a stage to open its list, or search for ‘trial count’ and see how many pages warn about it." caption="Generated from the Common pitfalls block of every written page when the site is built, so it always matches the pages. Each heading links to the page that explains its pitfalls; citations link to the bibliography.">
+  <PitfallIndex />
+</Demo>
+
+## Using this page in a review
+
+The list is long on purpose: it is meant to be searched, not read. When reviewing a manuscript, or your
+own analysis, search for the methods it uses (‘ICA’, ‘baseline’, ‘wPLI’, ‘cluster’) and check each
+pitfall that comes up against the methods section. Pair it with the
+[Reporting guidelines](../../reporting/reporting-guidelines/) for what should be reported, and with the
+[Cheat sheets](../cheat-sheets/) for the defaults each page recommends.
+
+## Key references
+
+<References
+  ids={['luck2017', 'kriegeskorte2009', 'sassenhagen2019', 'tanner2015', 'bastos2016', 'judd2012', 'clayson2019', 'pernet2020']}
+  notes={{
+    luck2017: 'How analytic flexibility in ERP studies produces significant effects in any experiment, and how to avoid it.',
+    kriegeskorte2009: 'Circular analysis (double dipping) in systems neuroscience.',
+    sassenhagen2019: 'What a cluster-based permutation test does and does not establish about latency and location.',
+    tanner2015: 'How high-pass filters distort ERPs, with recommended cutoffs.',
+    bastos2016: 'A tutorial review of functional connectivity analysis and its pitfalls, including volume conduction.',
+    judd2012: 'Treating stimuli as a random factor.',
+    clayson2019: 'How often ERP articles follow the reporting guidelines, and how large and well powered their samples are.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

@@ -101,7 +101,7 @@ average reference is a projection, or when `rank` is given). Each ICA component 
 interpolated from the others and each SSP projector removes one more dimension. An estimate that treats
 those near-zero eigenvalues as real noise divides by numbers close to zero and inflates whatever lies
 there. Give the rank explicitly (`rank=dict(eeg=n_channels - 1 - n_removed)`) or let MNE-Python estimate
-it, and check that the number makes sense.
+it, and check that the number makes sense. See [the rank demo](../../preprocessing/referencing/#a-reference-costs-one-dimension-rank) for what a lost dimension looks like in real data.
 
 ## Scaling to the data: trials and participants
 

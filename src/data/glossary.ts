@@ -1098,4 +1098,38 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'statistics/effect-sizes-power',
   },
   /* end mixed-models, bayesian, effect-sizes-power (fork Y) */
+  /* rank (fork R) */
+  'data-rank': {
+    term: 'Rank (of the data)',
+    definition: 'The number of independent directions in which the channels vary: the number of non-zero singular values of the channels × samples matrix. A channel that is a combination of others (after a re-reference, an interpolation or the removal of ICA components) adds no direction, so the rank is lower than the number of channels; ICA, whitening and beamformers must use the rank, not the channel count.',
+    see: 'preprocessing/referencing',
+  },
+  /* end rank (fork R) */
+  /* visualization (fork VA) */
+  'perceptual-colormap': {
+    term: 'Perceptually uniform colour map',
+    definition: 'A colour map in which equal steps in the data look like equal steps in colour, usually with lightness changing monotonically (e.g. viridis). Rainbow maps such as jet are not: their bright yellow and cyan bands create boundaries that are not in the data.',
+    see: 'reporting/visualization',
+  },
+  'diverging-colormap': {
+    term: 'Diverging colour map',
+    definition: 'A colour map with a light neutral middle and two hues for values below and above it (e.g. RdBu_r, blue–white–red), for signed data such as voltages or baseline-corrected power. Its middle means zero only if the colour limits are symmetric around zero.',
+    see: 'reporting/visualization',
+  },
+  'butterfly-plot': {
+    term: 'Butterfly plot',
+    definition: 'All channels of an ERP overlaid on one time axis, often with the global field power below, to show when the scalp field is strong before choosing channels or times.',
+    see: 'reporting/visualization',
+  },
+  'erp-image': {
+    term: 'ERP image',
+    definition: 'An image with one row per single trial and colour for voltage, often sorted by a variable such as response time and smoothed across neighbouring rows, with the average below (Jung et al., 2001; mne.viz.plot_epochs_image).',
+    see: 'reporting/visualization',
+  },
+  'within-subject-ci': {
+    term: 'Within-participant confidence interval',
+    definition: 'An interval for a condition mean that leaves out the variability between participants’ overall levels, which does not affect comparisons between conditions measured in the same participants (Cousineau, 2005, with Morey’s 2008 correction). It describes the precision of condition differences, not of the absolute level.',
+    see: 'reporting/visualization',
+  },
+  /* end visualization (fork VA) */
 };

@@ -1,0 +1,234 @@
+---
+description: "MNE-Python, EEGLAB, FieldTrip and Brainstorm compared: language and licence, scripting or graphical interface, what each offers for preprocessing, ICA, time-frequency analysis, source modelling, connectivity, statistics, decoding and BIDS, the defaults that differ between them (filters, ICA algorithm, baseline, cluster-test tails, the reference for source modelling), the same pipeline step written in all four, and the companion tools worth knowing."
+status: review
+updated: 2026-12-11
+---
+import TBRosetta from '../../../components/demos/reference/TBRosetta.tsx';
+
+<TLDR>
+The four main open-source toolboxes cover the same core methods; choose the one whose **language,
+interface and community** suit you, and the one your collaborators use. **MNE-Python** (Python,
+BSD) is script-first and strongest on source modelling, decoding and BIDS pipelines; **EEGLAB**
+(MATLAB, BSD) has the largest plug-in ecosystem, ICA with ICLabel at its centre, and a graphical
+interface that writes scripts; **FieldTrip** (MATLAB, GPL) is a library of functions for scripted
+analyses, with the reference implementation of cluster-based permutation tests; **Brainstorm**
+(MATLAB or a free standalone executable, GPL) is built around a graphical interface and a
+database, with strong source imaging. What matters more than the choice is that **their defaults
+differ**: the same ‘0.1 Hz high-pass’ is a different filter in FieldTrip, the default baseline is
+the whole epoch in EEGLAB and FieldTrip, and a two-sided FieldTrip cluster test is at 10% unless
+told otherwise. Report the toolbox, its version and every parameter, defaults included.
+</TLDR>
+
+## The four at a glance
+
+| | MNE-Python | EEGLAB | FieldTrip | Brainstorm |
+|---|---|---|---|---|
+| **Language** | Python | MATLAB (a compiled version runs without a licence) | MATLAB | MATLAB, or a standalone executable that needs no MATLAB licence |
+| **Licence** | BSD 3-clause | BSD 2-clause (core; plug-ins have their own) | GPL 3 | GPL 3 |
+| **How you use it** | Scripts and notebooks; interactive plots | Graphical interface whose history becomes a script, or scripts | Scripts calling functions with a `cfg` structure | Graphical interface and a database; the pipeline editor generates scripts |
+| **Centre of gravity** | Source modelling, decoding, BIDS pipelines | ICA and its ecosystem (ICLabel, DIPFIT, clean_rawdata, LIMO) | Spectral analysis, source analysis, nonparametric statistics | Source imaging with anatomy, connectivity |
+| **Reference paper** | <Cite id="gramfort2013,gramfort2014" /> | <Cite id="delorme2004" /> | <Cite id="oostenveld2011" /> | <Cite id="tadel2011" /> |
+
+All four are free and open source, read the common EEG formats (EDF and BDF, BrainVision,
+EEGLAB’s .set) and are maintained by active developer communities. Data move between them: MNE
+reads EEGLAB and FieldTrip files, EEGLAB and Brainstorm call FieldTrip functions, and BIDS gives
+all four a common layout (see [Formats and BIDS](../../design-recording/formats-bids/)).
+
+## What each offers
+
+| Stage | MNE-Python | EEGLAB | FieldTrip | Brainstorm |
+|---|---|---|---|---|
+| **BIDS** | MNE-BIDS reads and writes BIDS <Cite id="appelhoff2019" />; MNE-BIDS-Pipeline runs a whole analysis from it | EEG-BIDS plug-in (import and export) | `data2bids` writes sidecars; BIDS data read like any other | Imports BIDS datasets |
+| **Filtering** | Windowed-sinc FIR (default) or IIR | Windowed-sinc FIR (firfilt, default) | Butterworth IIR (default) or FIR | Kaiser-window FIR |
+| **Artifacts** | ICA, SSP, regression, autoreject <Cite id="jas2017" />, annotations | ICA, ICLabel <Cite id="piontonachini2019" />, clean_rawdata (ASR) | ICA, automatic and visual artifact rejection | ICA and SSP as projectors, event-based detection |
+| **ICA algorithms** | FastICA (default), Infomax (extended), Picard <Cite id="ablin2018" />; MNE-ICLabel <Cite id="li2022" /> | Infomax `runica` (default), SOBI, JADE, FastICA; Picard and AMICA when installed | Infomax `runica` (default), FastICA, JADE, SOBI, DSS and others | Picard (default), Infomax, FastICA, JADE |
+| **Time-frequency** | Morlet, multitaper, Stockwell | ERSP and ITC (`newtimef`): wavelets or short-time FFT | Multitaper (`mtmfft`, `mtmconvol`), Morlet wavelets and others | Morlet wavelets, Hilbert transform, Welch |
+| **Forward models** | BEM from FreeSurfer surfaces, spheres | DIPFIT: spherical and template BEM (via FieldTrip) | Spheres, several BEM implementations (including OpenMEEG), FEM (SimBio, DUNEuro), finite differences | Spheres, OpenMEEG BEM, DUNEuro FEM |
+| **Inverse methods** | MNE, dSPM, sLORETA, eLORETA, LCMV, DICS, MxNE, TF-MxNE, γ-MAP, dipole fits, RAP-MUSIC | Dipole fits of ICA components, eLORETA (DIPFIT); ROIconnect plug-in | Dipole fits, MNE, sLORETA, eLORETA, LCMV, DICS, PCC, SAM, MUSIC | Minimum norm (current density, dSPM, sLORETA), LCMV, dipole scanning and fitting |
+| **Connectivity** | mne-connectivity: coherence, imaginary coherence, PLV, PLI, wPLI, PPC, Granger, envelope correlation | SIFT (multivariate autoregressive and causal measures), ROIconnect | Coherence, PLV, PPC, wPLI, PSI, Granger, DTF, PDC, envelope and power correlation | Correlation, coherence, Granger, PLV and variants, envelope correlation, PAC |
+| **Statistics** | Permutation cluster tests and TFCE in sensor and source space, FDR, Bonferroni | STUDY statistics (parametric, permutation, bootstrap, FDR; FieldTrip clusters); LIMO EEG hierarchical GLM <Cite id="pernet2011" /> | Montecarlo permutation with cluster, max, TFCE, FDR and others <Cite id="maris2007" /> | Parametric and permutation tests, FDR, Bonferroni; FieldTrip clusters through a process |
+| **Decoding** | `mne.decoding` with scikit-learn: sliding, generalizing, CSP | Outside the core (e.g. BCILAB) | MVPA-Light through `ft_timelockstatistics` and `ft_freqstatistics` <Cite id="treder2020" /> | SVM (LibSVM) and max-correlation classifiers over time |
+
+The tables list what is in the toolbox or its official plug-ins, from the documentation and
+source code in December 2026; versions change, so check the current documentation before relying
+on a single entry.
+
+## The same step in four toolboxes
+
+<Demo title="One pipeline step, four toolboxes" why="The same step needs different calls in each toolbox, and leaving a setting at its default does not do the same thing everywhere." task="Pick ‘High-pass 0.1 Hz’ and step through the four toolboxes, then do the same for ‘Epochs and baseline’ and ‘Cluster test’." caption="Each panel shows a sketch of the calls for one step and, below, what each toolbox does when the setting is left out. The defaults were read from the source code of MNE-Python 1.13, EEGLAB (firfilt, popfunc, ICLabel), FieldTrip and Brainstorm in December 2026. The snippets are minimal: file names, event codes and component numbers are placeholders, and a real script also marks bad channels, checks the data and saves intermediate results.">
+  <TBRosetta client:visible />
+</Demo>
+
+## Defaults that change results
+
+Analyses reported as ‘the same pipeline’ in two toolboxes can differ because a default differs.
+These are the differences most likely to matter, each checked in the source code:
+
+- **High-pass filters.** MNE-Python and EEGLAB’s `pop_eegfiltnew` both design a Hamming windowed-sinc
+  FIR filter, zero-phase, and take the frequency you give as the **passband edge**; both set the
+  transition band to 25% of that edge but at least 2 Hz, capped at the distance to 0 Hz. For a
+  0.1 Hz high-pass both put the −6 dB point at 0.05 Hz. FieldTrip’s `ft_preprocessing` defaults to a
+  **sixth-order Butterworth** filter applied forward and backward; its windowed-sinc option `firws`
+  takes the frequency as the **−6 dB cutoff**, so ‘0.1 Hz’ there is twice the cutoff of ‘0.1 Hz’ in
+  MNE. Brainstorm designs a Kaiser-window FIR filter with 60 dB attenuation and, for cutoffs up to
+  5 Hz, a 0.5 Hz transition band. Report the type, cutoff convention, order or length and transition
+  band (see [Filtering](../../preprocessing/filtering/) and
+  [Compare: filters](../../preprocessing/compare-filters/)).
+- **Baseline.** `mne.Epochs` subtracts the mean from the start of the epoch to time 0 by default.
+  EEGLAB’s `pop_rmbase` with an empty range, and FieldTrip’s `demean = 'yes'` without a
+  `baselinewindow`, use the **whole epoch**, which subtracts part of the response itself (see
+  [Epoching and baseline](../../preprocessing/epoching-baseline/)).
+- **ICA algorithm.** FastICA in MNE-Python, Infomax in EEGLAB and FieldTrip, Picard in Brainstorm.
+  ICLabel is designed for extended Infomax decompositions of average-referenced data filtered between
+  1 and 100 Hz <Cite id="piontonachini2019,li2022" />, so reproduce that setup before trusting its
+  labels in any toolbox (see [ICA](../../preprocessing/ica/)).
+- **Two-sided cluster tests.** FieldTrip’s `cfg.alpha` is **per tail**, and `correcttail`
+  defaults to `'no'`: a two-sided test with `alpha = 0.05` is a 10% test unless `correcttail` is
+  `'prob'` or `'alpha'` (FieldTrip warns about it). MNE-Python returns two-sided cluster p-values
+  directly, and Brainstorm’s FieldTrip process sets `correcttail = 'prob'` itself. The automatic
+  cluster-forming threshold in MNE-Python is the t value for a two-sided p of .05, like FieldTrip’s
+  default `clusteralpha` (see [Cluster-based permutation tests](../../statistics/cluster-permutation/)).
+- **The reference for source modelling.** None of the four re-references on import. For an
+  inverse solution or a dipole fit, MNE-Python requires the average reference **as a projector**
+  (`set_eeg_reference(projection=True)`) and refuses data with any other applied reference;
+  Brainstorm applies every re-reference as a projector (see
+  [Referencing](../../preprocessing/referencing/) and [Noise covariance](../../source/noise-covariance/)).
+- **Beamformer details.** LCMV in MNE-Python, FieldTrip, Brainstorm and SPM shares the same
+  equations but differs in how each handles rank-deficient covariances, prewhitening and the
+  rank of the forward fields <Cite id="westner2022" /> (see [Beamformers](../../source/beamformers/)).
+
+<ClassicResult cite="mahjoory2017" title="Same data, different software, different sources">
+
+#### The question
+
+Source localization and source connectivity depend on many modelling choices. How much do
+results change across reasonable choices, including the software package that implements them?
+
+#### What was done
+
+Mahjoory and colleagues analysed resting-state EEG from 65 participants in two studies, crossing
+two anatomical templates (ICBM152 and Colin27), three head models (BEM, FEM and spherical
+harmonics), three inverse methods (weighted minimum norm, eLORETA and LCMV) and three software
+implementations (Brainstorm, FieldTrip and their own toolbox) <Cite id="mahjoory2017" />.
+
+#### What was found
+
+Source localizations were more stable across pipelines than functional connectivity, and
+effective connectivity was the least consistent. The head model mattered little; the **inverse
+method and the software package** induced considerable variability, with the largest difference
+between LCMV and the two distributed methods.
+
+#### Why it matters
+
+The toolbox is part of the method. A result that holds in one implementation should be checked
+with a second method or package before it is interpreted, and the package and its version belong
+in the methods section. The authors recommend verifying results with more than one source imaging
+procedure.
+
+</ClassicResult>
+
+<Choosing title="Choosing a toolbox">
+- **Use what your lab and collaborators use**, unless it lacks a method you need: shared scripts,
+  shared expertise and code review matter more than marginal features.
+- **Python or MATLAB?** MNE-Python fits a Python workflow (scikit-learn, statsmodels, notebooks,
+  free to run on any machine). EEGLAB, FieldTrip and Brainstorm need MATLAB for scripting, although
+  EEGLAB and Brainstorm have compiled versions for interactive use.
+- **Graphical interface?** Brainstorm and EEGLAB let you learn by clicking and then save the
+  history as a script. FieldTrip and MNE-Python assume scripts from the start.
+- **Source modelling** is strong in MNE-Python, Brainstorm and FieldTrip; FieldTrip offers the
+  widest choice of head models, including FEM. EEGLAB’s DIPFIT localizes ICA components.
+- **ICA-centred pipelines** with ICLabel and ASR are native to EEGLAB; MNE-ICLabel and other ports
+  bring them to Python.
+- **Whatever the choice,** script the analysis, fix the version (a conda or MATLAB environment
+  file), and share the code with the data.
+</Choosing>
+
+## Other tools worth knowing
+
+- **ERPLAB** (EEGLAB plug-in): ERP averaging, difference waves, artifact detection and
+  amplitude and latency measurement, from a graphical interface or scripts
+  <Cite id="lopezcalderon2014" />. ERP CORE, the source of most real data on this site, comes with
+  processing pipelines and distributes its recordings in EEGLAB’s format <Cite id="kappenman2021" />.
+- **clean_rawdata** (EEGLAB plug-in): flat and noisy channel detection, and artifact subspace
+  reconstruction (ASR) <Cite id="mullen2015,chang2020" />; see
+  [Artifact correction](../../preprocessing/artifact-correction/).
+- **The PREP pipeline**: standardized early preprocessing with robust average referencing
+  <Cite id="bigdelyshamlo2015" />.
+- **autoreject** (Python): per-channel rejection thresholds learned by cross-validation
+  <Cite id="jas2017" />.
+- **MNE-BIDS-Pipeline**: a configurable MNE-Python pipeline from BIDS data to group results, in the
+  spirit of the reproducible group study of Jas and colleagues <Cite id="jas2018" />.
+- **LIMO EEG** (EEGLAB plug-in): hierarchical mass-univariate GLMs <Cite id="pernet2011" />; see
+  [Mass-univariate GLM](../../analysis/mass-univariate-glm/).
+- **Unfold** (MATLAB) and **Unfold.jl** (Julia): regression-based ERPs and overlap correction
+  <Cite id="ehinger2019" />; see [Overlap correction](../../analysis/overlap-correction/).
+- **SPM M/EEG** (MATLAB): GLM statistics on scalp-time and time-frequency images with random field
+  theory, Bayesian source reconstruction and dynamic causal modelling <Cite id="litvak2011" />.
+- **MVPA-Light** (MATLAB): classification and regression for multidimensional data, standalone or
+  inside FieldTrip <Cite id="treder2020" />.
+
+<Pitfalls>
+- **Assuming defaults are the same across toolboxes.** The filter, the baseline window, the ICA
+  algorithm and the cluster-test tail all differ (above). Porting a pipeline means porting every
+  parameter, not only the function names.
+- **Reporting ‘filtered at 0.1 Hz in FieldTrip’ and ‘in EEGLAB’ as the same thing.** One may be
+  a Butterworth −3 dB frequency applied twice, the other a FIR passband edge.
+- **Not recording versions.** Defaults and algorithms change between releases: EEGLAB’s older
+  default filter, whose ringing Widmann and Schröger documented <Cite id="widmann2012" />, has been
+  deprecated in favour of the windowed-sinc filters of firfilt. Without the version, the analysis
+  cannot be reproduced.
+- **Clicking without saving the history.** A GUI analysis with no saved script or pipeline file is
+  not reproducible; EEGLAB’s `EEG.history`, Brainstorm’s pipeline editor and MNE-BIDS-Pipeline’s
+  configuration files exist for this.
+- **Mixing toolboxes without checking conventions.** Units (V vs µV), the sign of coherency, whether
+  coherence is reported squared, and the cutoff convention of filters differ; check a known signal
+  after every hand-over.
+- **Trusting ICLabel outside its design.** Labels from data that are not average-referenced or not
+  decomposed with extended Infomax may be less reliable; look at the components.
+</Pitfalls>
+
+<Reporting>
+COBIDAS MEEG asks for the software used, with its version, for source analyses, and the parameters
+of each preprocessing step: for filters the type, cutoff, order or length, roll-off or transition
+band, passband ripple and stopband attenuation; for ICA the algorithm and its parameters, the number
+of components and how non-brain components were identified. It also encourages sharing the data in
+BIDS together with the processing scripts <Cite id="pernet2020" />. In practice:
+
+- **The toolbox, its version and its plug-ins**, with versions (for example ‘MNE-Python 1.13.2 with
+  mne-icalabel’ and its version, or the EEGLAB release with those of firfilt and ICLabel), and the
+  MATLAB or Python version.
+- **Every parameter, defaults included**, in the units and conventions of the toolbox (passband edge
+  or −6 dB cutoff, per-tail or two-sided alpha).
+- **The scripts or pipeline files** that produced the results, in a public repository with the
+  environment (conda environment file, MATLAB toolbox list).
+
+> *"Data were processed in MNE-Python 1.13.2 (Python 3.12). The continuous data were high-pass
+> filtered with a zero-phase windowed-sinc FIR filter (Hamming window, passband edge 0.1 Hz,
+> transition band 0.1 Hz, −6 dB at 0.05 Hz, 33,793 taps at 1024 Hz). Two-sided cluster-based
+> permutation tests used MNE’s spatio-temporal one-sample cluster test (cluster-forming threshold
+> t(39) = 2.02, corresponding to two-sided p < .05; 1,024 permutations). Scripts are available at …"*
+> (Illustrative values.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['gramfort2013', 'gramfort2014', 'delorme2004', 'oostenveld2011', 'tadel2011', 'mahjoory2017', 'westner2022', 'piontonachini2019', 'li2022', 'ablin2018', 'maris2007', 'pernet2011', 'lopezcalderon2014', 'kappenman2021', 'mullen2015', 'chang2020', 'bigdelyshamlo2015', 'jas2017', 'jas2018', 'appelhoff2019', 'ehinger2019', 'litvak2011', 'treder2020', 'widmann2012', 'pernet2020']}
+  notes={{
+    gramfort2013: 'MNE-Python: design, data structures and typical workflows.',
+    gramfort2014: 'The MNE software package: preprocessing, source estimation, time-frequency, statistics and connectivity, with caveats.',
+    delorme2004: 'EEGLAB: single-trial analysis built around ICA.',
+    oostenveld2011: 'FieldTrip: a MATLAB toolbox of high-level functions for scripted analyses, including nonparametric permutation statistics.',
+    tadel2011: 'Brainstorm: an application centred on a graphical interface, with an emphasis on cortical source estimation.',
+    mahjoory2017: 'The classic result: source and connectivity estimates vary with the inverse method and the software package.',
+    westner2022: 'How Brainstorm, FieldTrip, MNE and SPM implement beamformers, and where they differ.',
+    piontonachini2019: 'ICLabel: the classifier, its training data and its website.',
+    li2022: 'MNE-ICLabel: ICLabel in Python.',
+    lopezcalderon2014: 'ERPLAB: ERP processing and measurement on top of EEGLAB.',
+    kappenman2021: 'ERP CORE: paradigms, processing pipelines and data for seven ERP components, used across this site.',
+    litvak2011: 'SPM8 for EEG and MEG: GLM statistics with random field theory, Bayesian source reconstruction and DCM.',
+    treder2020: 'MVPA-Light: classification and regression for multidimensional data, integrated into FieldTrip.',
+    widmann2012: 'Filter effects and artifacts, including the ringing of an older EEGLAB default filter.',
+    pernet2020: 'COBIDAS MEEG: report software and version, and every preprocessing parameter.',
+  }}
+/>

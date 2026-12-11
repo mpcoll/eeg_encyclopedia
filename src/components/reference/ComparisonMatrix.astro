@@ -1,0 +1,401 @@
+---
+/**
+ * All comparison tables, decision-guide outcomes and recommended defaults of the compare pages (and the
+ * inverse-method chooser) in one long table, with filters and sortable columns. Generated at build time
+ * from the pages' MDX (src/lib/content/extract.ts).
+ */
+import { loadSitePages, stageOf, STAGES, slug } from './siteBlocks';
+
+const isCompare = (p: { topic: { kind?: string; id: string } }) => p.topic.kind === 'compare' || p.topic.id === 'source/choosing-inverse';
+const pages = (await loadSitePages()).filter(isCompare);
+
+type Cat = 'Properties' | 'Strengths' | 'Weaknesses' | 'Code' | 'Recommended when' | 'Recommended defaults';
+const CATS: { id: Cat; label: string }[] = [
+  { id: 'Properties', label: 'What it measures or assumes' },
+  { id: 'Strengths', label: 'Strengths and best use' },
+  { id: 'Weaknesses', label: 'Weaknesses and failure modes' },
+  { id: 'Recommended when', label: 'When the decision guide recommends it' },
+  { id: 'Recommended defaults', label: 'Recommended defaults' },
+  { id: 'Code', label: 'In MNE-Python and scikit-learn' },
+];
+/** Group the pages' own criterion labels into a few kinds, so one criterion can be read across pages. */
+function category(criterion: string): Cat {
+  const c = criterion.toLowerCase();
+  if (/\bmne\b|scikit|python|\bcall\b/.test(c)) return 'Code';
+  if (/strength|good (at|for)|best used|most power|typical use|first choice/.test(c)) return 'Strengths';
+  if (/weakness|fails|does not mean|avoid|bias|sensitive|zero-lag|few epochs|power changes|window too|overlapping|brain signal changed|activity before|scales with|robust to|bad channels|near-reference|changes with the number|^noise$/.test(c))
+    return 'Weaknesses';
+  return 'Properties';
+}
+const stripCite = (s: string) => s.replace(/\s*\([^()]*\d{4}[^()]*\)\s*$/, '');
+const question = (title: string) => {
+  const t = title.replace(/^Compare:\s*/, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+interface Row {
+  stage: string;
+  page: string;
+  question: string;
+  url: string;
+  option: string;
+  optionHtml: string;
+  criterion: string;
+  cat: Cat;
+  html: string;
+  text: string;
+}
+const rows: Row[] = [];
+for (const p of pages) {
+  const stage = stageOf(p.topic);
+  const q = question(p.title);
+  for (const c of p.compareCells) {
+    const cat = category(c.criterion);
+    rows.push({
+      stage,
+      page: p.page,
+      question: c.family ? `${q}: ${c.family.toLowerCase()}` : q,
+      url: p.url,
+      option: stripCite(c.method),
+      optionHtml: c.methodHtml,
+      criterion: c.criterion,
+      cat,
+      html: c.html,
+      text: c.text,
+    });
+  }
+  for (const g of p.guides) {
+    const paths = g.paths.map((path) => path.map((s) => esc(s.a)).join(' → '));
+    const html =
+      (paths.length ? `<ul class="cm-paths">${paths.map((x) => `<li>${x}</li>`).join('')}</ul>` : '') +
+      `<p>${esc(g.body)}</p>` +
+      (g.caveats.length ? `<p class="cm-caveats">${g.caveats.map(esc).join(' ')}</p>` : '');
+    rows.push({
+      stage,
+      page: p.page,
+      question: q,
+      url: p.url,
+      option: g.result,
+      optionHtml: g.href ? `<a href="${g.href}">${esc(g.result)}</a>` : esc(g.result),
+      criterion: g.guideTitle ? `Decision guide: ${g.guideTitle}` : 'Decision guide',
+      cat: 'Recommended when',
+      html,
+      text: `${g.paths.map((path) => path.map((s) => s.a).join(' ')).join(' ')} ${g.body} ${g.caveats.join(' ')}`,
+    });
+  }
+  for (const d of p.decisions)
+    for (const r of d.rows)
+      rows.push({
+        stage,
+        page: p.page,
+        question: q,
+        url: p.url,
+        option: r.decision.replace(/[.:]$/, ''),
+        optionHtml: r.cells[0] ?? '',
+        criterion: d.header[1] ?? 'Recommended default',
+        cat: 'Recommended defaults',
+        html: `<p>${r.cells[1] ?? ''}</p>` + (r.cells[2] ? `<p class="cm-tradeoff"><span>${esc(d.header[2] ?? 'Trade-off')}:</span> ${r.cells[2]}</p>` : ''),
+        text: r.decision,
+      });
+}
+const questions = [...new Map(rows.map((r) => [r.question, r])).values()];
+const stages = STAGES.filter((s) => rows.some((r) => r.stage === s));
+---
+
+<div class="cm" data-cm data-pagefind-ignore="all">
+  <div class="cm-controls">
+    <label>
+      <span>Stage</span>
+      <select data-cm-filter="stage">
+        <option value="">All stages</option>
+        {stages.map((s) => <option value={slug(s)}>{s}</option>)}
+      </select>
+    </label>
+    <label>
+      <span>Question</span>
+      <select data-cm-filter="question">
+        <option value="">All questions</option>
+        {questions.map((r) => <option value={slug(r.question)} data-stage={slug(r.stage)}>{r.question}</option>)}
+      </select>
+    </label>
+    <label>
+      <span>Criterion</span>
+      <select data-cm-filter="cat">
+        <option value="">All criteria</option>
+        {CATS.filter((c) => rows.some((r) => r.cat === c.id)).map((c) => <option value={slug(c.id)}>{c.label}</option>)}
+      </select>
+    </label>
+    <label class="cm-search">
+      <span>Search</span>
+      <input type="search" data-cm-q placeholder="e.g. ICA, few trials, zero-lag" autocomplete="off" />
+    </label>
+  </div>
+  <p class="cm-count" aria-live="polite" data-cm-count>{rows.length} entries from {pages.length} pages.</p>
+  <div class="cm-scroll" tabindex="0" role="region" aria-label="Comparison matrix">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" aria-sort="none"><button type="button" data-cm-sort="question">Question</button></th>
+          <th scope="col" aria-sort="none"><button type="button" data-cm-sort="option">Option</button></th>
+          <th scope="col" aria-sort="none"><button type="button" data-cm-sort="criterion">Criterion</button></th>
+          <th scope="col">What the page says</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map((r, i) => (
+            <tr
+              data-i={i}
+              data-stage={slug(r.stage)}
+              data-question={slug(r.question)}
+              data-cat={slug(r.cat)}
+              data-k-question={`${String(STAGES.indexOf(r.stage)).padStart(2, '0')} ${r.question}`}
+              data-k-option={norm(r.option)}
+              data-k-criterion={norm(r.criterion)}
+            >
+              <td data-label="Question">
+                <a href={r.url}>{r.question}</a>
+                <span class="cm-stage">{r.stage}</span>
+              </td>
+              <td data-label="Option" class="cm-option" set:html={r.optionHtml} />
+              <td data-label="Criterion" class="cm-crit">{r.criterion}</td>
+              <td data-label="What the page says" set:html={r.html} />
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="cm-empty" data-cm-empty hidden>Nothing matches these filters.</p>
+</div>
+
+<script>
+  const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-cm]')) {
+    const sel = (k: string) => root.querySelector<HTMLSelectElement>(`[data-cm-filter="${k}"]`)!;
+    const q = root.querySelector<HTMLInputElement>('[data-cm-q]')!;
+    const tbody = root.querySelector('tbody')!;
+    const rows = [...tbody.querySelectorAll<HTMLTableRowElement>('tr')];
+    const count = root.querySelector<HTMLElement>('[data-cm-count]')!;
+    const empty = root.querySelector<HTMLElement>('[data-cm-empty]')!;
+    const total = rows.length;
+    // Search text, computed once from what is displayed.
+    const text = new Map(rows.map((r) => [r, norm(r.textContent ?? '')]));
+    const apply = () => {
+      const st = sel('stage').value;
+      const qu = sel('question').value;
+      const cat = sel('cat').value;
+      // Only offer the questions of the chosen stage.
+      for (const o of sel('question').querySelectorAll<HTMLOptionElement>('option[data-stage]')) o.hidden = !!st && o.dataset.stage !== st;
+      const words = norm(q.value).split(/\s+/).filter(Boolean);
+      let n = 0;
+      for (const r of rows) {
+        const d = r.dataset;
+        const ok = (!st || d.stage === st) && (!qu || d.question === qu) && (!cat || d.cat === cat) && words.every((w) => text.get(r)!.includes(w));
+        r.hidden = !ok;
+        if (ok) n++;
+      }
+      empty.hidden = n > 0;
+      count.textContent = n === total ? `${total} entries.` : `${n} of ${total} entries.`;
+    };
+    for (const k of ['stage', 'question', 'cat']) sel(k).addEventListener('change', apply);
+    sel('stage').addEventListener('change', () => {
+      const o = sel('question').selectedOptions[0];
+      if (o?.hidden) {
+        sel('question').value = '';
+        apply();
+      }
+    });
+    q.addEventListener('input', apply);
+    // Sorting: click a column header; click again to reverse; the original order breaks ties.
+    const ths = [...root.querySelectorAll<HTMLTableCellElement>('th[aria-sort]')];
+    for (const th of ths) {
+      const btn = th.querySelector<HTMLButtonElement>('button')!;
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.cmSort!;
+        const dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+        for (const o of ths) o.setAttribute('aria-sort', 'none');
+        th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+        const k = `k${key.charAt(0).toUpperCase()}${key.slice(1)}` as keyof DOMStringMap;
+        rows
+          .slice()
+          .sort((a, b) => dir * String(a.dataset[k]).localeCompare(String(b.dataset[k])) || Number(a.dataset.i) - Number(b.dataset.i))
+          .forEach((r) => tbody.appendChild(r));
+      });
+    }
+  }
+</script>
+
+<style>
+  .cm-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    align-items: end;
+  }
+  .cm-controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    min-width: 0;
+    max-width: 100%;
+  }
+  .cm-search {
+    flex: 1 1 12rem;
+  }
+  .cm-controls select,
+  .cm-controls input {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.5rem;
+    max-width: 100%;
+  }
+  .cm-count {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin: 0.6rem 0 0.4rem;
+  }
+  .cm-scroll {
+    max-height: 75vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .cm table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    margin: 0;
+  }
+  .cm th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-muted);
+    text-align: left;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cm th > button {
+    font: inherit;
+    font-weight: 600;
+    color: var(--text);
+    background: none;
+    border: 0;
+    padding: 0.45rem 0.5rem;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+  .cm th > button::after {
+    content: ' ↕';
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .cm th[aria-sort='ascending'] > button::after {
+    content: ' ↑';
+    color: var(--accent);
+  }
+  .cm th[aria-sort='descending'] > button::after {
+    content: ' ↓';
+    color: var(--accent);
+  }
+  .cm th:last-child {
+    padding: 0.45rem 0.5rem;
+  }
+  .cm td {
+    vertical-align: top;
+    padding: 0.45rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .cm td:first-child {
+    width: 18%;
+  }
+  .cm-option {
+    width: 18%;
+    font-weight: 600;
+  }
+  .cm-crit {
+    width: 16%;
+    color: var(--text-muted);
+  }
+  .cm-stage {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+  .cm td :global(p) {
+    margin: 0 0 0.3rem;
+  }
+  .cm td :global(code) {
+    font-size: 0.75rem;
+    word-break: break-word;
+  }
+  .cm :global(.cm-paths) {
+    margin: 0 0 0.3rem;
+    padding-left: 1rem;
+    color: var(--text-muted);
+  }
+  .cm :global(.cm-caveats),
+  .cm :global(.cm-tradeoff) {
+    color: var(--text-muted);
+  }
+  .cm :global(.cm-tradeoff span) {
+    font-weight: 600;
+  }
+  .cm-empty {
+    color: var(--text-muted);
+  }
+  /* Phones: one card per entry. */
+  @media (max-width: 640px) {
+    .cm-scroll {
+      max-height: none;
+      border: 0;
+    }
+    .cm thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .cm table,
+    .cm tbody,
+    .cm tr,
+    .cm td {
+      display: block;
+      width: auto !important;
+    }
+    .cm tr {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin: 0 0 0.6rem;
+      padding: 0.3rem 0.2rem;
+    }
+    .cm tr[hidden] {
+      display: none;
+    }
+    .cm td {
+      border: 0;
+      padding: 0.2rem 0.5rem;
+    }
+    .cm td:nth-child(3)::before,
+    .cm td:nth-child(4)::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+  }
+</style>

@@ -1,0 +1,263 @@
+---
+/**
+ * One printable cheat sheet: the recommended defaults of every page of a stage, taken from the pages'
+ * <Decisions> tables at build time (src/lib/content/extract.ts). Each line links to the page that
+ * justifies it; the trade-offs stay on the pages.
+ *   <CheatSheet stage="Preprocessing" />
+ */
+import { loadSitePages, stageOf, slug } from './siteBlocks';
+
+interface Props {
+  stage: string;
+}
+const { stage } = Astro.props;
+const pages = (await loadSitePages()).filter((p) => stageOf(p.topic) === stage && p.decisions.some((d) => d.rows.length > 0));
+const id = `sheet-${slug(stage)}`;
+const isDefaultCol = (h: string | undefined) => !h || /recommended/i.test(h);
+---
+
+<div class="cs" data-cs id={id} data-pagefind-ignore="all">
+  <div class="cs-bar">
+    <span class="cs-meta">{pages.length} pages · {pages.reduce((n, p) => n + p.decisions.reduce((m, d) => m + d.rows.length, 0), 0)} decisions</span>
+    <button type="button" class="cs-print" data-cs-print={id}>Print this sheet</button>
+  </div>
+  <p class="cs-print-title">EEG Encyclopedia cheat sheet: {stage}</p>
+  {
+    pages.length === 0 ? (
+      <p class="cs-none">No page of this stage has a table of recommended defaults yet.</p>
+    ) : (
+      <div class="cs-pages">
+        {pages.map((p) => (
+          <section class="cs-page">
+            <h3>
+              <a href={p.url}>{p.title}</a>
+              {p.codeAnchor && (
+                <a class="cs-code" href={p.url + p.codeAnchor}>
+                  code
+                </a>
+              )}
+            </h3>
+            {p.decisions.map((d) => (
+              <table>
+                {!isDefaultCol(d.header[1]) && (
+                  <thead>
+                    <tr>
+                      <th scope="col">{d.header[0]}</th>
+                      <th scope="col">{d.header[1]}</th>
+                    </tr>
+                  </thead>
+                )}
+                <tbody>
+                  {d.rows.map((r) => (
+                    <tr>
+                      <th scope="row" set:html={r.cells[0] ?? ''} />
+                      <td set:html={r.cells[1] ?? ''} />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+          </section>
+        ))}
+      </div>
+    )
+  }
+</div>
+
+<script>
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-cs-print]')) {
+    btn.addEventListener('click', () => {
+      const sheet = document.getElementById(btn.dataset.csPrint!);
+      document.body.dataset.csPrint = btn.dataset.csPrint;
+      sheet?.setAttribute('data-cs-target', '');
+      const done = () => {
+        delete document.body.dataset.csPrint;
+        sheet?.removeAttribute('data-cs-target');
+        window.removeEventListener('afterprint', done);
+      };
+      window.addEventListener('afterprint', done);
+      window.print();
+    });
+  }
+</script>
+
+<style>
+  .cs {
+    margin: 0.6rem 0 2rem;
+  }
+  .cs-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+  .cs-print {
+    font: inherit;
+    color: var(--accent);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+  }
+  .cs-print-title {
+    display: none;
+  }
+  .cs-page h3 {
+    font-size: 0.95rem;
+    margin: 1rem 0 0.3rem;
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+  }
+  .cs-code {
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 0.3rem;
+    text-decoration: none;
+  }
+  .cs table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    margin: 0 0 0.3rem;
+  }
+  .cs th,
+  .cs td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.28rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .cs tbody th {
+    width: 34%;
+    font-weight: 600;
+  }
+  .cs tbody th :global(strong) {
+    font-weight: inherit;
+  }
+  .cs thead th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .cs td :global(code),
+  .cs th :global(code) {
+    font-size: 0.74rem;
+    word-break: break-word;
+  }
+  .cs-none {
+    color: var(--text-muted);
+  }
+  @media (max-width: 640px) {
+    .cs tbody th,
+    .cs td {
+      display: block;
+      width: auto;
+      border: 0;
+      padding: 0.15rem 0.2rem;
+    }
+    .cs tbody tr {
+      display: block;
+      border-bottom: 1px solid var(--border);
+      padding: 0.25rem 0;
+    }
+  }
+  @media print {
+    .cs {
+      break-before: page;
+      margin: 0;
+    }
+    body[data-cs-print] .cs {
+      break-before: auto;
+    }
+    .cs-bar,
+    .cs-code,
+    .cs :global(.cite) {
+      display: none;
+    }
+    .cs-print-title {
+      display: block;
+      font-weight: 700;
+      font-size: 10pt;
+      margin: 0 0 0.2rem;
+    }
+    .cs-pages {
+      columns: 2;
+      column-gap: 0.9rem;
+    }
+    .cs-page h3 {
+      font-size: 7.5pt;
+      margin: 0.3rem 0 0.05rem;
+      break-after: avoid;
+    }
+    .cs table {
+      font-size: 6.5pt;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .cs th,
+    .cs td {
+      padding: 0.02rem 0.15rem;
+    }
+    .cs tbody th {
+      width: 30%;
+    }
+    .cs tr {
+      break-inside: avoid;
+    }
+    .cs a {
+      text-decoration: none;
+      color: inherit;
+    }
+    .cs td :global(code),
+    .cs th :global(code) {
+      font-size: 6pt;
+    }
+  }
+</style>
+
+<style is:global>
+  @media print {
+    html,
+    html[data-theme='dark'] {
+      --bg: #fff;
+      --bg-elev: #fff;
+      --bg-muted: #f3f3f3;
+      --text: #000;
+      --text-muted: #444;
+      --border: #bbb;
+      --link: #000;
+      --accent: #000;
+    }
+    /* Printing the cheat-sheet page prints the sheets only, one per page. */
+    .doc-content:has(> [data-cs]) > :not([data-cs]),
+    body:has([data-cs]) .site-header,
+    body:has([data-cs]) .site-footer,
+    body:has([data-cs]) .doc-sidebar,
+    body:has([data-cs]) .doc-toc,
+    body:has([data-cs]) .skip {
+      display: none !important;
+    }
+    body:has([data-cs]) .doc-shell {
+      display: block !important;
+    }
+    body:has([data-cs]) .doc-main {
+      padding: 0 !important;
+    }
+    body:has([data-cs]) .doc-content {
+      max-width: none !important;
+    }
+    /* "Print this sheet": only the chosen sheet. */
+    body[data-cs-print] [data-cs]:not([data-cs-target]) {
+      display: none !important;
+    }
+  }
+</style>

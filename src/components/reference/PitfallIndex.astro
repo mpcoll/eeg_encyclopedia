@@ -1,0 +1,175 @@
+---
+/**
+ * Every <Pitfalls> block on the site, grouped by stage and page, with a stage filter and a text search.
+ * Generated at build time from the pages' MDX (src/lib/content/extract.ts): edit a page's Pitfalls block
+ * and this list follows.
+ */
+import { loadSitePages, stageOf, STAGES, slug } from './siteBlocks';
+
+const pages = (await loadSitePages()).filter((p) => p.pitfalls.length > 0);
+const groups = STAGES.map((stage) => ({ stage, pages: pages.filter((p) => stageOf(p.topic) === stage) })).filter((g) => g.pages.length > 0);
+const total = pages.reduce((n, p) => n + p.pitfalls.length, 0);
+---
+
+<div class="pf" data-pf data-pagefind-ignore="all">
+  <div class="pf-controls">
+    <label>
+      <span>Stage</span>
+      <select data-pf-stage>
+        <option value="">All stages</option>
+        {groups.map((g) => <option value={slug(g.stage)}>{g.stage} ({g.pages.reduce((n, p) => n + p.pitfalls.length, 0)})</option>)}
+      </select>
+    </label>
+    <label class="pf-search">
+      <span>Search</span>
+      <input type="search" data-pf-q placeholder="e.g. trial count, baseline, leakage" autocomplete="off" />
+    </label>
+  </div>
+  <p class="pf-count" aria-live="polite" data-pf-count>
+    {total} pitfalls from {pages.length} pages. Choose a stage or search to open the lists.
+  </p>
+  {
+    groups.map((g) => (
+      <details class="pf-stage" data-stage={slug(g.stage)}>
+        <summary>
+          {g.stage} <span class="pf-n" data-pf-n>{g.pages.reduce((n, p) => n + p.pitfalls.length, 0)}</span>
+        </summary>
+        {g.pages.map((p) => (
+          <div class="pf-page" data-pf-page>
+            <h4>
+              <a href={p.url}>{p.title}</a>
+            </h4>
+            <ul>
+              {p.pitfalls.map((it) => (
+                <li data-pf-item>
+                  <Fragment set:html={(it.leadHtml ? `<strong>${it.leadHtml}</strong>` : '') + it.html} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </details>
+    ))
+  }
+  <p class="pf-empty" data-pf-empty hidden>No pitfall matches. Try a shorter word.</p>
+</div>
+
+<script>
+  const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pf]')) {
+    const stageSel = root.querySelector<HTMLSelectElement>('[data-pf-stage]')!;
+    const q = root.querySelector<HTMLInputElement>('[data-pf-q]')!;
+    const count = root.querySelector<HTMLElement>('[data-pf-count]')!;
+    const empty = root.querySelector<HTMLElement>('[data-pf-empty]')!;
+    const stages = [...root.querySelectorAll<HTMLDetailsElement>('.pf-stage')];
+    const initial = count.textContent;
+    // Search text, computed once from what is displayed (the page title included).
+    const text = new Map<HTMLElement, string>();
+    for (const page of root.querySelectorAll<HTMLElement>('[data-pf-page]')) {
+      const title = page.querySelector('h4')?.textContent ?? '';
+      for (const li of page.querySelectorAll<HTMLElement>('li[data-pf-item]')) text.set(li, norm(`${title} ${li.textContent}`));
+    }
+    const apply = () => {
+      const st = stageSel.value;
+      const words = norm(q.value).split(/\s+/).filter(Boolean);
+      const active = st !== '' || words.length > 0;
+      let shown = 0;
+      let pagesShown = 0;
+      for (const d of stages) {
+        let inStage = 0;
+        const stageOk = !st || d.dataset.stage === st;
+        for (const page of d.querySelectorAll<HTMLElement>('[data-pf-page]')) {
+          let inPage = 0;
+          for (const li of page.querySelectorAll<HTMLElement>('li[data-pf-item]')) {
+            const ok = stageOk && words.every((w) => text.get(li)!.includes(w));
+            li.hidden = !ok;
+            if (ok) inPage++;
+          }
+          page.hidden = inPage === 0;
+          if (inPage) pagesShown++;
+          inStage += inPage;
+        }
+        d.hidden = inStage === 0;
+        d.querySelector<HTMLElement>('[data-pf-n]')!.textContent = String(inStage);
+        if (active) d.open = inStage > 0;
+        shown += inStage;
+      }
+      empty.hidden = shown > 0;
+      count.textContent = active ? `${shown} pitfall${shown === 1 ? '' : 's'} from ${pagesShown} page${pagesShown === 1 ? '' : 's'}.` : initial;
+    };
+    stageSel.addEventListener('change', apply);
+    q.addEventListener('input', apply);
+  }
+</script>
+
+<style>
+  .pf-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    align-items: end;
+  }
+  .pf-controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+  .pf-search {
+    flex: 1 1 14rem;
+  }
+  .pf-controls select,
+  .pf-controls input {
+    font: inherit;
+    font-size: 0.92rem;
+    color: var(--text);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.35rem 0.5rem;
+    max-width: 100%;
+  }
+  .pf-count {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin: 0.6rem 0 0.4rem;
+  }
+  .pf-stage {
+    border-top: 1px solid var(--border);
+    padding: 0.35rem 0;
+  }
+  .pf-stage summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.3rem 0;
+  }
+  .pf-n {
+    font-weight: 500;
+    font-size: 0.75rem;
+    color: var(--c-pitfall);
+    border: 1px solid color-mix(in srgb, var(--c-pitfall) 50%, var(--border));
+    border-radius: 999px;
+    padding: 0 0.45rem;
+    margin-left: 0.3rem;
+    vertical-align: 1px;
+  }
+  .pf-page h4 {
+    font-size: 0.92rem;
+    margin: 0.8rem 0 0.25rem;
+  }
+  .pf-page ul {
+    margin: 0 0 0.5rem;
+    padding-left: 1.2rem;
+    font-size: 0.9rem;
+  }
+  .pf-page li {
+    margin: 0.3rem 0;
+  }
+  .pf-page li :global(p) {
+    margin: 0.2rem 0;
+  }
+  .pf-empty {
+    color: var(--text-muted);
+  }
+</style>

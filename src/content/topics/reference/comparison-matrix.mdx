@@ -1,0 +1,47 @@
+---
+description: "Every comparison table on the site in one filterable, sortable matrix: filters, references, artifact strategies, ERP measures, spectral and time-frequency methods, baselines, connectivity and coupling measures, classifiers, inverse methods and multiple-comparison corrections."
+status: review
+updated: 2026-12-11
+---
+import ComparisonMatrix from '../../../components/reference/ComparisonMatrix.astro';
+
+<TLDR>
+The compare pages of this site set competing methods side by side: filter designs, reference schemes,
+artifact strategies, ERP measures, spectral and time-frequency methods, baseline normalizations,
+connectivity and coupling measures, classifiers, inverse methods and corrections for multiple
+comparisons. This matrix puts all their comparison tables, the outcomes of their decision guides and
+their recommended defaults in one table that you can filter by stage, question and kind of criterion,
+search and sort. Use it to see one criterion across the whole pipeline (which methods fail with few
+trials? which are biased by noise?) or to find the page that answers a question. Each entry links to
+its page, where the reasoning, the demos and the references are.
+</TLDR>
+
+## The matrix
+
+<Demo title="All comparisons in one table" why="Comparing methods one page at a time hides patterns that run through the pipeline, such as which measures are biased by trial count or noise." task="Set ‘Criterion’ to weaknesses and failure modes and search for ‘trials’; then pick one question and sort by option." caption="Generated from the comparison tables, decision guides and decision tables of the compare pages when the site is built, so it always matches the pages. Criteria keep the wording of their page; the ‘Criterion’ filter groups them into broad kinds by keyword, so check an entry’s own label before relying on the grouping.">
+  <ComparisonMatrix />
+</Demo>
+
+## How to read it
+
+Each row is one cell of a comparison table: an **option** (a method, measure or setting), a
+**criterion** (in the words of its page), and what the page says. Three kinds of rows come from other
+parts of the compare pages:
+
+- **When the decision guide recommends it.** Each outcome of a page’s decision guide, with the answers
+  that lead to it (several paths can lead to the same outcome), its rationale and its caveats.
+- **Recommended defaults.** The rows of a page’s table of decisions, with the trade-off.
+- **Rules of thumb.** The inverse-method chooser lists, for each kind of expected signal, a first
+  choice, a method to check it with, and methods to avoid.
+
+The groups of the ‘Criterion’ filter are coarse by design: ‘Bias from noise’ (ERP measures), ‘Few
+epochs’ (connectivity) and ‘Fails when’ (inverse methods) all count as weaknesses, so that one
+selection shows the failure modes of every method on the site. The tables were written for different
+questions, so read across them with care: ‘biased’ means a bias in the estimate on the connectivity
+page and a positive bias from noise on the ERP measures page.
+
+On a phone, each row is shown as a card; sorting needs a wider screen.
+
+The pages themselves remain the reference: the matrix strips the demos, the classic results and the
+nuances that the tables summarize. For the defaults of every page, not only the compare pages, see the
+[Cheat sheets](../cheat-sheets/).

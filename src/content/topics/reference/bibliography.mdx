@@ -1,9 +1,244 @@
 ---
-description: All references cited across the EEG Encyclopedia, with DOIs checked against Crossref.
-status: draft
+description: "An annotated bibliography for EEG analysis: the textbooks to start with, then the key papers for each stage (what EEG measures, data standards and reporting, filtering and artifacts, ERPs, oscillations, connectivity, multivariate methods, source analysis, statistics and software), each with a note on why to read it and where this site uses it, followed by every reference cited on the site."
+status: review
+updated: 2026-12-11
 ---
 
-Every reference cited on the site, in one list. All DOIs are checked against Crossref. Annotated
-notes are added on the pages that cite each work.
+<TLDR>
+If you read one book, read **Luck** for ERPs or **Cohen** for time-frequency and connectivity; for
+the physics, **Nunez and Srinivasan**. Then read the papers listed under the stage you are working on:
+each has a note saying why it matters and which page of this site builds on it. Every reference
+cited anywhere on the site, with its DOI checked against Crossref, follows at the bottom.
+</TLDR>
+
+This is a reading list, not a ranking: the works were chosen because they explain a method well, set a
+standard, or changed how a step is done. The notes say what each contributes; the linked pages show
+it at work on real or simulated data.
+
+## Textbooks and broad reviews
+
+Start here. Luck covers ERP experiments from design to measurement
+([Designing for EEG](../../design-recording/experimental-design/),
+[Epoching and baseline correction](../../preprocessing/epoching-baseline/)); Cohen covers spectral,
+time-frequency and connectivity analysis with code ([Compare: time-frequency
+decompositions](../../analysis/compare-tf/)); Nunez and Srinivasan cover the physics
+([Neural origins of EEG](../../foundations/neural-origins/)).
+
+<References
+  sort={false}
+  ids={['luck2014', 'cohen2014', 'nunez2006', 'hansen2010', 'percival1993', 'hamalainen1993', 'baillet2001']}
+  notes={{
+    luck2014: 'The standard introduction to ERPs: components, experimental design, filtering, artifact rejection, averaging and measurement, with practical advice throughout. Used across the design, preprocessing and ERP pages.',
+    cohen2014: 'Fourier analysis, wavelets, the Hilbert transform, multitapers, phase synchronization and cross-frequency coupling, explained with MATLAB code. The companion book for the time-frequency and connectivity pages.',
+    nunez2006: 'The reference text on the physics of EEG: dipoles, volume conduction, head models, the reference electrode and spatial filtering. Behind Neural origins of EEG and Source space and leadfield.',
+    hansen2010: 'An edited introduction to MEG: the physiological basis of the signals, instrumentation and preprocessing, experimental design, multi-dipole and distributed source modelling, statistics and applications. Much of the source modelling applies to EEG.',
+    percival1993: 'The textbook account of the periodogram, Welch and multitaper estimators and their bias and variance. Behind Power spectra and Compare: spectral estimators.',
+    hamalainen1993: 'The classic review of MEG physics and practice, including why radial sources are silent to MEG in a spherical head. Used on What EEG can and cannot see.',
+    baillet2001: 'A tutorial review of forward and inverse modelling for EEG and MEG, still a good first map of the source analysis section.',
+  }}
+/>
+
+## What EEG measures
+
+<References
+  sort={false}
+  ids={['buzsaki2012', 'cohen2017', 'lopesdasilva2013', 'nunez1997']}
+  notes={{
+    buzsaki2012: 'How synaptic and other membrane currents create extracellular fields, from spikes to the scalp EEG. Behind Neural origins of EEG.',
+    cohen2017: 'A short, critical review of how little is known about what generates EEG signals and what they mean.',
+    lopesdasilva2013: 'Review of what EEG and MEG measure and what they contribute to neuroscience, with emphasis on oscillations. Used on What EEG can and cannot see.',
+    nunez1997: 'How the reference and volume conduction create coherence between electrodes, and how references and Laplacians change it. Behind Re-referencing and Compare: reference schemes.',
+  }}
+/>
+
+## Data, standards and reporting
+
+See [Data formats and EEG-BIDS](../../design-recording/formats-bids/),
+[Reporting guidelines](../../reporting/reporting-guidelines/) and
+[Pre-registration and sharing](../../reporting/open-science/).
+
+<References
+  sort={false}
+  ids={['kappenman2021', 'pernet2019', 'appelhoff2019', 'pernet2020', 'keil2014', 'paul2021']}
+  notes={{
+    kappenman2021: 'ERP CORE: optimized paradigms, processing pipelines and data from 40 participants for seven ERP components. The source of the real recordings used across this site.',
+    pernet2019: 'EEG-BIDS: how to organize and describe an EEG dataset so that people and software can read it.',
+    appelhoff2019: 'MNE-BIDS, which reads and writes BIDS datasets from MNE-Python.',
+    pernet2020: 'The published COBIDAS MEEG recommendations: what to report about acquisition, preprocessing, statistics and results, and what to share. The basis of every Reporting box on this site.',
+    keil2014: 'The Society for Psychophysiological Research guidelines for EEG and MEG publications, with a checklist.',
+    paul2021: 'Guidelines and examples for pre-registering the preprocessing and analysis of ERP studies.',
+  }}
+/>
+
+## Filtering, artifacts and preprocessing
+
+See [Filtering](../../preprocessing/filtering/), [ICA](../../preprocessing/ica/),
+[Bad channels](../../preprocessing/bad-channels/) and
+[Order of operations and automated pipelines](../../preprocessing/pipeline-order/).
+
+<References
+  sort={false}
+  ids={['widmann2012', 'widmann2015', 'tanner2015', 'vanrullen2011', 'rousselet2012', 'jung2000', 'winkler2015', 'delorme2012', 'piontonachini2019', 'bigdelyshamlo2015', 'jas2017', 'kim2023', 'yuvalgreenberg2008', 'plochl2012']}
+  notes={{
+    widmann2012: 'Filter effects versus filter artifacts, with rules of thumb for choosing filter parameters. The first thing to read before filtering ERPs.',
+    widmann2015: 'Practical digital filter design for electrophysiology: FIR vs IIR, windowed-sinc design, transition bands and anti-aliasing.',
+    tanner2015: 'How high-pass cutoffs of 0.3 Hz and above create artifactual effects in language ERPs. The classic warning reproduced on Filtering.',
+    vanrullen2011: 'The simulation that started the debate on whether filtering distorts ERP onsets.',
+    rousselet2012: 'Causal filters for studying ERP onsets, tested on real data, with a survey of filter settings in the literature.',
+    jung2000: 'The paper that established ICA for removing EEG artifacts, compared with regression and PCA.',
+    winkler2015: 'Why the data used to fit ICA should be high-pass filtered at 1–2 Hz.',
+    delorme2012: 'Twenty-two decomposition algorithms compared on the same EEG: AMICA and Infomax-like methods give the most dipolar components, PCA the least.',
+    piontonachini2019: 'ICLabel: the component classifier, its training data and its seven classes.',
+    bigdelyshamlo2015: 'The PREP pipeline: line-noise removal, robust average reference and bad-channel detection in the right order.',
+    jas2017: 'Autoreject: rejection thresholds learned by cross-validation, and channel repair within single epochs.',
+    kim2023: 'Ghost ICA components from rank deficiency after re-referencing and interpolation. Behind the rank discussion on Re-referencing.',
+    yuvalgreenberg2008: 'Induced gamma-band responses explained by miniature saccades: why eye movements are a confound, not only noise.',
+    plochl2012: 'Eye-movement artifacts characterized with simultaneous eye tracking; ICA compared with regression.',
+  }}
+/>
+
+## ERPs
+
+See [Measuring ERPs](../../analysis/erp-measurement/),
+[Compare: ERP measures](../../analysis/compare-erp-measures/) and
+[Overlap correction](../../analysis/overlap-correction/).
+
+<References
+  sort={false}
+  ids={['luck2017', 'clayson2013', 'boudewyn2018', 'luck2021', 'woldorff1993', 'smith2015a', 'smith2015b']}
+  notes={{
+    luck2017: 'How analytic flexibility in ERP studies produces significant effects in any experiment, and how to avoid it (a priori windows, collapsed localizers).',
+    clayson2013: 'How noise biases peak amplitude and latency measures but not mean amplitude. The classic result on Compare: ERP measures.',
+    boudewyn2018: 'How many trials an ERP effect needs, simulated from real data: it depends on the effect and on the number of participants.',
+    luck2021: 'The standardized measurement error, a metric of data quality for averaged ERPs, used for planning and reporting.',
+    woldorff1993: 'Overlap from adjacent responses as a convolution, and why jitter only reduces it.',
+    smith2015a: 'Regression-based ERPs (rERPs): averaging as a special case of the general linear model.',
+    smith2015b: 'The companion paper: non-linear effects, overlap correction, and baselining, filtering and artifact rejection with rERPs.',
+  }}
+/>
+
+## Oscillations and time-frequency analysis
+
+See [Why time-frequency?](../../analysis/tf-introduction/),
+[Power spectra](../../analysis/power-spectra/) and [Periodic vs aperiodic activity](../../analysis/aperiodic/).
+
+<References
+  sort={false}
+  ids={['pfurtscheller1999', 'tallonbaudry1999', 'makeig2002', 'harris1978', 'thomson1982', 'cohen2019', 'donoghue2020', 'cole2017']}
+  notes={{
+    pfurtscheller1999: 'Event-related desynchronization and synchronization: principles and recommendations for expressing power changes relative to a reference period.',
+    tallonbaudry1999: 'Evoked and induced gamma activity, and how to tell them apart.',
+    makeig2002: 'The proposal that ERPs arise from partial phase resetting of ongoing rhythms. The classic result on Inter-trial phase coherence.',
+    harris1978: 'The classic reference on windows, spectral leakage and resolution.',
+    thomson1982: 'The multitaper method: averaging spectra computed with orthogonal Slepian tapers.',
+    cohen2019: 'Why wavelets should be described by their full width at half maximum, not their number of cycles.',
+    donoghue2020: 'Separating oscillatory peaks from the aperiodic 1/f background (specparam, formerly FOOOF).',
+    cole2017: 'Why the waveform shape of brain rhythms matters: non-sinusoidal rhythms add harmonics and spurious coupling.',
+  }}
+/>
+
+## Connectivity and cross-frequency coupling
+
+See [Connectivity and volume conduction](../../analysis/connectivity-intro/),
+[Phase synchrony](../../analysis/phase-synchrony/) and [Phase-amplitude coupling](../../analysis/pac/).
+
+<References
+  sort={false}
+  ids={['bastos2016', 'nolte2004', 'lachaux1999', 'vinck2010', 'vinck2011', 'haufe2013', 'hipp2012', 'palva2018', 'tort2010', 'aru2015']}
+  notes={{
+    bastos2016: 'A tutorial review of functional connectivity measures and their interpretational pitfalls. The best single starting point.',
+    nolte2004: 'The imaginary part of coherency, insensitive to volume conduction, from which the lag-based measures descend.',
+    lachaux1999: 'The phase-locking value across trials, with surrogate statistics.',
+    vinck2010: 'The pairwise phase consistency, an estimator of phase locking free of sample-size bias.',
+    vinck2011: 'The weighted phase-lag index and its debiased version.',
+    haufe2013: 'Simulated EEG showing how volume conduction makes Granger causality find spurious connections, in sensor and source space.',
+    hipp2012: 'Orthogonalized envelope correlation and frequency-specific resting networks.',
+    palva2018: 'Ghost interactions: spurious couplings around true ones that leakage-robust measures do not remove.',
+    tort2010: 'The modulation index for phase-amplitude coupling, compared with other measures.',
+    aru2015: 'How apparent cross-frequency coupling can arise without interaction, with practical recommendations.',
+  }}
+/>
+
+## Multivariate methods
+
+See [Time-resolved decoding](../../analysis/decoding/), [Temporal generalization](../../analysis/temporal-generalization/)
+and [Representational similarity analysis](../../analysis/rsa/).
+
+<References
+  sort={false}
+  ids={['grootswagers2017', 'king2014', 'kriegeskorte2008', 'haufe2014']}
+  notes={{
+    grootswagers2017: 'A tutorial on decoding and RSA for MEG and EEG time series, with practical choices explained.',
+    king2014: 'The temporal generalization method and the canonical patterns it reveals.',
+    kriegeskorte2008: 'The proposal of representational similarity analysis: dissimilarity matrices as a common currency between brain data, behaviour and models.',
+    haufe2014: 'Why decoder weights are not brain maps, and how to turn them into activation patterns.',
+  }}
+/>
+
+## Source analysis
+
+See [The inverse problem](../../source/inverse-problem/),
+[Choosing an inverse method](../../source/choosing-inverse/) and
+[Head models](../../source/head-models/).
+
+<References
+  sort={false}
+  ids={['michel2004', 'hamalainen1994', 'pascualmarqui2002', 'vanveen1997', 'hauk2011', 'hauk2022', 'vorwerk2014', 'schoffelen2009', 'mahjoory2017']}
+  notes={{
+    michel2004: 'A practical review of EEG source imaging, from electrodes and head models to inverse methods.',
+    hamalainen1994: 'The minimum-norm estimate for EEG and MEG.',
+    pascualmarqui2002: 'sLORETA, a standardized minimum-norm estimate that localizes single noiseless point sources without error.',
+    vanveen1997: 'The LCMV beamformer for EEG, and its assumption of uncorrelated sources.',
+    hauk2011: 'Point-spread and cross-talk functions of minimum-norm estimates: noise normalization changes the point spread but not the cross-talk.',
+    hauk2022: 'Resolution analysis of MNE, dSPM, sLORETA, eLORETA and LCMV: some reach zero peak localization error, but none has both good spread and good cross-talk.',
+    vorwerk2014: 'How much each head-model simplification costs: CSF and grey/white matter first, anisotropy and skull layers less.',
+    schoffelen2009: 'Source connectivity with MEG and EEG, and why field spread never disappears.',
+    mahjoory2017: 'The same EEG analysed with different templates, head models, inverse methods and software packages: the inverse method and the software package changed source power and, especially, connectivity.',
+  }}
+/>
+
+## Statistics
+
+See [The multiple comparisons problem](../../statistics/multiple-comparisons/),
+[Cluster-based permutation](../../statistics/cluster-permutation/) and
+[Small studies and inflated effects](../../statistics/small-studies/).
+
+<References
+  sort={false}
+  ids={['groppe2011a', 'groppe2011b', 'maris2007', 'smith2009', 'pernet2015', 'sassenhagen2019', 'benjamini1995', 'button2013', 'gelman2014']}
+  notes={{
+    groppe2011a: 'The tutorial review of mass-univariate ERP analysis: maxT, clusters and FDR, and when to use each.',
+    groppe2011b: 'The companion simulations of error rates and power on realistic ERP data.',
+    maris2007: 'Cluster-based permutation tests for EEG and MEG, and what a significant cluster does and does not mean.',
+    smith2009: 'Threshold-free cluster enhancement.',
+    pernet2015: 'Familywise error rates of cluster statistics and TFCE on real ERP null data.',
+    sassenhagen2019: 'Why cluster tests do not establish the latency, location or extent of an effect.',
+    benjamini1995: 'The false discovery rate and the procedure that controls it.',
+    button2013: 'Low power in neuroscience: fewer true effects found, inflated effect sizes and less reproducible results.',
+    gelman2014: 'Design analysis: type S (sign) and type M (magnitude) errors of significant results from small studies.',
+  }}
+/>
+
+## Software
+
+The four main toolboxes and how they differ are compared on [Toolbox comparison](../toolboxes/).
+
+<References
+  sort={false}
+  ids={['gramfort2013', 'gramfort2014', 'delorme2004', 'oostenveld2011', 'tadel2011', 'jas2018']}
+  notes={{
+    gramfort2013: 'MNE-Python: design, data structures and typical workflows. The implementation that the demos on this site reproduce.',
+    gramfort2014: 'The MNE software: preprocessing, source estimation, time-frequency analysis, statistics and connectivity, with caveats.',
+    delorme2004: 'EEGLAB: single-trial EEG analysis built around ICA.',
+    oostenveld2011: 'FieldTrip: a MATLAB toolbox of high-level functions for scripted analyses, including nonparametric permutation statistics.',
+    tadel2011: 'Brainstorm: a graphical application for MEG and EEG with an emphasis on cortical source estimation.',
+    jas2018: 'A complete, reproducible MNE group analysis with quality checks at every step: a model for organizing your own.',
+  }}
+/>
+
+## Every reference cited on the site
+
+All entries of the site’s bibliography, in alphabetical order. Each page lists its own references,
+with notes on why they are cited there.
 
 <References all />

@@ -1,0 +1,40 @@
+---
+description: "Draft."
+status: review
+updated: 2026-12-11
+---
+import VZColormaps from '../../../components/demos/reporting/VZColormaps.tsx';
+import VZTopoExplorer from '../../../components/demos/reporting/VZTopoExplorer.tsx';
+import VZErpUncertainty from '../../../components/demos/reporting/VZErpUncertainty.tsx';
+import VZErpImage from '../../../components/demos/reporting/VZErpImage.tsx';
+import VZTfrMask from '../../../components/demos/reporting/VZTfrMask.tsx';
+import VZSourceThreshold from '../../../components/demos/reporting/VZSourceThreshold.tsx';
+import VZAnatomy from '../../../components/figures/reporting/VZAnatomy.astro';
+
+<Figure title="Anatomy of a group ERP figure">
+  <VZAnatomy />
+</Figure>
+
+<Demo title="A" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+  <VZColormaps client:visible />
+</Demo>
+
+<Demo title="B" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+  <VZTopoExplorer client:visible />
+</Demo>
+
+<Demo title="C" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+  <VZErpUncertainty client:visible />
+</Demo>
+
+<Demo title="D" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="erpcore" caption="x">
+  <VZErpImage client:visible />
+</Demo>
+
+<Demo title="E" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset="eegbci" caption="x">
+  <VZTfrMask client:visible />
+</Demo>
+
+<Demo title="F" why="x x x x x x x x x x x x." task="x x x x x x x x x x." dataset={['erpcore', 'fsaverage']} caption="x">
+  <VZSourceThreshold client:visible />
+</Demo>

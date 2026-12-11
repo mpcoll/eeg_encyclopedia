@@ -1,0 +1,49 @@
+---
+/**
+ * What 132 N400 papers (1980 to mid-2018) left out or left unclear, from the review of Šoškić et al.
+ * (2022, Neuropsychology Review 32, 577–600; numbers from its Results). Each bar is the share of
+ * papers in which the detail was missing or could not be determined.
+ */
+const rows = [
+  { label: 'Half-amplitude or half-power cut-off', sub: 'filter cut-off given without saying which', v: 78.8 },
+  { label: 'Order of the processing steps', sub: 'could not be reconstructed', v: 53.8 },
+  { label: 'Trials left after rejection', sub: 'no information at all', v: 40.2 },
+  { label: 'Electrodes of the main analysis', sub: 'choice not justified', v: 36.3 },
+  { label: 'Measurement window', sub: 'choice not justified', v: 34.0 },
+  { label: 'Artefact handling', sub: 'only ‘corrected’ or ‘rejected’, no method', v: 28.0 },
+  { label: 'Baseline duration', sub: 'not stated explicitly', v: 22.7 },
+  { label: 'Reference for the analysis', sub: 'missing or incomplete', v: 19.7 },
+];
+const W = 600, labelW = 262, barX = labelW + 8, barW = W - barX - 46, rowH = 34, top = 8;
+const H = top + rows.length * rowH + 28;
+const sx = (v: number) => barX + (v / 100) * barW;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" class="rg-omit" aria-label="Horizontal bar chart of the share of 132 N400 papers that left out or left unclear each methodological detail: whether a filter cut-off is the half-amplitude or half-power point, 78.8%; the order of processing steps, which could not be reconstructed in 53.8%; the number of trials left after rejection, no information in 40.2%; justification of the electrodes, 36.3%, and of the measurement window, 34.0%; the artefact method beyond correction or rejection, 28.0%; the baseline duration, 22.7%; the reference, 19.7%.">
+  {[0, 25, 50, 75, 100].map((v) => (
+    <g>
+      <line x1={sx(v)} x2={sx(v)} y1={top - 2} y2={top + rows.length * rowH - 6} class="grid" />
+      <text x={sx(v)} y={H - 8} class="tick" text-anchor="middle">{v}%</text>
+    </g>
+  ))}
+  {rows.map((r, i) => {
+    const y = top + i * rowH;
+    return (
+      <g>
+        <text x={labelW} y={y + 12} class="lab" text-anchor="end">{r.label}</text>
+        <text x={labelW} y={y + 25} class="sub" text-anchor="end">{r.sub}</text>
+        <rect x={barX} y={y + 4} width={sx(r.v) - barX} height={rowH - 14} rx="3" class="bar" />
+        <text x={sx(r.v) + 5} y={y + 19} class="val">{r.v.toFixed(1)}%</text>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  .rg-omit { font-family: var(--font-sans); }
+  .grid { stroke: var(--border); stroke-width: 1; }
+  .tick { fill: var(--fig-muted); font-size: 11px; }
+  .lab { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .sub { fill: var(--fig-muted); font-size: 11px; }
+  .bar { fill: var(--fig-pos); opacity: 0.85; }
+  .val { fill: var(--fig-ink); font-size: 12px; }
+</style>

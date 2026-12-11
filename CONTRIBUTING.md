@@ -74,6 +74,23 @@ What gets indexed:
    `credit` line (author, source, licence); use only public-domain or openly licensed images.
 6. Demos: write a React component in `src/components/demos/`, import it in the MDX file and
    use it with `client:visible` inside a `<Demo>` frame.
+7. Blocks that feed the Reference pages: [Common pitfalls](https://mpcoll.github.io/eeg_encyclopedia/reference/pitfalls/),
+   [Cheat sheets](https://mpcoll.github.io/eeg_encyclopedia/reference/cheat-sheets/) and the
+   [Method comparison matrix](https://mpcoll.github.io/eeg_encyclopedia/reference/comparison-matrix/)
+   are generated when the site is built, by parsing every page's MDX (`src/lib/content/extract.ts`,
+   loaded by `src/components/reference/`). Nothing is copied by hand, so keep the blocks in their usual
+   shape:
+   - `<Pitfalls>`: a bulleted list, each item starting with a **bold lead-in**.
+   - `<Decisions>`: a table whose first column is the decision and second the recommended default
+     (the cheat sheets show these two columns; a different second header, such as ‘Common choice’,
+     is shown as such).
+   - Comparison tables on compare pages: methods in the columns with an empty first header cell, or
+     methods in the rows with the first header naming them (‘Method’, ‘Measure’). If the first header
+     cell holds a label and the methods are in the columns, wrap the table in
+     `<div class="compare-table" data-methods="columns">`.
+   - Decision guides (`<DecisionGuide nodes={{...}}>`) are read as plain data: keep `nodes` a literal object.
+
+   `src/lib/content/extract.test.ts` parses every page and fails if a block no longer has this shape.
 
 ## References
 

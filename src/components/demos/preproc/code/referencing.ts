@@ -418,3 +418,60 @@ for ch in ("F3", "C4"):
 print("rank of the data:", np.linalg.matrix_rank(raw.get_data()), "of", len(raw.ch_names), "channels")
 `;
 }
+
+/** Rank demo: three simulated channels with numpy, then the real recording with MNE (checked with
+ * MNE 1.13.2 and python-picard 0.8; the browser uses the stored ICA of the same participant). */
+export function rankCode(): string {
+  return `${erpcoreRawLoader([13])}
+mne.set_log_level("error")
+
+# Three channels: rank = number of singular values above numpy's tolerance
+rng = np.random.default_rng(3)
+S = rng.standard_normal((3, 400)) * [[7], [7], [5]]       # three independent sources
+A = np.array([[1.0, 0.6, -0.3], [0.7, -0.2, 0.9], [0.4, -1.0, 0.5]])
+fz, cz, pz = A @ S
+cases = {
+    "independent": [fz, cz, pz],
+    "average reference": [fz, cz, pz] - np.mean([fz, cz, pz], axis=0),
+    "Cz interpolated": [fz, (fz + pz) / 2, pz],
+    "Fz-Cz bridged": [fz, fz + 0.02 * fz.std() * rng.standard_normal(400), pz],
+    "one IC removed": A[:, 1:] @ S[1:],
+}
+for name, x in cases.items():
+    x = np.asarray(x)
+    s = np.linalg.svd(x - x.mean(axis=1, keepdims=True), compute_uv=False)
+    print(f"{name:18s} s/s1 = {np.array2string(s / s[0], precision=2)}  rank {np.linalg.matrix_rank(x)}")
+# the bridged pair: rank 3, but the third singular value is about 1% of the first;
+# np.linalg.matrix_rank(x, tol=0.05 * s[0]) calls it 2
+
+# 30 channels of a real recording (ERP CORE participant 13, 150 s at 256 Hz)
+raw = erpcore_excerpt(13, 140, 290).pick("eeg")  # as recorded: relative to CMS/DRL, no reference
+avg = raw.copy().set_eeg_reference("average")
+interp = raw.copy()
+interp.info["bads"] = ["F7", "PO4"]  # pretend these two were bad
+interp.interpolate_bads(reset_bads=True).set_eeg_reference("average")
+ica = mne.preprocessing.ICA(n_components=None, method="picard", random_state=97,
+                            fit_params=dict(ortho=False, extended=True))
+ica.fit(avg.copy().filter(1.0, 100.0))
+print("ICA components:", ica.n_components_)  # 29: with n_components=None, ICA stops at the rank
+ica.exclude = [0, 1, 2]  # say three components were judged artifacts
+clean = ica.apply(avg.copy())
+
+
+def rank(inst):
+    x = inst.get_data()
+    return np.linalg.matrix_rank(x - x.mean(axis=1, keepdims=True))
+
+
+for name, inst in [("as recorded", raw), ("P9/P10 reference", raw.copy().set_eeg_reference(["P9", "P10"])),
+                   ("average reference", avg), ("2 interpolated + average", interp),
+                   ("average + 3 ICs removed", clean)]:
+    print(f"{name:26s} rank {rank(inst)}   mne.compute_rank {mne.compute_rank(inst, rank=None)['eeg']}")
+# as recorded 30 30 · P9/P10 29 29 · average 29 29 · interpolated 27 27 · 3 ICs removed 26 27:
+# ica.apply adds the ICA's mean back along the removed directions, a constant offset that
+# compute_rank (which does not remove the mean) counts as one more dimension; high-pass or
+# subtract each channel's mean first and it reports 26
+print("ICA after interpolation:", mne.preprocessing.ICA(n_components=None, method="picard",
+      random_state=97).fit(interp.copy().filter(1.0, 100.0)).n_components_)  # 27
+`;
+}

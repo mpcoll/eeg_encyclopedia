@@ -1,0 +1,68 @@
+---
+description: "Printable cheat sheets of the recommended defaults for every stage of an EEG analysis, from recording to statistics, gathered from the decision tables of each page and linked to the page that justifies them."
+status: review
+updated: 2026-12-11
+---
+import CheatSheet from '../../../components/reference/CheatSheet.astro';
+
+<TLDR>
+Each method page on this site has a table of the decisions it involves, with a recommended default and
+its trade-off. These sheets gather the defaults, stage by stage, on one page each: a reminder of what
+to choose when there is no reason to choose otherwise. Every line links to the page that justifies it,
+and the trade-offs stay there. A default is a starting point, not a rule: the right choice depends on
+the question, the data and the measure, and every choice should be reported. The sheets are generated
+from the pages when the site is built, so they always say what the pages say.
+</TLDR>
+
+**How to use them.** Read a sheet before an analysis to check that every decision has been made
+deliberately, and after it to check the methods section. A ‘code’ link next to a page title goes to
+that page’s MNE-Python code, where the defaults are spelled out as function calls. Where a page
+describes a common choice rather than a recommendation (microstates and complexity measures, where the
+field has no agreed defaults), the column says so. **Print this sheet** prints one sheet; printing the
+page prints all of them, one per page.
+
+## Recording
+
+<CheatSheet stage="Recording" />
+
+## Preprocessing
+
+<CheatSheet stage="Preprocessing" />
+
+## ERPs
+
+<CheatSheet stage="ERPs" />
+
+## Spectral and time-frequency analysis
+
+<CheatSheet stage="Spectral and time-frequency" />
+
+## Connectivity and coupling
+
+<CheatSheet stage="Connectivity and coupling" />
+
+## Regression, decoding and other approaches
+
+<CheatSheet stage="Regression, decoding and other approaches" />
+
+## Source localization
+
+<CheatSheet stage="Source localization" />
+
+## Statistics
+
+<CheatSheet stage="Statistics" />
+
+## Visualization and reporting
+
+<CheatSheet stage="Visualization and reporting" />
+
+For what to report at every stage, see [Reporting guidelines](../../reporting/reporting-guidelines/); for
+the mistakes each default is meant to avoid, see [Common pitfalls](../pitfalls/).
+
+## Key references
+
+The defaults are justified, with references, on the pages each line links to. The reporting standard
+behind the sheets is COBIDAS MEEG <Cite id="pernet2020" />.
+
+<References ids={['pernet2020']} notes={{ pernet2020: 'The published COBIDAS MEEG recommendations.' }} />

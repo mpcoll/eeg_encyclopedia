@@ -154,7 +154,8 @@ What interpolation cannot do:
   one dimension (rank) per interpolated channel; the average reference removes one more. ICA run on such
   data without reducing the number of components produces spurious "ghost" components
   <Cite id="kim2023" />. Either run ICA before interpolating (with the bad channels excluded), or set the
-  number of components to the rank of the data (`mne.compute_rank`).
+  number of components to the rank of the data (`mne.compute_rank`; see [the rank
+  demo](../referencing/#a-reference-costs-one-dimension-rank)).
 - **Fix the order of operations.** Interpolate before you compute the average reference, so that every
   region of the head counts once. MNE's average reference leaves out the channels listed in
   `info["bads"]`, so marking them is enough to keep their noise out of the reference.

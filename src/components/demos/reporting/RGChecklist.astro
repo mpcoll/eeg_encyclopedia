@@ -1,0 +1,150 @@
+---
+/**
+ * Build-time half of the reporting-checklist builder: reads every topic page's MDX source, extracts its
+ * <Reporting> blocks (src/lib/content/reporting.ts) and hands them to the React island. Pages in the
+ * About, Reporting and Reference sections are left out.
+ */
+import { allTopics } from '../../../data/structure';
+import { getReference } from '../../../data/references';
+import { extractReporting } from '../../../lib/content/reporting';
+import { url } from '../../../lib/paths';
+import RGChecklistBuilder, { type RGPage, type RGPreset } from './RGChecklistBuilder.tsx';
+
+const sources = import.meta.glob('/src/content/topics/*/*.mdx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const origin = (Astro.site?.origin ?? 'https://mpcoll.github.io').replace(/\/$/, '');
+const ref = (id: string) => {
+  try {
+    return getReference(id);
+  } catch {
+    return undefined;
+  }
+};
+const EXCLUDE = new Set(['about', 'reporting', 'reference']);
+
+const pages: RGPage[] = [];
+for (const t of allTopics) {
+  if (EXCLUDE.has(t.section.id)) continue;
+  const src = sources[`/src/content/topics/${t.id}.mdx`];
+  if (!src) continue;
+  const blocks = extractReporting(t.id, src, { base, origin, ref }).map(({ intro, items, notes, example }) => ({ intro, items, notes, example }));
+  if (blocks.length === 0) continue;
+  const href = url(t.id);
+  pages.push({ id: t.id, title: t.title, href, absHref: origin + href, section: t.section.id, sectionTitle: t.section.title, group: t.group.title, blocks });
+}
+
+const have = new Set(pages.map((p) => p.id));
+const keep = (ids: string[]) => ids.filter((id) => have.has(id));
+const recording = ['design-recording/experimental-design', 'design-recording/hardware', 'design-recording/montages', 'design-recording/triggers-timing', 'design-recording/formats-bids'];
+const prep = ['preprocessing/import-inspection', 'preprocessing/filtering', 'preprocessing/resampling', 'preprocessing/referencing', 'preprocessing/bad-channels', 'preprocessing/ica', 'preprocessing/artifact-correction', 'preprocessing/epoching-baseline', 'preprocessing/pipeline-order'];
+const presets: RGPreset[] = [
+  {
+    id: 'erp',
+    label: 'ERP study',
+    pages: keep([...recording, ...prep, 'analysis/erp-averaging', 'analysis/erp-measurement', 'analysis/difference-waves', 'statistics/multiple-comparisons', 'statistics/cluster-permutation', 'statistics/effect-sizes-power', 'statistics/reliability']),
+  },
+  {
+    id: 'rest',
+    label: 'Resting-state spectra',
+    pages: keep([...recording.filter((p) => !p.endsWith('triggers-timing')), ...prep.filter((p) => !p.endsWith('epoching-baseline')), 'analysis/power-spectra', 'analysis/aperiodic', 'analysis/bands-alpha', 'statistics/multiple-comparisons', 'statistics/effect-sizes-power']),
+  },
+  {
+    id: 'tf',
+    label: 'Time-frequency',
+    pages: keep([...recording, ...prep, 'analysis/tf-introduction', 'analysis/morlet-wavelets', 'analysis/baseline-normalization', 'analysis/evoked-induced', 'analysis/itc', 'statistics/multiple-comparisons', 'statistics/cluster-permutation', 'statistics/effect-sizes-power']),
+  },
+  {
+    id: 'source',
+    label: 'Source analysis',
+    pages: keep([...recording, 'design-recording/digitization', ...prep, 'analysis/erp-averaging', 'source/head-models', 'source/source-space', 'source/coregistration', 'source/noise-covariance', 'source/minimum-norm', 'source/resolution-analysis', 'source/roi-extraction', 'source/low-density', 'source/source-group-stats']),
+  },
+  {
+    id: 'decoding',
+    label: 'Decoding',
+    pages: keep([...recording, ...prep, 'analysis/decoding', 'analysis/temporal-generalization', 'statistics/cluster-permutation', 'statistics/effect-sizes-power']),
+  },
+];
+const sourceUrl = origin + url('reporting/reporting-guidelines');
+---
+
+<RGChecklistBuilder client:visible pages={pages} presets={presets} defaultPreset="erp" sourceUrl={sourceUrl} />
+
+<style is:global>
+  .rgc { font-size: 0.92rem; }
+  .rgc-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+  .rgc-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.4rem; margin-bottom: 0.7rem; }
+  .rgc-presets .rgc-label { margin-right: 0.2rem; }
+  .rgc-presets .demo-button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .rgc-picker { border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0.7rem; background: var(--bg); }
+  .rgc-section { border-bottom: 1px solid var(--border); padding: 0.35rem 0; }
+  .rgc-section:last-child { border-bottom: none; }
+  .rgc-section summary { cursor: pointer; display: flex; align-items: center; gap: 0.6rem; list-style-position: outside; }
+  .rgc-section summary::-webkit-details-marker { display: none; }
+  .rgc-section summary::before { content: '▸'; color: var(--text-muted); font-size: 0.8rem; width: 0.8rem; }
+  .rgc-section[open] summary::before { content: '▾'; }
+  .rgc-section-title { font-weight: 700; }
+  .rgc-count { font-size: 0.8rem; color: var(--text-muted); margin-left: auto; }
+  .rgc-all {
+    font: inherit;
+    font-size: 0.78rem;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 0.5rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .rgc-all:hover { color: var(--accent); border-color: var(--accent); }
+  .rgc-group { margin: 0.35rem 0 0.2rem 1.4rem; }
+  .rgc-group-title { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.2rem; }
+  .rgc-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .rgc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.82rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.1rem 0.6rem 0.1rem 0.4rem;
+    cursor: pointer;
+    background: var(--bg-elev);
+  }
+  .rgc-chip.on { border-color: var(--accent); background: var(--accent-soft); }
+  .rgc-chip input { margin: 0; accent-color: var(--accent); }
+  .rgc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.8rem 0 0.5rem; }
+  .rgc-toolbar .demo-readout { margin: 0; }
+  .rgc-toolbar .demo-check { margin-right: 0; }
+  .rgc-out {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.2rem 0.9rem 0.8rem;
+    max-height: 34rem;
+    overflow-y: auto;
+    background: var(--bg-elev);
+  }
+  .rgc-out-section { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 1rem; }
+  .rgc-page-title { margin: 0.5rem 0 0.2rem; font-size: 0.98rem; }
+  .rgc-page-title a { text-decoration: none; }
+  .rgc-page-title a:hover { text-decoration: underline; }
+  .rgc-prose p { margin: 0.25rem 0; }
+  .rgc-items { list-style: none; padding: 0; margin: 0.3rem 0; }
+  .rgc-items li { margin: 0.2rem 0; }
+  .rgc-items label { display: flex; gap: 0.45rem; align-items: baseline; cursor: pointer; }
+  .rgc-items input { flex: none; accent-color: var(--accent); position: relative; top: 0.12rem; }
+  .rgc-items li.done span { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--border); }
+  .rgc-example {
+    margin: 0.4rem 0 0.6rem;
+    padding: 0.35rem 0.8rem;
+    border-left: 3px solid var(--c-report);
+    background: var(--bg-muted);
+    border-radius: 0 6px 6px 0;
+    font-size: 0.86rem;
+  }
+  .rgc-example p { margin: 0.2rem 0; font-style: italic; }
+</style>
