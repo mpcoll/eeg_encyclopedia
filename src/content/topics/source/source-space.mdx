@@ -148,6 +148,10 @@ dipoles because a grid point has no surface normal.
   <Fragment slot="caption">Schematic, not to scale. Left: a surface source space places points on the grey–white boundary (dashed) of the folded cortex, each with one dipole perpendicular to the surface (fixed orientation), or with loose orientations allowed to tilt a little away from it. Right: a volume source space fills the brain with a grid; each point has three dipoles (left–right, up–down, and out of the page, ringed), so an inverse method estimates three amplitudes per point and the direction of the current along with its strength <Cite id="dale1993" /> <Cite id="baillet2001" />.</Fragment>
 </Figure>
 
+<Figure title="The same two kinds on fsaverage" src="/images/source/align_source_space.webp" alt="Two oblique 3D views of the fsaverage template inside a translucent pink inner-skull surface. Left: the grey folded white-matter surface of both hemispheres covered with evenly spaced magenta dots, the oct6 sources. Right: no cortex, only a regular lattice of magenta dots filling the left half of the inner skull, the 10 mm volume grid." maxWidth="900px" credit="Rendered with mne.viz.plot_alignment (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">The two kinds of source space as MNE builds them on fsaverage, drawn with `mne.viz.plot_alignment` (translucent pink: the inner skull of the BEM). Left: `setup_source_space(spacing="oct6")`, 8,196 sources on the white-matter surface of both hemispheres. Right: `setup_volume_source_space(pos=10.0, bem=bem)`, 1,821 grid points 10 mm apart inside the inner skull, of which only the left half is drawn so that the cut face shows the lattice; the grid fills white matter and ventricles as well as cortex.</Fragment>
+</Figure>
+
 ### Spacing
 
 The spacing is set by subdividing a regular icosahedron (`ico`) or octahedron (`oct`) on FreeSurfer’s
@@ -181,6 +185,10 @@ from it (`mindist=5.0`).
 <Demo title="Where the sources go" dataset="fsaverage" caption="fsaverage, left hemisphere (white-matter surface or its inflated version; light grey gyri, dark grey sulci), with the source points that mne.setup_source_space picks for each spacing. At the default, oct6: 4,098 sources in this hemisphere, 4.5 mm apart, a regular sampling of the folded surface including the depths of the sulci. Step down to oct4: 258 points, 15 mm apart, so a gyrus may contain one source or none. ico5 has 10,242 points per hemisphere, 2.8 mm apart. Choose the inflated surface to see the sulcal sources that the folds hide; drag to turn the brain. Data: public/data/src_spacing.*, derived from fsaverage (FreeSurfer licence).">
   <SSSpacingViewer client:visible />
 </Demo>
+
+<Figure title="Spacings on the left hemisphere" src="/images/source/src_spacing_3d.webp" alt="Eight panels. Six show the same lateral view of the grey white-matter surface of the left hemisphere of fsaverage with magenta dots for the sources: a few scattered dots for oct4, more for ico3, oct5 and ico4, an even carpet for oct6 and an almost solid layer for ico5. The last two show the inner skull from above and to the left with one horizontal layer of a volume grid: a sparse lattice at 10 mm and a lattice four times as dense at 5 mm." maxWidth="1000px" credit="Rendered with mne.viz.plot_alignment (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">The sources that `mne.setup_source_space` picks on fsaverage’s left white-matter surface for six spacings, all at the same scale, with the number of sources per hemisphere and the mean distance between neighbouring sources (as in the table). The last two panels show the volume grids inside the inner skull, seen from above and to the left; only the horizontal layer 30 mm above the origin is drawn (171 of the 1,821 points at 10 mm, 688 of the 14,629 at 5 mm). Halving the grid step multiplies the points of a layer by four and of the whole grid by about eight.</Fragment>
+</Figure>
 
 The same source spaces in MRI slices, as `mne.viz.plot_bem` draws them, show how a surface source space
 follows the grey–white boundary while a volume grid fills the whole inner skull, including white matter
@@ -385,6 +393,8 @@ for spacing in ["oct4", "ico3", "oct5", "ico4", "oct6", "ico5"]:
     src = mne.setup_source_space("fsaverage", spacing=spacing, subjects_dir=subjects_dir, add_dist=False)
     print(spacing, sum(s["nuse"] for s in src))  # 516, 1284, 2052, 5124, 8196, 20484
     # mne.viz.plot_bem("fsaverage", subjects_dir=subjects_dir, src=src, brain_surfaces="white")  # sources in MRI slices
+    # mne.viz.plot_alignment(subject="fsaverage", subjects_dir=subjects_dir, surfaces="white", src=src,
+    #                        coord_frame="mri")  # the same sources in 3D
 
 # A volume source space: a grid inside the inner skull, three orientations per point
 vol = mne.setup_volume_source_space("fsaverage", pos=10.0, bem=bem, subjects_dir=subjects_dir)

@@ -35,7 +35,7 @@ The simulated data contain three components with known timing, shown as dashed b
 **evoked theta response** (3–6 Hz, 0–0.3 s), an **alpha decrease** (8.5–11.5 Hz, from 0.25 s), and a
 **gamma increase** (32–44 Hz, 0.05–0.45 s). The fourth box marks the baseline window.
 
-<Demo title="Four normalizations, same data" caption="Simulated trials: pink noise, an evoked 4 Hz response, a 10 Hz rhythm that decreases after the stimulus and a 32–44 Hz increase. Each map uses the same trials and baseline window; the numbers under each map are the mean inside each box, in that map's units. Change the baseline window, add anticipation or noisy trials, and change the number of trials. The fourth map compares two single-trial procedures.">
+<Demo title="Four normalizations, same data" why="Normalizations and baseline windows differ in how they scale the same effects, and in how anticipation, noisy trials and small trial counts distort them." task="Tick the anticipation box and compare the alpha numbers under each map; then change the ‘Baseline window’ and add noisy trials." caption="Simulated trials: pink noise, an evoked 4 Hz response, a 10 Hz rhythm that decreases after the stimulus and a 32–44 Hz increase. Each map uses the same trials and baseline window; the numbers under each map are the mean inside each box, in that map's units. Change the baseline window, add anticipation or noisy trials, and change the number of trials. The fourth map compares two single-trial procedures.">
   <BaselineArena client:visible />
 </Demo>
 
@@ -67,7 +67,7 @@ one (the mean of their baselines, or a baseline from all trials). The choice mat
 conditions differ *before* the event, for example because attention, expectation or arousal differs
 between blocks.
 
-<Demo title="Per-condition or shared baseline" caption="Simulated 10 Hz power in two conditions. In condition B, alpha power is higher before the stimulus; after the stimulus, alpha power is the same in both conditions. With each condition's own baseline, B shows a larger decrease, and the difference after the stimulus looks like a real effect. With a shared baseline, the post-stimulus difference disappears and the pre-stimulus difference becomes visible instead. Move the slider to 1: with equal pre-stimulus power, the approaches agree.">
+<Demo title="Per-condition or shared baseline" why="A separate baseline per condition can turn a pre-stimulus difference into a spurious post-stimulus effect; a shared baseline keeps the difference where it really is." task="Switch ‘Baseline’ between ‘Each condition its own’ and ‘Shared (mean of both)’ and read the before and after differences; then set the slider to 1." caption="Simulated 10 Hz power in two conditions. In condition B, alpha power is higher before the stimulus; after the stimulus, alpha power is the same in both conditions. With each condition's own baseline, B shows a larger decrease, and the difference after the stimulus looks like a real effect. With a shared baseline, the post-stimulus difference disappears and the pre-stimulus difference becomes visible instead. Move the slider to 1: with equal pre-stimulus power, the approaches agree.">
   <ConditionBaselineDemo client:visible />
 </Demo>
 
@@ -104,7 +104,7 @@ report them and, where they might matter, to show that conclusions do not depend
 
 ## Decision guide
 
-<Demo title="Which normalization and baseline?" caption="A starting point, not a rule. Whatever you choose, report it and state the units.">
+<Demo title="Which normalization and baseline?" why="No normalization suits every study: the best choice follows from your question, your design and how many trials you have." task="Answer each question in turn to reach a recommendation; click ‘change’ to revisit an answer and see how the advice shifts." caption="A starting point, not a rule. Whatever you choose, report it and state the units.">
   <DecisionGuide
     client:visible
     start="goal"

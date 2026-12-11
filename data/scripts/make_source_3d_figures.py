@@ -3,7 +3,7 @@
 Writes WebP images to public/images/source/:
 
   align_head_model.webp   mne.viz.plot_alignment: scalp, outer skull, inner skull, the 30 ERP CORE
-                          electrodes at standard 10-05 positions and the fiducials (left, front, top).
+                          electrodes at template 10-05 positions (colin27_1005) and the fiducials (left, front, top).
   align_source_space.webp plot_alignment: inner skull with an oct6 surface source space on the white
                           surface, and with a 10-mm volume source space.
   src_spacing_3d.webp     The left hemisphere's white surface with the sources of oct4, oct5, ico4,
@@ -58,7 +58,7 @@ def fsaverage():
 
 def eeg_info(chans):
     info = mne.create_info(chans, 1000.0, "eeg")
-    info.set_montage(mne.channels.make_standard_montage("standard_1005"))
+    info.set_montage(mne.channels.make_standard_montage("colin27_1005"))  # "standard_1005" before MNE 1.13
     return info
 
 
