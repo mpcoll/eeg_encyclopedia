@@ -129,6 +129,7 @@ cases = [
     (["site", "window"], 2000, 11),
     (["site", "window", "measure"], 2000, 11),
     (KEYS, 2000, 11),
+    (["ref", "lowpass", "baseline"], 2000, 11),
     (["ref", "lowpass", "baseline"], 1000, 5),
 ]
 first_draws = mulberry32(11)

@@ -10,9 +10,9 @@ import OSPlanFlex from '../../../components/demos/reporting/OSPlanFlex.tsx';
 afterwards, which matters in EEG because the same data can be processed in many defensible ways
 <Cite id="paul2021" />. A plan only protects if it is specific: the demo on this page shows, on real
 ERP CORE data with no true effect, that a plan fixing everything keeps false positives at 5%, while one
-that leaves the electrode, window and measure open ("the N170 at occipito-temporal sites, 100 to
-200 ms") lets about a third of null studies find an effect. **Registered reports** go further and have
-the plan peer reviewed before data collection <Cite id="chambers2013" />. **Sharing** the raw data in
+that names the component but leaves the electrode, window and measure open ("the N170 at
+occipito-temporal sites") lets about a third of null studies find an effect. **Registered reports** go
+further and have the plan peer reviewed before data collection <Cite id="chambers2013" />. **Sharing** the raw data in
 BIDS, the derived data and the code lets others check, reuse and pool results <Cite id="pernet2020" />;
 it needs consent obtained before the study, a licence, and real de-identification: removing names
 from file headers is not enough for MRIs, whose faces can be recognized <Cite id="schwarz2019" />.
@@ -25,9 +25,9 @@ defensible. When they are made after seeing the data, even without intent, the a
 is the one reported, and the false-positive rate rises far above the nominal 5%
 <Cite id="simmons2011,paul2021" />; [Researcher degrees of freedom and multiverse analysis](../../statistics/multiverse/)
 shows the size of this garden of forking paths on the N170. Planning fixes the path before the data
-exist; sharing lets anyone walk the other paths afterwards. The two are complementary, and the
-COBIDAS MEEG recommendations encourage both: sharing raw and derived data in BIDS together with the
-processing scripts <Cite id="pernet2020" />.
+exist; sharing lets anyone walk the other paths afterwards. The COBIDAS MEEG recommendations ask for
+part of both: regions of interest in time, frequency or space justified a priori, and raw and derived
+data shared in BIDS together with the processing scripts <Cite id="pernet2020" />.
 
 ## Pre-registering an EEG study
 
@@ -57,12 +57,13 @@ Deviations are normal: a channel fails, a participant cannot finish. Report each
 and, where possible, the results of the planned analysis alongside. A pre-registration does not forbid
 exploration; it makes clear which results were predicted.
 
-A **registered report** moves peer review before data collection: the introduction and methods are
-reviewed, and the journal agrees to publish the results whatever they are, which removes publication
-bias as well as analytic flexibility <Cite id="chambers2013" />. #EEGManyLabs uses this format at
-scale: it plans to test 20 influential EEG findings, each in at least three independent laboratories,
-with every replication protocol peer reviewed as a registered report before data collection
-<Cite id="pavlov2021" />.
+A **registered report** moves peer review before data collection: the introduction, methods and
+planned analyses are reviewed, and a manuscript accepted at this stage is published whatever the
+results, provided the approved protocol was followed <Cite id="chambers2013" />. This guards against
+publication bias as well as undisclosed analytic flexibility. #EEGManyLabs uses this format at
+scale: it plans to test key findings from 20 influential EEG studies, each in a team of at least three
+independent laboratories, with the design and protocol of every replication peer reviewed as a
+registered report before data collection <Cite id="pavlov2021" />.
 
 ## How specific must the plan be?
 
@@ -70,13 +71,13 @@ A plan that says "we will analyse the N170 at occipito-temporal electrodes" leav
 an analyst who reports any of them that is significant has not been protected by the plan. The demo
 measures how much on real data with no true effect.
 
-<Demo title="A vague plan on null data" why="A pre-registration protects only the choices it fixes: each choice left open adds paths, and on null data the chance that one of them is significant climbs well above 5%." task="Compare ‘Fully specified’ with ‘Typical vague plan’, then open the choices one at a time and watch the false-positive rate on the curve." dataset="erpcore" caption="Real data, null effect: the ERP CORE N170 averages of 37 participants, faces − cars, scored by each of the 576 analysis paths of the multiverse page (reference, low-pass, baseline, electrode, window, measure). Each path’s scores are centred on zero, so the null hypothesis is true for all of them, and the signs of each participant’s scores are flipped at random, the same flips for every path, which keeps the real correlation between paths. 2000 such null studies; a study counts as a false positive if any path the plan allows reaches p < .05 (two-sided one-sample t-test). Default draws: the fully specified plan (average reference, no low-pass, −200 to 0 ms baseline, PO8, 110–150 ms, mean amplitude) gives 5.1%. Leaving the window open gives 13.1% (4 paths), the window and electrode 23.6% (16), the typical vague plan with the measure open as well 31.7% (48), and no plan at all 39.4% (576). Leaving only the preprocessing open (reference, low-pass, baseline; 12 paths) gives 7.6%. Independent tests would give far more (91.5% for 48 paths): the paths are strongly correlated, which limits the inflation but does not remove it.">
+<Demo title="A vague plan on null data" why="A pre-registration protects only the choices it fixes: on null data, each choice left open adds paths and raises the chance that one is significant." task="Compare ‘Fully specified’ with ‘Typical vague plan’, then tick the ‘Left open’ boxes one at a time and watch the false-positive rate in the readout." dataset="erpcore" caption="Real data, null effect: the ERP CORE N170 averages of 37 participants, faces − cars, scored by each of the 576 analysis paths of the multiverse page (reference, low-pass, baseline, electrode, window, measure). Each path’s scores are centred on zero, so the null hypothesis is true for all of them, and the signs of each participant’s scores are flipped at random, the same flips for every path, which keeps the real correlation between paths. 2000 such null studies; a study counts as a false positive if any path the plan allows reaches p < .05 (two-sided one-sample t-test). Default draws: the fully specified plan (average reference, no low-pass, −200 to 0 ms baseline, PO8, 110–150 ms, mean amplitude) gives 5.1%. Leaving the window open gives 13.1% (4 paths), the window and electrode 23.5% (16), the typical vague plan with the measure open as well 31.6% (48), and no plan at all 39.4% (576). Leaving only the preprocessing open (reference, low-pass, baseline; 12 paths) gives 7.5%. Independent tests would give far more (91.5% for 48 paths): the paths are strongly correlated, which limits the inflation but does not remove it.">
   <OSPlanFlex client:visible />
 </Demo>
 
 The analysis choices (window, electrode, measure) inflate false positives much more than the
-preprocessing choices, because they change which part of the data is measured, while different filters
-and baselines of the same window give nearly the same scores. This is why
+preprocessing choices, because they change which part of the data is measured, while different
+references, filters and baselines of the same window give highly correlated scores. This is why
 <Cite id="pernet2020" narrative /> insist that windows, frequencies and regions be justified a priori,
 and why a pre-registration that names "the N170" without a window, electrodes and measure protects
 little. The opposite remedy, running every path and reporting all of them, is the
@@ -106,24 +107,27 @@ and the fsaverage template under the FreeSurfer licence.
 
 **Consent and privacy.** Sharing must be covered by the participants' consent, so ask for it before
 the study starts; COBIDAS MEEG points to the Open Brain Consent templates <Cite id="pernet2020" />. Under
-the European Union's General Data Protection Regulation, data that have been pseudonymized but could
-be attributed to a person with additional information still count as personal data (Recital 26)
-<Cite id="gdpr2016" />, so check what your institution and the repository require. Three sources of
-identity are easy to overlook:
+the European Union's General Data Protection Regulation, personal data that have undergone
+pseudonymization but could be attributed to a person by the use of additional information are still
+information on an identifiable person, and only data that are truly anonymous fall outside the
+regulation (Recital 26) <Cite id="gdpr2016" />. Replacing names with codes therefore does not take the
+data out of the regulation's scope; check what your institution, your ethics board and the repository
+require. Three sources of identity are easy to overlook:
 
-- **File headers and metadata.** EDF headers have fields for the participant's name, birthdate and
-  sex and for the recording date <Cite id="kemp2003" />, and other formats store similar fields. In
-  MNE-Python, `raw.anonymize()` replaces names with a placeholder, sets the participant id and sex to
-  defaults, removes handedness, shifts the measurement date to 1 January 2000 (or back by `daysback`
-  days) and shifts the birthdate by the same amount, so that ages are preserved; MNE-BIDS can apply it
-  when writing the data set. It does not touch the text of annotations, the channel names or the file
+- **File headers and metadata.** In EDF+, the patient field of the header holds the participant's
+  hospital code, sex, birthdate and name, and the recording field the start date and codes for the
+  investigator and the equipment <Cite id="kemp2003" />; other formats store similar fields. In
+  MNE-Python, `raw.anonymize()` replaces the participant's and the experimenter's names with a
+  placeholder, sets the participant ids and sex to defaults, removes handedness, shifts the measurement
+  date to 1 January 2000 (or back by `daysback` days) and shifts the birthdate by the same amount, so
+  that ages are preserved; MNE-BIDS can apply it when writing the data set. It does not touch the text of annotations, the channel names or the file
   names: an annotation reading "Alex asked for a break" survives anonymization.
 - **Faces in MRIs.** In 84 volunteers, face-recognition software matched photographs to the faces
   reconstructed from their head MRIs for 70 (83%) <Cite id="schwarz2019" />. Defacing removes the
-  face, but a defaced or skull-stripped image may no longer allow a head model to be built
-  <Cite id="pernet2020" />; share the head model or the forward solution instead where that suffices.
-- **The data themselves.** Functional data, EEG included, can be indirectly identifiable, especially
-  in small or clinical samples <Cite id="pernet2020" />.
+  face, but a head model can no longer be built from a defaced or skull-stripped image
+  <Cite id="pernet2020" />; where it suffices, share the head model or the forward solution instead.
+- **The data themselves.** Functional data, EEG included, could be indirectly identifiable even without
+  an MRI, and confidentiality is a particular concern for clinical samples <Cite id="pernet2020" />.
 
 ## Sharing code
 
@@ -138,8 +142,9 @@ Code is the most precise description of a pipeline. A shared analysis should:
 - **Carry a licence** (for example, MIT or BSD for code) and a persistent identifier, such as an
   archived release.
 
-This site follows the same rules: each demo has an MNE-Python panel, checked against the browser with
-the MNE version shown on the panel; the code is released under the MIT licence and the text under CC BY 4.0.
+This site follows the same rules: the computations behind its demos are tested against MNE-Python and
+SciPy, most demos have an MNE-Python panel that reproduces them, and the code is released under the MIT
+licence and the text under CC BY 4.0.
 
 ```python
 import mne
@@ -161,7 +166,7 @@ print(set(raw.annotations.description))  # free-text annotations are NOT changed
 |---|---|---|
 | **Pre-register?** | Yes, for confirmatory questions; a registered report when the journal offers one | Takes time before data collection; exploratory studies need no plan but should be labelled as such |
 | **How specific** | Every choice that changes which data are measured: electrodes, window, measure, exclusions, test | A less specific plan inflates false positives (demo) |
-| **Deviations** | Report each, with the reason and the planned result alongside | None: undisclosed deviations undo the plan |
+| **Deviations** | Report each, with the reason and the planned result alongside | Takes space in the paper; undisclosed deviations undo the plan |
 | **What data to share** | Raw data in BIDS plus the derived data behind each figure and test | Raw data need consent and de-identification |
 | **Licence** | CC0 or CC BY for data, MIT or BSD for code | Share-alike licences limit some reuse |
 | **Consent** | Ask for consent to share before the study, with a template such as Open Brain Consent | Some participants or ethics boards refuse open sharing; restricted access is an alternative |
@@ -195,10 +200,11 @@ Report where the plan, the data and the code are, and how the study departed fro
 
 > *"The hypotheses, sample size, exclusion criteria, preprocessing and analyses were pre-registered
 > on OSF before data collection [identifier, date]. We deviated from the plan once: one participant was
-> excluded for fewer than 30 accepted trials per condition, as specified, but after testing had ended,
-> so a replacement could not be recruited. Analyses not in the plan are labelled exploratory. Raw data
-> (BIDS 1.10) are available on OpenNeuro [identifier] under CC0, and the analysis code (MNE-Python
-> 1.13; versions in environment.yml) on Zenodo [identifier] under the MIT licence."*
+> excluded, as planned, for fewer than 30 accepted trials per condition, but could not be replaced
+> because testing had ended, so the final sample was 39 rather than the planned 40. Analyses not in the
+> plan are labelled exploratory. Raw data (BIDS 1.10) are available on OpenNeuro [identifier] under
+> CC0, and the analysis code (MNE-Python 1.13; versions in environment.yml) on Zenodo [identifier]
+> under the MIT licence."*
 </Reporting>
 
 ## Key references
@@ -207,7 +213,7 @@ Report where the plan, the data and the code are, and how the study departed fro
   ids={['paul2021', 'chambers2013', 'pavlov2021', 'simmons2011', 'pernet2020', 'pernet2019', 'markiewicz2021', 'wilkinson2016', 'schwarz2019', 'kemp2003', 'gdpr2016', 'kappenman2021']}
   notes={{
     paul2021: 'Guidelines and examples for pre-registering the preprocessing and analysis of ERP studies.',
-    chambers2013: 'Registered reports: peer review of the plan before data collection.',
+    chambers2013: 'The launch of registered reports at Cortex: peer review of the plan before data collection.',
     pavlov2021: '#EEGManyLabs: multi-laboratory replications of influential EEG findings as registered reports.',
     simmons2011: 'Undisclosed flexibility in data collection and analysis inflates false positives.',
     pernet2020: 'COBIDAS MEEG: sharing raw and derived data and scripts, consent, and confidentiality.',

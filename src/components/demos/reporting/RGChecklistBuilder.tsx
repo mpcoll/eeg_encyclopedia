@@ -48,6 +48,8 @@ export default function RGChecklistBuilder({ pages, presets, defaultPreset, sour
   const [done, setDone] = useState<Set<string>>(() => new Set());
   const [examples, setExamples] = useState(true);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
+  // Sections open at first: those of the default preset (the others start folded, to keep the picker short).
+  const [initiallyOpen] = useState(() => new Set(pages.filter((p) => selected.has(p.id)).map((p) => p.section)));
 
   // Sections and their groups, in reading order.
   const sections = useMemo(() => {
@@ -154,7 +156,7 @@ export default function RGChecklistBuilder({ pages, presets, defaultPreset, sour
           const ids = s.groups.flatMap((g) => g.pages.map((p) => p.id));
           const n = ids.filter((id) => selected.has(id)).length;
           return (
-            <details key={s.id} className="rgc-section" open={s.id !== 'foundations'}>
+            <details key={s.id} className="rgc-section" open={initiallyOpen.has(s.id)}>
               <summary>
                 <span className="rgc-section-title" style={{ color: `var(--s-${s.id})` }}>
                   {s.title}
@@ -186,13 +188,15 @@ export default function RGChecklistBuilder({ pages, presets, defaultPreset, sour
 
       <div className="rgc-toolbar">
         <span className="demo-readout">
-          <b>{nItems}</b> items from <b>{chosen.length}</b> {chosen.length === 1 ? 'page' : 'pages'}
-          {done.size > 0 && (
-            <>
-              {' '}
-              · <b>{[...done].filter((k) => selected.has(k.split('#')[0])).length}</b> ticked
-            </>
-          )}
+          <span>
+            <b>{nItems}</b> {nItems === 1 ? 'item' : 'items'} from <b>{chosen.length}</b> {chosen.length === 1 ? 'page' : 'pages'}
+            {done.size > 0 && (
+              <>
+                {' '}
+                · <b>{[...done].filter((k) => selected.has(k.split('#')[0])).length}</b> ticked
+              </>
+            )}
+          </span>
         </span>
         <label className="demo-check">
           <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} />

@@ -24,16 +24,16 @@ const PRESETS: { id: string; label: string; open: MvChoiceKey[] }[] = [
 const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
 
 function Curve({ points, current }: { points: { k: number; label: string; r: FlexResult }[]; current: FlexResult }) {
-  const W = 640;
-  const H = 250;
-  const m = { l: 46, r: 14, t: 14, b: 58 };
+  const W = 600;
+  const H = 280;
+  const m = { l: 46, r: 40, t: 14, b: 58 };
   const sx = linearScale([0, points.length - 1], [m.l, W - m.r]);
-  const yMax = 0.6;
+  const yMax = 1;
   const sy = linearScale([0, yMax], [H - m.b, m.t]);
   const line = (f: (p: (typeof points)[number]) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(Math.min(f(p), yMax)).toFixed(1)}`).join(' ');
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="demo-plot" role="img" aria-label="False-positive rate as the choices of the plan are left open one after another: the measured rate on null data and the rate if the paths were independent tests. The current plan is marked.">
-      {[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((v) => (
+      {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => (
         <g key={v}>
           <line className="grid" x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
           <text className="tick" x={m.l - 6} y={sy(v) + 4} textAnchor="end">
@@ -159,13 +159,22 @@ export default function OSPlanFlex() {
         </tbody>
       </table>
       <div className="demo-readout" style={{ marginTop: '0.6rem' }}>
-        Paths the plan allows: <b>{current.nPaths}</b> · null studies with at least one significant path: <b>{pct(current.fpr)}</b> (the plan’s own
-        path alone: <b>{pct(current.fprSingle)}</b>; if the paths were independent: <b>{pct(current.fprIndependent)}</b>)
+        <span>
+          Paths the plan allows: <b>{current.nPaths}</b>
+        </span>
+        <span>
+          False-positive rate (any allowed path significant): <b>{pct(current.fpr)}</b>
+        </span>
+        <span>
+          The plan’s own path alone: <b>{pct(current.fprSingle)}</b>
+        </span>
+        <span>
+          If the paths were independent: <b>{pct(current.fprIndependent)}</b>
+        </span>
         {current.fpr > 0 && current.nPaths > 1 && (
-          <>
-            {' '}
-            · a null study that finds something finds <b>{current.meanHits.toFixed(1)}</b> significant paths on average
-          </>
+          <span>
+            Significant paths per false-positive study: <b>{current.meanHits.toFixed(1)}</b>
+          </span>
         )}
       </div>
       <Curve points={curve} current={current} />

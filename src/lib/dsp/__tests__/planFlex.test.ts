@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import { join } from 'node:path';
 import { AUTHORS_SPEC, MV_KEYS, runMultiverse, type MvChoiceKey } from '../multiverse';
 import { allowedPaths, centerScores, flexFpr, signFlips } from '../planFlex';
 import { rng } from '../random';
 import { loadN170Averages } from './statsZShared';
+import fixture from './fixtures/plan_flex.json';
 
-const fx = JSON.parse(fs.readFileSync(join(__dirname, 'fixtures', 'plan_flex.json'), 'utf8')) as {
+const fx = fixture as {
   n: number;
   first_draws_seed11: number[];
   centered_first_spec: number[];
@@ -38,6 +37,7 @@ describe('plan flexibility on null N170 data, against numpy and scipy', () => {
       expect(Math.abs(r.fpr - c.fpr)).toBeLessThanOrEqual(2 / c.n_sim);
       expect(Math.abs(r.fprSingle - c.fpr_single)).toBeLessThanOrEqual(2 / c.n_sim);
       expect(r.meanHits).toBeCloseTo(c.mean_hits, 1);
+      expect(r.fprIndependent).toBeCloseTo(1 - 0.95 ** c.n_paths, 12);
     });
   }
 

@@ -24,25 +24,26 @@ this page to collect the reporting items of each step you used.
 ## Why guidelines alone have not been enough
 
 Reporting recommendations for EEG and ERP research are old: <Cite id="picton2000" narrative /> set out
-recording standards and publication criteria for cognitive ERP studies, and the Society for
-Psychophysiological Research updated them for EEG and MEG with a checklist <Cite id="keil2014" />.
-Systematic reviews show how far practice lags behind.
+recording standards and publication criteria for cognitive ERP studies, and a committee report in
+*Psychophysiology* updated them for EEG and MEG, with a checklist of the information a report should
+include <Cite id="keil2014" />. Systematic reviews show how far practice lags behind.
 
 <Cite id="clayson2019" narrative /> coded 150 randomly sampled ERP articles published from 2011 to
 2017 in five high-impact journals. On average, 63% of the guideline items were reported, similarly
 across journals, and the publication of the 2014 guidelines had no measurable effect on reporting. The
-same articles had a mean of 21 participants per group, enough for large effects but with an estimated
-power of only .10 to .18 for small ones. Among 100 clinical EEG and ERP studies, none reported a sample
-size calculation, and only 40% reported effect sizes and 47% a measure of variance, the quantities a
-later study needs to plan its own sample <Cite id="larson2017" />.
+same articles had a mean of 21 participants per group, enough for large effects, but their power for
+small effects was conservatively estimated at only .10 to .18. Among 100 randomly selected clinical EEG
+and ERP studies, none reported a sample size calculation, and only 40% reported effect sizes and 47% a
+measure of variance, the quantities a later study needs to plan its own sample <Cite id="larson2017" />.
 
-<Cite id="soskic2022" narrative /> examined 73 methodological properties in 132 papers on the visual
-N400, published from 1980 to mid-2018. Sample size, trial numbers, the measurement window and the
+<Cite id="soskic2022" narrative /> examined 73 properties of design, recording and analysis in 132
+papers on the N400 to pictures in healthy adults, found in a search of the literature from 1980 to June
+2018. The sample size, the number of trials presented, the measurement window and the type of
 statistical test were reported almost universally; much else was not:
 
 <Figure title="What 132 N400 papers left out">
   <RGOmissionsFig />
-  <Fragment slot="caption">Share of papers in which each detail was missing or could not be determined, from the review of <Cite id="soskic2022" narrative />. The denominators differ slightly between items (for example, only papers that filtered). At least one detail was missing from every paper; two papers reported everything except the most commonly omitted items (filter properties beyond the cut-off, equipment and software).</Fragment>
+  <Fragment slot="caption">Share of papers in which each detail was missing or could not be determined, from the review of <Cite id="soskic2022" narrative />. Percentages are of the papers to which an item applied (for example, papers that used the procedure); three bars are the complements of the rates the review gives (the order of the steps could be reconstructed in 46.2% of papers, the baseline duration was stated in 77.3% and the reference in 80.3%). At least one detail was missing from every paper; leaving aside the most commonly omitted items (filter properties other than the cut-off, equipment and software), only two papers reported everything.</Fragment>
 </Figure>
 
 The missing details are not cosmetic. Without the half-amplitude or half-power definition, a 0.1 Hz
@@ -56,64 +57,73 @@ matters as much as the steps themselves ([Pipeline order](../../preprocessing/pi
 
 The OHBM Committee on Best Practices in Data Analysis and Sharing published its recommendations for
 MEG and EEG as a living document, with the main issues summarized in a peer-reviewed article
-<Cite id="pernet2020" />. (This site cites only the published article.) It differs from earlier
+<Cite id="pernet2020" />. It differs from earlier
 guidelines in three ways, according to its authors: it focuses on practices that aid reproducibility
 and data sharing, it is updated as methods change, and it addresses a broader readership than one
 society or one method. Its recommendations represent, in its own words, "the minimal requirements to
 be reported" <Cite id="pernet2020" />. The main points:
 
-- **Terminology.** A shared vocabulary that follows BIDS: session, run (rather than "block"), event,
+- **Terminology.** A shared vocabulary that adopts and extends that of BIDS: session, run (rather than "block"), event,
   trial, epoch, sensor, channel; state whether analyses are in **sensor or source space**. ERP
   deflections are named by polarity and latency with the recording site (for example, vertex N100), and
   frequency bands are given with explicit edges (delta 0.1 to &lt;4 Hz, theta 4 to &lt;8 Hz, alpha 8 to
   &lt;13 Hz, beta 13 to 30 Hz, gamma &gt;30 to 80 Hz). "Oscillation" is reserved for a spectral peak.
-- **Acquisition, the most often omitted items.** The system, the number and layout of the sensors,
-  continuous or epoched acquisition, the sampling rate and the **analog filter bandwidth**; the
-  **reference and ground** locations; for passive electrodes, the impedance procedure, the values and
-  when they were measured.
+- **Acquisition details that papers often omit.** The system, the number and layout of the sensors,
+  continuous or epoched acquisition, the sampling rate and the **analog filter bandwidth**, which the
+  authors single out as the most often omitted; the **reference and ground** locations (physically
+  linked earlobes or mastoids are not recommended as a recording reference); for passive electrodes,
+  the impedance procedure, the values and when they were measured.
 - **Design and participants.** Population, recruitment, demographics, medication, consent;
   instructions, runs and sessions, stimuli and their timing, the presentation software and hardware;
   for task-free recordings, eyes open or closed and whether there was a fixation point.
-- **Power.** When null-hypothesis tests are used, an a priori power analysis based on a minimal effect
-  size estimated from independent data, the literature or pilot data that are not part of the final
-  sample.
+- **Power.** When null-hypothesis tests are used, reporting an a priori power analysis is recommended
+  as good practice, based on a minimal effect size estimated from independent data, the literature or
+  pilot data that are not part of the final sample.
 - **Preprocessing.** For each step (channel removal, artefact removal including ICA, downsampling,
   detrending, filtering, segmentation, baseline correction, re-referencing, normalization, spectral
   transformation), the method and its parameters, in an order that is described and justified.
 - **Source modelling.** Head model, numerical method and conductivities; source model; inverse method
   and its parameters (such as the regularization); software and version; the expected accuracy of the
   method; a justification for source analysis of fewer than 128 channels.
-- **Statistics.** Regions of interest in time, frequency or space justified a priori, not chosen from
-  the grand-average difference; correction for multiple comparisons; nested cross-validation for
-  decoding; for connectivity, functional or effective, the exact measure and its parameters.
-- **Results.** Waveforms with a measure of variability and annotated scales; data from all channels
-  available, at least in the supplementary material; the test statistic for every comparison; effect
-  sizes and model fit; every expected effect reported, significant or not; thresholded maps in the
-  article and unthresholded maps in a repository.
+- **Statistics.** How missing data (bad channels, rejected segments) were treated; regions of interest
+  in time, frequency or space justified a priori, not chosen from the grand-average difference;
+  correction for multiple comparisons; nested cross-validation for decoding; for connectivity, whether
+  it is functional or effective, the exact measure and all its parameters.
+- **Results.** Waveforms with a measure of variability and annotated scales; the waveforms or spectra
+  of all channels, at least in the supplementary material; the test statistic for every comparison;
+  effect sizes and model fit; every expected effect reported, significant or not; thresholded maps in
+  the article and unthresholded maps for all channels and time or frequency points as supplementary
+  data, ideally a data matrix in a repository.
 - **Sharing.** Raw and derived data in BIDS with the processing scripts, and consent for sharing
-  obtained before the study starts (see [Pre-registration and sharing](../open-science/)).
+  sought before the study starts (see [Pre-registration and sharing](../open-science/)).
 
 A complete list rarely fits in a methods section. The full COBIDAS MEEG report lists the parameters in
-an appendix of tables, and the article suggests supplementary materials such as scripts, stimuli and
-individual data <Cite id="pernet2020" />; a supplementary table of the parameters of every step is a
-practical way to provide the rest <Cite id="soskic2025" />. The "How to report it" block on each page of
-this site translates these recommendations for one step, adds what COBIDAS does not cover, and gives
-example wording with the parameters MNE-Python uses.
+an appendix of tables, and the article suggests supplementary materials such as stimuli, scripts and
+individual data <Cite id="pernet2020" />. A supplementary table of the parameters of every step, in the
+order applied, keeps the methods section readable without losing anything. The "How to report it" block
+on each page of this site translates these recommendations for one step, adds what COBIDAS does not
+cover, and gives example wording with the parameters MNE-Python uses.
 
 ## ARTEM-IS: reporting as you go
 
-Checklists such as that of <Cite id="keil2014" narrative /> are completed when the paper is written,
-long after the decisions were made, and a yes/no item can be ticked even when the detail is incomplete
-<Cite id="soskic2025" />. ARTEM-IS (Agreed Reporting Template for EEG Methodology, International Standard) borrows from aviation
-and surgery the idea that tools, not just guidelines, prevent omissions <Cite id="styles2021" />. Its
-first template, ARTEM-IS for ERP, is a web form that asks for specific values with mostly predefined
-options, branches so that only relevant questions appear, and can be filled in as decisions are made,
-like a lab notebook. It covers the study description, design, hardware, acquisition, preprocessing,
-measurement and visualization, and produces a PDF or DOCX report for a supplement and a JSON file for
-machines <Cite id="soskic2025" />.
+The checklist of <Cite id="keil2014" narrative /> asks, item by item, whether a detail has been
+reported, and is meant to be completed when the manuscript is written, often long after the decisions
+were made, when an incomplete or skipped item can be marked as done by mistake
+<Cite id="soskic2025" />. Drawing on aviation and surgery, fields with a longer history of checklists,
+<Cite id="styles2021" narrative /> argued that new tools, not only written guidelines, are needed to
+make methods reporting complete, and set out design principles for them. ARTEM-IS (Agreed Reporting
+Template for EEG Methodology – International Standard) is the result. Its first template, ARTEM-IS for
+ERP, is a free web form ([artemis.incf.org](https://artemis.incf.org/), registration required) that asks for specific values, mostly by predefined
+options or short answers, shows only the questions that apply given the previous answers, and can be
+filled in as decisions are made, like a lab notebook. Its sections cover the study description, the
+design and sample, hardware, acquisition, preprocessing, measurement, channel selection and
+visualization; statistical analysis is not yet included. The form produces a PDF report and a
+machine-readable JSON file to attach to a paper as supplements, and a DOCX version for reusing the
+text <Cite id="soskic2025" />.
 
-The two efforts are complementary: COBIDAS MEEG defines what a complete report contains; ARTEM-IS is
-a way of producing one. A BIDS data set with complete sidecar files carries much of the same
+The two efforts are complementary: COBIDAS MEEG defines what a complete report contains, and ARTEM-IS,
+which builds on it and on <Cite id="keil2014" narrative />, is a way of producing one
+<Cite id="soskic2025" />. A BIDS data set with complete sidecar files carries much of the same
 information in machine-readable form ([Formats and BIDS](../../design-recording/formats-bids/)), and a
 pre-registration records the plan before the data exist ([Pre-registration and sharing](../open-science/)).
 
@@ -123,7 +133,7 @@ The builder collects the "How to report it" blocks of every page on this site. T
 used, or start from a preset; each item can be ticked off as you check your manuscript, and the list
 exports to Markdown with links back to the pages.
 
-<Demo title="Reporting-checklist builder" why="A complete methods section follows from the steps you actually used, so the checklist should be assembled from those steps rather than read from a generic list." task="Start from ‘ERP study’, add or remove the steps of your own pipeline, then tick items off and press ‘Copy as Markdown’." caption="Assembled at build time from the “How to report it” blocks of the topic pages, so it always matches what the pages say. The presets are starting points: an ERP study, for example, includes the recording, preprocessing, ERP measurement and statistics pages. Items are the list entries of each block; pages whose block is a paragraph contribute that paragraph. Example wording is the suggested methods text of each page, with the numbers of that page’s demo; replace them with yours. Ticks are not saved when you leave the page.">
+<Demo title="Reporting-checklist builder" why="A complete methods section follows from the steps you actually used, so the checklist should be assembled from those steps rather than read from a generic list." task="Start from ‘ERP study’, untick steps you skipped such as ‘Resampling’, watch the item count fall, then press ‘Copy as Markdown’." caption="Assembled at build time from the ‘How to report it’ blocks of the topic pages, so it always matches what the pages say. The presets are starting points: an ERP study, for example, includes the recording, preprocessing, ERP measurement and statistics pages. Items are the list entries of each block; pages whose block is a paragraph contribute that paragraph. Example wording is the suggested methods text of each page, with the numbers of that page’s demo; replace them with yours. Ticks are not saved when you leave the page.">
   <RGChecklist />
 </Demo>
 
@@ -193,7 +203,8 @@ ones most often omitted.
   averaged; "linked mastoids" may mean physically linked or averaged offline.
 - **Windows and electrodes without a justification**, or justified by the same data's grand average.
 - **Analog filters and impedances omitted.** The hardware filters limit what was recorded and cannot
-  be undone; they are among the details most often left out <Cite id="pernet2020" />.
+  be undone, yet their bandwidth is the acquisition detail most often left out <Cite id="pernet2020" />;
+  impedances (procedure, values and when they were measured) show the quality of the recording.
 - **Only significant effects, only thresholded maps.** Report every expected effect with its statistic
   and effect size, and share unthresholded results <Cite id="pernet2020" />.
 - **Software without versions.** Defaults change between versions; give the version of every package.
@@ -220,12 +231,12 @@ State which guideline the methods follow and where the full details are:
   ids={['pernet2020', 'keil2014', 'picton2000', 'styles2021', 'soskic2025', 'clayson2019', 'soskic2022', 'larson2017']}
   notes={{
     pernet2020: 'The published COBIDAS MEEG recommendations: terminology, the most often omitted items, preprocessing, statistics, results and sharing.',
-    keil2014: 'Society for Psychophysiological Research guidelines for EEG and MEG, with a checklist.',
+    keil2014: 'Updated publication guidelines for EEG and MEG studies, with a checklist of key information to report.',
     picton2000: 'Recording standards and publication criteria for cognitive ERP studies.',
-    styles2021: 'The ARTEM-IS statement: why tools, not just guidelines, are needed to prevent reporting omissions.',
-    soskic2025: 'ARTEM-IS for ERP: the structured web form and its outputs.',
+    styles2021: 'The ARTEM-IS statement and design guidelines: why tools, not only written guidelines, are needed for complete methods reporting.',
+    soskic2025: 'ARTEM-IS for ERP: the structured web form, its sections and its outputs.',
     clayson2019: '150 ERP articles: 63% of guideline items reported, no change after the 2014 guidelines, low power for small effects.',
-    soskic2022: '132 N400 papers: what was reported, what was not, and how consistent the methods were.',
+    soskic2022: '132 N400 papers: what was reported, what was not, and how consistent the methods were; no paper shared its code.',
     larson2017: 'No sample size calculations in 100 clinical EEG and ERP studies, and the missing statistics that would allow them.',
   }}
 />

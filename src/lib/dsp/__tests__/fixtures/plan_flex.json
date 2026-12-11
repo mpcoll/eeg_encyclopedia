@@ -115,6 +115,19 @@
     "ref"
    ],
    "n_paths": 12,
+   "fpr": 0.0755,
+   "fpr_single": 0.0505,
+   "mean_hits": 7.973509933774834,
+   "n_sim": 2000,
+   "seed": 11
+  },
+  {
+   "open": [
+    "baseline",
+    "lowpass",
+    "ref"
+   ],
+   "n_paths": 12,
    "fpr": 0.086,
    "fpr_single": 0.059,
    "mean_hits": 7.709302325581396,
