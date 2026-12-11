@@ -32,14 +32,14 @@ an <Term id="epoch">epoch</Term> or <Term id="itc">inter-trial phase coherence</
 Demos are React components in `src/components/demos/`, imported in the MDX file and hydrated with
 `client:visible`, wrapped in a `<Demo>` frame.
 
-<Demo title="A sine wave in noise" caption="Drag the sliders. Demos are built from shared primitives (sliders, plots) in src/components/demos/ui.tsx.">
+<Demo title="A sine wave in noise" why="Every demo states its point here and suggests a first thing to try, so you know what to look for." task="Raise the noise until the sine wave is hard to see, then change its frequency." caption="Drag the sliders. Demos are built from shared primitives (sliders, plots) in src/components/demos/ui.tsx.">
   <SineDemo client:visible />
 </Demo>
 
 ```mdx
 import SineDemo from '../../../components/demos/SineDemo.tsx';
 
-<Demo title="A sine wave in noise" caption="…">
+<Demo title="A sine wave in noise" why="Every demo states its point here and suggests a first thing to try, so you know what to look for." task="Raise the noise until the sine wave is hard to see, then change its frequency." caption="…">
   <SineDemo client:visible />
 </Demo>
 ```

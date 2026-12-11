@@ -38,7 +38,7 @@ standard tool in EEG research in the 1990s, notably through work on gamma-band r
 <Cite id="tallonbaudry1996,tallonbaudry1999" />. <Cite id="herrmann2014" narrative /> give an
 accessible tutorial aimed at ERP researchers.
 
-<Demo title="Wavelet convolution, one position at a time" caption="The signal contains a 20 Hz burst at 0.45 s and an 8 Hz burst at 1.3 s. Slide the wavelet along the signal: the output (bottom) is large only where the signal contains activity at the wavelet's frequency. Change the wavelet frequency to 20 Hz to pick up the other burst, and change the number of cycles to see the output get sharper or smoother in time.">
+<Demo title="Wavelet convolution, one position at a time" why="Convolution slides a wavelet along the signal, and the output is large only where the signal oscillates at the wavelet’s frequency." task="Drag ‘Wavelet position’ across both bursts; then set ‘Wavelet frequency’ to 20 Hz and change ‘Cycles’." caption="The signal contains a 20 Hz burst at 0.45 s and an 8 Hz burst at 1.3 s. Slide the wavelet along the signal: the output (bottom) is large only where the signal contains activity at the wavelet's frequency. Change the wavelet frequency to 20 Hz to pick up the other burst, and change the number of cycles to see the output get sharper or smoother in time.">
   <ConvolutionDemo client:visible />
 </Demo>
 
@@ -61,7 +61,7 @@ The most useful way to describe a wavelet is the **full width at half maximum**
 <Cite id="cohen2019" />. Unlike "number of cycles", the FWHM directly tells you how much
 temporal and spectral smoothing your map contains.
 
-<Demo title="Build a Morlet wavelet" caption="The shaded bands show the full width at half maximum in time (left) and frequency (right). Increase the number of cycles: the wavelet gets longer and its frequency response narrower. Raise the frequency at a fixed number of cycles: the wavelet gets shorter and its frequency response wider. The product of the two widths never changes.">
+<Demo title="Build a Morlet wavelet" why="A wavelet’s duration and frequency width trade off at a fixed product: more cycles mean sharper frequency but blurrier timing." task="Raise ‘Number of cycles’ and watch both shaded widths change; then raise ‘Peak frequency’ with the cycles fixed." caption="The shaded bands show the full width at half maximum in time (left) and frequency (right). Increase the number of cycles: the wavelet gets longer and its frequency response narrower. Raise the frequency at a fixed number of cycles: the wavelet gets shorter and its frequency response wider. The product of the two widths never changes.">
   <WaveletExplorer client:visible />
 </Demo>
 
@@ -72,7 +72,7 @@ On real data you rarely know the ground truth. The simulation below has one: a b
 oscillations at 20 and 26 Hz, which need good *spectral* precision to be seen as two. Background
 noise is white, so raw power can be shown without baseline normalization.
 
-<Demo title="The number-of-cycles trade-off, with ground truth" caption="30 simulated trials, each with random phases (induced activity) plus white noise. Dashed boxes mark the true bursts (time = their FWHM). With 3 cycles the 40 Hz burst is short, but 20 and 26 Hz merge into one blob. With 12 cycles the two oscillations separate, but the 40 Hz burst now looks almost twice as long as it really is. Try 'n = f / k' with k = 2 (a common choice in MNE examples): the temporal FWHM is then identical at every frequency. The shaded edges show where the wavelet extends beyond the data.">
+<Demo title="The number-of-cycles trade-off, with ground truth" why="No number of cycles resolves both close frequencies and brief bursts; the choice decides which features of the data you can see." task="Tick ‘Show ground truth’ and compare 3 and 12 cycles; then choose ‘n = f / k’ with k = 2." caption="30 simulated trials, each with random phases (induced activity) plus white noise. Dashed boxes mark the true bursts (time = their FWHM). With 3 cycles the 40 Hz burst is short, but 20 and 26 Hz merge into one blob. With 12 cycles the two oscillations separate, but the 40 Hz burst now looks almost twice as long as it really is. Try 'n = f / k' with k = 2 (a common choice in MNE examples): the temporal FWHM is then identical at every frequency. The shaded edges show where the wavelet extends beyond the data.">
   <CyclesTradeoff client:visible />
 </Demo>
 
@@ -114,7 +114,7 @@ happens to sit near the edge. **Accept zero-padding** and simply do not interpre
 zone. In all cases, the baseline window must lie outside the edge zone at the lowest frequency you
 analyse.
 
-<Demo title="Edge effects" caption="A 10 Hz rhythm runs with constant amplitude through the whole 2 s epoch, and a brief 22 Hz burst occurs at 1.38 s, close to the end. With zeros beyond the edges (MNE's default), the 10 Hz amplitude falls to about half at both edges. Mirroring fixes the 10 Hz rhythm, but it also creates a mirror copy of the 22 Hz burst just beyond the edge, so the burst's estimate stays too high towards the edge. Only the longer epoch gets both right. More cycles widen the affected zone.">
+<Demo title="Edge effects" why="Near the epoch edges the wavelet runs out of data, so power is wrong there whatever padding you use: epoch longer than you need and crop." task="Switch ‘Beyond the epoch edges’ from ‘Zeros (default)’ to ‘Mirror’ and watch the 22 Hz burst; then try ‘Longer epoch, then crop’." caption="A 10 Hz rhythm runs with constant amplitude through the whole 2 s epoch, and a brief 22 Hz burst occurs at 1.38 s, close to the end. With zeros beyond the edges (MNE's default), the 10 Hz amplitude falls to about half at both edges. Mirroring fixes the 10 Hz rhythm, but it also creates a mirror copy of the 22 Hz burst just beyond the edge, so the burst's estimate stays too high towards the edge. Only the longer epoch gets both right. More cycles widen the affected zone.">
   <EdgeDemo client:visible />
 </Demo>
 
@@ -142,7 +142,7 @@ What to look for:
 - **The effect of the number of cycles.** Switch between few and many cycles and watch the mu and
   beta bands merge or separate, and the onsets and offsets sharpen or blur.
 
-<Demo title="Movement-related mu and beta changes (real EEG)" dataset="eegbci" caption="Participants 1–10, fist-movement runs (Open Data Commons Attribution License v1.0). Average reference, 1–35 Hz band-pass, downsampled to 80 Hz. Total power in dB relative to −1.5 to −0.5 s before the cue; 'stop' marks the end of the movement period. The companion notebook reproduces this analysis in MNE-Python.">
+<Demo title="Movement-related mu and beta changes (real EEG)" why="Movement reduces mu and beta power over the contralateral motor cortex, followed by a beta rebound after it stops: a classic induced pattern." task="Compare ‘C3 (left hemisphere)’ with ‘C4 (right hemisphere)’ for each ‘Movement’, and look for the decrease and the rebound after ‘stop’." dataset="eegbci" caption="Participants 1–10, fist-movement runs (Open Data Commons Attribution License v1.0). Average reference, 1–35 Hz band-pass, downsampled to 80 Hz. Total power in dB relative to −1.5 to −0.5 s before the cue; 'stop' marks the end of the movement period. The companion notebook reproduces this analysis in MNE-Python.">
   <RealDataTFR client:visible />
 </Demo>
 
@@ -217,7 +217,7 @@ maximal at central electrodes, did not differ between stimuli. A second componen
 triangles, real or illusory, than for the no-triangle stimulus. The authors proposed that it could
 reflect feature binding through high-frequency synchronization.
 
-<Demo title="The pattern, simulated" caption="Simulated data reproducing the pattern described in the paper (not the original recordings): 60 trials per condition, an early phase-locked 40 Hz burst at ~100 ms in both conditions, and a later 38 Hz burst at ~280 ms with random phase and jittered latency, stronger for coherent triangles. Applying wavelets to single trials shows both bursts; applying them to the ERP keeps only the phase-locked one. The induced burst leaves no trace in the ERP itself. Wavelets with 7 cycles. Both views are in dB relative to the same reference, the pre-stimulus (−300 to −100 ms) total power, so in the ERP view everything except phase-locked activity falls far below zero.">
+<Demo title="The pattern, simulated" why="Activity that is not phase-locked to the stimulus disappears from the ERP, so wavelets applied to the ERP miss induced bursts that single trials reveal." task="Switch ‘Analysis’ between ‘Wavelets on single trials’ and ‘Wavelets on the ERP’ for each ‘Stimulus’ and look for the burst at ~280 ms." caption="Simulated data reproducing the pattern described in the paper (not the original recordings): 60 trials per condition, an early phase-locked 40 Hz burst at ~100 ms in both conditions, and a later 38 Hz burst at ~280 ms with random phase and jittered latency, stronger for coherent triangles. Applying wavelets to single trials shows both bursts; applying them to the ERP keeps only the phase-locked one. The induced burst leaves no trace in the ERP itself. Wavelets with 7 cycles. Both views are in dB relative to the same reference, the pre-stimulus (−300 to −100 ms) total power, so in the ERP view everything except phase-locked activity falls far below zero.">
   <ClassicInducedGamma client:visible />
 </Demo>
 

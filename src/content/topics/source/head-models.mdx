@@ -105,6 +105,10 @@ model (`make_bem_model`, which decimates the surfaces and attaches conductivitie
 (`make_bem_solution`, the matrix inversion that every forward model then reuses; see
 [Source space: how MNE computes it](../source-space/#how-mne-computes-it)). Each step has options.
 
+<Figure title="The fsaverage head model in 3D" src="/images/source/align_head_model.webp" alt="Three views (left, front, top) of the fsaverage head model: a faint outer scalp surface, a translucent yellow outer-skull surface and an orange-red inner-skull surface nested inside it, with 30 dark blue electrode spheres on the scalp and three fiducial markers at the nasion (green) and the left (red) and right (blue) preauricular points." maxWidth="1000px" credit="Rendered with mne.viz.plot_alignment (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">`mne.viz.plot_alignment` with `trans="fsaverage"` and `surfaces=dict(head=0.2, outer_skull=0.3, inner_skull=0.75)` (the numbers are opacities): the scalp (faint outer shell), the outer skull (yellow) and the inner skull (red, seen through the other two), with the 30 ERP CORE electrodes at MNE’s template 10-05 positions (dark blue) and the fiducials: nasion (green) and left and right preauricular points (red and blue), diamonds for the MRI’s and spheres for the montage’s. The scalp-to-skull layer is thin; the electrodes sit on the scalp because the template positions were made for this head.</Fragment>
+</Figure>
+
 <Figure title="The three BEM surfaces of fsaverage" src="/images/source/bem_slices.webp" alt="Four coronal slices of the fsaverage T1-weighted MRI from back to front, each with four contours: red around the brain (inner skull), yellow and light orange close together around the head (outer skull and scalp), and green along the boundary between white and grey matter." maxWidth="900px" credit="Rendered with mne.viz.plot_bem (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_options_data.py.">
   <Fragment slot="caption">`mne.viz.plot_bem` on fsaverage, coronal slices 90, 115, 140 and 165 of 256 (back to front). Red: inner skull (the brain compartment); yellow: outer skull; light orange: scalp; green: the white-matter surface on which the sources sit. These are the surfaces that MNE ships with fsaverage, derived from the template’s averaged MRI rather than from one person’s head: the skull is smooth and of fairly even thickness, unlike real skulls, which are thin at the temples and thick at the occiput.</Fragment>
 </Figure>
@@ -124,6 +128,10 @@ surface, where the potential varies fastest.
 
 <Figure title="One coronal cut through BEMs of three resolutions" src="/images/source/bem_mesh_res.webp" alt="Three magnified views of the upper left part of a coronal MRI slice, each with three contours: blue scalp, red outer skull and yellow inner skull. At ico3 the contours are visibly polygonal; at ico4 and ico5 they are smooth and nearly identical." maxWidth="900px" credit="Rendered with matplotlib from FreeSurfer’s fsaverage (Fischl et al., 1999) and mne.make_bem_model (MNE-Python 1.13), FreeSurfer Software License; script: data/scripts/make_source_options_data.py.">
   <Fragment slot="caption">The fsaverage BEM surfaces cut by the coronal plane 10 mm behind the origin of the MRI coordinates, magnified over the left upper head. Blue: scalp; red: outer skull; yellow: inner skull. ico3 (left) visibly cuts corners; ico4 (MNE’s default) and ico5 (the full surfaces that ship with fsaverage) are almost indistinguishable at this scale.</Fragment>
+</Figure>
+
+<Figure title="The same three BEMs as meshes" src="/images/source/bem_mesh_3d.webp" alt="Three 3D views of the fsaverage BEM from the front left and above, each with the front upper quarter cut away, showing the tan scalp, a thin pale outer-skull band and the red inner skull, all with their triangle edges drawn. At ico=3 the triangles are large and the surfaces faceted; at ico=4 they are four times smaller; at ico=5 the mesh is so fine that the edges darken the surface." maxWidth="1000px" credit="Rendered with pyvista from mne.make_bem_model (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">The surfaces returned by `mne.make_bem_model(ico=3, 4 or 5)`, with a quarter of each cut away and every triangle edge drawn. Tan: scalp; pale band: outer skull; red: inner skull. Each step of `ico` divides every triangle into four.</Fragment>
 </Figure>
 
 <Demo title="How coarse can the BEM be?" dataset="fsaverage" caption="Template anatomy: fsaverage, 1,284 ico-3 sources with orientations normal to the cortex, 64 electrodes, average reference; three-layer BEMs (0.3/0.006/0.3 S/m) meshed at ico3 (1,280 triangles per surface) and ico4 (5,120). Colour and dots: for each source, the relative difference measure between the two leadfield columns (RDM: 0 for identical maps, 2 for opposite ones) or the loss of strength. The median RDM is 0.029 (95th percentile 0.051), so the scalp maps keep their shape; but the ico3 maps are weaker almost everywhere, by a median of 5.3% (magnitude ratio 0.947, 90% of sources between 0.916 and 0.960), so a coarse mesh changes the strength of the leadfield more than its shape. The RDM correlates r = −0.70 with the distance from the source to the inner skull: the largest difference (RDM 0.18, at the selected source in the right pars orbitalis, near the base of the skull) is 7.3 mm below it. Every source of this white-matter source space is at least 5.7 mm from the inner skull; sources closer to it, as in a pial or volume source space, would differ more. Computing the ico3 solution took 5.6 s here. Click a source to select it.">
@@ -155,6 +163,10 @@ small. The common failures:
   make two close surfaces cross even when the full-resolution ones do not. MNE logs the minimum
   distance between surfaces, which shows where they come close.
 - *An incomplete surface* (a hole from a bad segmentation), or surfaces in the wrong unit.
+
+<Figure title="Inspecting a BEM in three orientations" src="/images/source/bem_slices_3views.webp" alt="Three slices of the fsaverage T1-weighted MRI on a black background, coronal, axial and sagittal, each with four contours: green along the white-matter surface, red around the brain (inner skull), yellow and light orange close together around the head (outer skull and scalp)." maxWidth="1000px" credit="Rendered with mne.viz.plot_bem (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
+  <Fragment slot="caption">`mne.viz.plot_bem(orientation="coronal")`, `"axial"` and `"sagittal"` on fsaverage, one slice each (coronal 128, axial 140, sagittal 100 of 256). Red: inner skull; yellow: outer skull; light orange: scalp; green: white-matter surface. For an individual BEM, page through the slices in all three orientations: each contour should lie inside the next everywhere, and the places to look hardest are the base of the skull, the orbits and the forehead.</Fragment>
+</Figure>
 
 The fixes are to inspect the surfaces (`mne.viz.plot_bem`), edit them (by hand in FreeSurfer’s freeview
 or another mesh editor, or by shrinking the inner skull slightly), try the FLASH or a CT-based skull,
@@ -377,6 +389,8 @@ mne.bem.make_watershed_bem(subject, subjects_dir=subjects_dir, overwrite=True)  
 
 #    (or, with multi-echo FLASH images at 5 and 30 degrees: mne.bem.make_flash_bem(subject, ...))
 mne.viz.plot_bem(subject, subjects_dir=subjects_dir, orientation="coronal", brain_surfaces="white")
+#    (and orientation="axial", "sagittal"; in 3D: mne.viz.plot_alignment(subject=subject, subjects_dir=subjects_dir,
+#     surfaces=dict(head=0.2, outer_skull=0.3, inner_skull=0.75), coord_frame="mri"))
 
 # 2. Three-layer BEM: brain, skull, scalp conductivities in S/m (here a brain:skull ratio of 50)
 #    ico=4: 5120 triangles per surface (ico=3: 1280, ico=5: 20480)

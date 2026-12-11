@@ -35,7 +35,7 @@ neural data. <Cite id="lequyen2001" narrative /> reached the same conclusion for
 the differences between Hilbert and wavelet estimates were minor. What changes from one method to
 another is the window, so that is what to compare.
 
-<Demo title="The four kernels at one frequency" caption="Each method as a kernel at the chosen frequency, with the default settings used on this page. Left: the real part of the kernel (multitapers: one line per taper, weighted) and its amplitude envelope. Right: how strongly the kernel responds to each frequency. The shaded bands are the full width at half maximum (FWHM). Move the frequency slider: the STFT and filter-Hilbert kernels keep the same duration at every frequency, while the Morlet wavelet gets shorter. Then try to make two kernels match: for example, set the STFT window so that its FWHM in time equals the Morlet wavelet's.">
+<Demo title="The four kernels at one frequency" why="Each time-frequency method is a kernel with a time width and a frequency width; matched widths give matched results, whatever the method is called." task="Move the ‘Frequency’ slider and watch which kernels keep their duration; then try to match the STFT window to the Morlet wavelet’s FWHM." caption="Each method as a kernel at the chosen frequency, with the default settings used on this page. Left: the real part of the kernel (multitapers: one line per taper, weighted) and its amplitude envelope. Right: how strongly the kernel responds to each frequency. The shaded bands are the full width at half maximum (FWHM). Move the frequency slider: the STFT and filter-Hilbert kernels keep the same duration at every frequency, while the Morlet wavelet gets shorter. Then try to make two kernels match: for example, set the STFT window so that its FWHM in time equals the Morlet wavelet's.">
   <KernelGallery client:visible />
 </Demo>
 
@@ -86,7 +86,7 @@ dashed boxes show the truth:
 - **broadband activity from 44 to 58 Hz** (1.65–2.15 s), the kind of high-frequency increase for
   which multitapers were designed.
 
-<Demo title="Four methods, same data" dataset="eegbci" datasetLabel="Real-data option" caption="Simulated trials with a pink-noise background; every oscillation has a random phase on every trial, so only power (not the ERP) reveals it. Each method has its own controls under its map. With the real data, all four use the same right-fist trials (10 participants, electrode C3) and the same baseline. The bottom plots show the resolution each method's current settings give, measured from its kernels.">
+<Demo title="Four methods, same data" why="Once their resolutions are matched, the four methods give nearly the same map: the settings you choose matter more than which method you use." task="Tick ‘Show ground truth’ and adjust each method’s controls until its map separates the close oscillations; then switch ‘Data’ to the real EEG." dataset="eegbci" datasetLabel="Real-data option" caption="Simulated trials with a pink-noise background; every oscillation has a random phase on every trial, so only power (not the ERP) reveals it. Each method has its own controls under its map. With the real data, all four use the same right-fist trials (10 participants, electrode C3) and the same baseline. The bottom plots show the resolution each method's current settings give, measured from its kernels.">
   <TFArena client:visible />
 </Demo>
 
@@ -133,7 +133,7 @@ results are reported.
 
 ## Decision guide
 
-<Demo title="Which time-frequency method?" caption="A starting point, not a rule. Whatever you choose, report the resolution you obtained.">
+<Demo title="Which time-frequency method?" why="Your choice of time-frequency method should follow from the resolution you need at each frequency, not from habit." task="Answer the questions in turn to reach a recommendation; click ‘change’ to revisit an answer and compare the advice." caption="A starting point, not a rule. Whatever you choose, report the resolution you obtained.">
   <DecisionGuide
     client:visible
     start="goal"

@@ -106,7 +106,7 @@ amplifier noise is added, so its spectrum drops by nearly 80 dB between the alph
 a hard test of leakage. Each estimator runs on 64 independent realizations; their mean shows the
 bias and their spread the variance.
 
-<Demo title="Three estimators, known truth" caption="Simulated EEG with a known PSD (dashed). Grey: one realization; blue: the mean over 64 realizations. Defaults: 4 s of data, a rectangular periodogram, Welch with 2 s Hann segments and 50% overlap, and a 2 Hz multitaper. Above 50 Hz, the rectangular periodogram overestimates the PSD by 24 dB and the non-adaptive multitaper by 16 dB, while the Hann-windowed Welch follows the truth (+0.4 dB); at 10 Hz, the multitaper flattens the alpha peak the most (−4.4 dB). Tick ‘Adaptive weights’, change the windows, and lengthen the data: the relative SD of the periodogram stays near 1.">
+<Demo title="Three estimators, known truth" why="A single periodogram is noisy and leaks power across frequencies; Welch and multitaper trade some resolution for averaging, which makes the spectrum both smoother and more accurate." task="Look above 50 Hz, where the rectangular periodogram overshoots the dashed truth; then tick ‘Adaptive weights’ and lengthen ‘Data length T’." caption="Simulated EEG with a known PSD (dashed). Grey: one realization; blue: the mean over 64 realizations. Defaults: 4 s of data, a rectangular periodogram, Welch with 2 s Hann segments and 50% overlap, and a 2 Hz multitaper. Above 50 Hz, the rectangular periodogram overestimates the PSD by 24 dB and the non-adaptive multitaper by 16 dB, while the Hann-windowed Welch follows the truth (+0.4 dB); at 10 Hz, the multitaper flattens the alpha peak the most (−4.4 dB). Tick ‘Adaptive weights’, change the windows, and lengthen the data: the relative SD of the periodogram stays near 1.">
   <CSArena client:visible />
 </Demo>
 
@@ -143,7 +143,7 @@ The truth is unknown in real EEG, but the same contrasts are visible. Eyes-close
 the PhysioNet EEG Motor Movement/Imagery dataset <Cite id="schalk2004,goldberger2000" /> has a large
 alpha peak and 60 Hz line noise.
 
-<Demo title="The estimators on resting EEG" dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). With 60 s, Welch (59 segments) and the multitaper (58 tapers) overlap almost everywhere, with alpha power (8 to <13 Hz) of 27.4 dB re 1 µV²/Hz for both and peaks at 10.00 and 9.97 Hz; the periodogram has nearly the same band power (27.6 dB) but no readable shape. Shorten the data to 4 s: Welch and the multitaper are left with 3 segments and 3 tapers, and are equally ragged.">
+<Demo title="The estimators on resting EEG" why="With a minute of data Welch and multitaper agree almost perfectly; with only a few seconds, neither can average enough to give a readable spectrum." task="Compare the four curves at the default 60 s, then shorten ‘Data length’ to 4 s and watch Welch and the multitaper become ragged." dataset="eegbci" caption="One participant, one channel (default: participant 1, O1, eyes closed, 60 s). Periodogram (grey, Hann window), Welch with 2 s Hann segments and 50% overlap (blue, mean; green, median) and a 1 Hz multitaper (red). With 60 s, Welch (59 segments) and the multitaper (58 tapers) overlap almost everywhere, with alpha power (8 to <13 Hz) of 27.4 dB re 1 µV²/Hz for both and peaks at 10.00 and 9.97 Hz; the periodogram has nearly the same band power (27.6 dB) but no readable shape. Shorten the data to 4 s: Welch and the multitaper are left with 3 segments and 3 tapers, and are equally ragged.">
   <CSRealData client:visible />
 </Demo>
 
@@ -171,7 +171,7 @@ muscle burst can contain more high-frequency power than the rest of the recordin
 **median** ignores a minority of outlying segments. MNE divides it by a bias factor so that it
 estimates the mean of an exponential distribution <Cite id="allen2012" />.
 
-<Demo title="One minute of data, a few artefacts" caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Errors are given in the canonical bands of the COBIDAS MEEG report (delta 1 to <4 Hz here, alpha 8 to <13 Hz, beta 13–30 Hz, gamma above 30 Hz, up to 60 Hz here because the simulation is sampled at 128 Hz). Defaults: two 1 s muscle bursts of 10 µV RMS touch 6 of the 59 segments and lift the mean spectrum by 8.2 dB in gamma and 1.6 dB in beta; the median stays within 0.6 dB of the truth in every band. Switch to movements: the mean is now 9.0 dB too high in delta, the median 0.8 dB.">
+<Demo title="One minute of data, a few artefacts" why="A few seconds of artefact can bias a Welch spectrum by several decibels; the median across segments resists them, while the mean does not." task="Compare the mean and median errors per band with the default muscle bursts; then switch ‘Artefact’ to ‘Movement’ and look at delta." caption="60 s of the arena's signal (without the low-pass) with a few short artefacts added. Welch with 2 s Hann segments and 50% overlap: 59 segments. Errors are given in the canonical bands of the COBIDAS MEEG report (delta 1 to <4 Hz here, alpha 8 to <13 Hz, beta 13–30 Hz, gamma above 30 Hz, up to 60 Hz here because the simulation is sampled at 128 Hz). Defaults: two 1 s muscle bursts of 10 µV RMS touch 6 of the 59 segments and lift the mean spectrum by 8.2 dB in gamma and 1.6 dB in beta; the median stays within 0.6 dB of the truth in every band. Switch to movements: the mean is now 9.0 dB too high in delta, the median 0.8 dB.">
   <CSArtifact client:visible />
 </Demo>
 
@@ -245,7 +245,7 @@ the fitted exponent and peaks (see [Periodic vs aperiodic activity](../aperiodic
 
 ## Decision guide
 
-<Demo title="Which spectral estimator?" caption="A starting point, not a rule. Whatever you choose, report the estimator and its parameters, the resulting resolution and the number of averages, as the COBIDAS MEEG report asks.">
+<Demo title="Which spectral estimator?" why="Welch, multitaper and the periodogram each suit different data lengths and goals; the right one depends on how much data you have and what you will measure." task="Answer the questions in turn to reach a recommendation; click ‘change’ to revisit an answer and compare the advice." caption="A starting point, not a rule. Whatever you choose, report the estimator and its parameters, the resulting resolution and the number of averages, as the COBIDAS MEEG report asks.">
   <DecisionGuide
     client:visible
     start="goal"
