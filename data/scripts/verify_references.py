@@ -1,10 +1,15 @@
 """Check every DOI in src/data/references.ts against Crossref.
 
 Run from the repository root (needs internet access to api.crossref.org):
-    python data/scripts/verify_references.py
+    python data/scripts/verify_references.py            # every reference
+    python data/scripts/verify_references.py id1 id2    # only these
 
 For each entry, compares title, year, first author, volume and pages with the
 Crossref record and prints MATCH / CHECK / FAIL. Exits non-zero on FAIL.
+
+Accepted without a CHECK: a Crossref page range that gives only the first page,
+an article number (Hindawi journals) where Crossref gives pages 1-N, and the
+Crossref errors listed in KNOWN, each with the source that settles it.
 """
 
 import difflib
@@ -36,10 +41,37 @@ def norm(s):
 
 
 def pages_norm(p):
-    return re.sub(r"[–—-]+", "-", p or "").replace("e", "") if p else ""
+    # Any run of separators (dashes, or the mojibake '???' in some records) becomes one '-'.
+    return re.sub(r"[^0-9a-z]+", "-", (p or "").lower()).strip("-").replace("e", "") if p else ""
+
+
+def pages_agree(ours, theirs):
+    if ours == theirs:
+        return True
+    if "-" not in theirs and ours.split("-")[0] == theirs:  # Crossref gives the first page only
+        return True
+    if "-" not in ours and re.fullmatch(r"1-\d+", theirs):  # article number vs Crossref's 1-N
+        return True
+    return False
+
+
+# Crossref records known to be wrong, with what settles them. The CHECK is reported as MATCH when
+# the issue text starts with the given prefix.
+KNOWN = {
+    "kavanagh1978": ("first author 'kavanagh' vs Crossref 'kavanagk'",
+                     "Crossref misspells the first author; PubMed 700711 gives Kavanagh RN"),
+    "stam2007": ("year 2007 vs Crossref [2006]",
+                 "Crossref has only the 2006 online date; print issue January 2007, 17(1), PubMed 16452642"),
+}
 
 
 entries = re.findall(r"\n  (\w+): \{\n(.*?)\n  \},", SRC, flags=re.S)
+if sys.argv[1:]:
+    wanted = set(sys.argv[1:])
+    entries = [e for e in entries if e[0] in wanted]
+    missing = wanted - {e[0] for e in entries}
+    if missing:
+        sys.exit(f"unknown reference ids: {sorted(missing)}")
 failed = 0
 for key, block in entries:
     doi = field(block, "doi")
@@ -85,11 +117,15 @@ for key, block in entries:
         (field(block, "volume"), msg.get("volume"), "volume"),
         (pages_norm(field(block, "pages")), pages_norm(msg.get("page") or msg.get("article-number")), "pages"),
     ]:
-        if ours and theirs and ours != theirs:
+        if ours and theirs and not (pages_agree(ours, theirs) if label == "pages" else ours == theirs):
             issues.append(f"{label} {ours!r} vs Crossref {theirs!r}")
 
+    notes = []
+    if key in KNOWN and any(i.startswith(KNOWN[key][0]) for i in issues):
+        issues = [i for i in issues if not i.startswith(KNOWN[key][0])]
+        notes.append(f"known Crossref error: {KNOWN[key][1]}")
     status = "MATCH " if not issues else "CHECK "
-    print(f"{status} {key}: {doi}" + "".join(f"\n         - {i}" for i in issues))
+    print(f"{status} {key}: {doi}" + "".join(f"\n         - {i}" for i in issues + notes))
     time.sleep(1.0)
 
 sys.exit(1 if failed else 0)
