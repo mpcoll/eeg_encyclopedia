@@ -1,0 +1,239 @@
+---
+description: "Why EEG analyses run thousands of tests (channels × time points × frequencies × sources), what the familywise error rate and the false discovery rate control, why correlated tests make Bonferroni conservative, the hidden comparisons made by choosing windows and electrodes from the data, and how a priori windows and collapsed localizers avoid them, with label-shuffled ERP CORE data."
+status: review
+updated: 2026-12-11
+---
+import MCNoise from '../../../components/demos/stats/MCNoise.tsx';
+
+<TLDR>
+A test at p &lt; .05 is wrong 5% of the time when there is no effect. An ERP analysis of 28 channels × 256
+time points runs 7168 such tests; a time-frequency or source analysis, hundreds of thousands. Without a
+correction, a ‘significant’ result somewhere is close to certain. Corrections control either the
+<Term id="fwer">familywise error rate</Term> (the chance of any false positive) or the
+<Term id="fdr">false discovery rate</Term> (the expected share of false positives among the
+discoveries). EEG tests are strongly correlated, so the effective number of tests is far smaller than
+the count, and Bonferroni, which assumes the worst case, is conservative; permutation methods adapt to the
+correlation. The comparisons that are easiest to forget are the implicit ones: choosing the window or the
+electrodes by looking at the condition difference is a test run by eye, and no later correction can undo it.
+</TLDR>
+
+## Counting the tests
+
+Every number that is tested separately counts. A typical mass-univariate ERP analysis tests every channel
+at every time point; a time-frequency analysis adds frequencies; a source analysis replaces 28–128
+channels by thousands of sources.
+
+| Analysis | Tests | Count |
+|---|---|---|
+| One mean amplitude, one channel, a priori window | 1 | 1 |
+| ERP, 28 channels × 0–800 ms at 256 Hz | channels × times | 28 × 205 = 5740 |
+| Time-frequency, 64 channels × 30 frequencies × 150 times | channels × frequencies × times | 288 000 |
+| Source space, 8196 sources × 100 times | sources × times | 819 600 |
+| Connectivity, 64 channels, 5 bands | channel pairs × bands | 2016 × 5 = 10 080 |
+
+If the tests were independent and there were no effect anywhere, the chance of at least one p &lt; .05 among
+$m$ tests would be $1 - 0.95^m$: 23% for 5 tests, 64% for 20 and practically 100% for 100. The count also
+grows with every analysis run on the same data: two ERP components, two measures (amplitude and latency),
+several ANOVA factors. Each choice multiplies the family.
+
+## What a correction controls
+
+Out of $m$ tests, suppose $m_0$ have no true effect. A procedure declares $R$ of them significant, $V$ of
+which are false positives.
+
+| | declared significant | not significant | total |
+|---|---|---|---|
+| no true effect | $V$ (false positives) | $m_0 - V$ | $m_0$ |
+| true effect | $R - V$ | $m - m_0 - R + V$ | $m - m_0$ |
+| total | $R$ | $m - R$ | $m$ |
+
+- The **familywise error rate** is $P(V \ge 1)$, the chance of even one false positive. Bonferroni, Holm and
+  the permutation maximum statistic control it, and so does a single a priori test.
+- The **false discovery rate** is the expected value of $V / R$ (0 when nothing is declared). At 5%, about one
+  in twenty declared points may be false. Benjamini–Hochberg controls it; it gains power when many tests
+  carry a true effect.
+
+Control can also be **strong** or **weak** (<Term id="weak-fwer">weak vs strong FWER</Term>). Strong control
+holds whatever the mix of true and null effects, so every significant point can be trusted on its own:
+Bonferroni, Holm and maxT are strong. Weak control holds only when there is no effect anywhere. A
+[cluster-based permutation test](../cluster-permutation/) controls the familywise error rate of its
+clusters, but not of the individual samples inside a significant cluster: it tells you that there is an
+effect, not exactly where <Cite id="maris2007,groppe2011a" />. FDR procedures guarantee weak FWER control too:
+when every null hypothesis is true, any discovery is false, so the false discovery rate equals the
+familywise error rate.
+
+## Correlated tests
+
+Neighbouring time points and channels measure nearly the same thing: the ERP changes slowly, and volume
+conduction spreads each source over many electrodes. In the extreme, two perfectly correlated tests are one
+test and need no correction. Bonferroni ignores this, so on real EEG it protects more than asked: in the demo
+below, with 5 tests or more, it is wrong in at most 2.5% of the null experiments, not 5%. Permutation methods sample the null
+distribution of the real, correlated data, and their threshold adapts to the correlation; Groppe and
+colleagues showed this for the maximum-|t| test on ERPs <Cite id="groppe2011a" />.
+
+<Demo title="Pure chance, counted: how many effects does no effect produce?" dataset="erpcore" caption="Real data with the effect removed: ERP CORE N400 (39 participants, unrelated − related), with the two conditions swapped in a random half of the participants in each of 200 null experiments. Testing 13 channels over 0–800 ms (2665 tests), experiment 1 has 25 ‘significant’ points, and every one of the 200 experiments has at least one. A single channel over 0–800 ms (205 tests) gives at least one in 73% of experiments, far below the 100% expected from independent tests, because neighbouring samples are correlated; the same 205 tests on independent noise give 100%. With 5 tests or more, Bonferroni stays at or below 2.5% on the real data (it assumes independence and over-corrects), and near 5% on independent noise. Choose 1 channel at one time point: one test, an uncorrected 5% (here 16 of 200 experiments, 8%, at the edge of what chance allows around 5%).">
+  <MCNoise client:visible />
+</Demo>
+
+The effective number of independent tests can be estimated (from the eigenvalues of the correlation matrix,
+or from the smoothness of the data in random field theory), but in practice permutation tests are used
+instead: they need no estimate and no assumption beyond exchangeability
+<Cite id="nichols2002,maris2007" />.
+
+## Implicit comparisons
+
+The worst multiple-comparison problems leave no trace in the methods section. Luck and Gaspelin call it
+the problem of **multiple implicit comparisons**: the experimenter looks at the grand-average waveforms of
+the conditions, sees where they differ, and then measures and tests only that window and those electrodes.
+Visual comparison of hundreds of time points and dozens of electrodes is a search; the formal test at the end
+is the last of hundreds of comparisons, and its p-value is meaningless <Cite id="luck2017" />. The same goes
+for choosing the peak latency, the reference, the filter or the outlier rule after seeing which gives the
+effect ([researcher degrees of freedom](../multiverse/)).
+
+Explicit comparisons hide in plain sight too. A four-way ANOVA has 15 main effects and interactions; with no
+true effect at all, at least one is significant in about $1 - 0.95^{15} = 54\%$ of experiments. In Luck and
+Gaspelin’s simulations of a realistic ERP design, where 3 effects were real and 28 null, at least one null
+effect was significant in 46% of experiments, 71% when amplitude and latency were both analysed, and 94%
+with two five-way ANOVAs <Cite id="luck2017" />.
+
+## Fewer tests, chosen honestly
+
+The most powerful correction is not to need one:
+
+- **A priori windows and electrodes**, fixed before seeing the data: from the literature, from a previous
+  experiment, or from a pre-registration. The authors of ERP CORE published the windows and sites for seven
+  components, measured on independent data <Cite id="kappenman2021" />, so a new N400 study can use 300–500 ms
+  at CPz without choosing anything.
+- **A collapsed localizer**: average the conditions that will be compared, choose the window and electrodes
+  where the component is largest in that collapsed waveform, then measure each condition there. The
+  collapsed average is blind to the difference being tested, so the choice cannot follow noise in it
+  <Cite id="luck2017" />. It can still go wrong (for instance when the conditions differ in the number of
+  trials, or the effect is a latency shift), and it is no help when the question is where or when an effect
+  occurs.
+- **An orthogonal contrast or an independent data set** (a localizer run, half the participants) to pick
+  the region, the other half to test it ([circularity](../../analysis/decoding/) is the same problem in
+  decoding).
+- **A mass-univariate test with a correction** when the question really is ‘when and where’: maxT or FDR at
+  every point ([FDR, Bonferroni and max-statistic](../fdr-bonferroni/)), or clusters
+  ([cluster-based permutation](../cluster-permutation/), [TFCE](../tfce/)). Groppe and colleagues recommend
+  them for exactly that case, when little is known in advance about the location or latency of the effect
+  <Cite id="groppe2011a" />. Compare them in [Compare: multiple-comparison corrections](../compare-corrections/).
+
+<TheMath>
+With $m$ independent tests at level $\alpha$ and no true effect, the number of false positives is binomial,
+$V \sim \mathrm{Bin}(m, \alpha)$, and
+
+$$
+\mathrm{FWER} = P(V \ge 1) = 1 - (1 - \alpha)^m .
+$$
+
+Bonferroni tests each hypothesis at $\alpha / m$. By the union bound,
+$P(V \ge 1) \le \sum_i P(p_i \le \alpha/m) = m_0\,\alpha / m \le \alpha$, whatever the dependence between the
+tests: the bound is tight only for independent tests with small $\alpha$ and loose for correlated ones. The
+Šidák level $1 - (1-\alpha)^{1/m}$ is exact for independent tests and barely different.
+
+The false discovery rate is
+
+$$
+\mathrm{FDR} = \mathbb{E}\!\left[\frac{V}{\max(R, 1)}\right] ,
+$$
+
+which equals the FWER when $m_0 = m$ (then $V = R$, and $V/R$ is 1 whenever anything is declared).
+
+With strongly correlated tests the familywise error rate behaves as if there were $m_{\mathrm{eff}} \ll m$
+independent tests. One estimate uses the eigenvalues $\lambda_i$ of the $m \times m$ correlation matrix of
+the tests: $m_{\mathrm{eff}} = (\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$. Permutation tests avoid the
+estimate: the distribution of the maximum statistic over all $m$ tests under the null, sampled by permuting
+the data, already contains the correlation.
+</TheMath>
+
+<ClassicResult cite="luck2017" title="How to get statistically significant effects in any ERP experiment">
+#### The study
+Luck and Gaspelin reanalysed real ERP data and simulated thousands of realistic ERP experiments to ask how
+often common analysis habits produce significant effects that are not real. They looked at two habits:
+choosing time windows and electrode sites from the grand-average data, and running multi-factor ANOVAs
+with electrode factors.
+
+#### What they found
+Both habits make bogus effects likely. Windows chosen where the grand-average conditions differ produce
+significant differences in pure noise. With multi-factor ANOVAs the familywise error rate exceeds 50% in a
+four-way ANOVA and approaches 100% with seven factors; in a simulated LPP experiment with 3 real and 28 null
+effects, at least one null effect was significant in 46% of experiments, 71% with two ANOVAs (amplitude and
+latency), 94% with two five-way ANOVAs.
+
+#### Why it matters
+The multiple-comparisons problem is not only about mass-univariate maps. A single ANOVA on a single window can
+carry it, through the choices made before the test. They recommend a priori windows and electrodes,
+collapsed localizers, window-independent measures, fewer factors, mass-univariate approaches with proper
+corrections, and replication.
+
+#### Later work
+ERP CORE <Cite id="kappenman2021" /> provides published windows and sites for seven components, measured on
+data separate from yours. Pre-registration of the measurement window and electrodes is now common.
+</ClassicResult>
+
+<Choosing>
+- **One question about one component:** fix the window and electrodes a priori (literature, ERP CORE,
+  pre-registration) or with a collapsed localizer, and run one test. No correction is needed.
+- **Where and when is there an effect?** Use a mass-univariate test with a correction: maxT for strong
+  control at every point, FDR for more power and some false positives, clusters or TFCE for extended effects
+  (see [Compare: multiple-comparison corrections](../compare-corrections/)).
+- **Several components or measures:** each is a test; correct across them (Holm is simple and valid) or
+  declare one primary.
+- **Many ANOVA factors:** keep only the factors your hypothesis needs; electrode factors in particular
+  multiply the effects tested.
+</Choosing>
+
+<Pitfalls>
+- **Choosing the window from the condition difference.** Defining 350–450 ms because the grand averages
+  differ there, then testing that window, is circular <Cite id="luck2017" />. Use the collapsed waveform or
+  prior work.
+- **Correcting only the tests you report.** The family is every test you ran, including the ones that did
+  not ‘work’ and the analyses you dropped.
+- **Uncorrected ‘runs’ of significant points.** Requiring, for example, 10 consecutive significant samples is
+  an ad hoc cluster test whose error rate depends on the sampling rate and the filter; use a permutation
+  test that calibrates it <Cite id="groppe2011a" />.
+- **Reading an FDR map like an FWER map.** With FDR at 5%, some declared points are false by design; a single
+  isolated point, or a prestimulus one, may be one of them.
+- **Reading a significant cluster as significant samples.** The cluster test does not control the error at
+  each sample, so the onset and edges of a cluster are not tested ([cluster-based
+  permutation](../cluster-permutation/)) <Cite id="sassenhagen2019" />.
+- **Thinking correlated tests do not need a correction.** They need a smaller one, which permutation tests
+  find for you; with no correction, the familywise error rate still grows with the number of tests (73% for
+  205 correlated samples in the demo).
+</Pitfalls>
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks that the statistical analysis state the tests, the data they were run on, and the
+correction for multiple comparisons, with enough detail to reproduce them, and that windows and electrodes be
+justified <Cite id="pernet2020" />. Report:
+
+- how the window and electrodes were chosen (a priori with a citation, pre-registered, collapsed localizer),
+  or that every channel and time point was tested;
+- the number of tests in each family and what the family is (e.g. 28 channels × 205 samples, 0–800 ms);
+- the correction, the error rate it controls (FWER, weak or strong, or FDR), its parameters, and the
+  software and version;
+- every analysis that was run, including those not significant.
+
+> *"The N400 was measured as the mean amplitude from 300 to 500 ms at CPz, the window and site defined
+> a priori from ERP CORE (Kappenman et al., 2021). No other window or electrode was analysed. For the
+> exploratory analysis, every channel and time point from 0 to 800 ms (28 × 205 tests) was tested with
+> paired t-tests, and the familywise error rate was controlled at .05 with a sign-flip permutation test of
+> the maximum |t| (5000 permutations, MNE-Python 1.13)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['luck2017', 'groppe2011a', 'maris2007', 'nichols2002', 'benjamini1995', 'pernet2020']}
+  notes={{
+    luck2017: 'Implicit comparisons, multi-factor ANOVAs and how to avoid bogus ERP effects; collapsed localizers.',
+    groppe2011a: 'The tutorial review of mass-univariate ERP analysis: maxT, clusters, FDR and when to use each.',
+    maris2007: 'Permutation tests for EEG and MEG, and why they solve the multiple comparisons problem.',
+    nichols2002: 'A primer on permutation tests in neuroimaging, including the maximum statistic.',
+    benjamini1995: 'The false discovery rate and the procedure that controls it.',
+    pernet2020: 'COBIDAS MEEG: what to report about statistics.',
+  }}
+/>

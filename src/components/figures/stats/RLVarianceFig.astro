@@ -10,7 +10,7 @@ const bars = [
   { label: 'Cars', sub: 'one condition', trueV: 22.44, err: 0.69 },
   { label: 'Faces − cars', sub: 'difference score', trueV: 6.01, err: 1.35 },
 ];
-const W = 560, H = 200, x0 = 130, scale = 9.5, bh = 30, gap = 24, y0 = 30;
+const W = 600, H = 200, x0 = 130, scale = 9.5, bh = 30, gap = 24, y0 = 30;
 ---
 <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Three horizontal stacked bars: true-score variance and measurement-error variance for faces, cars and the faces minus cars difference. The difference has less true variance and more error variance, so a lower reliability." class="rl-var">
   <text x={x0} y={16} class="lab">variance across participants (µV²)</text>
@@ -28,7 +28,7 @@ const W = 560, H = 200, x0 = 130, scale = 9.5, bh = 30, gap = 24, y0 = 30;
     );
   })}
   <rect x={x0} y={H - 22} width="14" height="12" class="true" /><text x={x0 + 20} y={H - 12} class="sub">true differences between people</text>
-  <rect x={x0 + 230} y={H - 22} width="14" height="12" class="err" /><text x={x0 + 250} y={H - 12} class="sub">measurement error (mean SME²)</text>
+  <rect x={x0 + 220} y={H - 22} width="14" height="12" class="err" /><text x={x0 + 240} y={H - 12} class="sub">measurement error (mean SME²)</text>
 </svg>
 
 <style>

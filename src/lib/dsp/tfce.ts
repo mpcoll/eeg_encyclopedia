@@ -290,7 +290,8 @@ export function findClusters(stat: ArrayLike<number>, g: Graph | number[][], thr
   return out;
 }
 
-function maxClusterMass(stat: ArrayLike<number>, G: Graph, threshold: number, tail: Tail, W: Workspace): number {
+/** Signed mass of the cluster with the largest |mass| (0 if no point passes), as MNE's null distribution. */
+export function maxClusterMass(stat: ArrayLike<number>, G: Graph, threshold: number, tail: Tail, W: Workspace): number {
   const n = G.n;
   let best = 0;
   const signs = tail === 0 ? [1, -1] : tail === 1 ? [1] : [-1];

@@ -34,10 +34,10 @@ models = {
         groups="g", re_formula="0", vc_formula={"s": "0 + C(s)", "sc": "0 + C(s):c", "i": "0 + C(item)"}),
 }
 for name, kw in models.items():
-    fit = smf.mixedlm("amp ~ c", df, **kw).fit(reml=True, method="lbfgs")
+    fit = smf.mixedlm("amp ~ c", df, **kw).fit(reml=True)
     # likelihood-ratio test of the condition effect: ML fits with and without it
-    ml1 = smf.mixedlm("amp ~ c", df, **kw).fit(reml=False, method="lbfgs")
-    ml0 = smf.mixedlm("amp ~ 1", df, **kw).fit(reml=False, method="lbfgs")
+    ml1 = smf.mixedlm("amp ~ c", df, **kw).fit(reml=False)
+    ml0 = smf.mixedlm("amp ~ 1", df, **kw).fit(reml=False)
     chi2 = 2 * (ml1.llf - ml0.llf)
     sds = {"re": np.sqrt(np.diag(fit.cov_re)).round(2), "vc": np.sqrt(fit.vcomp).round(2)}
     print(name, "beta = %.3f, SE = %.2f" % (fit.fe_params["c"], fit.bse_fe["c"]),

@@ -1,0 +1,263 @@
+---
+description: "Compare: multiple-comparison corrections for EEG channel × time tests. Uncorrected, Bonferroni, Holm, Benjamini–Hochberg FDR, maxT permutation, cluster mass at two cluster-forming thresholds and TFCE, in an arena of simulated studies with realistic ERP CORE noise and planted effects (brief and strong, long and weak, focal, widespread): false positives under the null, power, how much of the effect each finds, spill beyond it and false onsets, then on real ERP CORE data, with what each correction lets you claim."
+status: review
+updated: 2026-12-11
+---
+import CCArena from '../../../components/demos/stats/CCArena.tsx';
+import CCReal from '../../../components/demos/stats/CCReal.tsx';
+import CCShapes from '../../../components/figures/stats/CCShapes.astro';
+
+<TLDR>
+Every correction for testing thousands of channel–time points keeps false positives rare when there is
+no effect at all; they differ in what they promise when there is one. Bonferroni, Holm and the
+<Term id="max-statistic">maxT</Term> permutation test give <Term id="weak-fwer">strong control</Term> of
+the <Term id="fwer">familywise error rate</Term>: each significant point can be claimed on its own, at
+the price of finding only the peaks of an effect. <Term id="fdr">FDR</Term> control finds more, and allows
+a few false points among them, which often fall before the effect’s onset. Cluster tests and
+<Term id="tfce">TFCE</Term> have the highest <Term id="familywise-power">power</Term> for extended
+effects and control false positives only when nothing is there: they say that an effect exists, not
+exactly where or when. In the arena below, with a long weak effect, a cluster test with a lenient
+cluster-forming threshold detects it most often (58%) but declares points outside it significant in half
+of the experiments; with a brief strong effect it misses it almost always, where maxT finds it in more than
+half. Choose the correction by the claim you need to make.
+</TLDR>
+
+## What differs
+
+All corrections start from the same t map (one test per channel and time point) and differ in what they
+control and therefore in what a significant point means <Cite id="groppe2011a" />:
+
+- **Bonferroni** tests each point at α/m. It controls the probability of any false positive whatever the
+  dependence between tests, and is conservative when tests are correlated, as EEG channels and samples are.
+- **Holm** applies Bonferroni step by step: the smallest p-value is compared with α/m, the next with
+  α/(m − 1), and so on until one fails <Cite id="holm1979" />. Same guarantee, always at least as powerful.
+- **maxT** compares each |t| with the permutation distribution of the largest |t| over all tests. It
+  adapts to the correlation between tests, so its threshold is lower than Bonferroni’s, and it keeps
+  strong control <Cite id="nichols2002,groppe2011a" />.
+- **Benjamini–Hochberg (BH)** controls the false discovery rate: the expected share of false positives
+  among significant tests <Cite id="benjamini1995" />, valid for independent and positively dependent
+  tests; Benjamini–Yekutieli (BY) holds under any dependence and is more conservative
+  <Cite id="benjamini2001" />.
+- **Cluster mass** thresholds the t map (the <Term id="cluster-forming-threshold">cluster-forming
+  threshold</Term>), sums t within clusters of neighbouring points, and compares each cluster with the
+  permutation distribution of the largest cluster <Cite id="maris2007" />.
+- **TFCE** integrates cluster extent over all thresholds and tests every point against the maximum
+  score <Cite id="smith2009" />; see [TFCE](../tfce/).
+
+The details of each are on [FDR and Bonferroni](../fdr-bonferroni/),
+[cluster-based permutation](../cluster-permutation/) and [TFCE](../tfce/); the reasons to correct at
+all are on [multiple comparisons](../multiple-comparisons/).
+
+## The arena
+
+The arena simulates group studies whose answer is known. Noise comes from real data: each simulated
+participant is a random combination of the ERP CORE participants’ residuals (each N170 difference wave
+minus the group mean), so it has their correlations across 28 channels and over time, and their
+differences in noise level between channels. An effect of a known shape is added, scaled to the noise at
+each point so that the shape is the effect size d<sub>z</sub> of a one-sample test. Every correction is
+applied to the same experiments, and the permutation corrections share the same sign flips.
+
+<Figure title="The four planted effects" maxWidth="660px">
+  <CCShapes />
+  <Fragment slot="caption">The effects on the arena’s grid (28 channels, front to back; 0–500 ms at 64 Hz); darker = larger d<sub>z</sub>. The true effect is every coloured cell, including the low-amplitude edges of each taper. A significant point outside these cells is a false positive.</Fragment>
+</Figure>
+
+Five numbers summarize each correction, after the measures of <Cite id="fields2020" narrative />:
+how often anything outside the effect is significant (with no effect, this is the familywise error rate);
+how often any part of the effect is detected (familywise power); how much of the effect is found on
+average; the share of significant points that are false, among experiments that find something; and how
+often the first significant time point comes before the effect’s true onset.
+
+<Demo title="Eight corrections, known truth" caption="Simulated data: 100 experiments of 20 participants, a long, weak effect (d = 0.35 at 10 central and parietal channels, 100–500 ms), 924 tests, 100 shared sign flips per experiment. Bonferroni, Holm and maxT find something outside the effect in 3 to 4% of experiments and detect the effect in 23 to 30%, but find almost none of it (under 1% of its points). BH-FDR detects it in 31% and finds 2%; 25% of its discoveries start before the true onset. Cluster mass with a cluster-forming threshold of p < .05 detects it most often (58%) and finds the most (18%), but in 51% of experiments its significant clusters also include points outside the effect: clusters grow from the effect into neighbouring noise. At p < .001 the spill drops to 9% and power to 40%. TFCE is in between: 50% detected, 16% with spill. Choose no effect: all corrections are wrong in 3 to 5% of experiments, uncorrected tests in 100%. Choose the brief, strong effect: cluster mass at p < .05 detects it in 2% of experiments, maxT in 57%, TFCE in 51%. Choose the widespread effect: cluster mass at p < .05 detects it in 84%, TFCE in 71%, maxT in 39%. With 100 experiments the rates are uncertain by several percentage points: runs with other random numbers (including the code panel’s) gave spill in 37–51% of experiments for cluster mass at p < .05 and in 6–16% for TFCE. The map shows the significant points of any correction in each of the first 12 experiments; a run of 100 experiments takes a few seconds.">
+  <CCArena client:visible />
+</Demo>
+
+Three patterns hold across settings. First, under the null every correction keeps its promise, and the
+uncorrected analysis finds something in every experiment. Second, power depends on the match between
+the effect and the correction: point-wise corrections (Bonferroni, Holm, maxT) need a high peak, cluster
+corrections need extent, and the cluster-forming threshold decides which kind of extent counts (a
+lenient threshold makes large noise clusters that swamp a brief effect). Third, the corrections with the
+most power for extended effects are the ones whose significant points spread beyond the effect: that is
+what weak control means in practice <Cite id="groppe2011a,sassenhagen2019" />. FDR’s false
+points are few but scattered, and since there is more time before an effect than inside it, they often
+make the effect appear to start earlier than it does.
+
+## Real data: the same contrast, nine corrections
+
+<Demo title="Real data: how much of the N170 effect each correction declares" dataset="erpcore" caption="Real data: ERP CORE N170, 37 participants, faces − cars, 28 electrodes, 0–600 ms at 128 Hz (2156 tests), 1000 shared sign flips. Uncorrected tests declare 836 points significant, from 8 ms. Bonferroni and Holm declare 168 and 170 points from 102 ms; maxT 187 from 86 ms. BH-FDR declares 637 points, also from 8 ms, an implausible latency for a difference between faces and cars; BY-FDR 347 from 86 ms. The cluster test with a cluster-forming threshold of p < .05 covers 704 points from 78 ms, at p < .001 342 points from 102 ms, and TFCE 531 points from 86 ms. Try the MMN: BH-FDR is significant from 0 ms, Bonferroni from 125 ms.">
+  <CCReal client:visible />
+</Demo>
+
+The point-wise corrections confine the N170 effect to its strongest part. The FDR and cluster
+corrections paint a larger region, and the earliest significant times differ by almost 100 ms between
+corrections applied to the same data. None of these first significant times is a test of when the
+effect begins.
+
+## What each correction lets you claim
+
+| Correction | Controls | A significant point means | It does not mean | Most power for |
+|---|---|---|---|---|
+| Uncorrected | The error rate of each test | Nothing about the family of tests | — | — |
+| Bonferroni | FWER, strong, any dependence | An effect at that point (familywise 5%) | That non-significant points have no effect | Few strong points; conservative with correlated tests |
+| Holm | FWER, strong, any dependence <Cite id="holm1979" /> | As Bonferroni | As Bonferroni | Slightly more than Bonferroni |
+| maxT | FWER, strong, by permutation <Cite id="groppe2011a" /> | An effect at that point | That the effect stops where significance stops | Focal, strong effects <Cite id="fields2020" /> |
+| BH-FDR | Expected share of false discoveries (positive dependence) <Cite id="benjamini1995,benjamini2001" />; FWER, weak | Most significant points are effects; some effect exists | That any particular point, or the first one, is an effect | Moderate effects; any test statistic, including mixed models |
+| BY-FDR | Expected share of false discoveries, any dependence <Cite id="benjamini2001" /> | As BH | As BH | Less than BH |
+| Cluster mass | FWER of clusters, weak at the level of points <Cite id="maris2007" /> | An effect somewhere in the cluster | Where, when, or how long the effect is <Cite id="sassenhagen2019" /> | Extended effects; the cluster-forming threshold sets which <Cite id="fields2020" /> |
+| TFCE | FWER, weak <Cite id="pernet2015" /> | An effect exists; a smoothed estimate of where | An effect at each significant point, or its onset | Effects of unknown extent, without choosing a threshold |
+
+<Cite id="groppe2011a" narrative /> summarized the trade-off: permutation control of the FWER gives
+certainty at each point but loses power when there are very many tests, cluster tests are possibly the
+most powerful for broad effects but give only weak control, and FDR is more powerful than strong control
+while allowing some false discoveries.
+
+## A classic result
+
+<ClassicResult cite="groppe2011a" title="One oddball data set, four answers">
+#### The study
+Groppe, Urbach and Kutas illustrated mass univariate corrections on a visual oddball experiment: ERPs to
+rare and frequent words (upper versus lower case), target minus standard, t-tests at 26 scalp electrodes
+and every time point from 100 to 900 ms, 5226 tests in all <Cite id="groppe2011a" />.
+
+#### What they found
+Uncorrected tests at p < .05 needed |t| > 2.36, and many t values before stimulus onset exceeded it. The
+maxT permutation test set the threshold at |t| > 8.73, a test-wise α of about 0.005%, five times less
+conservative than Bonferroni (0.001%), and found P2 and P3 effects, the P2 with its first and last
+significant points at 252 and 272 ms at a midline central electrode.
+BH-FDR needed |t| > 3.00 (test-wise α about 2%, 383 times that of maxT), BY-FDR |t| > 5.65. A cluster
+test with a cluster-forming threshold of |t| > 2.36 captured all the positive effects found by maxT but
+missed a negative slow wave whose t values went below −8, because its neighbourhood was not massive; with
+a stricter threshold (p < .001) it returned four more focal clusters, two positive and two negative
+<Cite id="groppe2011a" />.
+
+#### Why it matters
+The same data give answers that differ by an order of magnitude in what they declare significant, and the
+differences follow from what each method controls, not from errors. The companion paper tested the
+methods on simulated ERPs <Cite id="groppe2011b" />.
+
+#### Later critique
+Fields and Kuperberg added complex factorial designs and compared mass univariate tests with the
+traditional time-window approach: with strong a priori windows, maxT and cluster mass were slightly more
+powerful than the mean amplitude, and with exploratory windows their power dropped only modestly; cluster
+tests included false-positive time points in most simulated studies when power was low
+<Cite id="fields2020" />. Cluster depth tests have since been proposed to give cluster-like power with
+pointwise strong control <Cite id="frossard2022" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** one test per point with valid p-values (parametric corrections) or exchangeable data under
+  the null (permutation corrections: sign flips for one-sample and paired designs), and, for clusters and
+  TFCE, an adjacency between tests.
+- **Use:** maxT or Holm when individual points or latencies must be claimed; cluster mass or TFCE to
+  detect extended effects in an exploratory analysis; FDR when the test statistic has no permutation
+  scheme (e.g. mixed models at each point) and a small share of false points is acceptable.
+- **It fails when:** a correction is chosen after seeing which one gives the most significant points,
+  cluster or FDR results are read point by point, or the first significant time is reported as the onset.
+- **Alternatives:** an a priori window and electrode, which needs no correction
+  ([ERP measurement](../../analysis/erp-measurement/)); a single multivariate test
+  ([decoding](../../analysis/decoding/)); models of the whole time course
+  ([mass univariate GLM](../../analysis/mass-univariate-glm/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Correction for an exploratory channel × time analysis | Cluster mass or TFCE | Claims about existence, not location or timing <Cite id="sassenhagen2019" /> |
+| Correction for claims about latency or individual points | maxT (or Holm) | Low power for weak, extended effects |
+| Cluster-forming threshold | p < .01 or .001 when brief effects are expected; p < .05 for broad ones; fixed in advance | Lenient thresholds swamp brief effects and spill beyond extended ones |
+| FDR variant | BH; BY if tests may be negatively correlated | BY is more conservative |
+| Family of tests | Only the channels and times where an effect could be | Including the baseline costs power (and, for FDR, shows false onsets) |
+| Permutations | 1000 or more | Fewer give coarse p-values (the arena uses 100 for speed) |
+</Decisions>
+
+<Pitfalls>
+- **Reporting the first significant time as the onset.** With FDR, clusters or TFCE it is not tested; in
+  the arena and on real data it comes tens of milliseconds early. Use a dedicated onset analysis or
+  maxT with its caveats.
+- **Shopping for a correction.** Trying several and reporting the most significant is a multiple
+  comparison of its own; pre-register the correction and its parameters.
+- **Reading a cluster’s shape as the effect’s shape.** Its edges depend on the noise and the threshold; it
+  can include neighbouring points with no effect <Cite id="sassenhagen2019" />.
+- **Treating non-significant points as null.** Strong control limits false positives, not misses:
+  Bonferroni and maxT leave most of an extended effect non-significant.
+- **Uncorrected maps with a ‘consistent’ pattern.** With hundreds of correlated tests, uncorrected
+  analyses find contiguous patches in every null experiment.
+- **Including the pre-stimulus baseline in an FDR family as a check.** It adds tests that are almost all
+  null, which changes the threshold for the rest.
+</Pitfalls>
+
+## Python code
+
+The demos’ code panels reproduce the arena (with numpy’s random numbers, so its rates agree within Monte
+Carlo error) and the real-data comparison. For your own data, with `X` of shape participants × times ×
+channels and `info` with a montage:
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+from scipy import stats
+from statsmodels.stats.multitest import multipletests
+
+n = len(X)
+t, p = stats.ttest_1samp(X, 0, axis=0)
+holm = multipletests(p.ravel(), method="holm")[0].reshape(p.shape)
+fdr = multipletests(p.ravel(), method="fdr_bh")[0].reshape(p.shape)  # mne.stats.fdr_correction(p) is the same
+_, p_max, _ = mne.stats.permutation_t_test(X.reshape(n, -1), n_permutations=5000, tail=0, seed=0)
+maxT = p_max.reshape(p.shape) < 0.05
+
+adjacency, _ = mne.channels.find_ch_adjacency(info, "eeg")
+threshold = stats.t.ppf(1 - 0.01 / 2, n - 1)  # cluster-forming threshold: two-sided p < .01
+_, clusters, p_clu, _ = mne.stats.spatio_temporal_cluster_1samp_test(
+    X, threshold=threshold, adjacency=adjacency, n_permutations=5000, tail=0, seed=0, out_type="mask")
+_, _, p_tfce, _ = mne.stats.spatio_temporal_cluster_1samp_test(
+    X, threshold=dict(start=0, step=0.2), adjacency=adjacency, n_permutations=5000, tail=0, seed=0)
+for name, mask in [("Holm", holm), ("BH-FDR", fdr), ("maxT", maxT), ("TFCE", p_tfce.reshape(p.shape) < 0.05)]:
+    print(f"{name:7s} {mask.sum()} significant points")
+print("clusters:", [(int(c.sum()), round(q, 3)) for c, q in zip(clusters, p_clu) if q < 0.05])
+```
+
+</CodeToggle>
+
+Written for MNE-Python 1.13 and statsmodels 0.15.
+
+## How to report it
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations for statistics <Cite id="pernet2020" />. In practice:
+
+- the family of tests: channels, time window, sampling rate, and why;
+- the correction and its parameters: method, α, cluster-forming threshold, adjacency, TFCE’s E, H and
+  step, number of permutations, software and version;
+- why that correction suits the claim (existence of an effect, or its location and timing);
+- the result in terms the correction licenses: for clusters, their p-values with their extent described,
+  not tested; for strong-control methods, the significant points; for FDR, the expected share of false
+  discoveries.
+
+Example: “Faces − cars differences (28 electrodes, 0–600 ms, 128 Hz; 2156 tests) were tested with
+one-sample t-tests. To claim individual time points, we used a maxT permutation test (1000 sign flips;
+MNE-Python 1.13), which controls the familywise error rate in the strong sense: significant points
+spanned 86–539 ms at 25 electrodes. Points not significant are not evidence of no effect.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['groppe2011a', 'groppe2011b', 'fields2020', 'maris2007', 'sassenhagen2019', 'smith2009', 'pernet2015', 'holm1979', 'benjamini1995', 'benjamini2001', 'nichols2002', 'frossard2022', 'pernet2020']}
+  notes={{
+    groppe2011a: 'The classic result: a critical tutorial review of mass univariate ERP analysis and its corrections.',
+    groppe2011b: 'The companion simulation studies.',
+    fields2020: 'Power, familywise and elementwise false discovery of maxT, cluster mass and FDR in simulated ERP studies.',
+    maris2007: 'Cluster-based permutation tests and their weak control.',
+    sassenhagen2019: 'Cluster tests do not establish the latency or location of effects.',
+    smith2009: 'Threshold-free cluster enhancement.',
+    pernet2015: 'False-positive rates of cluster statistics and TFCE on real ERP null data.',
+    holm1979: 'The step-down Bonferroni procedure.',
+    benjamini1995: 'The false discovery rate and the BH procedure.',
+    benjamini2001: 'FDR under dependence: positive dependence and the BY procedure.',
+    nichols2002: 'Permutation tests and the maximum statistic in neuroimaging.',
+    frossard2022: 'Cluster depth tests: cluster-like power with pointwise strong control.',
+    pernet2020: 'The COBIDAS MEEG recommendations.',
+  }}
+/>

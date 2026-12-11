@@ -1,0 +1,69 @@
+---
+/** Same mean difference and same condition SDs, different correlation between conditions:
+ * d_av is unchanged, d_z (and the paired t) changes. Points are computed here, so the printed
+ * values are exact for the drawn data. */
+const W = 660, H = 300;
+const n = 14;
+// fixed pseudo-random normals, standardized to mean 0, SD 1
+const raw1 = [0.3, -1.2, 0.8, 1.6, -0.4, 0.1, -0.9, 1.1, -1.7, 0.6, -0.2, 0.4, -0.6, 1.3];
+const raw2 = [-0.8, 0.5, 1.2, -0.3, 0.9, -1.4, 0.2, -0.6, 0.7, -1.1, 1.5, 0.0, -0.2, 0.4];
+const std = (v: number[]) => {
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  const s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
+  return v.map((x) => (x - m) / s);
+};
+const z1 = std(raw1);
+// residualize raw2 on z1 so the correlation is exactly r
+const proj = raw2.reduce((a, b, i) => a + b * z1[i], 0) / z1.reduce((a, b) => a + b * b, 0);
+const w = std(raw2.map((v, i) => v - proj * z1[i]));
+const SD = 3, MA = 6, MB = 4; // µV
+function panel(r: number) {
+  const a = z1.map((z) => MA + SD * z);
+  const zb = std(z1.map((z, i) => r * z + Math.sqrt(1 - r * r) * w[i]));
+  const b = zb.map((z) => MB + SD * z);
+  const d = a.map((v, i) => v - b[i]);
+  const md = d.reduce((x, y) => x + y, 0) / n;
+  const sdd = Math.sqrt(d.reduce((x, y) => x + (y - md) ** 2, 0) / (n - 1));
+  return { a, b, dz: md / sdd, dav: (MA - MB) / SD, t: (md / sdd) * Math.sqrt(n) };
+}
+const panels = [
+  { r: 0.9, x: 40, ...panel(0.9) },
+  { r: 0.2, x: 360, ...panel(0.2) },
+];
+const size = 190, top = 50;
+const lo = -2, hi = 12;
+const sx = (px: number, v: number) => px + ((v - lo) / (hi - lo)) * size;
+const sy = (v: number) => top + size - ((v - lo) / (hi - lo)) * size;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Two scatter plots of condition B against condition A for 14 participants, with the same means (6 and 4 µV) and the same SDs (3 µV). Left: the conditions correlate at 0.9 and d_z is large. Right: they correlate at 0.2 and d_z is small. d_av is 0.67 in both." class="es-dv">
+  {panels.map((p) => (
+    <g>
+      <text x={p.x} y="20" class="t-head">r(A, B) = {p.r}</text>
+      <rect x={p.x} y={top} width={size} height={size} class="box" />
+      <line x1={sx(p.x, lo)} y1={sy(lo)} x2={sx(p.x, hi)} y2={sy(hi)} class="diag" />
+      {p.a.map((v, i) => (
+        <line x1={sx(p.x, v)} y1={sy(p.b[i])} x2={sx(p.x, v)} y2={sy(v)} class="resid" />
+      ))}
+      {p.a.map((v, i) => <circle cx={sx(p.x, v)} cy={sy(p.b[i])} r="3.4" class="pt" />)}
+      <text x={p.x + size / 2} y={top + size + 18} class="t-col" text-anchor="middle">condition A (µV)</text>
+      <text transform={`translate(${p.x - 10} ${top + size / 2}) rotate(-90)`} class="t-col" text-anchor="middle">condition B (µV)</text>
+      <text x={p.x + size + 12} y={top + 30} class="t-val">d_av = {p.dav.toFixed(2)}</text>
+      <text x={p.x + size + 12} y={top + 52} class="t-val strong">d_z = {p.dz.toFixed(2)}</text>
+      <text x={p.x + size + 12} y={top + 74} class="t-col">t({n - 1}) = {p.t.toFixed(2)}</text>
+    </g>
+  ))}
+  <text x="40" y={H - 14} class="t-note">Means 6 and 4 µV, SD 3 µV in both panels; grey ticks: each participant’s A − B difference.</text>
+</svg>
+
+<style>
+  .es-dv { font-family: var(--font-sans); }
+  .box { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .diag { stroke: var(--fig-muted); stroke-dasharray: 4 3; }
+  .resid { stroke: var(--fig-muted); stroke-width: 1; opacity: 0.6; }
+  .pt { fill: var(--fig-accent); }
+  .t-head { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 11px; }
+  .t-val { fill: var(--fig-ink); font-size: 12px; }
+  .strong { font-weight: 700; }
+  .t-note { fill: var(--fig-muted); font-size: 11.5px; font-style: italic; }
+</style>

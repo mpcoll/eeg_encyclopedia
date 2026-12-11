@@ -1,0 +1,297 @@
+---
+description: "Effect sizes for EEG: unstandardized effects in µV with confidence intervals, Cohen’s d variants for within-participant designs (d_z, d_av, d_rm, Hedges’ g), partial eta squared, why more trials make standardized effects larger, and sample-size planning for paired tests from the real ERP CORE effect sizes, with a planner checked against statsmodels."
+status: review
+updated: 2026-12-11
+---
+import ESDvariantsFig from '../../../components/figures/stats/ESDvariantsFig.astro';
+import ESTrials from '../../../components/demos/stats/ESTrials.tsx';
+import ESPlanner from '../../../components/demos/stats/ESPlanner.tsx';
+
+<TLDR>
+Report every effect **in µV with a confidence interval** first: that is what other EEG researchers can
+compare across studies and what a replication can test. Standardized effects divide by a standard
+deviation, and **which** SD changes everything: for a within-participant contrast, **d_z** (mean
+difference / SD of the differences) sets the power of the paired t-test, while **d_av** (mean
+difference / average SD of the conditions) is comparable with between-group effects; they differ by
+a factor of four for the LRP. Standardized EEG effects also depend on **measurement noise**: the same
+N170 effect of 3.4 µV has d_z = 0.8 with 8 trials per condition and 1.2 with all trials. Plan sample
+sizes with d_z from comparable data (same measure, trial counts and pipeline), allow for a smaller
+true effect, and never plug a d_av into a paired-test formula.
+</TLDR>
+
+## Intuition
+
+An effect size answers “how large?”, not “is it there?”. For EEG there are two families:
+
+- **Unstandardized effects**, in the units of the measure: a 3.4 µV difference in N170 amplitude,
+  a 20 ms latency shift, a 0.3 dB change in alpha power. They are interpretable by anyone who knows
+  the component, comparable across studies that measure it the same way, and are what a
+  confidence interval and a replication refer to <Cite id="cumming2014" />.
+- **Standardized effects**, divided by a standard deviation: Cohen’s d and its relatives, η². They
+  remove the units, which makes power calculations and meta-analyses across measures possible, but
+  they inherit every source of variance in the denominator: differences between participants, and
+  the residual noise of averages built from a finite number of trials.
+
+<Figure title="Same means, same SDs, different d_z">
+  <ESDvariantsFig />
+  <Fragment slot="caption">
+    Two simulated within-participant data sets with identical condition means (6 and 4 µV) and SDs
+    (3 µV). Only the correlation between conditions across participants differs. d_av, which divides by
+    the conditions’ SDs, is 0.67 in both. d_z divides by the SD of the differences (the distance of
+    each point from the diagonal), which shrinks when conditions correlate: 1.49 on the left and 0.53
+    on the right, and the paired t (5.6 against 2.0) and the power follow <Cite id="lakens2013" />.
+  </Fragment>
+</Figure>
+
+## Cohen’s d for within-participant designs
+
+<Cite id="lakens2013" narrative /> sets out the variants for paired designs, which most ERP contrasts are:
+
+- <Term id="cohens-d-z">**d_z**</Term> = mean difference / SD of the differences. It equals $t/\sqrt{n}$
+  and determines the power of the paired t-test. It describes how consistently participants show the
+  effect, not how large the effect is relative to the variation between people.
+- <Term id="cohens-d-av">**d_av**</Term> = mean difference / average SD of the two conditions. It ignores the
+  correlation between conditions and is roughly comparable with a between-groups d.
+- **d_rm** = d_z √(2(1 − r)), with r the correlation between conditions, an estimate of the same
+  quantity as d_av that uses the correlation.
+- **Hedges’ g** multiplies d by a small-sample correction $J$, about 0.98 with 37 participants, because d
+  overestimates the population value in small samples <Cite id="hedges1981" />.
+
+Which to report depends on the question. For a power analysis of a paired design, d_z. For comparing
+with between-participant studies or across designs, d_av or d_rm (Lakens suggests g_av). In all cases,
+say which one, because the numbers differ widely for EEG contrasts. Conditions recorded at the same
+electrodes in the same session are often highly correlated across participants (overall amplitude,
+skull thickness and noise level are shared): in the ERP CORE data, faces and cars correlate at
+r = 0.87 and contralateral and ipsilateral channels of the LRP at r = 0.98, so d_z is about two to four and a half times d_av.
+
+**Partial η².** For a paired t-test, η²_p = t² / (t² + df), 0.61 for the N170. In ANOVAs with several
+within-participant factors it is computed against each effect’s own error term, so it is not comparable
+across designs; Lakens recommends generalized η² for comparisons. Prefer d or µV for single contrasts.
+
+## Measurement noise changes standardized effects
+
+The SD in the denominator of d_z is the SD of the participants’ difference scores, and each of those
+is an average of a finite number of trials. Its variance has two parts: true differences between
+participants and the noise of the averages,
+
+$$
+\mathrm{SD}^2_{\text{diff}} = \sigma^2_{\text{between}} + \frac{2\sigma^2_{\text{trial}}}{k}
+$$
+
+for $k$ trials per condition. More trials shrink the second term, so d_z grows towards a ceiling set by
+the between-participant variation, while the effect in µV stays the same. Measurement error attenuates
+standardized effects, as Hedges already noted <Cite id="hedges1981" />, and for EEG the trial noise is
+usually the larger part: <Cite id="baker2021" narrative /> found within-participant variance larger than
+between-participant variance in all eight paradigms they examined, including EEG and MEG, so the number
+of trials has a meaningful influence on power.
+
+<Demo title="More trials, larger d_z, same µV, real data" dataset="erpcore" caption="Real data: ERP CORE N170, PO8, 110–150 ms, the 37 participants’ accepted trials (51 to 80 per condition). For each number of trials per condition, k face and k car trials are drawn at random for every participant and the faces − cars differences give the mean, SD and d_z (average of 40 draws). The effect in µV stays between −3.2 and −3.5 µV, but the SD of the differences falls from 7.0 µV with 2 trials to 4.2 µV with 8 and 2.8 µV with 48, so |d_z| rises from 0.47 to 0.83 and 1.19 (1.24 with all trials). The dashed curve is the prediction from two variance components estimated from all trials: a trial SD of 6.84 µV and an SD of 2.45 µV for the participants’ true effects, which caps |d_z| at 1.37 however many trials are recorded. A published d_z therefore describes the effect and the number of trials together. Data: ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
+  <ESTrials client:visible />
+</Demo>
+
+Consequences: d_z from a study with many trials overstates the power of a planned study with fewer
+trials, and vice versa; comparing d across studies with different trial counts compares their noise as
+much as their effects; and the standardized measurement error, which measures the trial-noise term
+directly, belongs next to every effect size <Cite id="luck2021" />. How trials and participants trade off
+in a power analysis is simulated on real trials in
+[Experimental design](../../design-recording/experimental-design/), which this page does not repeat.
+
+<ClassicResult cite="boudewyn2018" title="How many trials does it take?">
+
+#### The question
+
+Earlier studies had estimated the minimum number of trials for a reliable or stable measure of each ERP
+component. But power also depends on the number of participants and the size of the effect: how do the
+three interact?
+
+#### What was done
+
+<Cite id="boudewyn2018" narrative /> used a Monte Carlo approach on real data for the error-related
+negativity and the lateralized readiness potential, estimating the probability of a significant result
+for combinations of trials, participants and effect magnitudes, in three situations: testing whether an
+effect is present, comparing conditions within participants, and comparing groups.
+
+#### What was found
+
+The three factors interacted. Under many conditions, doubling the number of trials recommended by
+earlier studies more than doubled power. The number of trials should be chosen from the sample size,
+the expected effect and the noise level, not from general recommendations about how many trials give
+a ‘stable’ waveform.
+
+#### Why it matters for the method
+
+A d_z from a data set with many trials and a large sample is not a fixed property of the component.
+Plan with effect sizes from data collected and measured the way you will collect and measure yours, or
+simulate from real trials, as the experimental-design demo does.
+
+</ClassicResult>
+
+## Planning a sample size
+
+For a paired t-test, power depends on d_z, n and α through the noncentral t distribution. The planner
+below solves for n as statsmodels does, and lists the ERP CORE canonical effects with the sample size
+each would imply. Treat those numbers as floors, for three reasons:
+
+- **Published effects are inflated.** Significant results from small studies overestimate effects (the
+  winner’s curse; see [Small studies](../small-studies/)). ERP CORE is not a small study, and its
+  effects are canonical ones chosen to be robust, but a new effect, a group difference or a correlation
+  will be much smaller. The planner’s ‘d_z / 2’ and ‘CI bound’ columns show what a smaller true effect
+  does to n.
+- **The measure must match.** The N for a mean amplitude in the authors’ window does not carry over to
+  a peak latency, a different window, fewer trials or a noisier population.
+- **Between-group effects are another story.** Comparing two groups of participants uses a between
+  design: its d is the group difference over the between-participant SD (comparable to d_av, not d_z),
+  and the N per group is far larger.
+
+<Demo title="Sample-size planner and the ERP CORE effects, real data" dataset="erpcore" caption="Top: power of a two-sided paired t-test against the number of participants for the chosen d_z, α and target power; the dashed curve is the power if the true effect is half as large. With the defaults (d_z = 0.5, α = 0.05, 90% power) the planner gives N = 44 (statsmodels: 43.995), and those 44 participants have 37% power if the effect is 0.25. Table: the seven ERP CORE mean-amplitude effects from the authors’ scores, with the 95% CI of the mean difference and of d_z (noncentral t), d_av, and the N for 90% power at α = 0.05 using d_z (from 4 for the LRP to 13 for the N2pc), the CI bound nearest zero (6 to 33), half the d_z (9 to 45), and the common error of using d_av in the paired formula (27 for the N170, 90 for the N2pc, 35 for the LRP, where the conditions correlate strongly). Data: ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
+  <ESPlanner client:visible />
+</Demo>
+
+## Reporting unstandardized effects with a confidence interval
+
+The recommendation of the estimation approach <Cite id="cumming2014" /> fits EEG well: for each
+planned contrast, give the mean difference in µV (or ms, or dB) with its 95% confidence interval, the
+test statistic, and a standardized effect labelled by type. For the N170: −3.37 µV, 95% CI
+[−4.27, −2.46], t(36) = −7.55, d_z = −1.24 [−1.67, −0.81], d_av = −0.66. A reader can compare the µV
+with their own data, the CI with a replication, and d_z with a power analysis.
+
+<TheMath>
+**Paired effect sizes.** With differences $D_i = X_{1i} - X_{2i}$, $i = 1 \dots n$, mean $\bar D$,
+SDs $s_D$, $s_1$, $s_2$ and correlation $r$ between conditions:
+
+$$
+d_z = \frac{\bar D}{s_D} = \frac{t}{\sqrt n}, \qquad
+d_{av} = \frac{\bar D}{(s_1 + s_2)/2}, \qquad
+d_{rm} = d_z\sqrt{2(1-r)}, \qquad
+\eta^2_p = \frac{t^2}{t^2 + n - 1}.
+$$
+
+**Hedges’ correction.** $g = J d$ with $J(\nu) = \dfrac{\Gamma(\nu/2)}{\sqrt{\nu/2}\,\Gamma((\nu-1)/2)} \approx 1 - \dfrac{3}{4\nu - 1}$.
+
+**Confidence interval for d_z.** $t$ follows a noncentral t distribution with $\nu = n-1$ and
+noncentrality $\lambda = \delta\sqrt n$. The 95% interval for λ solves
+$F_\nu(t; \lambda_{lo}) = 0.975$ and $F_\nu(t; \lambda_{hi}) = 0.025$; divide by $\sqrt n$.
+
+**Power and sample size.** For a two-sided test at level α,
+
+$$
+1 - \beta = 1 - F_\nu(t_{1-\alpha/2,\nu};\, d_z\sqrt n) + F_\nu(-t_{1-\alpha/2,\nu};\, d_z\sqrt n),
+$$
+
+solved for $n$ by bisection. The noncentral t CDF $F_\nu$ is computed with Lenth’s algorithm (AS 243).
+
+**Noise and d_z.** With $k$ trials per condition, trial SD $\sigma_t$ and SD $\sigma_b$ of the true
+effects across participants, $d_z(k) = \Delta / \sqrt{\sigma_b^2 + 2\sigma_t^2/k}$, which approaches
+$\Delta/\sigma_b$ as $k \to \infty$.
+</TheMath>
+
+<Choosing>
+- **Reporting any planned contrast**: the effect in µV (or ms, dB) with a 95% CI, plus a labelled d.
+- **Power analysis for a paired design**: d_z from comparable data, conservative (a CI bound or a
+  fraction of the published value) <Cite id="lakens2013" />.
+- **Comparing with between-group studies or meta-analysis**: d_av or d_rm (g_av with small samples).
+- **Designs with many trial-level factors or crossed stimuli**: simulate power from a mixed model
+  instead of using a formula <Cite id="brysbaert2018" /> (see [Mixed-effects models](../mixed-models/)).
+- **Trials against participants**: simulate from real trials
+  ([Experimental design](../../design-recording/experimental-design/)) or use power contours
+  <Cite id="baker2021" />.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Primary effect size** | Mean difference in µV with 95% CI | Not comparable across different measures. |
+| **Standardized effect, paired design** | d_z for power, d_av (or g_av) for comparison; always say which | They can differ by a factor of four. |
+| **Small-sample correction** | Hedges’ g for d from fewer than about 20 participants | The correction is small beyond that. |
+| **Effect size for planning** | d_z from comparable data, halved or at its CI bound | Using the point estimate of a published effect overestimates power. |
+| **Target power and α** | 90% at α = 0.05 (or what a preregistration requires) | 80% leaves a one-in-five chance of missing a true effect. |
+| **ANOVA effects** | Generalized η² or the contrast in µV | Partial η² depends on the design’s error terms. |
+</Decisions>
+
+<Pitfalls>
+- **Reporting d without saying which.** For the LRP, d_z = −2.56 and d_av = −0.57 from the same data.
+- **Plugging d_av into a paired power analysis.** For the N2pc it gives N = 90 instead of 13; the
+  opposite mistake (a d_z used for a between-group design) underestimates N just as badly.
+- **Planning from a d with a different number of trials.** The N170 effect of 3.4 µV has
+  d_z = 0.83 with 8 trials per condition and 1.24 with all trials.
+- **Planning from the point estimate of a significant small study.** Its d is inflated; see
+  [Small studies](../small-studies/).
+- **Comparing standardized effects across components or labs** as if the denominators were the
+  same; compare µV with SME, or d with the same trial counts.
+- **Post hoc (observed) power.** Power computed from the observed effect is a transformation of the
+  p-value and says nothing new about a completed study.
+- **Partial η² from repeated-measures ANOVAs compared with between-participant η².** They have
+  different error terms.
+</Pitfalls>
+
+## Python code
+
+Each demo’s code panel reproduces its numbers with NumPy, SciPy and statsmodels. For your own data:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pingouin as pg
+from scipy import optimize, stats
+from statsmodels.stats.power import TTestPower
+
+# x1, x2: one value per participant (e.g. mean amplitude in µV) for the two conditions
+d = x1 - x2
+n = d.size
+res = stats.ttest_rel(x1, x2)
+ci = res.confidence_interval(0.95)                       # CI of the mean difference (µV)
+dz = d.mean() / d.std(ddof=1)
+dav = d.mean() / ((x1.std(ddof=1) + x2.std(ddof=1)) / 2)
+t = res.statistic
+lo = optimize.brentq(lambda nc: stats.nct.cdf(t, n - 1, nc) - 0.975, t - 6, t + 6) / np.sqrt(n)
+hi = optimize.brentq(lambda nc: stats.nct.cdf(t, n - 1, nc) - 0.025, t - 6, t + 6) / np.sqrt(n)
+print(f"{d.mean():.2f} µV [{ci.low:.2f}, {ci.high:.2f}], d_z = {dz:.2f} [{lo:.2f}, {hi:.2f}], d_av = {dav:.2f}")
+print("pingouin:", pg.compute_effsize(x1, x2, paired=True, eftype="cohen"))  # pooled-SD d, close to d_av
+
+# Sample size for 90% power, from a conservative d_z
+n_req = TTestPower().solve_power(effect_size=abs(lo) if dz > 0 else abs(hi), alpha=0.05, power=0.9)
+print("participants needed:", int(np.ceil(n_req)))
+```
+
+</CodeToggle>
+
+The browser functions are in `src/lib/dsp/effectSize.ts`, checked against SciPy’s noncentral t,
+statsmodels’ `TTestPower` and NumPy on the ERP CORE scores in `data/scripts/make_stats_y_fixtures.py`.
+
+<Reporting>
+Follow COBIDAS MEEG <Cite id="pernet2020" /> for the measurement and the statistical model. For each
+effect, report:
+
+- the effect in the measure’s units (µV, ms, dB) with its 95% confidence interval;
+- the standardized effect, named exactly (d_z, d_av, d_rm, g) and with its formula or a reference
+  <Cite id="lakens2013" />, ideally with its own CI;
+- the number of trials per condition behind each participant’s score, and the SME, since both
+  set the standardized effect <Cite id="luck2021" />;
+- for the sample-size justification: the effect size assumed and its source, α, the target power,
+  the test, the software, and how much smaller the true effect could be before power drops below
+  an acceptable level.
+
+> *"The N170 was larger (more negative) for faces than cars: −3.37 µV, 95% CI [−4.27, −2.46],
+> t(36) = −7.55, p = 6 × 10⁻⁹, d_z = −1.24 [−1.67, −0.81] (d_av = −0.66; 51–80 trials per condition).
+> The sample size of a planned follow-up was set to detect half this effect (d_z = 0.62) with 90%
+> power at α = 0.05 in a paired t-test (statsmodels TTestPower): 30 participants."* (Numbers from the
+> demos.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['lakens2013', 'cumming2014', 'hedges1981', 'baker2021', 'boudewyn2018', 'luck2021', 'brysbaert2018', 'kappenman2021', 'pernet2020']}
+  notes={{
+    lakens2013: 'Effect sizes for t-tests and ANOVAs, with the within-participant variants d_z, d_av and d_rm.',
+    cumming2014: 'The estimation approach: effect sizes and confidence intervals instead of significance alone.',
+    hedges1981: 'The small-sample bias of d and its correction; measurement error attenuates effect sizes.',
+    baker2021: 'Power contours: trials and participants jointly, with within-participant variance dominating.',
+    boudewyn2018: 'How many trials an ERP effect needs depends on effect size and sample size.',
+    luck2021: 'The standardized measurement error, the trial-noise part of every ERP effect size.',
+    brysbaert2018: 'Power for mixed-effects models by simulation.',
+    kappenman2021: 'ERP CORE, the source of the real data.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

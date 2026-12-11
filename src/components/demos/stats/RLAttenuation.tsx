@@ -100,9 +100,14 @@ export default function RLAttenuation() {
         questionnaire).
       </p>
       <div className="demo-readout">
-        Expected observed r = <b>{expected.toFixed(2)}</b> (true {rTrue.toFixed(2)}); mean over studies {meanR.toFixed(2)}. <b>{Math.round((100 * sig.length) / N_STUDIES)}%</b> of studies find a significant positive correlation
-        {sigNeg ? ` and ${Math.round((100 * sigNeg) / N_STUDIES)}% a significant negative one` : ''}. The significant ones report a mean r of <b>{Number.isFinite(meanSig) ? meanSig.toFixed(2) : '–'}</b>
-        {Number.isFinite(meanSig) && expected > 0 ? ` (${(meanSig / expected).toFixed(1)} × the expected value)` : ''}. Correcting the average for attenuation gives {(meanR / Math.sqrt(relX * relY)).toFixed(2)}.
+        <span>
+          Expected observed r = <b>{expected.toFixed(2)}</b> (true {rTrue.toFixed(2)}); mean over studies {meanR.toFixed(2)}. <b>{Math.round((100 * sig.length) / N_STUDIES)}%</b>{' '}
+          of studies find a significant positive correlation
+          {sigNeg ? ` and ${Math.round((100 * sigNeg) / N_STUDIES)}% a significant negative one` : ''}. The significant ones report a mean r of{' '}
+          <b>{Number.isFinite(meanSig) ? meanSig.toFixed(2) : '–'}</b>
+          {Number.isFinite(meanSig) && expected > 0 ? ` (${(meanSig / expected).toFixed(1)} × the expected value)` : ''}. Correcting the average for attenuation gives{' '}
+          {(meanR / Math.sqrt(relX * relY)).toFixed(2)}.
+        </span>
       </div>
       <CodeBlock code={attenuationCode({ rTrue, relX, relY, n, nStudies: N_STUDIES })} note="numpy and scipy; the random draws differ from the demo’s, so the percentages agree to within a few points." />
     </div>

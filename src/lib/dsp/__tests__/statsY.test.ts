@@ -63,6 +63,17 @@ describe('crossed LMM on the real N170 items matches statsmodels MixedLM', () =>
   const data = n170ItemData(items);
   const m = fx.n170_lmm;
   it('data', () => expect(data.n).toBe(m.n));
+  it('participant intercept only (statsmodels grouped form) and its likelihood-ratio test', () => {
+    const f = fitCrossedLmm(n170Design(data, 'intercept'), { reml: true });
+    f.beta.forEach((b, k) => expect(b).toBeCloseTo(m.int_reml.beta[k], 3));
+    f.se.forEach((b, k) => expect(rel(b, m.int_reml.se[k])).toBeLessThan(2e-3));
+    expect(rel(f.variances[0], m.int_reml.vc[0])).toBeLessThan(1e-2);
+    expect(rel(f.sigma2, m.int_reml.scale)).toBeLessThan(1e-3);
+    const ml1 = fitCrossedLmm(n170Design(data, 'intercept'), { reml: false });
+    const ml0 = fitCrossedLmm(n170Design(data, 'intercept', false), { reml: false });
+    expect(ml1.logLik).toBeCloseTo(m.int_lrt.llf1, 2);
+    expect(ml0.deviance - ml1.deviance).toBeCloseTo(m.int_lrt.chi2, 2);
+  });
   const cases = [
     ['slope_reml', 'slope', true],
     ['crossed_reml', 'crossed', true],

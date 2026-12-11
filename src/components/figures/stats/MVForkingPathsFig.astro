@@ -16,7 +16,7 @@ const H = y0 + 4 * rowH + 40;
 let running = 1;
 const cum = forks.map((f) => (running *= f.opts.length));
 ---
-<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Six columns of analysis choices: reference (2 options), low-pass (3), baseline (2), electrode (4), window (4) and measure (3). Their combinations number 2 × 3 × 2 × 4 × 4 × 3 = 576. The registered path, the first option of each column, is highlighted." class="mv-fork">
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Six columns of analysis choices: reference (2 options), low-pass (3), baseline (2), electrode (4), window (4) and measure (3). Their combinations number 2 × 3 × 2 × 4 × 4 × 3 = 576. The measurement recommended by the ERP CORE authors, the first option of each column, is highlighted." class="mv-fork">
   {forks.map((f, i) => {
     const x = x0 + i * (colW + 3);
     return (

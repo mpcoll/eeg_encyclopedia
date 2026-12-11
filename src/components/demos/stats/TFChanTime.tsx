@@ -98,13 +98,16 @@ export default function TFChanTime(props: ChanTimeProps) {
   const dt = nT > 1 ? times[1] - times[0] : 1;
   const sx = linearScale([times[0] - dt / 2, times[nT - 1] + dt / 2], [m.left, m.left + plotW]);
   const tTicks = niceTicks(times[0], times[nT - 1], 6);
-  const cbTicks = niceTicks(vmin, vmax, 4);
+  const cbTicks = niceTicks(vmin, vmax, 6);
   const cbY = linearScale([vmin, vmax], [m.top + plotH, m.top]);
   const gradId = useMemo(() => `ct-${Math.random().toString(36).slice(2)}`, []);
   const cmap = colormaps[colormap];
   const stops = Array.from({ length: 11 }, (_, i) => {
     const k = Math.round((i / 10) * 255);
-    return { off: i / 10, c: `rgb(${cmap[k * 3]},${cmap[k * 3 + 1]},${cmap[k * 3 + 2]})` };
+    return {
+      off: i / 10,
+      c: `rgb(${cmap[k * 3]},${cmap[k * 3 + 1]},${cmap[k * 3 + 2]})`,
+    };
   });
 
   return (

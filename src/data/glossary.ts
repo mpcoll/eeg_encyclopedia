@@ -1036,4 +1036,66 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'statistics/multiverse',
   },
   /* end small studies, reliability, multiverse (fork Z) */
+  /* statistics: mixed-models, bayesian, effect-sizes-power (fork Y) */
+  'crossed-random-effects': {
+    term: 'Crossed random effects',
+    definition: 'Random effects of two grouping factors that are not nested in each other, typically participants and items (images, words): every participant sees many items and every item is seen by many participants, so both are sampled from larger populations.',
+    see: 'statistics/mixed-models',
+  },
+  'random-slope': {
+    term: 'Random slope',
+    definition: 'In a mixed model, a by-participant (or by-item) deviation from the fixed effect of a predictor, such as the condition effect: it lets the effect differ between participants. Leaving it out treats the effect as identical for everyone and makes its standard error too small.',
+    see: 'statistics/mixed-models',
+  },
+  'singular-fit': {
+    term: 'Singular fit',
+    definition: 'A mixed-model fit in which a variance is estimated at zero (or a correlation at ±1): the data do not support that random effect. Not an error in itself, but a sign that the random-effects structure is more complex than the data can estimate.',
+    see: 'statistics/mixed-models',
+  },
+  reml: {
+    term: 'REML',
+    definition: 'Restricted (residual) maximum likelihood: estimates the variance components of a mixed model from the likelihood of the residuals after the fixed effects, which removes the downward bias of maximum-likelihood variances. Models that differ in their fixed effects are compared with ML fits, not REML.',
+    see: 'statistics/mixed-models',
+  },
+  'bayes-factor': {
+    term: 'Bayes factor',
+    definition: 'The ratio of how well two hypotheses predicted the observed data, for example BF₁₀ = p(data | H₁) / p(data | H₀). Values above 1 favour H₁, values below 1 favour H₀; it depends on the prior placed on the effect under H₁.',
+    see: 'statistics/bayesian',
+  },
+  'jzs-prior': {
+    term: 'JZS prior',
+    definition: 'The Jeffreys–Zellner–Siow default prior of the Bayesian t-test: a Cauchy distribution of width r on the standardized effect δ under H₁ and a Jeffreys prior on the variance. pingouin and JASP use r = 0.707 by default.',
+    see: 'statistics/bayesian',
+  },
+  'credible-interval': {
+    term: 'Credible interval',
+    definition: 'An interval that contains a parameter with a stated posterior probability (e.g. 95%), given the model, the prior and the data.',
+    see: 'statistics/bayesian',
+  },
+  rope: {
+    term: 'ROPE',
+    definition: 'Region of practical equivalence: a range of effect sizes around zero considered negligible in practice. The posterior probability inside it, or whether the credible interval falls inside or outside it, supports decisions about the null value.',
+    see: 'statistics/bayesian',
+  },
+  'optional-stopping': {
+    term: 'Optional stopping',
+    definition: 'Deciding whether to collect more data after looking at the result. With p-values and a fixed α it inflates the false-positive rate; sequential designs plan the looks and the stopping rule in advance.',
+    see: 'statistics/bayesian',
+  },
+  'cohens-d-z': {
+    term: 'Cohen’s d_z',
+    definition: 'The mean of the within-participant differences divided by their standard deviation: the standardized effect that sets the power of a paired t-test (t = d_z √n).',
+    see: 'statistics/effect-sizes-power',
+  },
+  'cohens-d-av': {
+    term: 'Cohen’s d_av',
+    definition: 'The mean difference between two conditions divided by the average of their standard deviations; for within-participant designs it ignores the correlation between conditions and is comparable with between-group d.',
+    see: 'statistics/effect-sizes-power',
+  },
+  'partial-eta-squared': {
+    term: 'Partial η²',
+    definition: 'The proportion of variance attributed to an effect relative to that effect plus its error term; for a paired t-test, t² / (t² + df). Not comparable across designs with different error terms.',
+    see: 'statistics/effect-sizes-power',
+  },
+  /* end mixed-models, bayesian, effect-sizes-power (fork Y) */
 };

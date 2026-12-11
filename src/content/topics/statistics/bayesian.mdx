@@ -1,0 +1,304 @@
+---
+description: "Bayesian statistics for EEG: the JZS Bayes factor for t-tests and its Cauchy prior width, evidence for the null, sequential designs and optional stopping, Bayesian estimation with posteriors, credible intervals and a ROPE, hierarchical Bayesian models (brms), and prior sensitivity, on real ERP CORE effects with Bayes factors computed in the browser."
+status: review
+updated: 2026-12-11
+---
+import BYPredictiveFig from '../../../components/figures/stats/BYPredictiveFig.astro';
+import BYRealBF from '../../../components/demos/stats/BYRealBF.tsx';
+import BYSequential from '../../../components/demos/stats/BYSequential.tsx';
+
+<TLDR>
+Bayesian statistics answers two questions that p-values cannot. A **Bayes factor** compares how well
+two hypotheses predicted the data, so it can show **evidence for the null** (BF₁₀ well below 1) as
+well as against it, and it can be monitored as data come in (a **sequential design**) when the
+stopping rule is set in advance. **Bayesian estimation** gives the posterior distribution of the
+effect: a credible interval and the probability that the effect is negligible (inside a
+**ROPE**). Both depend on priors: the default JZS t-test puts a Cauchy prior of width r on the
+standardized effect, and its Bayes factor changes with r, so report r and a sensitivity analysis.
+A just-significant p (around 0.02–0.05) often corresponds to a Bayes factor of only 1–3.
+</TLDR>
+
+## Intuition
+
+A p-value asks how surprising the data would be if the effect were zero. A Bayes factor asks a
+comparative question: which hypothesis predicted the observed data better? Under H₀ the t statistic
+should be near zero; under H₁ it could be anywhere a plausible effect would put it. The
+<Term id="bayes-factor">Bayes factor</Term> is the ratio of the two predictive densities at the
+observed t:
+
+$$
+\mathrm{BF}_{10} = \frac{p(\text{data} \mid H_1)}{p(\text{data} \mid H_0)} .
+$$
+
+<Figure title="A Bayes factor compares predictions">
+  <BYPredictiveFig />
+  <Fragment slot="caption">
+    The distribution of the t statistic expected before seeing the data, for 39 participants: under
+    H₀ (effect exactly zero) a central t; under H₁ with the default <Term id="jzs-prior">JZS prior</Term>
+    (δ ~ Cauchy(0, 0.707)) a much wider mixture. Two real ERP CORE contrasts (N400 task,
+    unrelated − related, CPz) are marked. From 0 to 100 ms, t = 0.12: H₀ predicted this about six
+    times better than H₁ (BF₀₁ = 5.8), evidence for the null that a p-value cannot express. From 100
+    to 200 ms, t = −2.38 and p = 0.022, yet H₁ predicted it only about twice as well (BF₁₀ = 2.1):
+    t-values of this size are not rare under H₀, and H₁ spreads its predictions widely.
+  </Fragment>
+</Figure>
+
+## The JZS Bayes factor for t-tests
+
+<Cite id="rouder2009" narrative /> proposed a default Bayes factor for one-sample and paired
+t-tests (and two-sample tests). Under H₁ the standardized effect δ = µ/σ has a Cauchy prior with
+scale r, and the variance has the uninformative Jeffreys prior; under H₀, δ = 0. The result depends
+only on t, n and r, which is why it can be computed from a published t-test. Rouder and colleagues
+used r = 1; the BayesFactor R package, JASP and pingouin use r = √2/2 ≈ 0.707 as their default.
+Wider priors spread H₁’s predictions over larger effects, so for a modest t the Bayes factor
+favours H₀ more.
+
+Common verbal labels (1–3 anecdotal, 3–10 moderate, 10–30 strong, 30–100 very strong, above 100
+extreme, and the same for BF₀₁) are conventions for orientation, not thresholds with error
+guarantees <Cite id="keysers2020" />.
+
+<Demo title="Bayes factors and posteriors for ERP CORE effects, real data" dataset="erpcore" caption="Real data: per-participant mean amplitudes of the two conditions of each ERP CORE contrast: the authors’ published mean-amplitude scores for the seven canonical effects, and windows computed from the per-participant averages where little or no effect is expected. The default is the N400 task (unrelated − related words, CPz) from 100 to 200 ms, before the N400: 39 participants, mean −0.62 µV, t(38) = −2.38, p = 0.022. Its Bayes factor is only 2.1 with the default prior, and the sensitivity curve shows it falls from 2.7 (r = 0.2) to 0.9 (r = 2): ‘significant’ but not evidence for an effect under any reasonable prior. The posterior of δ (median −0.35, 95% credible interval −0.67 to −0.04) excludes zero but has only a 5% probability inside a ROPE of ±0.1. Choose N400 0–100 ms: t = 0.12, BF₁₀ = 0.17 (BF₀₁ = 5.8), moderate evidence for no difference, and P(|δ| below 0.1) = 0.48: the posterior is centred on zero but still too wide to place most of its mass inside so narrow a ROPE. The canonical effects give Bayes factors from 1.5 × 10⁴ (N2pc) to 3.7 × 10¹⁴ (LRP); reduce the participants to see how quickly they become decisive. Data: ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
+  <BYRealBF client:visible />
+</Demo>
+
+## Evidence for the null
+
+Non-significant results are hard to interpret with p-values: they cannot distinguish evidence of
+absence from absence of evidence. <Cite id="keysers2020" narrative /> show with tutorial examples
+how Bayes factors make the distinction, and argue that neuroscience needs it, because knowing which
+manipulations have no effect matters as much as finding those that do. In the demo, the N400 contrast
+from 0 to 100 ms gives BF₀₁ = 5.8, moderate evidence that the conditions do not differ at that latency,
+while the same contrast from 100 to 200 ms gives BF₁₀ = 2.1, evidence for neither.
+
+Evidence for the null accumulates slowly: with the default prior, even a t of exactly zero gives
+BF₀₁ = 10 only with more than about 120 participants. Bayes factors for small effects, and against
+any effect, need samples larger than most EEG studies have.
+
+## Sequential designs and optional stopping
+
+Adding participants until p drops below 0.05 inflates the false-positive rate: every look is another
+chance to cross the threshold. A Bayes factor can be monitored after each participant, stopping when
+it reaches a threshold set in advance (for example 10 or 1/10). <Cite id="schonbrodt2017" narrative />
+studied these **sequential Bayes factor** designs by simulation: compared with an optimal fixed-N
+design, they typically needed 50 to 70% smaller samples to reach a conclusion, with the same or a lower
+long-term rate of misleading evidence. The rate is not zero: with a maximum sample and thresholds of
+10, a few percent of null studies still stop at BF₁₀ ≥ 10. Plan the thresholds, the minimum and maximum
+n and the prior, and report them.
+
+<Demo title="Monitoring the evidence as participants are added" dataset="erpcore" caption="Top, real data: the same ERP CORE contrasts, with the Bayes factor (r = 0.707) and the p-value recomputed after each participant, in file order or shuffled. For the N400 contrast from 100 to 200 ms in file order, p first falls below 0.05 at n = 32 and stays below, while BF₁₀ never reaches 10 (it peaks at 4.9 with 36 participants) and ends at 2.1. Shuffle to see how much the path depends on the order. Bottom, simulated: studies that look after every participant from n = 10 to 150. With no true effect, stopping at the first p below 0.05 ends 34% of studies with a false positive; the Bayes-factor rule ends 5% at BF₁₀ ≥ 10 (misleading evidence), 44% at BF₁₀ ≤ 1/10 (correct evidence for H₀, which needs over 100 participants) and leaves the rest undecided. Set the true effect to 0.5: nearly all Bayes-factor studies (99.8%) stop at BF₁₀ ≥ 10, after 38 participants on average.">
+  <BYSequential client:visible />
+</Demo>
+
+## Bayesian estimation: posteriors, credible intervals and the ROPE
+
+Instead of testing, estimate: the posterior distribution of the effect given the data and the prior.
+A 95% <Term id="credible-interval">credible interval</Term> contains the effect with 95% posterior
+probability. With an uninformative (Jeffreys) prior on the mean and variance, the posterior of a
+mean difference is a scaled t distribution, and the credible interval is numerically the 95%
+confidence interval: the Bayesian reading is then a reinterpretation, not a different number.
+Priors matter more for small samples, standardized effects and hierarchical models.
+
+<Cite id="kruschke2018" narrative /> proposed a decision rule based on a
+<Term id="rope">region of practical equivalence</Term> (ROPE) around the null value: reject the null
+value when the 95% highest-density interval lies entirely outside the ROPE, accept it (for practical
+purposes) when the interval lies entirely inside, and withhold a decision otherwise. The limits of
+the ROPE are a substantive choice, which Kruschke argues is no more arbitrary than an α level or a
+Bayes-factor threshold. For ERPs, a ROPE in µV (for example ±0.5 µV, below the SME of most
+participant averages) is often easier to justify than one in standardized units.
+
+## Hierarchical Bayesian models
+
+Single-trial EEG data are naturally hierarchical: trials within participants (and within items).
+The [mixed models](../mixed-models/) of the previous page have Bayesian counterparts, fitted by
+Markov chain Monte Carlo with brms, an R interface to Stan that uses lme4’s formula syntax
+<Cite id="burkner2017" />. They give posteriors for every fixed effect and variance, handle
+random-effects structures that frequentist fits declare singular (the prior keeps variances away from
+zero), and let estimates from earlier studies enter as priors.
+
+<ClassicResult cite="nicenboim2020" title="Accumulating evidence on prediction in sentence reading">
+
+#### The question
+
+Do readers predict upcoming nouns, so that an article or determiner that does not fit the predicted
+noun already elicits a negativity? Early ERP studies said yes, but recent large replication attempts
+were inconsistent and cast doubt on the effect.
+
+#### What was done
+
+<Cite id="nicenboim2020" narrative /> used German, where determiners mark the gender of the noun,
+and recorded EEG from 120 participants with a preregistered analysis. They then combined their data
+with the publicly available data of the recent replication attempts in a Bayesian random-effects
+meta-analysis.
+
+#### What was found
+
+Their own study, despite its size, gave inconclusive evidence for or against pre-activation, with the
+effect in the expected direction (the more unexpected the determiner’s gender, the larger the
+negativity). The meta-analysis showed a relatively clear but very small effect consistent with
+pre-activation.
+
+#### Why it matters for the method
+
+Two Bayesian ideas in one ERP study: an inconclusive result is reported as inconclusive, not as a
+failed replication, and evidence is accumulated across studies to obtain increasingly precise
+estimates of a small effect. With small effects, a single EEG study rarely settles the question, and
+estimation with honest uncertainty is more useful than a binary verdict.
+
+</ClassicResult>
+
+## Priors and sensitivity
+
+Every Bayesian result is conditional on its priors, so show how much they matter:
+
+- **For Bayes factors**, report r and the Bayes factor over a range of widths (the demo’s
+  sensitivity curve). A conclusion that flips between r = 0.5 and r = 1 is not robust.
+- **For estimation**, compare the posterior under the chosen prior with a wider one. With 30 or more
+  participants and weakly informative priors, the posterior of a fixed effect is usually dominated by
+  the data; variances of random effects are much more sensitive.
+- **Informed priors** (from earlier studies or a meta-analysis) are legitimate and often sensible
+  for well-studied components, but must be stated and justified before seeing the data.
+
+<TheMath>
+**JZS Bayes factor** <Cite id="rouder2009" />. For a one-sample or paired t statistic with $n$
+observations and $\nu = n - 1$, writing the Cauchy prior as a scale mixture of normals,
+$\delta \mid g \sim N(0, g r^2)$ with $g \sim \text{Inverse-Gamma}(1/2, 1/2)$:
+
+$$
+\mathrm{BF}_{10} = \frac{\displaystyle\int_0^\infty (1 + n g r^2)^{-1/2}
+\left(1 + \frac{t^2}{(1 + n g r^2)\,\nu}\right)^{-(\nu+1)/2}
+\frac{g^{-3/2} e^{-1/(2g)}}{\sqrt{2\pi}}\, dg}
+{\left(1 + t^2/\nu\right)^{-(\nu+1)/2}} .
+$$
+
+The browser integrates over $u = \log g$ with the trapezoid rule in log space (Bayes factors above
+10³⁰ do not overflow); it matches pingouin to 2 × 10⁻⁴ relative.
+
+**Posterior of δ.** The likelihood of δ given t is the noncentral t density with noncentrality
+$\delta\sqrt{n}$, so $p(\delta \mid t) \propto f_{\nu}(t; \delta\sqrt{n})\, \mathrm{Cauchy}(\delta; 0, r)$,
+evaluated on a grid. Integrating the numerator over δ and dividing by the central t density at $t$
+gives the same Bayes factor.
+
+**Posterior of the mean under the Jeffreys prior.** With $p(\mu, \sigma) \propto 1/\sigma$,
+$\mu \mid \text{data} \sim \bar{x} + (s/\sqrt{n})\, t_{n-1}$, so the equal-tailed credible interval
+equals the t confidence interval.
+
+**Sequential thresholds.** For fixed $n$, $\mathrm{BF}_{10}$ increases with $|t|$, so a threshold
+on the Bayes factor is a threshold on $|t|$ that grows with $n$; the simulation precomputes them.
+</TheMath>
+
+<Choosing>
+- **You need to support a null** (no effect of a manipulation, no group difference, a component
+  absent at a latency): a Bayes factor with a stated prior, ideally with a sample planned to reach
+  a decisive value.
+- **You want to monitor data collection**: a sequential Bayes factor design with thresholds, minimum
+  and maximum n and the prior preregistered <Cite id="schonbrodt2017" />.
+- **You want to estimate an effect with honest uncertainty**: a posterior with a credible interval in
+  µV, with a ROPE if a decision is needed <Cite id="kruschke2018" />.
+- **Single-trial or multilevel data, small samples, informative earlier studies**: a hierarchical
+  Bayesian model with brms <Cite id="burkner2017" />.
+- **Mass-univariate scalp × time maps**: Bayes factors at every sample do not solve the
+  multiple-comparison problem by themselves; most published work still uses
+  [cluster-based permutation](../cluster-permutation/) for the search and Bayesian statistics for
+  a priori measures.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Prior on δ (t-tests)** | Cauchy, r = 0.707 (pingouin, JASP, BayesFactor default) | Wider priors favour H₀ for modest effects; report a sensitivity curve. |
+| **Evidence thresholds** | Report the Bayes factor itself; 10 and 1/10 for sequential stopping | Verbal labels are conventions. |
+| **Sequential design** | Minimum n (e.g. 20), maximum n, thresholds, all preregistered | Without a maximum, null studies can run very long. |
+| **Estimation** | Posterior median and 95% credible interval in µV | Standardized effects depend on noise (see [Effect sizes and power](../effect-sizes-power/)). |
+| **ROPE** | In µV, justified by the measurement precision or the smallest effect of interest | Choosing it after seeing the data defeats its purpose. |
+| **Hierarchical models** | brms with weakly informative priors; check convergence (R̂, effective sample size) and posterior predictions | Minutes to hours of sampling instead of seconds. |
+</Decisions>
+
+<Pitfalls>
+- **Reading p = 0.02 as strong evidence.** In the demo, p = 0.022 gives BF₁₀ = 2.1 with the default
+  prior and below 3 for every prior width.
+- **Reading a non-significant p as evidence for the null.** Compute a Bayes factor: it may show
+  evidence for the null, or that the data are simply uninformative.
+- **Unreported or tuned priors.** The Bayes factor for a modest t changes by a factor of three between
+  r = 0.2 and r = 2; state r before the analysis and show the sensitivity.
+- **Optional stopping with p-values.** Looking after every participant from 10 to 150 and stopping at
+  p below 0.05 gives about a third of null studies a false positive (simulation demo).
+- **Treating sequential Bayes factors as error-free.** A few percent of null studies still stop with
+  strong evidence for H₁; report the design’s expected error rates.
+- **Confusing the credible interval with the Bayes factor.** An interval excluding zero (as at
+  100–200 ms) can coexist with a Bayes factor near 1: they answer different questions with different
+  priors.
+- **Bayes factors on standardized effects from few trials.** Fewer trials shrink d and t, and with
+  them the Bayes factor (see [Effect sizes and power](../effect-sizes-power/)).
+</Pitfalls>
+
+## Python code
+
+The demos’ code panels reproduce their numbers with pingouin and SciPy. For a paired comparison of
+two conditions from MNE epochs:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pingouin as pg
+from scipy import stats
+
+# One value per participant and condition, e.g. mean amplitude at CPz, 300-500 ms
+def mean_amp(evoked, ch, tmin, tmax):
+    return evoked.copy().pick(ch).crop(tmin, tmax).data.mean() * 1e6
+
+x1 = np.array([mean_amp(ev, "CPz", 0.3, 0.5) for ev in evokeds_unrelated])
+x2 = np.array([mean_amp(ev, "CPz", 0.3, 0.5) for ev in evokeds_related])
+
+print(pg.ttest(x1, x2, paired=True, r=0.707))      # t, p, CI, Cohen's d and BF10
+for r in (0.5, 0.707, 1.0, 1.414):                 # prior sensitivity
+    t = stats.ttest_rel(x1, x2).statistic
+    print(r, pg.bayesfactor_ttest(t, len(x1), paired=True, r=r))
+
+# Hierarchical Bayesian model of single trials (R, brms):
+#   brm(amp ~ c + (1 + c | s) + (1 | item), data = trials,
+#       prior = c(prior(normal(0, 5), class = b)), chains = 4, cores = 4)
+```
+
+</CodeToggle>
+
+The browser functions are in `src/lib/dsp/bayesStats.ts`, checked against
+`pingouin.bayesfactor_ttest` over a grid of t, n and r and on the ERP CORE effects in
+`data/scripts/make_stats_y_fixtures.py`.
+
+<Reporting>
+Follow COBIDAS MEEG <Cite id="pernet2020" /> for the measurement itself. For Bayesian analyses report:
+
+- the hypotheses compared and the model (one-sample, paired, two-sample; the dependent measure);
+- every prior, with its parameters (for the JZS t-test, the Cauchy width r), and why it was chosen;
+- the Bayes factor as a number (BF₁₀ or BF₀₁, stating which), not only a verbal category, and a
+  sensitivity analysis over priors <Cite id="keysers2020" />;
+- for sequential designs, the stopping rule, thresholds, minimum and maximum n, all preregistered
+  <Cite id="schonbrodt2017" />;
+- for estimation, the posterior median (or mean) and credible interval in µV, and the ROPE and its
+  justification if used <Cite id="kruschke2018" />;
+- for hierarchical models: the software and version, the formula, priors on every parameter, the
+  number of chains and iterations, convergence diagnostics (R̂, effective sample sizes) and
+  posterior predictive checks.
+
+> *"The unrelated − related difference at CPz from 100 to 200 ms was −0.62 µV (t(38) = −2.38,
+> p = 0.022). A default Bayesian paired t-test (Cauchy prior on δ with r = 0.707) gave BF₁₀ = 2.1,
+> anecdotal evidence; across prior widths from 0.2 to 2, BF₁₀ ranged from 2.7 to 0.9. From 0 to
+> 100 ms, BF₀₁ = 5.8 indicated moderate evidence for no difference."* (Numbers from the demo.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['rouder2009', 'keysers2020', 'schonbrodt2017', 'kruschke2018', 'nicenboim2020', 'burkner2017', 'kappenman2021', 'pernet2020']}
+  notes={{
+    rouder2009: 'The JZS Bayes factor for t-tests, allowing evidence for the null.',
+    keysers2020: 'Bayes factors in neuroscience: evidence of absence versus absence of evidence (JASP tutorial).',
+    schonbrodt2017: 'Sequential Bayes factor designs: smaller samples with the same or lower error rates.',
+    kruschke2018: 'Accepting or rejecting null values with the HDI and a region of practical equivalence.',
+    nicenboim2020: 'An ERP study with Bayesian analysis and a Bayesian random-effects meta-analysis.',
+    burkner2017: 'brms: Bayesian multilevel models with lme4 syntax, fitted with Stan.',
+    kappenman2021: 'ERP CORE, the source of the real data.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

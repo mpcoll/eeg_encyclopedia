@@ -1,0 +1,301 @@
+---
+description: "Threshold-free cluster enhancement (TFCE) for EEG: the idea of integrating cluster extent over all thresholds, the E and H exponents and the step size, MNE-Python’s exact discrete implementation, pointwise p-values from the maximum TFCE score over sign flips, what those p-values do and do not license, and the cost, with ERP CORE data along time and over channels × time."
+status: review
+updated: 2026-12-11
+---
+import TFCurve from '../../../components/demos/stats/TFCurve.tsx';
+import TFMap from '../../../components/demos/stats/TFMap.tsx';
+import TFIdea from '../../../components/figures/stats/TFIdea.astro';
+
+<TLDR>
+A <Term id="cluster-permutation">cluster-based permutation test</Term> needs a
+<Term id="cluster-forming-threshold">cluster-forming threshold</Term>, and that arbitrary choice decides
+whether it favours brief strong effects or long weak ones. <Term id="tfce">Threshold-free cluster
+enhancement</Term> (TFCE) removes it: each point’s score adds up, over every threshold h below its own
+statistic, the extent of the cluster it belongs to (to the power E) times h (to the power H)
+<Cite id="smith2009" />. The scores are then tested like a <Term id="max-statistic">maximum
+statistic</Term>: each point is compared with the permutation distribution of the largest score, which
+gives a p-value at every channel and time point and controls the <Term id="fwer">familywise error
+rate</Term> when there is no effect anywhere. With the usual E = 0.5 and H = 2, TFCE on ERP CORE data
+finds what a cluster test finds, without the threshold. Two things it does not do: its p-values do not
+certify an effect at each significant point (a point next to a strong effect borrows its support), and
+it costs one cluster search per threshold, tens of times the time of a cluster test.
+</TLDR>
+
+## The idea: every threshold at once
+
+A cluster test thresholds the t map once (say at |t| > 2.03, two-sided p < .05 for 36 degrees of
+freedom), groups the supra-threshold neighbours into clusters and scores each cluster by its mass, the
+sum of its t values. Choose a low threshold and a long, weak effect forms one large cluster while a brief,
+strong one is a small part of a noisy cluster or a small cluster on its own; choose a high threshold and
+the reverse happens <Cite id="maris2007,groppe2011a" />. Smith and Nichols proposed to stop choosing:
+slice the map at every threshold, and give each point credit for the cluster it belongs to at each
+slice, weighted by how high the slice is <Cite id="smith2009" />.
+
+<Figure title="The TFCE score of one point" maxWidth="660px">
+  <TFIdea />
+  <Fragment slot="caption">Synthetic statistic: a brief peak (t = 6.2) and a long bump (t = 2.6). Left: at every threshold h (dotted), the thick segment is the supra-threshold run containing each probe point. The peak’s runs are short but continue to h = 6; the bump’s are long but end at 2.6. At the lowest thresholds the two runs merge, so each probe also gets credit for the other’s extent. Right: extent^0.5 × h² at each h; the area is the score, 185 for the peak and 27 for the bump. With E = 1 instead of 0.5, the bump’s score grows five times (to 136) and the peak’s 2.5 times (to 464): E sets how much extent counts against height.</Fragment>
+</Figure>
+
+The result is a map of the same size as the t map, in which a point’s score is high if it is high
+itself, if it sits in a large region of high values, or both. It is not a significance level. To make it
+one, the whole transform is repeated on permuted data and each point is compared with the distribution of
+the maximum score.
+
+## TFCE along time
+
+At one electrode, neighbours are adjacent samples and clusters are runs of samples. The demo applies TFCE
+to the ERP CORE difference waves of every participant and shows the t curve, the TFCE score and how
+the score of one probe sample is built.
+
+<Demo title="Real data: TFCE score and t along time" dataset="erpcore" caption="Real data: ERP CORE N170, 37 participants, faces − cars at PO8, 256 Hz. The face effect peaks at 133 ms (t = −7.82, TFCE score −357). With E = 0.5, H = 2 and a step of 0.1, the critical score (the 95th percentile of the maximum over 1000 sign flips) is 38, and samples from 109 to 145 ms and from 285 to 313 ms are significant. A cluster-mass test with the same flips (|t| > 2.03) finds clusters from 105 to 148 ms and from 250 to 328 ms: on these data the two agree on where the effects are, and TFCE is a little narrower. Set the step to 1: the score at the peak changes from 357 to 340 and the significant samples hardly move. Set E = 1: the second interval widens to 281–324 ms because extent counts for more. Try P3 at Pz (TFCE 254–664 ms, clusters 246–668 ms) and move the probe to see why samples far from the peak still score: their run is long at low thresholds.">
+  <TFCurve client:visible />
+</Demo>
+
+## E, H and the step
+
+**E** weights extent. With E = 0 the score ignores the neighbours (a monotone function of the point’s own
+statistic, so the test reduces to a maximum-statistic test of |t|); with E = 1, extent counts linearly
+and large, weak regions dominate. **H** weights height: with H = 2 the integrand grows with the square of
+h, so a point’s own high values count more than the broad low part of its cluster. Smith and Nichols
+chose E = 0.5 and H = 2 for 3-D images from simulations of sensitivity, and noted that the low thresholds,
+where clusters are large and unspecific, should be scaled down <Cite id="smith2009,pernet2015" />.
+These are MNE’s defaults (`e_power=0.5`, `h_power=2`).
+
+For EEG, <Cite id="mensen2013" narrative /> adapted TFCE to channels × time and tested it with
+permutations on simulated EEG; according to <Cite id="pernet2015" narrative />, they used H = 2 with
+E = 2/3 or 1 and found the best balance of false positives and misses with E = 1. Pernet and
+colleagues measured the familywise error rate on null data built from real ERPs: E = 0.5 held it at the
+nominal level, E = 1 was too conservative, and they recommend E = 0.5, H = 2 <Cite id="pernet2015" />.
+LIMO EEG uses those values <Cite id="pernet2015" />.
+
+The **step** is the spacing of the thresholds. MNE computes the integral as a sum over thresholds start,
+start + step, … below the largest |t|, each slice weighted by the step; the choice of step changes the
+scores slightly and the conclusions very little (the demo’s step slider), but the cost is proportional to
+the number of thresholds. A step of 0.1 to 0.2 in t units is usual.
+
+## Over channels and time
+
+Over channels × time, neighbours are the adjacent electrodes at the same time point and the same
+electrode at adjacent time points. MNE finds the electrode neighbours by Delaunay triangulation of the
+sensor positions (`find_ch_adjacency`); on the 28 ERP CORE electrodes each has 3 to 7 neighbours.
+
+<Demo title="Real data: TFCE over channels and time" dataset="erpcore" caption="Real data: ERP CORE N170, 37 participants, faces − cars, 28 electrodes, 0–600 ms at 128 Hz: 2156 tests. TFCE (E = 0.5, H = 2, step 0.2) with 1000 sign flips declares 531 points significant, from 86 to 578 ms, on all 28 electrodes; a cluster-mass test with the same flips finds 4 significant clusters covering 704 points from 78 to 578 ms. TFCE’s significant points lie almost all (505 of 531) within the cluster test’s, which reach further at the edges. The face effect at 133 ms is the strongest (|t| up to 13), but with an average reference it is not confined to occipito-temporal sites: the frontal sites carry its positive counterpart. Try the N400 (TFCE 1276 points from 188 ms; one cluster of 1322 points from 180 ms). Running the permutations takes a second or two.">
+  <TFMap client:visible />
+</Demo>
+
+## What a TFCE p-value lets you claim
+
+The p-value of a point is the share of permutations whose maximum score, anywhere, reaches the point’s
+score. If there is no effect anywhere, the chance that any point is declared significant is at most
+5%: TFCE controls the familywise error rate in this weak sense, as cluster tests do, and simulations on
+ERP data confirm it <Cite id="pernet2015" />. Mensen and Khatami emphasized that it gives a p-value
+for each channel–sample pair, so that specific questions can still be asked of the data
+<Cite id="mensen2013" />.
+
+But the score of a point depends on its neighbours. A point with no effect, next to a strong effect, is
+part of a large cluster at low thresholds and inherits a high score; it can be significant more often
+than 5% of the time. The guarantee therefore covers the claim ‘there is an effect’, and the
+significant points are a smoothed estimate of where, not a set of individually certified points.
+The same reasoning made <Cite id="sassenhagen2019" narrative /> warn that cluster tests do not
+establish the latency or location of an effect; TFCE blurs less, because the height term favours a
+point’s own value, but the onset of a significant TFCE region is still not a test of onset. The
+[corrections arena](../compare-corrections/) measures this spill on simulated data with known effects:
+with a long, weak effect, TFCE declared points outside it significant in 6–16% of experiments
+(depending on the random numbers), maxT in 2–4%.
+Methods with pointwise strong control, such as Holm or maxT
+([FDR and Bonferroni](../fdr-bonferroni/)) or the cluster depth tests of
+<Cite id="frossard2022" narrative />, are the choice when single points must be claimed.
+
+## Cost
+
+Each permutation repeats one connected-component search per threshold. On the channels × time demo
+(2156 tests, 37 participants, 1000 permutations), MNE-Python 1.13 took 15 s with a step of 0.2 (66
+thresholds) and 55 s with a step of 0.05, against 0.6 s for a cluster-mass test; the browser
+implementation here needs about 2 s. For time–frequency or source data with 10⁵ tests, use a coarser
+step, fewer tests (decimate, crop), or parallel jobs (`n_jobs`).
+
+## The math
+
+<TheMath>
+**Statistic.** With $x_{sv}$ the value of participant $s = 1..n$ at test $v$ (a channel–time point),
+$t_v = \bar{x}_v / (\hat{\sigma}_v / \sqrt{n})$.
+
+**TFCE score** <Cite id="smith2009" />. For a two-sided test, with $e_v(h)$ the number of points in the
+connected component containing $v$ of the set $\{u : \operatorname{sign}(t_u)\, t_u > h,\ \operatorname{sign}(t_u) = \operatorname{sign}(t_v)\}$,
+
+$$
+\mathrm{TFCE}_v = \int_{h_0}^{|t_v|} e_v(h)^{E}\, h^{H}\, dh .
+$$
+
+**MNE’s discrete version.** With thresholds $h_k = h_0 + k\,\Delta$ for all $h_k < \max_u |t_u|$
+(`np.arange(start, max, step)`), and $\Delta h_0 = h_0$, $\Delta h_k = h_k - h_{k-1} = \Delta$,
+
+$$
+\mathrm{TFCE}_v = \sum_{k:\ |t_v| > h_k} e_v(h_k)^{E}\, h_k^{H}\, \Delta h_k ,
+$$
+
+computed separately for positive and negative values and returned with the sign of $t_v$. With
+$h_0 = 0$ the first term is zero. The thresholds depend on the largest |t| of each map, so each
+permutation has its own.
+
+**Pointwise p-values.** For sign-flip permutations $p = 1..P$ ($p = 1$ the observed data), let
+$M^{(p)} = \max_v \mathrm{TFCE}^{(p)}_v$. Then
+
+$$
+p_v = \frac{1}{P}\, \#\{p : M^{(p)} \ge |\mathrm{TFCE}_v|\}.
+$$
+
+If no effect exists anywhere, $\Pr(\exists v: p_v \le \alpha) \le \alpha$ (weak control). If some points
+carry an effect, a null point $u$ near them has a score inflated by $e_u(h)$, and $\Pr(p_u \le \alpha)$
+can exceed $\alpha$.
+
+**Special cases.** E = 0 makes the score a monotone function of $|t_v|$ alone (a maximum-statistic
+test); E = 1, H = 0 integrates the extent over thresholds, which for a cluster formed at $h_0$ is related
+to its mass (Smith and Nichols discuss the link to cluster mass and to random field theory).
+
+The browser implementation (`src/lib/dsp/tfce.ts`) reproduces MNE-Python 1.13’s scores, null
+distributions and p-values exactly when every sign flip is enumerated, for 1-D and channels × time
+adjacency (tested against MNE on simulated data).
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="pernet2015" title="TFCE keeps the false-positive rate on ERP data, if extent is attenuated">
+#### The study
+Pernet, Latinus, Nichols and Rousselet built null data from real single trials: 10 participants of the
+LIMO EEG dataset (128 electrodes, 250 Hz, −300 to 500 ms), with trials assigned at random to two
+conditions in 1000 Monte Carlo draws per participant. On each draw they ran a two-sample t-test at every
+electrode and time point and corrected with cluster mass (cluster-forming threshold p = .05) and with
+TFCE at four settings (E = 0.5 or 1, H = 1 or 2), using a bootstrap-t to estimate the null distribution
+of the maximum <Cite id="pernet2015" />.
+
+#### What they found
+Cluster mass gave a familywise error rate of 4.6%. TFCE with E = 0.5 was at the nominal 5% level (4.9%
+with H = 1, 4.8% with H = 2), while E = 1 was too conservative (4.6% and 4.4%). The other half of the
+study showed that permutation and bootstrap null distributions of cluster statistics agree, and that 600
+to 800 iterations were needed for stable error rates <Cite id="pernet2015" />.
+
+#### Why it matters
+It is the validation of TFCE for ERP data that most EEG software relies on, and the source of the
+E = 0.5, H = 2 recommendation for EEG, which is also MNE’s default.
+
+#### Later critique
+Error rates under a global null say nothing about what happens next to a true effect, where TFCE’s
+pointwise p-values are not strongly controlled; and the comparison with Mensen and Khatami’s
+recommendation of E = 1 turns on whether one weighs false positives over the whole map or the
+balance of errors where effects exist <Cite id="mensen2013,pernet2015" />.
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the same assumptions as any sign-flip or label permutation test (exchangeability under
+  the null), an adjacency that reflects which tests are neighbours, and effects that extend over
+  neighbouring points.
+- **Use:** exploratory channels × time (or time–frequency) analyses where the effect’s extent is unknown
+  and a cluster-forming threshold would be arbitrary; when a map of where the effect is strongest is
+  wanted, with p-values at every point.
+- **It fails when:** effects are single isolated points (a maxT test is as good and simpler), the
+  adjacency is wrong (e.g. channels from another montage), or significant points are read as each
+  being an effect, or the first one as the onset.
+- **Alternatives:** [cluster-based permutation](../cluster-permutation/) (faster, one result per
+  cluster); maxT, Holm or FDR ([FDR and Bonferroni](../fdr-bonferroni/)) for pointwise claims;
+  a priori windows and electrodes ([ERP measurement](../../analysis/erp-measurement/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| E, H | 0.5 and 2 | E = 1 favours extended effects and is conservative under the null <Cite id="pernet2015" /> |
+| Start | 0 | Higher starts ignore the low, unspecific part of clusters but reintroduce a threshold |
+| Step | 0.1–0.2 (t units) | Smaller steps change scores slightly and cost proportionally more |
+| Adjacency | Delaunay neighbours of the actual montage (`find_ch_adjacency`), adjacent samples in time | A wrong montage or too many neighbours merges unrelated effects |
+| Permutations | 1000 or more (all sign flips if fewer than that) | Fewer make p-values near .05 unstable; 600–800 is the minimum for stable error rates <Cite id="pernet2015" /> |
+| Tests included | The window and channels where an effect could be | Including the baseline adds tests and cost; it can show the false-positive behaviour |
+| Interpretation | An effect exists; its approximate extent | Not pointwise certainty, not onset |
+</Decisions>
+
+<Pitfalls>
+- **Reading the first significant point as the onset.** Neighbouring support extends significance into
+  the effect’s flanks; onset needs a dedicated analysis <Cite id="sassenhagen2019" />.
+- **Comparing TFCE scores across studies or contrasts.** Scores depend on E, H, the step, the number of
+  tests and the adjacency; only p-values are comparable.
+- **Changing E or H after seeing the results.** They are analysis choices like a cluster-forming
+  threshold and must be fixed in advance.
+- **MNE’s `n_permutations='all'`.** In MNE-Python 1.13 it draws all but one of the distinct sign flips
+  at random; to enumerate every flip exactly, give a number larger than their count
+  (2<sup>n−1</sup> − 1 for a two-sided test).
+- **Forgetting the sign.** MNE returns TFCE scores with the sign of t, but the test of a two-sided score is
+  on its absolute value.
+- **Using TFCE for designs a permutation cannot handle.** It needs a permutation scheme that is valid for
+  the statistic (sign flips for one-sample and paired tests, label shuffles for independent groups);
+  complex mixed models need other approaches ([mixed-effects models](../mixed-models/)).
+</Pitfalls>
+
+## MNE-Python code
+
+A spatio-temporal TFCE test of a paired contrast, with `evokeds_a` and `evokeds_b` lists of each
+participant’s averages in two conditions. The demos’ code panels reproduce their numbers from the ERP CORE
+files.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+
+# participants x times x channels, as MNE expects
+X = np.array([(a.get_data() - b.get_data()).T for a, b in zip(evokeds_a, evokeds_b)])
+adjacency, ch_names = mne.channels.find_ch_adjacency(evokeds_a[0].info, ch_type="eeg")
+
+tfce = dict(start=0, step=0.2)  # e_power=0.5 and h_power=2 by default
+scores, _, p, H0 = mne.stats.spatio_temporal_cluster_1samp_test(
+    X, threshold=tfce, adjacency=adjacency, n_permutations=1000, tail=0, seed=0, n_jobs=-1)
+sig = p.reshape(X.shape[1:]) < 0.05  # times x channels
+print(f"{sig.sum()} of {sig.size} points significant; max |score| {np.abs(scores).max():.0f}")
+
+# Plot the significant scores as an evoked object (channels x times)
+ev = mne.EvokedArray(np.where(sig, scores, 0).T, evokeds_a[0].info, tmin=evokeds_a[0].times[0])
+ev.plot_image(scalings=1, units="TFCE", titles="TFCE (p < .05)")
+```
+
+</CodeToggle>
+
+Written for MNE-Python 1.13. For a single channel, pass X of shape participants × times without an
+adjacency; for time–frequency data, participants × frequencies × times with
+`adjacency=None` (a lattice).
+
+## How to report it
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations for statistics <Cite id="pernet2020" />. In practice:
+
+- the test (one-sample, paired, independent) and the data entering it (contrast, channels, time window,
+  sampling rate after decimation);
+- TFCE’s parameters: E, H, start and step, and the adjacency (how channel neighbours were defined,
+  temporal neighbours);
+- the permutation scheme and number of permutations (or exhaustive), and the software and version;
+- the significant points: time range, channels, peak t and its location, with the caveat that extent and
+  onset are not individually tested.
+
+Example: “Faces − cars difference waves of 37 participants (28 electrodes, 0–600 ms, decimated to
+128 Hz) were tested with a two-sided one-sample TFCE permutation test (E = 0.5, H = 2, start 0, step
+0.2; Delaunay channel adjacency; 1000 sign flips; MNE-Python 1.13). Significant points (p < .05,
+familywise corrected) spanned 86–578 ms at all electrodes, with the largest effect at 133 ms. We interpret
+the presence of a face effect, not its exact onset or spatial extent.”
+</Reporting>
+
+## Key references
+
+<References
+  ids={['smith2009', 'mensen2013', 'pernet2015', 'maris2007', 'groppe2011a', 'sassenhagen2019', 'frossard2022', 'pernet2020']}
+  notes={{
+    smith2009: 'The original TFCE paper: the integral over thresholds and the choice of E and H.',
+    mensen2013: 'TFCE adapted to EEG channels × time, with permutation statistics.',
+    pernet2015: 'The classic result: familywise error rates of cluster statistics and TFCE on real ERP null data.',
+    maris2007: 'Cluster-based permutation tests, which TFCE generalizes.',
+    groppe2011a: 'Tutorial review of mass univariate ERP analysis and its corrections.',
+    sassenhagen2019: 'Why cluster tests do not establish latency or location; the same caution applies to TFCE.',
+    frossard2022: 'Cluster depth tests, for pointwise strong FWER control.',
+    pernet2020: 'The COBIDAS MEEG recommendations.',
+  }}
+/>

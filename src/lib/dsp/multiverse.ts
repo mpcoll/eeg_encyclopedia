@@ -63,7 +63,7 @@ export interface MvResult extends MvSpec {
   p: number;
 }
 
-/** The authors' registered N170 measurement: PO8, faces − cars, mean amplitude 110–150 ms, baseline −200–0, average reference, no low-pass. */
+/** The ERP CORE authors' recommended N170 measurement: PO8, faces − cars, mean amplitude 110–150 ms, baseline −200–0, average reference, no low-pass. */
 export const AUTHORS_SPEC: MvSpec = { ref: 'average', lowpass: 'none', baseline: '200', site: 'PO8', window: '110-150', measure: 'mean' };
 
 export const specKey = (s: MvSpec) => MV_KEYS.map((k) => s[k]).join('|');

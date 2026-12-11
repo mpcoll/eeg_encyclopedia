@@ -13,12 +13,30 @@ import { CLUSTER_COLORS, NullHistogram, PARADIGM_INFO, StatRaster, differenceRow
 const N_PERM = 1000;
 const P_LEVELS = [0.1, 0.05, 0.02, 0.01, 0.005, 0.001, 0.0001];
 const STEPS = [
-  { label: '1 t-map', text: 'A paired t-test at every channel and time point: the same t-map as the point-wise corrections start from.' },
-  { label: '2 threshold', text: 'Keep only the points whose |t| exceeds the cluster-forming threshold. This threshold is not a significance test; it only decides which points may join a cluster.' },
-  { label: '3 clusters', text: 'Group supra-threshold points of the same sign that touch: the same channel at the next or previous sample, or a neighbouring channel at the same sample.' },
-  { label: '4 mass', text: 'Score each cluster by its mass, the sum of its t-values. Only one number per cluster goes on to the test.' },
-  { label: '5 permutations', text: 'Flip the sign of the difference in a random subset of participants (= swap their conditions), recompute the t-map and its clusters, and keep the largest |mass|. Repeat.' },
-  { label: '6 p-values', text: 'Each observed cluster’s p-value is the share of permutations (the observed one included) whose largest |mass| is at least as large.' },
+  {
+    label: '1 t-map',
+    text: 'A paired t-test at every channel and time point: the same t-map as the point-wise corrections start from.',
+  },
+  {
+    label: '2 threshold',
+    text: 'Keep only the points whose |t| exceeds the cluster-forming threshold. This threshold is not a significance test; it only decides which points may join a cluster.',
+  },
+  {
+    label: '3 clusters',
+    text: 'Group supra-threshold points of the same sign that touch: the same channel at the next or previous sample, or a neighbouring channel at the same sample.',
+  },
+  {
+    label: '4 mass',
+    text: 'Score each cluster by its mass, the sum of its t-values. Only one number per cluster goes on to the test.',
+  },
+  {
+    label: '5 permutations',
+    text: 'Flip the sign of the difference in a random subset of participants (= swap their conditions), recompute the t-map and its clusters, and keep the largest |mass|. Repeat.',
+  },
+  {
+    label: '6 p-values',
+    text: 'Each observed cluster’s p-value is the share of permutations (the observed one included) whose largest |mass| is at least as large.',
+  },
 ];
 
 export default function CPSteps() {
@@ -58,7 +76,18 @@ export default function CPSteps() {
     });
     const supra = Uint8Array.from(r.t, (v) => (Math.abs(v) > threshold ? 1 : 0));
     const absH0 = Float64Array.from(r.H0, Math.abs).sort();
-    return { n, r, order, label, supra, threshold, examples, absH0, crit: percentileSorted(absH0, 95), nT };
+    return {
+      n,
+      r,
+      order,
+      label,
+      supra,
+      threshold,
+      examples,
+      absH0,
+      crit: percentileSorted(absH0, 95),
+      nT,
+    };
   }, [avg, nSubjD, pThr]);
 
   // Step 5: reveal the permutation distribution progressively.
@@ -134,45 +163,72 @@ export default function CPSteps() {
       <div className="demo-controls">
         <Segmented
           label="Data"
-          options={(['p3', 'n400'] as StatsParadigm[]).map((v) => ({ value: v, label: `${PARADIGM_INFO[v].label}: ${PARADIGM_INFO[v].contrast}` }))}
+          options={(['p3', 'n400'] as StatsParadigm[]).map((v) => ({
+            value: v,
+            label: `${PARADIGM_INFO[v].label}: ${PARADIGM_INFO[v].contrast}`,
+          }))}
           value={paradigm}
           onChange={setParadigm}
         />
         <Slider label="Participants" value={Math.min(nSubj, nMax)} min={6} max={nMax} onChange={setNSubj} />
-        <Slider label="Cluster-forming threshold, p <" value={pIdx} min={0} max={P_LEVELS.length - 1} format={(i) => String(P_LEVELS[i])} onChange={setPIdx} />
+        <Slider label="Cluster-forming p" value={pIdx} min={0} max={P_LEVELS.length - 1} format={(i) => String(P_LEVELS[i])} onChange={setPIdx} />
       </div>
       <div className="demo-controls">
-        <Segmented label="Step" options={STEPS.map((s, i) => ({ value: String(i), label: s.label }))} value={String(step)} onChange={(v) => setStep(Number(v))} />
+        <Segmented
+          label="Step"
+          options={STEPS.map((_, i) => ({
+            value: String(i),
+            label: String(i + 1),
+          }))}
+          value={String(step)}
+          onChange={(v) => setStep(Number(v))}
+        />
+        <div>
+          <div className="demo-sub">&nbsp;</div>
+          <button type="button" className="demo-button" disabled={step >= STEPS.length - 1} onClick={() => setStep(Math.min(STEPS.length - 1, step + 1))}>
+            next step →
+          </button>
+        </div>
       </div>
       <p className="demo-note" style={{ minHeight: '2.6em' }}>
-        {STEPS[step].text}
+        <b>{STEPS[step].label.replace(/^\d /, `Step ${step + 1}, `)}.</b> {STEPS[step].text}
       </p>
       <StatRaster values={values} nCh={names.length} times={avg.times} channels={names} order={rowOrder} vmax={8} mask={mask} outline={outline} colorbarLabel="t" title={title} />
       {step >= 3 && step !== 4 && (
-        <table className="demo-table">
-          <thead>
-            <tr>
-              <th />
-              <th>points</th>
-              <th>mass (Σt)</th>
-              <th>extent</th>
-              {step === 5 && <th>p</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: nShowClusters }, (_, k) => (
-              <tr key={k}>
-                <td>
-                  <span style={{ display: 'inline-block', width: 12, height: 12, border: `2px solid ${CLUSTER_COLORS[k]}`, verticalAlign: 'middle' }} />
-                </td>
-                <td>{cl(k).idx.length}</td>
-                <td>{cl(k).stat.toFixed(1)}</td>
-                <td>{span(k)}</td>
-                {step === 5 && <td style={pv(k) <= 0.05 ? { fontWeight: 600 } : undefined}>{fmtP(pv(k))}</td>}
+        <div style={{ overflowX: 'auto' }}>
+          <table className="demo-table">
+            <thead>
+              <tr>
+                <th />
+                <th>points</th>
+                <th>mass (Σt)</th>
+                <th>extent</th>
+                {step === 5 && <th>p</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {Array.from({ length: nShowClusters }, (_, k) => (
+                <tr key={k}>
+                  <td>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 12,
+                        height: 12,
+                        border: `2px solid ${CLUSTER_COLORS[k]}`,
+                        verticalAlign: 'middle',
+                      }}
+                    />
+                  </td>
+                  <td>{cl(k).idx.length}</td>
+                  <td>{cl(k).stat.toFixed(1)}</td>
+                  <td>{span(k)}</td>
+                  {step === 5 && <td style={pv(k) <= 0.05 ? { fontWeight: 600 } : undefined}>{fmtP(pv(k))}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {step >= 4 && (
         <NullHistogram
@@ -180,17 +236,38 @@ export default function CPSteps() {
           xLabel="largest |cluster mass| in each permutation"
           title={step === 4 ? `Permutation distribution: ${shownH0.length} of ${nP}` : `Permutation distribution (${nP}, observed included)`}
           markers={[
-            ...(step === 5 ? [{ x: res.crit, label: `95th percentile ${res.crit.toFixed(0)}`, color: 'var(--text-muted)' }] : []),
-            ...Array.from({ length: Math.min(3, nShowClusters) }, (_, k) => ({ x: Math.abs(cl(k).stat), label: `cluster ${k + 1}: ${Math.abs(cl(k).stat).toFixed(0)}`, color: CLUSTER_COLORS[k] })),
+            ...(step === 5
+              ? [
+                  {
+                    x: res.crit,
+                    label: `95th percentile ${res.crit.toFixed(0)}`,
+                    color: 'var(--text-muted)',
+                  },
+                ]
+              : []),
+            ...Array.from({ length: Math.min(3, nShowClusters) }, (_, k) => ({
+              x: Math.abs(cl(k).stat),
+              label: `cluster ${k + 1}: ${Math.abs(cl(k).stat).toFixed(0)}`,
+              color: CLUSTER_COLORS[k],
+            })),
           ]}
           xMax={Math.max(...Array.from(r.H0, Math.abs), ...(nShowClusters ? [Math.abs(cl(0).stat)] : []))}
         />
       )}
       <p className="demo-note">
-        Real data: ERP CORE {info.label}, first {res.n} of {nMax} participants, 28 channels × 256 samples from −200 to 800 ms, two-sided test, {r.exact ? `all ${nP} distinct sign-flip patterns (with this few participants, an exact test)` : `${N_PERM} random sign flips (seed 1)`}. Channel neighbours are those MNE-Python finds for these 28 electrodes
-        (69 pairs). The observed largest cluster is the first entry of the permutation distribution, so no p-value is below 1/{nP}.
+        Real data: ERP CORE {info.label}, first {res.n} of {nMax} participants, 28 channels × 256 samples from −200 to 800 ms, two-sided test,{' '}
+        {r.exact ? `all ${nP} distinct sign-flip patterns (with this few participants, an exact test)` : `${N_PERM} random sign flips (seed 1)`}. Channel neighbours are those
+        MNE-Python finds for these 28 electrodes (69 pairs). The observed largest cluster is the first entry of the permutation distribution, so no p-value is below 1/{nP}.
       </p>
-      <CodeBlock title="MNE-Python: the same test" code={cpStepsCode({ paradigm: info.py, subjects: avg.meta.subjects.slice(0, res.n), pThresh: pThr, nPerm: N_PERM })} />
+      <CodeBlock
+        title="MNE-Python: the same test"
+        code={cpStepsCode({
+          paradigm: info.py,
+          subjects: avg.meta.subjects.slice(0, res.n),
+          pThresh: pThr,
+          nPerm: N_PERM,
+        })}
+      />
     </div>
   );
 }

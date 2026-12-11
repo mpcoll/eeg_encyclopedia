@@ -25,7 +25,12 @@ export default function RLIcc() {
       s1.push(t + errSd * g());
       s2.push(t + shift + errSd * g());
     }
-    return { s1, s2, r: pearson(s1, s2), icc: icc(s1.map((v, i) => [v, s2[i]])) };
+    return {
+      s1,
+      s2,
+      r: pearson(s1, s2),
+      icc: icc(s1.map((v, i) => [v, s2[i]])),
+    };
   }, [n, errSd, shift, seed]);
 
   const W = 640;
@@ -52,8 +57,8 @@ export default function RLIcc() {
     <div>
       <div className="demo-controls">
         <Slider label="Participants" value={n} min={10} max={200} step={10} onChange={setN} />
-        <Slider label="Measurement error SD (true-score SD = 1)" value={errSd} min={0} max={1.5} step={0.05} format={(v) => v.toFixed(2)} onChange={setErrSd} />
-        <Slider label="Shift from session 1 to session 2" value={shift} min={0} max={2} step={0.1} format={(v) => v.toFixed(1)} onChange={setShift} />
+        <Slider label="Measurement error SD" value={errSd} min={0} max={1.5} step={0.05} format={(v) => v.toFixed(2)} onChange={setErrSd} />
+        <Slider label="Shift in session 2" value={shift} min={0} max={2} step={0.1} format={(v) => v.toFixed(1)} onChange={setShift} />
         <div>
           <button type="button" className="demo-button" onClick={() => setSeed(seed + 1)}>
             New sample
@@ -100,12 +105,15 @@ export default function RLIcc() {
         </text>
       </svg>
       <p className="demo-note">
-        Each dot is a participant’s score in two sessions; the dashed line is perfect agreement. Every participant has the same true score in both sessions, plus independent measurement error, and session 2 adds the same shift to everyone (practice,
-        fatigue, a different cap). Population reliability: true-score variance ÷ total variance = 1 ÷ (1 + error SD²).
+        Each dot is a participant’s score in two sessions (true-score SD 1); the dashed line is perfect agreement. Every participant has the same true score in both sessions, plus
+        independent measurement error, and session 2 adds the same shift to everyone (practice, fatigue, a different cap). Population reliability: true-score variance ÷ total
+        variance = 1 ÷ (1 + error SD²).
       </p>
       <div className="demo-readout">
-        With a shift of {shift.toFixed(1)}, Pearson’s r ({d.r.toFixed(2)}) and the consistency ICC(3,1) ({d.icc.icc3.toFixed(2)}) ignore it; the absolute-agreement ICC(2,1) ({d.icc.icc2.toFixed(2)}) and the one-way ICC(1) ({d.icc.icc1.toFixed(2)}) count it as
-        disagreement. Averaging both sessions, ICC(3,k) = {d.icc.icc3k.toFixed(2)}.
+        <span>
+          With a shift of {shift.toFixed(1)}, Pearson’s r ({d.r.toFixed(2)}) and the consistency ICC(3,1) ({d.icc.icc3.toFixed(2)}) ignore it; the absolute-agreement ICC(2,1) (
+          {d.icc.icc2.toFixed(2)}) and the one-way ICC(1) ({d.icc.icc1.toFixed(2)}) count it as disagreement. Averaging both sessions, ICC(3,k) = {d.icc.icc3k.toFixed(2)}.
+        </span>
       </div>
       <CodeBlock code={iccCode({ n, errSd, shift, seed })} note="pingouin.intraclass_corr labels ICC(2,1) as ICC(A,1) and ICC(3,1) as ICC(C,1). It gives the same coefficients as the demo for the same data (checked in the tests); the random draws differ." />
     </div>

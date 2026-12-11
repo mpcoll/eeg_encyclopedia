@@ -1,0 +1,360 @@
+---
+description: "Linear mixed-effects models for EEG single trials: random intercepts and slopes, the keep-it-maximal debate, crossed random effects of participants and stimuli (the language-as-fixed-effect fallacy), singular fits, REML versus ML, likelihood-ratio tests and Satterthwaite or Kenward–Roger degrees of freedom, contrast coding and trial-level confounds, on ERP CORE N170 trials with the image shown on each trial."
+status: review
+updated: 2026-12-11
+---
+import MMCrossedFig from '../../../components/figures/stats/MMCrossedFig.astro';
+import MMItems from '../../../components/demos/stats/MMItems.tsx';
+import MMFalsePos from '../../../components/demos/stats/MMFalsePos.tsx';
+
+<TLDR>
+A mixed model analyses every single trial and puts each source of variation that was **sampled**
+into the error term: participants, and also the **stimuli** when they are a sample of faces, words
+or images that you want to generalize beyond. Two things decide whether its p-values are honest.
+First, the **random-effects structure**: an effect tested within participants needs a by-participant
+**random slope**, or its standard error is too small; stimuli that vary need their own random
+effects (**crossed** with participants), or the test treats them as fixed, the
+language-as-fixed-effect fallacy. Second, the **inference**: REML for variances and standard errors,
+likelihood-ratio tests on ML fits or Satterthwaite / Kenward–Roger degrees of freedom for the fixed
+effects. Start from the maximal structure justified by the design, simplify only when the data
+cannot support it (singular fits), and report what you kept.
+</TLDR>
+
+This page is the statistics side of mixed models. The analysis side, from first-level regressions
+to partial pooling on the P3, is in [Single-trial models](../../analysis/single-trial-models/);
+read it first if mixed models are new to you.
+
+## Intuition
+
+An ERP experiment samples two things: participants and trials. Many also sample **items**: 40 face
+images out of all possible faces, 120 words out of a language. A by-participant analysis averages
+the trials of each participant and runs a t-test across participants. Its error term contains the
+participants’ variation, so it generalizes to new participants, but it treats the particular images
+as fixed: if the 40 face images happen to evoke a larger N170 than the 40 car images for reasons
+unrelated to faceness, every participant shows that difference, and adding participants only makes
+the test more confident about a property of these images.
+
+A mixed model writes each trial’s amplitude as a sum of fixed effects (the condition effect you care
+about) and random effects, one per sampled unit, each with a variance estimated from the data:
+
+$$
+y_{psi} = \beta_0 + \beta_1 c_i + u_{0p} + u_{1p} c_i + w_{0s} + \varepsilon_{psi},
+$$
+
+for participant $p$, stimulus $s$ and trial $i$, with condition $c$ coded ±0.5. $u_{0p}$ is the
+participant’s overall level (a **random intercept**), $u_{1p}$ how much their condition effect
+departs from the average (a **random slope**), and $w_{0s}$ the stimulus’s own level. The fixed
+effect $\beta_1$ is then tested against the variation that a replication with new participants and
+new stimuli would bring.
+
+<Figure title="Participants and stimuli are both samples">
+  <MMCrossedFig />
+  <Fragment slot="caption">
+    In the ERP CORE face/car task <Cite id="kappenman2021" />, each of 40 face and 40 car images
+    was shown twice to every participant. Participants and images are <Term id="crossed-random-effects">crossed</Term>;
+    each image belongs to one category, so images are nested in condition and get a random intercept
+    but no random condition slope. By-participant (F1) and by-image (F2) analyses each average over
+    one factor; a crossed mixed model keeps both <Cite id="clark1973,baayen2008" />.
+  </Fragment>
+</Figure>
+
+## Random intercepts and random slopes
+
+A random intercept lets participants differ in overall amplitude. A <Term id="random-slope">random slope</Term>
+lets them differ in the size of the effect. Leaving the slope out tells the model that every
+participant has exactly the same condition effect; the between-participant variation in the effect
+then has nowhere to go but the residual, where thousands of trials make it look tiny, and the
+standard error of the effect collapses. <Cite id="barr2013" narrative /> showed by simulation that
+random-intercept-only models of within-participant effects generalize worse than separate F1 and F2
+tests, and often worse than F1 alone.
+
+<Demo title="The N170 face effect with images as a random factor, real data" dataset="erpcore" caption="Real data: ERP CORE face/car task, PO8, mean amplitude 110–150 ms (the authors’ N170 measure), 5204 accepted single trials with a correct response from 37 participants; each trial carries the image shown (80 images, each seen twice by every participant). Top: the mean of each image over all participants’ trials (participant means removed), with the 95% interval that trial noise alone would give. The image means scatter about as much as noise predicts (SD 0.90 µV for faces and 0.98 µV for cars against 0.86 µV expected from 53 to 72 trials per image), so these images barely differ in their N170. Bottom: the cars − faces effect, 3.37 µV, from five analyses. The by-participant t-test gives t(36) = 7.55 with an SE of 0.45 µV. The mixed model with a participant intercept only gives the same estimate but an SE of 0.19 µV and χ²(1) = 297: it ignores that the face effect varies across participants (SD 2.48 µV in the next model), and its p-value (10⁻⁶⁶) is absurdly small. Adding the random slope brings the SE back to 0.45 µV (χ²(1) = 34.9); adding images as a crossed random factor changes little here (image SD 0.45 µV, SE 0.46 µV, χ²(1) = 34.3) because these images are homogeneous. The by-image t-test (t(78) = 15.8) ignores the participants’ variation instead. Data: ERP CORE by Emily S. Kappenman and Steven J. Luck, CC BY-SA 4.0.">
+  <MMItems client:visible />
+</Demo>
+
+Two lessons from the real data. The by-participant slope is not a technicality: its SD (2.5 µV) is
+comparable to the effect (3.4 µV), and without it the model is badly overconfident. The image
+variance, on the other hand, is small in this data set: the ERP CORE images were chosen to be
+homogeneous, and the N170 is a robust category effect. That is an empirical finding, not a licence:
+with words, emotional faces or natural scenes, item variance is often large, and only a model that
+estimates it can tell you.
+
+## Crossed random effects: the language-as-fixed-effect fallacy
+
+<Cite id="clark1973" narrative /> pointed out that psycholinguists routinely tested word effects
+across participants only, treating their sample of words as if it were the whole language. The
+remedy of the time, reporting both F1 (participants) and F2 (items) or a combined quasi-F, has been
+replaced by mixed models with crossed random effects <Cite id="baayen2008,judd2012" />. Judd and
+colleagues showed that ignoring either random factor biases the test substantially. For power,
+<Cite id="westfall2014" narrative /> showed that with stimuli as a random factor, power no longer
+approaches one as participants are added: it plateaus at a ceiling set by the number and the
+variability of the stimuli.
+
+EEG studies with many stimuli (faces, words, objects, sounds) have the same structure, and averaging
+the items within each participant does not remove the problem: it hides it in the participants’
+means.
+
+<Demo title="Ignoring item variance inflates false positives" caption="Simulated: experiments with no true condition effect. N participants each see M images per condition once; each trial’s amplitude is a participant intercept (SD 3 µV), a participant-specific condition effect (SD set by the slider), an image effect shared by everyone, and trial noise (SD 6 µV). Press Run: each analysis tests the condition effect at α = 0.05. With the defaults (24 participants, 12 images per condition, image SD 2 µV, participant effect SD 2 µV) the first run of 200 experiments finds the by-participant t-test significant in 21% of them and the participant-intercept-only model in 32%; adding the random slope still leaves 23%, because the image effects are ignored; the crossed model with a random slope and image intercepts gives 6%. Set the image SD to 0: the by-participant test and the slope model come back close to 5%, while the intercept-only model stays inflated (12 to 15%). Set the participant effect SD to 0 too: all four are close to 5%. With 200 experiments, rates within about 2 percentage points of each other are not distinguishable. Add participants with the image SD at 2: with 40 participants the by-participant test reaches about 30%, worse, not better, because the images, not the participants, are the bottleneck.">
+  <MMFalsePos client:visible />
+</Demo>
+
+<ClassicResult cite="barr2013" title="Keep it maximal">
+
+#### The question
+
+By 2013, mixed models had replaced F1/F2 analyses in psycholinguistics, but most published models had
+random intercepts only, or a random-effects structure chosen by whatever converged. Does the
+random-effects structure matter for the Type I error of the fixed effects?
+
+#### What was done
+
+<Cite id="barr2013" narrative /> simulated experiments with participants and items crossed, effects
+within participants and within items, and populations in which participants and items differed in
+their sensitivity to the manipulation. They compared random-intercept-only models, data-driven
+selection of random effects, maximal models and the traditional F1 and F2 tests.
+
+#### What was found
+
+Models with the maximal random-effects structure justified by the design kept the false-positive
+rate near the nominal level. Random-intercept-only models did not: when participants or items varied
+in their sensitivity, they generalized worse than separate F1 and F2 tests and often worse than F1
+alone. Data-driven simplification behaved reasonably with conservative criteria and moderate samples,
+with little or no power advantage over the maximal model.
+
+#### Why it matters for the method
+
+The intercept-only model is the default many people reach for, and the real-data demo above shows
+how wrong it can be for the N170 face effect. The recommendation is not to fit every possible random
+effect but every one the design implies: a random slope for each within-participant effect, a random
+intercept for items, a random slope for items only for effects that vary within items.
+
+#### Related results
+
+<Cite id="matuschek2017" narrative /> replied that maximal models can cost power, and that selecting
+the random-effects structure with a criterion supported by the data keeps the Type I error at the
+nominal level while gaining power for typical psycholinguistic data. The two papers agree that
+intercept-only models of within-participant effects are anticonservative; they differ on how far to
+simplify when the maximal model is not supported.
+
+</ClassicResult>
+
+## Convergence and singular fits
+
+Each random effect adds a variance (and, in a full covariance structure, correlations) to estimate.
+With few participants or items, or a small effect variance, the estimate can land on the boundary:
+a variance of zero or a correlation of ±1, a <Term id="singular-fit">singular fit</Term>. lme4 reports
+it <Cite id="bates2015" />; statsmodels may instead warn that the optimization failed (in the demo
+data, its single-group variance-component form of the intercept-only model does not converge,
+although the grouped form does). A singular fit is not an error, but it means the data cannot
+estimate that part of the model. Practical sequence:
+
+1. Fit the maximal model justified by the design.
+2. If it is singular or fails to converge, first check the scaling (predictors in sensible units,
+   centred), try another optimizer and check that the estimates agree.
+3. Then simplify the covariance before the variances: drop the correlations (lme4’s `||`, which the
+   demos use), then random slopes whose variance is estimated at zero, keeping slopes for the effect
+   you test as long as possible <Cite id="matuschek2017" />.
+4. Report the model you fitted first, each simplification and why.
+
+## Estimation and inference
+
+**REML or ML.** <Term id="reml">REML</Term> estimates the variances without the downward bias of
+maximum likelihood and is the default for estimates and standard errors. Likelihood-ratio tests of
+fixed effects compare models with different fixed parts, so they need ML fits; the demos refit
+with ML for the test and report REML estimates.
+
+**Degrees of freedom.** The t statistic of a fixed effect does not follow a t distribution with a
+known df when variances are estimated. <Cite id="luke2017" narrative /> compared approaches by
+simulation: likelihood-ratio tests and treating t as z were somewhat anticonservative, especially
+with small samples, whereas REML fits with Satterthwaite or Kenward–Roger degrees of freedom
+<Cite id="kenward1997" /> kept Type I error closest to 0.05. In R, lmerTest provides both
+<Cite id="kuznetsova2017" />. The simulation demo uses likelihood-ratio tests (cheap enough to run
+hundreds of fits in the browser); with 24 participants and 24 images the crossed model rejects
+in about 6 to 8% of null experiments in our runs, slightly liberal as Luke found, and more so with fewer
+participants or items.
+
+**Contrasts and coding.** The coefficients mean what the coding makes them mean. With condition coded
+±0.5 (sum or effect coding), the intercept is the grand mean and the coefficient the difference
+between conditions; with 0/1 (treatment) coding, lower-order terms in a model with interactions
+become simple effects at the reference level. Choose the coding for the hypotheses and state it
+<Cite id="schad2020" />. Centre continuous trial-level predictors (RT, trial number) within
+participant if you want their coefficient to describe within-participant variation.
+
+**Trial-level confounds.** Single-trial models can include what averaging hides: trial order (fatigue,
+habituation, the drift of a P3 across a session), response time, the previous trial’s condition,
+artifact-related covariates. Including them is cheap, but only predictors decided in advance belong in
+a confirmatory model; see [Single-trial models](../../analysis/single-trial-models/) for RT as a
+predictor.
+
+<TheMath>
+**The model.** $y = X\beta + Zb + \varepsilon$, $b \sim N(0, \sigma^2 \Lambda_\theta \Lambda_\theta^\top)$,
+$\varepsilon \sim N(0, \sigma^2 I)$. With independent variance components (the demos),
+$\Lambda_\theta$ is diagonal with $\theta_k = \sigma_k / \sigma$ repeated over the levels of term $k$.
+
+**Profiled deviance** <Cite id="bates2015" />. With the Cholesky factor $L L^\top = \Lambda^\top Z^\top Z \Lambda + I$,
+the penalized least-squares solution gives $\hat\beta(\theta)$ and the penalized residual sum of
+squares $r^2(\theta)$, and $\sigma^2$ profiles out:
+
+$$
+-2\ell_{\text{ML}}(\theta) = \log|L|^2 + n\left(1 + \log\frac{2\pi r^2(\theta)}{n}\right),
+$$
+
+$$
+-2\ell_{\text{REML}}(\theta) = \log|L|^2 + \log|R_X|^2 + (n-p)\left(1 + \log\frac{2\pi r^2(\theta)}{n-p}\right),
+$$
+
+where $R_X$ is the Cholesky factor of the fixed-effects block after removing the random effects. Only
+$Z^\top Z$, $Z^\top X$, $Z^\top y$, $X^\top X$, $X^\top y$ and $y^\top y$ are needed, so one evaluation
+costs $O(q^3)$ for $q$ random effects whatever the number of trials. The browser minimizes it over
+$\theta \ge 0$ with Nelder–Mead; $\mathrm{Var}(\hat\beta) = \hat\sigma^2 (R_X^\top R_X)^{-1}$.
+
+**Likelihood-ratio test.** For nested models fitted by ML, $\chi^2 = -2(\ell_0 - \ell_1)$ with df equal
+to the number of fixed effects removed.
+
+**Why the slope matters.** In a balanced design with $m$ trials per condition, the by-participant
+difference has variance $\sigma_{u_1}^2 + 2\sigma^2/m$, so the SE of $\hat\beta_1$ is about
+$\sqrt{(\sigma_{u_1}^2 + 2\sigma^2/m)/P}$ for $P$ participants. Without the slope, the model assumes
+$\sigma_{u_1}^2 = 0$, giving $\sqrt{2\sigma^2/(mP)}$. Item intercepts add $2\sigma_w^2/M$ to the
+variance of the condition difference for $M$ items per condition, a term that more participants
+cannot shrink.
+</TheMath>
+
+<Choosing>
+- **Within-participant manipulation, stimuli are a sample** (faces, words, scenes): crossed model
+  with by-participant random intercepts and slopes and by-item random intercepts (and by-item slopes
+  for effects that vary within items).
+- **Few, fixed stimuli** (one tone, a checkerboard, a handful of letters chosen for the task): items
+  need no random effect; a by-participant analysis or a model with participant effects is enough.
+- **Unbalanced trial counts or trial-level predictors** (RT, trial order, many rejected trials): a
+  mixed model on single trials uses all of them with appropriate weights; see
+  [Single-trial models](../../analysis/single-trial-models/).
+- **Whole scalp × time**: two-stage regression (LIMO) with cluster-based correction
+  ([Mass-univariate GLM](../../analysis/mass-univariate-glm/)) is the practical route; a mixed model
+  per sample is possible but slow and needs its own correction.
+- **Small samples and a need for full uncertainty on the variances**: a Bayesian mixed model
+  ([Bayesian approaches](../bayesian/)).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Random effects** | Maximal structure justified by the design: by-participant slopes for within-participant effects, crossed by-item intercepts | May not converge; simplify step by step and report it. |
+| **Correlations among random effects** | Estimate them if supported; otherwise independent components (`\|\|`) | Dropping them is the first simplification. |
+| **Estimation** | REML for estimates and SEs | Compare fixed effects with ML fits. |
+| **p-values** | Satterthwaite or Kenward–Roger df on REML fits | LRT and t-as-z are slightly liberal with few participants or items. |
+| **Coding** | ±0.5 effect coding for two-level factors; planned contrasts for more | Treatment coding changes the meaning of lower-order terms. |
+| **Dependent variable** | Single-trial mean amplitude in an a priori window and channel(s) | Peaks on single trials are noisy and biased. |
+| **Software** | lme4 + lmerTest (R), statsmodels MixedLM or pymer4 (Python) | statsmodels’ crossed models are slow and can fail to converge silently. |
+</Decisions>
+
+<Pitfalls>
+- **Random intercepts only for a within-participant effect.** In the real N170 data the SE of the face
+  effect drops from 0.45 to 0.19 µV and the χ² from 35 to 297 <Cite id="barr2013" />.
+- **Averaging over items and calling it done.** The by-participant test is blind to item variance; in
+  the simulation it reaches about 20% false positives with 12 images per condition and an image SD of
+  2 µV, and more participants make it worse.
+- **Reading a singular fit as a converged model.** A zero variance is an estimate at the boundary, not
+  evidence that the effect is identical for everyone.
+- **Selecting the random-effects structure to get significance.** Decide the starting structure and
+  the simplification rule in advance.
+- **Comparing REML fits with different fixed effects.** Their restricted likelihoods are not
+  comparable; refit with ML.
+- **Counting trials as the df.** A mixed model with 5000 trials and 37 participants has about 36
+  degrees of freedom for a by-participant effect, not 5000.
+- **Uncentred trial-level predictors.** RT or trial number centred on the grand mean mixes
+  between-participant and within-participant effects.
+</Pitfalls>
+
+## MNE-Python and statsmodels code
+
+Each demo’s code panel reproduces its numbers with statsmodels (the crossed model takes about a minute
+there). To build the trial table from your own MNE epochs, with the stimulus identity in the event
+codes or the metadata:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+rows = []
+for subject, epochs in epochs_by_subject.items():          # mne.Epochs per participant, artifacts rejected
+    md = epochs.metadata                                   # columns: 'category' ('face'/'car'), 'image'
+    amp = epochs.get_data(picks="PO8", tmin=0.110, tmax=0.150).mean(axis=(1, 2)) * 1e6
+    rows.append(pd.DataFrame({"s": subject, "item": md["image"], "amp": amp,
+                              "c": np.where(md["category"] == "car", 0.5, -0.5)}))
+df = pd.concat(rows, ignore_index=True)
+df["g"] = 1
+
+# Crossed model: (1 + c || participant) + (1 | image), as variance components in one group
+vc = {"s": "0 + C(s)", "sc": "0 + C(s):c", "i": "0 + C(item)"}
+fit = smf.mixedlm("amp ~ c", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=True)
+print(fit.summary())
+
+# Likelihood-ratio test of the condition effect (ML fits)
+ml1 = smf.mixedlm("amp ~ c", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=False)
+ml0 = smf.mixedlm("amp ~ 1", df, groups="g", vc_formula=vc, re_formula="0").fit(reml=False)
+chi2 = 2 * (ml1.llf - ml0.llf)
+print(f"chi2(1) = {chi2:.2f}, p = {stats.chi2.sf(chi2, 1):.2g}")
+
+# In R, with Satterthwaite df:
+#   library(lmerTest)
+#   m <- lmer(amp ~ c + (1 + c || s) + (1 | item), data = df, REML = TRUE)
+#   summary(m)                      # Satterthwaite t-tests
+#   anova(m, ddf = "Kenward-Roger") # needs pbkrtest
+```
+
+</CodeToggle>
+
+The browser fitter is in `src/lib/dsp/crossedLmm.ts`; it is checked against statsmodels MixedLM on
+the N170 data and against a dense NumPy likelihood on simulated data in
+`data/scripts/make_stats_y_fixtures.py`.
+
+<Reporting>
+Follow COBIDAS MEEG <Cite id="pernet2020" /> for the recording, preprocessing and measurement.
+For the mixed model, report:
+
+- the dependent variable (channel, window, measure) and the number of trials per participant and
+  condition after rejection;
+- the full model formula, including every random effect and whether correlations were estimated;
+  the coding of each factor;
+- the starting (maximal) structure, any simplification and the reason (singular fit, convergence);
+- the estimation method (REML or ML), the software and optimizer;
+- how p-values were obtained (Satterthwaite, Kenward–Roger, likelihood-ratio test, bootstrap);
+- the fixed-effect estimates in µV with standard errors or confidence intervals, and the estimated
+  variance components (SDs), which tell readers how much participants and items varied
+  <Cite id="volpertesmond2021" />.
+
+> *"Single-trial N170 amplitudes (PO8, 110–150 ms; 5204 trials, 37 participants, 80 images) were
+> modelled with a linear mixed model with condition (cars +0.5, faces −0.5) as fixed effect,
+> by-participant random intercepts and condition slopes and by-image random intercepts, with
+> independent variance components (REML). Cars elicited a less negative N170 than faces,
+> b = 3.37 µV, SE = 0.46, χ²(1) = 34.3, p = 5 × 10⁻⁹ (likelihood-ratio test of ML fits). The SDs of the
+> random effects were 4.92 µV (participant intercepts), 2.48 µV (participant condition effects),
+> 0.45 µV (images) and 6.82 µV (residual)."* (Numbers from the demo.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['barr2013', 'matuschek2017', 'clark1973', 'baayen2008', 'judd2012', 'westfall2014', 'luke2017', 'kenward1997', 'kuznetsova2017', 'bates2015', 'schad2020', 'brysbaert2018', 'volpertesmond2021', 'kappenman2021', 'pernet2020']}
+  notes={{
+    barr2013: 'Keep it maximal: random-intercept-only models of within-participant effects are anticonservative.',
+    matuschek2017: 'The power cost of maximal models, and data-supported simplification.',
+    clark1973: 'The language-as-fixed-effect fallacy: treating a sample of items as fixed.',
+    baayen2008: 'Mixed models with crossed random effects for participants and items.',
+    judd2012: 'Stimuli as a random factor: the biases of ignoring either random factor.',
+    westfall2014: 'Power with crossed participants and stimuli: a ceiling set by the stimuli.',
+    luke2017: 'Simulations of p-value methods: Satterthwaite and Kenward–Roger with REML closest to nominal.',
+    kenward1997: 'The Kenward–Roger small-sample correction.',
+    kuznetsova2017: 'lmerTest: Satterthwaite and Kenward–Roger tests for lme4 models.',
+    bates2015: 'lme4 and the profiled-deviance algorithm used by the demos.',
+    schad2020: 'Contrast coding in linear (mixed) models: a tutorial.',
+    brysbaert2018: 'Power analysis and effect sizes for mixed models, with simulation.',
+    volpertesmond2021: 'Multilevel models for ERPs: a tutorial with reporting recommendations.',
+    kappenman2021: 'ERP CORE, the source of the real data.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

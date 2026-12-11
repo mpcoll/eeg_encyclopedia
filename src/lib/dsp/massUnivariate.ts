@@ -8,9 +8,10 @@
  *    channel × time grid with index c·nTimes + t (channel-major, as data[c][t] elsewhere on the site);
  *  - t statistics without the "hat" variance adjustment (MNE's sigma = 0);
  *  - sign-flip permutations as mne.stats.permutation_cluster_1samp_test: exact (every sign
- *    pattern once, the observed one included) when nPermutations ≥ 2^(n − (tail = 0)), as MNE,
- *    so p-values then agree with MNE exactly; otherwise random flips (seeded) whose p-values agree
- *    with MNE's only up to Monte Carlo error;
+ *    pattern once, the observed one included) when nPermutations ≥ 2^(n − (tail = 0)); two-tailed
+ *    p-values then agree with MNE exactly (one-tailed cluster p-values can differ by 1/2^n: see
+ *    signFlips); otherwise random flips (seeded) whose p-values agree with MNE's only up to Monte
+ *    Carlo error;
  *  - cluster statistic = sum of t over the cluster ("mass", MNE's t_power = 1) or the number of
  *    points ("extent", t_power = 0); positive and negative clusters are formed separately;
  *  - p-values count the observed statistic in the permutation distribution, as MNE.

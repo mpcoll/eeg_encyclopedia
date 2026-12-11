@@ -101,15 +101,18 @@ export default function SSFunnel() {
         curves: the smallest |d| that reaches significance at each group size. Small studies can only be significant with large observed effects.
       </p>
       <div className="demo-readout">
-        <b>{sig.length}</b> of {COUNT} studies are significant{wrong ? `, ${wrong} with the wrong sign` : ''}. The meta-analysis of all studies gives d = <b>{feAll.mean.toFixed(2)}</b>; of the significant studies only, d = <b>{Number.isFinite(feSig.mean) ? feSig.mean.toFixed(2) : '–'}</b>{' '}
-        (true {d.toFixed(2)}).{' '}
-        {small.length > 0 && (
-          <>
-            Significant studies with 20 or fewer per group report a mean |d| of <b>{smallMean.toFixed(2)}</b>
-            {d > 0 ? ` (${(smallMean / d).toFixed(1)} × the true effect)` : ''}.{' '}
-          </>
-        )}
-        {egg && <>Egger’s intercept on the significant studies: {egg.intercept.toFixed(2)} (0 for a symmetric funnel).</>}
+        <span>
+          <b>{sig.length}</b> of {COUNT} studies are significant
+          {wrong ? `, ${wrong} with the wrong sign` : ''}. The meta-analysis of all studies gives d = <b>{feAll.mean.toFixed(2)}</b>; of the significant studies only, d ={' '}
+          <b>{Number.isFinite(feSig.mean) ? feSig.mean.toFixed(2) : '–'}</b> (true {d.toFixed(2)}).{' '}
+          {small.length > 0 && (
+            <>
+              Significant studies with 20 or fewer per group report a mean |d| of <b>{smallMean.toFixed(2)}</b>
+              {d > 0 ? ` (${(smallMean / d).toFixed(1)} × the true effect)` : ''}.{' '}
+            </>
+          )}
+          {egg && <>Egger’s intercept on the significant studies: {egg.intercept.toFixed(2)} (0 for a symmetric funnel).</>}
+        </span>
       </div>
       {d > 0 ? (
         <LinePlot
@@ -120,8 +123,16 @@ export default function SSFunnel() {
           yLabel="Power, exaggeration"
           yDomain={[0, Math.min(10, Math.max(2, ...errs.map((e) => e.typeM)))]}
           series={[
-            { y: errs.map((e) => e.typeM), color: 'var(--c-pitfall)', label: 'Type M' },
-            { y: errs.map((e) => e.power), color: 'var(--accent)', label: 'Power' },
+            {
+              y: errs.map((e) => e.typeM),
+              color: 'var(--c-pitfall)',
+              label: 'Type M',
+            },
+            {
+              y: errs.map((e) => e.power),
+              color: 'var(--accent)',
+              label: 'Power',
+            },
             { y: errs.map(() => 1), color: 'var(--text-muted)', dashed: true },
           ]}
         />

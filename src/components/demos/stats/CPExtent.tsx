@@ -42,7 +42,7 @@ function simulate(e: number, amp: number, n: number, smoothMs: number): Float64A
   const g = gaussian(rng(100 + e));
   const eff = effectShape(amp);
   return Array.from({ length: n }, () => {
-    let z = Float64Array.from(TIMES, () => g());
+    let z: Float64Array = Float64Array.from(TIMES, () => g());
     z = smooth(z, smoothMs / 5);
     let m = 0;
     for (const v of z) m += v / z.length;
@@ -58,9 +58,14 @@ interface ExpResult {
   offset: number | null;
 }
 
-export function runOne(e: number, amp: number, n: number, smoothMs: number, thr: number) {
+function runOne(e: number, amp: number, n: number, smoothMs: number, thr: number) {
   const X = simulate(e, amp, n, smoothMs);
-  const r = clusterPermTest1samp(X, { threshold: thr, adjacency: timeAdjacency(TIMES.length), nPermutations: N_PERM, seed: e });
+  const r = clusterPermTest1samp(X, {
+    threshold: thr,
+    adjacency: timeAdjacency(TIMES.length),
+    nPermutations: N_PERM,
+    seed: e,
+  });
   let lo = Infinity;
   let hi = -Infinity;
   const sig: [number, number][] = [];
@@ -70,7 +75,14 @@ export function runOne(e: number, amp: number, n: number, smoothMs: number, thr:
     lo = Math.min(lo, c.idx[0]);
     hi = Math.max(hi, c.idx[c.idx.length - 1]);
   });
-  return { r, sig, res: { onset: isFinite(lo) ? TIMES[lo] : null, offset: isFinite(hi) ? TIMES[hi] : null } as ExpResult };
+  return {
+    r,
+    sig,
+    res: {
+      onset: isFinite(lo) ? TIMES[lo] : null,
+      offset: isFinite(hi) ? TIMES[hi] : null,
+    } as ExpResult,
+  };
 }
 
 export default function CPExtent() {
@@ -108,7 +120,10 @@ export default function CPExtent() {
   }, [params, thr]);
 
   const t = one.r.t;
-  const det = batch.filter((b) => b.onset !== null) as { onset: number; offset: number }[];
+  const det = batch.filter((b) => b.onset !== null) as {
+    onset: number;
+    offset: number;
+  }[];
   const med = (a: number[]) => {
     if (!a.length) return NaN;
     const s = [...a].sort((x, y) => x - y);
@@ -123,8 +138,24 @@ export default function CPExtent() {
       <div className="demo-controls">
         <Slider label="Effect amplitude (peak)" value={amp} min={0} max={3} step={0.25} unit="µV" onChange={setAmp} />
         <Slider label="Participants" value={n} min={10} max={60} step={2} onChange={setN} />
-        <Segmented label="Noise smoothness (SD of the kernel)" options={(['0', '10', '20', '40'] as const).map((v) => ({ value: v, label: `${v} ms` }))} value={smoothKey} onChange={setSmoothKey} />
-        <Segmented label="Cluster-forming p" options={(['0.05', '0.01', '0.001'] as const).map((v) => ({ value: v, label: v.replace('0.', '.') }))} value={pKey} onChange={setPKey} />
+        <Segmented
+          label="Noise smoothness"
+          options={(['0', '10', '20', '40'] as const).map((v) => ({
+            value: v,
+            label: `${v} ms`,
+          }))}
+          value={smoothKey}
+          onChange={setSmoothKey}
+        />
+        <Segmented
+          label="Cluster-forming p"
+          options={(['0.05', '0.01', '0.001'] as const).map((v) => ({
+            value: v,
+            label: v.replace('0.', '.'),
+          }))}
+          value={pKey}
+          onChange={setPKey}
+        />
         <Slider label="Experiment shown" value={exp} min={1} max={N_EXP} onChange={setExp} />
       </div>
       <LinePlot
@@ -136,12 +167,25 @@ export default function CPExtent() {
         series={[
           { y: Array.from(t), label: 't', color: 'var(--text)' },
           { y: TIMES.map(() => thr), color: 'var(--text-muted)', dashed: true },
-          { y: TIMES.map(() => -thr), color: 'var(--text-muted)', dashed: true },
-          { y: effectShape(params.amp).map((v) => (v / NOISE_SD) * Math.sqrt(params.n)), label: 'expected t', color: 'var(--c-choose)', dashed: true },
+          {
+            y: TIMES.map(() => -thr),
+            color: 'var(--text-muted)',
+            dashed: true,
+          },
+          {
+            y: effectShape(params.amp).map((v) => (v / NOISE_SD) * Math.sqrt(params.n)),
+            label: 'expected t',
+            color: 'var(--c-choose)',
+            dashed: true,
+          },
         ]}
         spans={[
-          { x0: 300, x1: 500, label: 'true effect', color: 'var(--c-choose)' },
-          ...one.sig.map(([a, b]) => ({ x0: a * 1000 - 2.5, x1: b * 1000 + 2.5, label: 'significant cluster', color: 'var(--accent)' })),
+          { x0: 300, x1: 500, color: 'var(--c-choose)' },
+          ...one.sig.map(([a, b]) => ({
+            x0: a * 1000 - 2.5,
+            x1: b * 1000 + 2.5,
+            color: 'var(--accent)',
+          })),
         ]}
       />
       <div className="demo-legend">
@@ -152,10 +196,30 @@ export default function CPExtent() {
       </div>
       <div className="demo-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{ flex: '1 1 300px' }}>
-          <NullHistogram values={on} xMin={0} xMax={800} bins={32} width={400} height={190} xLabel="onset of the significant cluster (ms)" yLabel="experiments" markers={[{ x: 300, label: 'true onset', color: 'var(--c-choose)' }]} />
+          <NullHistogram
+            values={on}
+            xMin={0}
+            xMax={800}
+            bins={32}
+            width={400}
+            height={190}
+            xLabel="onset of the significant cluster (ms)"
+            yLabel="experiments"
+            markers={[{ x: 300, label: 'true onset', color: 'var(--c-choose)' }]}
+          />
         </div>
         <div style={{ flex: '1 1 300px' }}>
-          <NullHistogram values={off} xMin={0} xMax={800} bins={32} width={400} height={190} xLabel="offset of the significant cluster (ms)" yLabel="experiments" markers={[{ x: 500, label: 'true offset', color: 'var(--c-choose)' }]} />
+          <NullHistogram
+            values={off}
+            xMin={0}
+            xMax={800}
+            bins={32}
+            width={400}
+            height={190}
+            xLabel="offset of the significant cluster (ms)"
+            yLabel="experiments"
+            markers={[{ x: 500, label: 'true offset', color: 'var(--c-choose)' }]}
+          />
         </div>
       </div>
       <div className="demo-readout">
@@ -171,11 +235,21 @@ export default function CPExtent() {
         <span>{batch.length < N_EXP ? `running… ${batch.length} of ${N_EXP}` : 'done'}</span>
       </div>
       <p className="demo-note">
-        Simulated: {params.n} participants per experiment, one condition difference per participant at 200 Hz (0–800 ms): a smooth bump that is exactly zero outside 300–500
-        ms, plus noise with a standard deviation of {NOISE_SD} µV, smoothed in time to mimic the autocorrelation of real EEG. Each experiment gets its own cluster
-        permutation test ({N_PERM} sign flips). Samples at 300 and 500 ms carry no effect, so a cluster that includes them reaches into time where the effect is zero.
+        Simulated: {params.n} participants per experiment, one condition difference per participant at 200 Hz (0–800 ms): a smooth bump that is exactly zero outside 300–500 ms,
+        plus noise with a standard deviation of {NOISE_SD} µV, smoothed in time to mimic the autocorrelation of real EEG. Each experiment gets its own cluster permutation test (
+        {N_PERM} sign flips). Samples at 300 and 500 ms carry no effect, so a cluster that includes them reaches into time where the effect is zero.
       </p>
-      <CodeBlock title="MNE-Python: the same simulation (NumPy’s random numbers, so it agrees in distribution)" code={cpExtentCode({ amp: params.amp, nSubj: params.n, smooth: params.smoothMs, pThresh: params.p, nExp: N_EXP, nPerm: N_PERM })} />
+      <CodeBlock
+        title="MNE-Python: the same simulation (NumPy’s random numbers, so it agrees in distribution)"
+        code={cpExtentCode({
+          amp: params.amp,
+          nSubj: params.n,
+          smooth: params.smoothMs,
+          pThresh: params.p,
+          nExp: N_EXP,
+          nPerm: N_PERM,
+        })}
+      />
     </div>
   );
 }

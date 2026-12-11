@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { tOneSample, tThreshold, tToP } from '../../../lib/dsp/massUnivariate';
 import CodeBlock from '../CodeBlock';
-import { LinePlot, Segmented, Slider } from '../ui';
+import { LinePlot, Segmented, Slider, seriesColors } from '../ui';
 import { mcNoiseCode } from './code/statsPy';
 import { StatRaster, differenceRows, frontToBack, useErpcore } from './statsShared';
 
@@ -15,14 +15,27 @@ const N_EXP = 200;
 const CH_SETS = { '1': 1, '5': 5, '13': 13, '28': 28 } as const;
 type ChKey = keyof typeof CH_SETS;
 const WINDOWS = {
-  pt: { label: '400 ms', win: [0.398, 0.402] },
+  pt: { label: '400', win: [0.398, 0.402] },
   w200: { label: '300–500', win: [0.3, 0.5] },
   w400: { label: '200–600', win: [0.2, 0.6] },
   w800: { label: '0–800', win: [0, 0.8] },
-  all: { label: 'whole epoch', win: [-0.2, 0.8] },
+  all: { label: '−200–800', win: [-0.2, 0.8] },
 } as const;
 type WinKey = keyof typeof WINDOWS;
 type DataKey = 'erp' | 'noise';
+
+/** Fill the gaps of a sparse series by linear interpolation in log x (NaN outside its own points). */
+function along(x: number[], y: number[]): number[] {
+  const known = y.map((v, i) => (Number.isFinite(v) ? i : -1)).filter((i) => i >= 0);
+  return y.map((v, i) => {
+    if (Number.isFinite(v)) return v;
+    const a = [...known].reverse().find((k) => k < i);
+    const b = known.find((k) => k > i);
+    if (a === undefined || b === undefined) return NaN;
+    const w = (Math.log(x[i]) - Math.log(x[a])) / (Math.log(x[b]) - Math.log(x[a]) || 1);
+    return y[a] + w * (y[b] - y[a]);
+  });
+}
 
 export default function MCNoise() {
   const avg = useErpcore('n400');
@@ -30,7 +43,11 @@ export default function MCNoise() {
   const [chKey, setChKey] = useState<ChKey>('13');
   const [winKey, setWinKey] = useState<WinKey>('w800');
   const [exp, setExp] = useState(1);
-  const [curve, setCurve] = useState<{ done: number; unc: number[]; bonf: number[] } | null>(null);
+  const [curve, setCurve] = useState<{
+    done: number;
+    unc: number[];
+    bonf: number[];
+  } | null>(null);
   const run = useRef(0);
 
   const base = useMemo(() => {
@@ -42,11 +59,21 @@ export default function MCNoise() {
     // Channels ordered by distance from CPz (the authors' N400 site), nearest first.
     const u = avg.meta.u as unknown as number[][];
     const cpz = names.indexOf('CPz');
-    const near = names.map((_, i) => i).sort((a, b) => {
-      const d = (i: number) => (u[i][0] - u[cpz][0]) ** 2 + (u[i][1] - u[cpz][1]) ** 2 + (u[i][2] - u[cpz][2]) ** 2;
-      return d(a) - d(b);
-    });
-    return { X, nCh, nT, names, near, order: frontToBack(avg), times: avg.times };
+    const near = names
+      .map((_, i) => i)
+      .sort((a, b) => {
+        const d = (i: number) => (u[i][0] - u[cpz][0]) ** 2 + (u[i][1] - u[cpz][1]) ** 2 + (u[i][2] - u[cpz][2]) ** 2;
+        return d(a) - d(b);
+      });
+    return {
+      X,
+      nCh,
+      nT,
+      names,
+      near,
+      order: frontToBack(avg),
+      times: avg.times,
+    };
   }, [avg]);
 
   // Every combination of channel set and window: its tests (indices) and their number.
@@ -150,14 +177,30 @@ export default function MCNoise() {
         <Segmented
           label="Data"
           options={[
-            { value: 'erp', label: 'N400, conditions shuffled' },
+            { value: 'erp', label: 'N400, shuffled' },
             { value: 'noise', label: 'independent noise' },
           ]}
           value={data}
           onChange={setData}
         />
-        <Segmented label="Channels (nearest CPz first)" options={(Object.keys(CH_SETS) as ChKey[]).map((v) => ({ value: v, label: v }))} value={chKey} onChange={setChKey} />
-        <Segmented label="Time window (ms)" options={(Object.keys(WINDOWS) as WinKey[]).map((v) => ({ value: v, label: WINDOWS[v].label }))} value={winKey} onChange={setWinKey} />
+        <Segmented
+          label="Channels (nearest CPz first)"
+          options={(Object.keys(CH_SETS) as ChKey[]).map((v) => ({
+            value: v,
+            label: v,
+          }))}
+          value={chKey}
+          onChange={setChKey}
+        />
+        <Segmented
+          label="Time window (ms)"
+          options={(Object.keys(WINDOWS) as WinKey[]).map((v) => ({
+            value: v,
+            label: WINDOWS[v].label,
+          }))}
+          value={winKey}
+          onChange={setWinKey}
+        />
         <Slider label="Null experiment" value={exp} min={1} max={N_EXP} onChange={setExp} />
       </div>
       <StatRaster
@@ -192,16 +235,54 @@ export default function MCNoise() {
         yDomain={[0, 1]}
         height={250}
         series={[
-          { y: ms.map((m) => 1 - 0.95 ** m), label: 'independent tests: 1 − 0.95^m', color: 'var(--text-muted)', dashed: true },
-          { y: sorted.map((d) => (done ? curve!.unc[d.k] / done : NaN)), label: 'uncorrected p < .05', color: 'var(--c-pitfall)' },
-          { y: sorted.map((d) => (done ? curve!.bonf[d.k] / done : NaN)), label: 'Bonferroni', color: 'var(--accent)' },
+          {
+            y: ms.map((m) => 1 - 0.95 ** m),
+            label: 'independent tests: 1 − 0.95^m',
+            color: 'var(--text-muted)',
+            dashed: true,
+          },
+          ...(Object.keys(CH_SETS) as ChKey[]).map((ch, j) => ({
+            // uncorrected, one line per channel set (windows nested in time)
+            y: done
+              ? along(
+                  ms,
+                  sorted.map((d) => (combos[d.k].ch === ch ? curve!.unc[d.k] / done : NaN)),
+                )
+              : ms.map(() => NaN),
+            label: `uncorrected, ${ch} channel${ch === '1' ? '' : 's'}`,
+            color: seriesColors[[1, 2, 3, 4][j]],
+          })),
+          {
+            y: sorted.map((d) => (done ? curve!.bonf[d.k] / done : NaN)),
+            label: 'Bonferroni',
+            color: 'var(--accent)',
+          },
         ]}
         vlines={[{ x: view.combo.m, label: 'this choice' }]}
-        dots={done ? [{ x: view.combo.m, y: curve!.unc[cur] / done, color: 'var(--c-pitfall)' }, { x: view.combo.m, y: curve!.bonf[cur] / done, color: 'var(--accent)' }] : []}
+        dots={
+          done
+            ? [
+                {
+                  x: view.combo.m,
+                  y: curve!.unc[cur] / done,
+                  color: seriesColors[[1, 2, 3, 4][(Object.keys(CH_SETS) as ChKey[]).indexOf(chKey)]],
+                },
+                {
+                  x: view.combo.m,
+                  y: curve!.bonf[cur] / done,
+                  color: 'var(--accent)',
+                },
+              ]
+            : []
+        }
       />
       <div className="demo-legend">
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>independent tests, 1 − 0.95^m</span>
-        <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>uncorrected p &lt; .05</span>
+        {(Object.keys(CH_SETS) as ChKey[]).map((ch, j) => (
+          <span key={ch} style={{ ['--sw' as string]: seriesColors[[1, 2, 3, 4][j]] }}>
+            uncorrected, {ch} channel{ch === '1' ? '' : 's'}
+          </span>
+        ))}
         <span style={{ ['--sw' as string]: 'var(--accent)' }}>Bonferroni, p &lt; .05/m</span>
       </div>
       <div className="demo-readout">
@@ -214,14 +295,20 @@ export default function MCNoise() {
         <span>{done < N_EXP ? `running… ${done} of ${N_EXP}` : `${N_EXP} null experiments`}</span>
       </div>
       <p className="demo-note">
-        Real data: ERP CORE N400, {view.n} participants, unrelated − related, 28 channels × 256 samples (256 Hz). In each null experiment the two conditions are swapped in a
-        random half of the participants, which removes the effect but keeps the real correlations across channels and time. ‘Independent noise’ replaces the data with
-        unrelated Gaussian values of the same shape. With 200 experiments a true rate of 5% is observed anywhere between about 2% and 8%.
+        Real data: ERP CORE N400, {view.n} participants, unrelated − related, 28 channels × 256 samples (256 Hz). In each null experiment the two conditions are swapped in a random
+        half of the participants, which removes the effect but keeps the real correlations across channels and time. ‘Independent noise’ replaces the data with unrelated Gaussian
+        values of the same shape. With 200 experiments a true rate of 5% is observed anywhere between about 2% and 8%.
       </p>
       {data === 'erp' ? (
         <CodeBlock
           title="MNE-Python + scipy: the same null experiments"
-          code={mcNoiseCode({ subjects, channels: base.near.slice(0, CH_SETS[chKey]).map((i) => base.names[i]), win: [...WINDOWS[winKey].win] as [number, number], nExp: N_EXP, exp })}
+          code={mcNoiseCode({
+            subjects,
+            channels: base.near.slice(0, CH_SETS[chKey]).map((i) => base.names[i]),
+            win: [...WINDOWS[winKey].win] as [number, number],
+            nExp: N_EXP,
+            exp,
+          })}
         />
       ) : (
         <p className="demo-note">The code panel reproduces the shuffled-N400 experiments; switch back to see it.</p>

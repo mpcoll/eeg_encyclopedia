@@ -56,8 +56,8 @@ const cls = ['pa', 'pb'];
   {integrand.map((f, k) => <path d={area(f)} class={'area ' + cls[k]} />)}
   {[0, 2, 4, 6].map((v) => <text x={rx(v)} y={R.y0 + 15} class="t small mid">{v}</text>)}
   <text x={(R.x0 + R.x1) / 2} y={R.y0 + 32} class="t small mid">threshold h</text>
-  <text x={rx(4.6)} y={ry(Math.max(...integrand[0])) + 30} class="t small pa-t">peak: score {Math.round(score[0])}</text>
-  <text x={rx(2.2)} y={ry(Math.max(...integrand[1])) - 8} class="t small pb-t">bump: score {Math.round(score[1])}</text>
+  <text x={rx(0.25)} y={R.y1 + 6} class="t small pa-t">brief peak: score {Math.round(score[0])}</text>
+  <text x={rx(0.25)} y={R.y1 + 22} class="t small pb-t">long bump: score {Math.round(score[1])}</text>
 </svg>
 <style>
   .t { fill: var(--fig-ink); font-family: inherit; }

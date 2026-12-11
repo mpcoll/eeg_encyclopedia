@@ -96,7 +96,10 @@ export function StatRaster(props: {
     const upd = () => setDark(el.dataset.theme === 'dark' || (!el.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches));
     upd();
     const mo = new MutationObserver(upd);
-    mo.observe(el, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    mo.observe(el, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
     return () => mo.disconnect();
   }, []);
   useEffect(() => {
@@ -250,14 +253,18 @@ export function NullHistogram(props: {
         </text>
       )}
       {counts.map((c, i) =>
-        c ? <rect key={i} x={sx(lo + (i * (hi - lo)) / nb) + 0.5} width={Math.max(0.5, pw / nb - 1)} y={sy(c)} height={m.top + ph - sy(c)} fill="var(--text-muted)" opacity={0.55} /> : null,
+        c ? (
+          <rect key={i} x={sx(lo + (i * (hi - lo)) / nb) + 0.5} width={Math.max(0.5, pw / nb - 1)} y={sy(c)} height={m.top + ph - sy(c)} fill="var(--text-muted)" opacity={0.55} />
+        ) : null,
       )}
       <line x1={m.left} x2={m.left + pw} y1={m.top + ph} y2={m.top + ph} className="axis" />
-      {niceTicks(lo, hi, 6).filter((v) => v >= lo && v <= hi).map((v) => (
-        <text key={v} x={sx(v)} y={m.top + ph + 15} className="tick" textAnchor="middle">
-          {Math.abs(v) >= 1000 ? `${v / 1000}k` : v}
-        </text>
-      ))}
+      {niceTicks(lo, hi, 6)
+        .filter((v) => v >= lo && v <= hi)
+        .map((v) => (
+          <text key={v} x={sx(v)} y={m.top + ph + 15} className="tick" textAnchor="middle">
+            {Math.abs(v) >= 1000 ? `${v / 1000}k` : v}
+          </text>
+        ))}
       {niceTicks(0, cmax, 3).map((v) => (
         <text key={v} x={m.left - 6} y={sy(v) + 3.5} className="tick" textAnchor="end">
           {v}
@@ -275,7 +282,13 @@ export function NullHistogram(props: {
           <g key={i}>
             <line x1={x} x2={x} y1={m.top} y2={m.top + ph} stroke={d.color ?? 'var(--accent)'} strokeWidth={2} />
             {d.label && (
-              <text x={x > m.left + pw * 0.7 ? x - 4 : x + 4} y={m.top + 11 + (i % 3) * 13} className="tick" textAnchor={x > m.left + pw * 0.7 ? 'end' : 'start'} style={{ fill: d.color ?? 'var(--accent)' }}>
+              <text
+                x={x > m.left + pw * 0.7 ? x - 4 : x + 4}
+                y={m.top + 11 + (i % 3) * 13}
+                className="tick"
+                textAnchor={x > m.left + pw * 0.7 ? 'end' : 'start'}
+                style={{ fill: d.color ?? 'var(--accent)' }}
+              >
                 {d.label}
               </text>
             )}

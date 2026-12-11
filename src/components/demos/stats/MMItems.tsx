@@ -13,6 +13,7 @@ import { tTestInd, tTestRel } from '../../../lib/dsp/stats';
 import { MM_MODEL_LABEL, n170Design, type MmModel, type N170Items } from './mmData';
 import { loadN170Items, useLoaded } from './statsYShared';
 import { mmItemsCode } from './code/mixedModels';
+import { Legend } from '../glm/glmShared';
 
 const MODELS: MmModel[] = ['intercept', 'slope', 'crossed'];
 
@@ -23,7 +24,7 @@ interface ModelResult {
   p: number;
 }
 
-function imageStats(d: N170Items) {
+export function imageStats(d: N170Items) {
   // participant-centred amplitudes (participant mean over both categories removed)
   const sMean = new Float64Array(d.nS);
   const sN = new Float64Array(d.nS);
@@ -142,8 +143,14 @@ export default function MMItems() {
       const model = MODELS[i];
       const reml = fitCrossedLmm(n170Design(data, model), { reml: true });
       const start = [Array.from(reml.theta, (t) => Math.max(t, 0.02))];
-      const ml1 = fitCrossedLmm(n170Design(data, model), { reml: false, starts: start });
-      const ml0 = fitCrossedLmm(n170Design(data, model, false), { reml: false, starts: start });
+      const ml1 = fitCrossedLmm(n170Design(data, model), {
+        reml: false,
+        starts: start,
+      });
+      const ml0 = fitCrossedLmm(n170Design(data, model, false), {
+        reml: false,
+        starts: start,
+      });
       const chi2 = Math.max(0, ml0.deviance - ml1.deviance);
       setResults((r) => [...r, { model, reml, chi2, p: chi2df1Upper(chi2) }]);
       setTimeout(() => run(i + 1), 20);
@@ -192,15 +199,13 @@ export default function MMItems() {
     <div>
       <div className="demo-panel-title">Mean of each image (all participants’ trials), with the 95% interval expected from trial noise alone</div>
       <ItemPlot st={st} />
-      <div className="demo-legend">
-        <span>
-          <i style={{ background: 'var(--c-pitfall)' }} /> faces
-        </span>
-        <span>
-          <i style={{ background: 'var(--accent)' }} /> cars
-        </span>
-        <span>dashed: category mean</span>
-      </div>
+      <Legend
+        items={[
+          { label: 'faces', color: 'var(--c-pitfall)' },
+          { label: 'cars', color: 'var(--accent)' },
+          { label: 'category mean', color: 'var(--text-muted)', dashed: true },
+        ]}
+      />
       <div className="demo-readout">
         <span>
           SD of the image means: faces <b>{fmt(st.obsSd[0], 2)}</b>, cars <b>{fmt(st.obsSd[1], 2)}</b> µV; expected from trial noise alone{' '}
@@ -244,7 +249,7 @@ export default function MMItems() {
               return (
                 <tr key={m}>
                   <td>
-                    mixed model <code>amp ~ cond + {MM_MODEL_LABEL[m]}</code>
+                    LMM <code>{MM_MODEL_LABEL[m]}</code>
                   </td>
                   {r ? (
                     <>
@@ -272,7 +277,7 @@ export default function MMItems() {
         </table>
       </div>
       <p className="demo-note">
-        Condition is coded cars +0.5, faces −0.5, so the coefficient is the cars − faces difference. Mixed models: independent variance
+        Condition is coded cars +0.5, faces −0.5, so the coefficient is the cars − faces difference. Mixed models (LMM): <code>amp ~ cond</code> plus the random terms shown, with independent variance
         components (lme4’s <code>||</code>), estimates and SEs from REML; p from a likelihood-ratio test of ML fits with and without the condition
         effect (χ² with 1 df). Every participant saw every image twice, so images are crossed with participants and nested in condition.
       </p>

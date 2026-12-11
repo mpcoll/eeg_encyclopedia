@@ -1,0 +1,382 @@
+---
+description: "Reliability of EEG scores: standardized measurement error (SME) for each participant, split-half reliability with the Spearman–Brown correction and random splits, Cronbach’s alpha, intraclass correlations for test–retest data, why difference scores are less reliable, and how unreliability attenuates correlations, on ERP CORE N170 single trials."
+status: review
+updated: 2026-12-11
+---
+import RLVarianceFig from '../../../components/figures/stats/RLVarianceFig.astro';
+import RLRealData from '../../../components/demos/stats/RLRealData.tsx';
+import RLIcc from '../../../components/demos/stats/RLIcc.tsx';
+import RLAttenuation from '../../../components/demos/stats/RLAttenuation.tsx';
+
+<TLDR>
+A score is **reliable** when the differences it shows between participants are mostly true
+differences rather than measurement error. Two numbers describe this. The **standardized
+measurement error** (SME) is the standard error of one participant’s score: for a mean amplitude,
+the SD of the single-trial values divided by √N. **Reliability** is the share of the observed
+variance across participants that is not error, estimated within a session by **split-half**
+correlations (Spearman–Brown corrected, averaged over many random splits) or Cronbach’s alpha, and
+across sessions by an **intraclass correlation** (ICC) whose form must be stated. Reliability
+belongs to scores in a sample, not to a measure: it rises with trials and falls when participants
+are similar. **Difference scores** between strongly correlated conditions are much less reliable
+than either condition. Unreliable scores **attenuate** correlations with other variables and
+shrink group differences. Report the trial counts, the RMS(SME) and the reliability of every score
+used for individual differences.
+</TLDR>
+
+## Intuition
+
+Each participant’s average contains their true response plus the residual noise of a finite
+number of trials. Repeat the session, and the score would come out slightly different. Across
+participants, the observed variance is therefore the sum of two parts:
+
+$$
+\mathrm{Var}_{\text{observed}} = \mathrm{Var}_{\text{true}} + \mathrm{Var}_{\text{error}},
+\qquad \rho = \frac{\mathrm{Var}_{\text{true}}}{\mathrm{Var}_{\text{observed}}}.
+$$
+
+Reliability $\rho$ is the true share. It is high when participants differ a lot compared with the
+precision of each score, and low when the error is large or participants are alike.
+
+<Figure title="Reliability is a ratio of variances">
+  <RLVarianceFig />
+  <Fragment slot="caption">ERP CORE N170 mean amplitude at PO8 (110–150 ms), 37 participants, all accepted trials. The error variance of each participant’s score (the mean squared SME, 0.7 µV²) is small compared with how much participants differ for faces or cars alone (23 to 30 µV²), so each score is very reliable. The faces − cars difference has twice the error variance and a quarter of the true variance, because people with a large response to faces also have a large response to cars: its reliability is 0.82.</Fragment>
+</Figure>
+
+This explains a puzzle that has been called the **reliability paradox**: tasks that produce robust
+effects at the group level often give unreliable individual differences, because a robust effect is
+one that varies little between people <Cite id="hedge2018" />. Group-level significance and
+individual-level reliability are different questions.
+
+## Standardized measurement error
+
+<Cite id="luck2021" narrative /> proposed the SME as a data-quality metric for ERPs: the standard
+error of a score measured from one participant’s average, a special case of the standard error of
+measurement. For a **mean amplitude**, it has a closed form,
+
+$$
+\mathrm{SME} = \frac{\mathrm{SD}(\text{single-trial mean amplitudes})}{\sqrt{N}},
+$$
+
+and for a difference of two conditions with independent trials,
+$\sqrt{\mathrm{SME}_A^2 + \mathrm{SME}_B^2}$. For any other score (a peak, a latency, a score from a
+filtered average), it is estimated by **bootstrapping**: resample the trials with replacement,
+average, score, repeat, and take the SD of the scores. Across participants, SMEs are aggregated by
+the root mean square, RMS(SME), because the mean squared SME is the error variance in the equation
+above.
+
+The SME is in the units of the score and is defined for one participant, which makes it useful for
+spotting bad recordings and for comparing pipelines; reliability needs a group and has no units.
+[Compare: ERP measurement methods](../../analysis/compare-erp-measures/) applies both to the ERP
+CORE P3 for several measures (peak, mean, area, latencies), including the bootstrap; this page
+uses the simplest measure and focuses on the reliability coefficients themselves.
+
+<Demo title="Measurement error and split-half reliability of the N170" dataset="erpcore" caption="Real data: ERP CORE N170 single trials at PO8, 37 participants, accepted trials only, mean amplitude 110–150 ms (the authors’ measurement window). With all trials (51 to 80 per condition), each participant’s faces score has an RMS(SME) of 0.81 µV against an SD of 5.4 µV across participants, and its split-half reliability is 0.98 (95% of random splits between 0.96 and 0.99). The faces − cars difference is the effect the paradigm is designed for, and it is large at the group level (d_z = −1.2), but its split-half reliability is 0.81 (0.67 to 0.89), with an RMS(SME) of 1.16 µV. Reduce the trials to 10 per condition: faces and cars stay above 0.8, while the difference falls to about 0.46, with splits ranging from 0.17 to 0.69. The bottom plot shows how fast each reliability rises with trials. ‘New random subsample and splits’ shows how much a reliability estimate from 37 participants varies. The SME-implied reliability (1 − MS(SME) ÷ variance) agrees with the split-half value. The ERP CORE data files used here contain no SME values from the authors, so the demo does not compare with them.">
+  <RLRealData client:visible />
+</Demo>
+
+The SME depends on everything that affects the noise of the average: the number of trials, the
+noise level of the participant, the measure (peaks have larger SMEs than mean amplitudes), the
+width of the measurement window (averaging more samples reduces the noise of a mean amplitude) and
+the filtering. That makes it a target for optimizing pipelines: the processing choices that lower
+the RMS(SME) of the score you will analyse are the ones that improve your data
+<Cite id="luck2021" />.
+
+## Internal consistency: split-half and alpha
+
+Within one session, the trials themselves provide parallel measurements. Split each
+participant’s trials into two halves, score each half, and correlate the half-scores across
+participants. Each half has only half the trials, so the correlation $r$ underestimates the
+reliability of the full score; the **Spearman–Brown** formula projects it to the full length,
+
+$$
+\rho_{\text{full}} = \frac{2r}{1 + r},
+$$
+
+and more generally to a score $k$ times longer, $k\rho / (1 + (k-1)\rho)$.
+
+Which split? An odd–even split balances slow drifts across halves; a first–second split confounds
+them with time. Any single split is one draw among many, and with few participants the estimate
+varies from split to split. The **permutation split-half** draws many random splits and averages
+the resulting coefficients <Cite id="parsons2019" />. The demo uses 200 random splits and shows
+the range of the coefficients over splits alongside the average.
+
+**Cronbach’s alpha** generalizes the idea to $k$ parts (items, or parcels of trials): it compares
+the sum of the part variances with the variance of the total <Cite id="cronbach1951" />. With $k$
+parcels of trials, alpha equals the consistency ICC of the average, ICC(3,k), and it is close to
+the average split-half coefficient over all possible splits. For ERP scores the permutation
+split-half is the usual choice, because the score of a parcel is computed from its average, not
+summed from items <Cite id="clayson2017,parsons2019" />.
+
+## Difference scores
+
+Many EEG effects are differences: faces − cars, rare − frequent, error − correct. A difference
+inherits the error of both conditions, and loses the variance that the two conditions share. With
+equal variances and reliabilities $\rho$ for the two conditions, and a correlation $r_{AB}$ between
+them,
+
+$$
+\rho_{A-B} = \frac{\rho - r_{AB}}{1 - r_{AB}}.
+$$
+
+With $\rho = 0.9$ and $r_{AB} = 0.8$, the difference has reliability 0.5. In the N170 demo the
+face and car amplitudes correlate at r = 0.87 across participants, so the difference, although it
+is the effect of interest, is the least reliable of the three scores.
+
+<ClassicResult cite="infantolino2018" title="Robust is not necessarily reliable">
+
+#### The question
+
+Within-participant contrasts (faces versus shapes, rare versus frequent) are designed to isolate a
+process and give strong group effects. Are they also good measures of individual differences?
+
+#### What was done
+
+<Cite id="infantolino2018" narrative /> measured amygdala responses to faces and to shapes with fMRI
+in 139 adolescents and computed split-half reliability for each condition and for the
+faces − shapes contrast.
+
+#### What was found
+
+The responses to faces and to shapes were each highly reliable (Spearman–Brown above .94), but the
+contrast was not (−.06), because the two responses correlated at r = .97 across participants: almost
+everything that distinguished one person from another was common to both conditions and cancelled
+in the difference.
+
+#### Why it matters for the method
+
+The study is fMRI, but the arithmetic is the same for any difference wave. In the N170 demo above,
+faces and cars are each reliable at 0.97 or more and their difference at about 0.8; with 10 trials
+per condition, the difference drops to about 0.5 while each condition stays above 0.8. Before
+correlating a difference score with a trait, or comparing it between groups, estimate its own
+reliability, not that of the conditions.
+
+#### Related results
+
+<Cite id="hedge2018" narrative /> found test–retest reliabilities from 0 to .82 for robust
+behavioural effects (Stroop, flanker and others) and traced the low values to small
+between-participant variance. <Cite id="clayson2021" narrative /> showed that data quality at
+the participant level (SME) and reliability at the group level answer different questions and
+should both be reported.
+
+</ClassicResult>
+
+## Test–retest reliability and the intraclass correlation
+
+Internal consistency says nothing about how a score changes between days. For trait claims, record
+the same participants twice and compute an **intraclass correlation** (ICC), the between-participant
+variance as a share of the total from an analysis of variance of the participants × sessions table
+<Cite id="shrout1979,mcgraw1996" />. Its forms differ in two ways:
+
+- **Model and type.** A one-way model, ICC(1), treats all variation within a participant as error.
+  The two-way **absolute-agreement** form, ICC(2,1), counts systematic differences between sessions
+  (practice, a different cap, a drifting amplifier) as error. The two-way **consistency** form,
+  ICC(3,1), ignores them. Pearson’s r between sessions behaves like the consistency form.
+- **Single or average measures.** ICC(·,1) is the reliability of one session; ICC(·,k) that of the
+  average of $k$ sessions, related by Spearman–Brown.
+
+Choose the form for the use of the score: absolute agreement when scores from different sessions or
+sites are compared on the same scale, consistency when only the ranking of participants matters.
+Report the model, the type, single or average, and a confidence interval; <Cite id="koo2016" narrative />
+suggest reading the interval, not the point estimate, against rough benchmarks (below 0.5 poor,
+0.5–0.75 moderate, 0.75–0.9 good, above 0.9 excellent).
+
+<Demo title="Test–retest: which ICC?" caption="Simulated: participants with a true score (SD 1) measured in two sessions with independent error, and the same shift added to everyone in session 2. With the defaults (30 participants, error SD 0.6, shift 0.8), the population reliability is 0.74; Pearson’s r and the consistency ICC(3,1) are both 0.61 in this sample, while the absolute-agreement ICC(2,1) is 0.37 and the one-way ICC(1) 0.22, because they count the shift as disagreement. Set the shift to 0: the four coefficients nearly coincide (0.58 to 0.61). With 200 participants the sample values settle around their population values. pingouin labels ICC(2,1) and ICC(3,1) as ICC(A,1) and ICC(C,1).">
+  <RLIcc client:visible />
+</Demo>
+
+## Attenuation of correlations
+
+If an EEG score correlates with a questionnaire, the correlation between the observed scores is
+smaller than the correlation between the underlying traits <Cite id="spearman1904" />:
+
+$$
+r_{\text{observed}} = r_{\text{true}}\,\sqrt{\rho_X\,\rho_Y}.
+$$
+
+A true correlation of 0.4 measured with reliabilities 0.5 and 0.8 is expected at 0.25. Dividing by
+$\sqrt{\rho_X\rho_Y}$ corrects the expectation, but it also inflates the sampling error, and with
+the low power that attenuation causes, the significant correlations that get reported are inflated
+again (see [Small studies and inflated effects](../small-studies/)).
+
+<Demo title="Unreliable scores attenuate correlations" caption="Simulated: 1000 studies, each correlating an EEG score with a questionnaire in a sample of participants. With the defaults (true correlation 0.40, reliabilities 0.50 and 0.80, 40 participants), the expected observed correlation is 0.25, and the mean over studies is 0.25. Only 37% of the studies find a significant positive correlation, and these report a mean r of 0.41: the significance filter brings back roughly the true value, by accident, from attenuated and noisy estimates. Set both reliabilities to 1: 76% are significant. With 200 participants and the default reliabilities, 95% are significant and their mean r (0.26) matches the attenuated expectation.">
+  <RLAttenuation client:visible />
+</Demo>
+
+<TheMath>
+**Classical test theory.** An observed score is $X = T + E$ with $E$ uncorrelated with $T$, so
+$\mathrm{Var}(X) = \mathrm{Var}(T) + \mathrm{Var}(E)$ and $\rho = \mathrm{Var}(T)/\mathrm{Var}(X)$.
+With the SMEs of $n$ participants, $\mathrm{Var}(E) \approx \overline{\mathrm{SME}^2}$, giving the
+SME-implied reliability $1 - \overline{\mathrm{SME}^2}/\mathrm{Var}(X)$.
+
+**Spearman–Brown.** Averaging $k$ parallel measurements divides the error variance by $k$:
+$\rho_k = k\rho/(1 + (k-1)\rho)$. Two halves correlating $r$ give $2r/(1+r)$.
+
+**Cronbach’s alpha** of $k$ parts $X_j$ with total $S = \sum_j X_j$:
+$\alpha = \frac{k}{k-1}\left(1 - \frac{\sum_j \mathrm{Var}(X_j)}{\mathrm{Var}(S)}\right)$.
+
+**ICCs.** From the participants × sessions table ($n$ rows, $k$ columns), with mean squares
+$MS_R$ (rows), $MS_C$ (columns), $MS_E$ (residual) and $MS_W$ (within rows):
+
+$$
+\mathrm{ICC}(1) = \frac{MS_R - MS_W}{MS_R + (k-1)MS_W}, \qquad
+\mathrm{ICC}(3,1) = \frac{MS_R - MS_E}{MS_R + (k-1)MS_E},
+$$
+
+$$
+\mathrm{ICC}(2,1) = \frac{MS_R - MS_E}{MS_R + (k-1)MS_E + k(MS_C - MS_E)/n}, \qquad
+\mathrm{ICC}(3,k) = \frac{MS_R - MS_E}{MS_R} = \alpha .
+$$
+
+**Difference scores.** For $D = A - B$ with uncorrelated errors,
+$\rho_D = \dfrac{\rho_A\sigma_A^2 + \rho_B\sigma_B^2 - 2r_{AB}\sigma_A\sigma_B}{\sigma_A^2 + \sigma_B^2 - 2r_{AB}\sigma_A\sigma_B}$.
+
+**Attenuation.** $r_{XY} = r_{T_XT_Y}\sqrt{\rho_X\rho_Y}$, and a standardized group difference is
+observed as $d\sqrt{\rho}$.
+</TheMath>
+
+<Choosing>
+- **For group comparisons of conditions** (is the N170 larger for faces?), reliability of individual
+  scores matters less than the SME: lower measurement error raises power directly.
+- **For individual differences** (correlations with traits, group comparisons of participants,
+  prediction), estimate the reliability of the exact score you analyse, in your sample.
+- **Use the permutation split-half** for ERP and spectral scores within a session, with at least a
+  few hundred random splits; report the coefficient and the spread over splits.
+- **Use an ICC** for test–retest or multi-site data, choosing absolute agreement or consistency for
+  the purpose, and report its form and confidence interval.
+- **Prefer scores that do not cancel shared variance** when individual differences are the goal:
+  a regression residual or a model of both conditions can be more reliable than a raw difference,
+  but check, because it answers a slightly different question.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Data-quality metric** | RMS(SME) of each score, per condition and group | Analytic only for mean amplitudes; bootstrap for others. |
+| **Internal consistency** | Permutation split-half (e.g. 1000 random splits), Spearman–Brown corrected | Odd–even or first–second splits are single draws. |
+| **Test–retest** | ICC(2,1) when absolute values matter, ICC(3,1) when only rankings do; with 95% CI | Pearson’s r ignores systematic shifts. |
+| **Number of trials** | Enough for the reliability needed by the analysis, checked with the curve of reliability against trials | More trials lengthen sessions; condition differences need more than conditions alone. |
+| **Score** | Mean amplitude in a window chosen a priori | Peaks and latencies have larger SMEs and biases. |
+| **Correction for attenuation** | Report it as an estimate of the true correlation, with its uncertainty | It amplifies sampling error. |
+</Decisions>
+
+<Pitfalls>
+- **Quoting a reliability from another study.** Reliability depends on the sample’s heterogeneity,
+  the trial counts and the pipeline; estimate it in your data <Cite id="parsons2019" />.
+- **Reporting the reliability of the conditions for a difference score.** In the demo, 0.98 and 0.97
+  for faces and cars, but 0.81 for their difference.
+- **A single split.** With 37 participants and 10 trials per condition, random splits of the same data
+  give split-half values from about 0.2 to 0.7 for the difference.
+- **Forgetting Spearman–Brown, or applying it twice.** The raw correlation of half-scores is the
+  reliability of half the trials.
+- **An unnamed ICC.** ICC(1), ICC(2,1) and ICC(3,1) can differ by a factor of two on the same data
+  when sessions differ systematically.
+- **Inferring test–retest stability from internal consistency.** A score can be consistent within
+  a session and change between days.
+- **Treating a robust group effect as a good individual-difference measure.** Robust effects
+  often vary little between people.
+</Pitfalls>
+
+## Python code
+
+Each demo’s code panel reproduces it. For your own data, a compact version with MNE-Python epochs and
+pingouin:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pandas as pd
+import pingouin as pg
+
+
+def mean_amplitudes(epochs, picks, tmin, tmax):
+    """Single-trial mean amplitude (µV) in a window, averaged over the picked channels."""
+    return epochs.get_data(picks=picks, tmin=tmin, tmax=tmax).mean(axis=(1, 2)) * 1e6
+
+
+def sme(values):
+    """Analytic SME of a mean amplitude: SD of the single-trial values / sqrt(N)."""
+    return values.std(ddof=1) / np.sqrt(values.size)
+
+
+def permutation_split_half(trials_a, trials_b=None, n_splits=1000, seed=0):
+    """Random splits of each participant's trials; Spearman-Brown corrected correlation of the half
+    scores across participants. trials_a (and trials_b, for a difference A - B): one array of
+    single-trial values per participant."""
+    rng = np.random.default_rng(seed)
+
+    def halves(v):
+        p = rng.permutation(v.size)
+        k = v.size // 2
+        return v[p[:k]].mean(), v[p[k : 2 * k]].mean()
+
+    out = []
+    for _ in range(n_splits):
+        h = np.array([halves(a) for a in trials_a])
+        if trials_b is not None:
+            h = h - np.array([halves(b) for b in trials_b])
+        r = np.corrcoef(h[:, 0], h[:, 1])[0, 1]
+        out.append(2 * r / (1 + r))
+    return np.mean(out), np.percentile(out, [2.5, 97.5])
+
+
+# amps_a, amps_b = [mean_amplitudes(ep["faces"], ["PO8"], 0.110, 0.150) for ep in all_epochs], ...
+# print("RMS(SME):", np.sqrt(np.mean([sme(v) ** 2 for v in amps_a])))
+# print("split-half (difference):", permutation_split_half(amps_a, amps_b))
+
+# Test-retest: one row per participant and session
+# df = pd.DataFrame({"subject": ..., "session": ..., "score": ...})
+# print(pg.intraclass_corr(df, targets="subject", raters="session", ratings="score"))
+```
+
+</CodeToggle>
+
+The browser functions are tested against numpy and pingouin (all six ICC forms and alpha) on fixed
+data, and against numpy on the ERP CORE trials (SMEs and odd–even reliabilities), in
+`data/scripts/make_stats_z_fixtures.py`.
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" /> for the recording, the
+processing and the measurement windows and sites (see [Measuring ERPs](../../analysis/erp-measurement/)).
+For the reliability of each score, report:
+
+- the number of trials averaged per condition, participant and group (range and mean)
+  <Cite id="clayson2013" />;
+- the RMS(SME) of each score, per condition and group, and how it was computed (analytic or
+  bootstrap, number of resamples) <Cite id="luck2021" />;
+- the internal consistency of each score actually analysed, including difference scores: method
+  (permutation split-half with the number of splits, or alpha with the parcels), the Spearman–Brown
+  correction, and the spread over splits <Cite id="parsons2019,clayson2017" />;
+- for test–retest or multi-site data: the ICC model, type and form, with its 95% confidence interval
+  <Cite id="koo2016" />, and the interval between sessions;
+- whether correlations were corrected for attenuation, and with which reliabilities.
+
+> *"The N170 was scored as the mean amplitude at PO8, 110–150 ms, on averages of 51 to 80 accepted
+> trials per condition (mean 70). RMS(SME) was 0.81 µV for faces, 0.83 µV for cars and 1.16 µV for
+> the faces − cars difference (analytic SME). Permutation split-half reliability (1000 random splits,
+> Spearman–Brown corrected) was 0.98 for faces, 0.97 for cars and 0.81 (95% of splits 0.67 to 0.89)
+> for the difference, which was the score correlated with questionnaire measures."* (Numbers from
+> the demo; the questionnaire analysis is illustrative.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['luck2021', 'parsons2019', 'clayson2017', 'clayson2021', 'clayson2013', 'hedge2018', 'infantolino2018', 'spearman1904', 'cronbach1951', 'shrout1979', 'mcgraw1996', 'koo2016', 'kappenman2021', 'pernet2020']}
+  notes={{
+    luck2021: 'The standardized measurement error: definition, bootstrap, aggregation and its link to effect size.',
+    parsons2019: 'Why and how to report the reliability of measurements; the permutation split-half approach.',
+    clayson2017: 'Psychometric guidelines for ERP measurement and reporting.',
+    clayson2021: 'Data quality at the participant level versus reliability at the group level.',
+    clayson2013: 'How noise affects amplitude and latency measures of ERPs, and why the number of trials must be reported.',
+    hedge2018: 'The reliability paradox: robust effects, unreliable individual differences.',
+    infantolino2018: 'The classic result: reliable conditions, unreliable contrast.',
+    spearman1904: 'Attenuation of correlations by measurement error, and its correction.',
+    cronbach1951: 'Coefficient alpha.',
+    shrout1979: 'The six intraclass correlations for reliability.',
+    mcgraw1996: 'ICC forms and their inference, with the agreement/consistency distinction.',
+    koo2016: 'Choosing and reporting ICCs, with interpretation benchmarks.',
+    kappenman2021: 'ERP CORE, the source of the real data.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

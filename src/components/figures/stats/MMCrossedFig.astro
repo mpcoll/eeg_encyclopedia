@@ -1,0 +1,55 @@
+---
+/** Participants crossed with items, items nested in condition (the N170 face/car design), and
+ * which variance each analysis treats as random. */
+const W = 660, H = 320;
+const nP = 8, nI = 10; // drawn subset: 8 participants, 5 faces + 5 cars
+const cell = 22;
+const x0 = 100, y0 = 64;
+// deterministic shading of each trial's amplitude: participant + image + noise
+const pe = [0.3, -0.5, 0.8, 0.1, -0.2, 0.6, -0.7, 0.2];
+const ie = [0.4, -0.2, 0.1, 0.5, -0.3, -0.1, 0.3, -0.4, 0.2, 0.0];
+const val = (p: number, i: number) => pe[p] + ie[i] + (i >= 5 ? -0.8 : 0.8) * 0.5 + 0.35 * Math.sin(3.1 * p + 1.7 * i);
+const op = (v: number) => (0.15 + 0.7 * (v + 1.6) / 3.2).toFixed(2);
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="A grid of participants (rows) by images (columns). Five face images and five car images: every participant sees every image, so participants and images are crossed, and each image belongs to one condition, so images are nested in condition. Row means are what a by-participant analysis averages; column means are what a by-image analysis averages; a crossed mixed model uses every cell." class="mm-crossed">
+  <text x="16" y="18" class="t-head">Every participant sees every image: participants × images are crossed</text>
+  <text x={x0 + 2.5 * cell} y={y0 - 12} class="t-col" text-anchor="middle">faces (images 1–40)</text>
+  <text x={x0 + 7.5 * cell + 8} y={y0 - 12} class="t-col" text-anchor="middle">cars (images 41–80)</text>
+  {Array.from({ length: nP }, (_, p) => (
+    <g>
+      <text x={x0 - 8} y={y0 + p * cell + 15} class="t-col" text-anchor="end">participant {p + 1}</text>
+      {Array.from({ length: nI }, (_, i) => (
+        <rect x={x0 + i * cell + (i >= 5 ? 8 : 0)} y={y0 + p * cell} width={cell - 2} height={cell - 2} rx="2" class={i >= 5 ? 'car' : 'face'} style={`opacity:${op(val(p, i))}`} />
+      ))}
+    </g>
+  ))}
+  <text x={x0 + 5 * cell + 4} y={y0 + nP * cell + 18} class="t-col" text-anchor="middle">each cell: one participant’s trials</text>
+  <text x={x0 + 5 * cell + 4} y={y0 + nP * cell + 32} class="t-col" text-anchor="middle">with one image (2 in ERP CORE)</text>
+  <!-- annotations -->
+  <g transform={`translate(${x0 + 10 * cell + 30}, ${y0 - 6})`}>
+    <text x="0" y="8" class="t-head2">By participant (F1)</text>
+    <text x="0" y="24" class="t-col">average each row over images,</text>
+    <text x="0" y="38" class="t-col">then a paired t-test: images treated</text>
+    <text x="0" y="52" class="t-col">as fixed, the language-as-fixed-effect</text>
+    <text x="0" y="66" class="t-col">fallacy if they vary</text>
+    <text x="0" y="96" class="t-head2">By image (F2)</text>
+    <text x="0" y="112" class="t-col">average each column over participants,</text>
+    <text x="0" y="126" class="t-col">then compare faces and cars: participants</text>
+    <text x="0" y="140" class="t-col">treated as fixed</text>
+    <text x="0" y="170" class="t-head2">Crossed mixed model</text>
+    <text x="0" y="186" class="t-col">every trial; random effects for participants</text>
+    <text x="0" y="200" class="t-col">(intercept and condition slope) and for</text>
+    <text x="0" y="214" class="t-col">images (intercept only: an image is in one condition)</text>
+  </g>
+  <text x="16" y={H - 10} class="t-note">Generalizing to new participants and new images needs both sources of variance in the error term.</text>
+</svg>
+
+<style>
+  .mm-crossed { font-family: var(--font-sans); }
+  .t-head { fill: var(--fig-ink); font-size: 12.5px; font-weight: 600; }
+  .t-head2 { fill: var(--fig-ink); font-size: 12px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 11px; }
+  .t-note { fill: var(--fig-muted); font-size: 11.5px; font-style: italic; }
+  .face { fill: var(--fig-pos); }
+  .car { fill: var(--fig-neg); }
+</style>

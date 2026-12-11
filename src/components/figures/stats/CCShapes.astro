@@ -1,0 +1,60 @@
+---
+/** The four planted effects of the compare-corrections arena on its grid (28 channels, front to
+ *  back, × 0–500 ms at 64 Hz): cell darkness = effect size d_z. Computed with the arena's own
+ *  effectShape, so the figure and the simulation cannot disagree. */
+import { effectShape, type NoiseModel } from '../../demos/stats/ccSim';
+import { ERPCORE_ADJ_CHANNELS } from '../../../lib/data/erpcoreAdjacency';
+import { DISPLAY_ORDER } from '../../demos/stats/tfShared';
+
+const times = Array.from({ length: 33 }, (_, k) => k * 15.625);
+const nm = { channels: ERPCORE_ADJ_CHANNELS, nCh: 28, times } as unknown as NoiseModel;
+const panels = [
+  { s: 'brief', title: 'Brief, strong', sub: 'd = 1.2, 130–210 ms' },
+  { s: 'long', title: 'Long, weak', sub: 'd = 0.35, 100–500 ms' },
+  { s: 'focal', title: 'Focal', sub: 'd = 0.8 at Pz, 250–400 ms' },
+  { s: 'wide', title: 'Widespread', sub: 'd = 0.45, 200–400 ms' },
+] as const;
+const cw = 4;
+const rh = 5;
+const pw = 33 * cw;
+const ph = 28 * rh;
+const gap = 26;
+const x0 = 40;
+const y0 = 46;
+const rows = DISPLAY_ORDER.map((n) => ERPCORE_ADJ_CHANNELS.indexOf(n));
+const cells = panels.map((p, i) => {
+  const shape = effectShape(nm, p.s);
+  const out: { x: number; y: number; o: number }[] = [];
+  rows.forEach((c, r) => {
+    times.forEach((_, k) => {
+      const v = shape[k * 28 + c];
+      if (v > 0) out.push({ x: x0 + i * (pw + gap) + k * cw, y: y0 + r * rh, o: Math.min(1, v / 1.2) * 0.85 + 0.15 });
+    });
+  });
+  return out;
+});
+const labelRows = ['Fp1', 'Fz', 'C3', 'Pz', 'O1'].map((n) => ({ n, r: DISPLAY_ORDER.indexOf(n) }));
+---
+<svg viewBox={`0 0 ${x0 + 4 * pw + 3 * gap + 10} ${y0 + ph + 34}`} role="img"
+  aria-label="Four channel-by-time grids, channels from front to back, 0 to 500 ms. Brief strong: a small dark patch at four right posterior channels around 170 ms. Long weak: a long pale band over ten central and parietal channels from 100 to 500 ms. Focal: one row, Pz, from 250 to 400 ms. Widespread: all channels from 200 to 400 ms, pale.">
+  {panels.map((p, i) => (
+    <g>
+      <text x={x0 + i * (pw + gap) + pw / 2} y="16" class="t lab mid">{p.title}</text>
+      <text x={x0 + i * (pw + gap) + pw / 2} y="32" class="t small mid">{p.sub}</text>
+      <rect x={x0 + i * (pw + gap)} y={y0} width={pw} height={ph} class="frame" />
+      {cells[i].map((c) => <rect x={c.x} y={c.y} width={cw} height={rh} class="cell" fill-opacity={c.o} />)}
+      {[0, 250, 500].map((t) => <text x={x0 + i * (pw + gap) + (t / 515.625) * pw + cw / 2} y={y0 + ph + 14} class="t small mid">{t}</text>)}
+    </g>
+  ))}
+  {labelRows.map((l) => <text x={x0 - 4} y={y0 + l.r * rh + rh} class="t small end">{l.n}</text>)}
+  <text x={x0 + (4 * pw + 3 * gap) / 2} y={y0 + ph + 30} class="t small mid">time (ms)</text>
+</svg>
+<style>
+  .t { fill: var(--fig-ink); font-family: inherit; }
+  .lab { font-size: 13px; font-weight: 600; }
+  .small { font-size: 10px; }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .frame { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .cell { fill: var(--fig-accent); }
+</style>

@@ -57,7 +57,12 @@ export default function TFMap() {
     if (!data) return null;
     const { X, times } = chanTimeRows(data, 0, TMAX, DECIM);
     const G = toGraph(spatioTemporalAdjacency(times.length, ERPCORE_NEIGHBORS));
-    return { X, times: times.map((v) => v * 1000), G, thr: tQuantile(0.05, X.length - 1) };
+    return {
+      X,
+      times: times.map((v) => v * 1000),
+      G,
+      thr: tQuantile(0.05, X.length - 1),
+    };
   }, [data]);
 
   useEffect(() => {
@@ -121,9 +126,20 @@ export default function TFMap() {
         }
       });
       const ts = [...tt].sort((a, b) => a - b);
-      return { n: sig.filter(Boolean).length, t0: ts.length ? state.times[ts[0]] : NaN, t1: ts.length ? state.times[ts[ts.length - 1]] : NaN, nCh: cc.size };
+      return {
+        n: sig.filter(Boolean).length,
+        t0: ts.length ? state.times[ts[0]] : NaN,
+        t1: ts.length ? state.times[ts[ts.length - 1]] : NaN,
+        nCh: cc.size,
+      };
     };
-    return { sigT, sigC, sT: summary(sigT), sC: summary(sigC), nSigClusters: pc.filter((v) => v < 0.05).length };
+    return {
+      sigT,
+      sigC,
+      sT: summary(sigT),
+      sC: summary(sigC),
+      nSigClusters: pc.filter((v) => v < 0.05).length,
+    };
   }, [ready, state, prep]);
 
   const fmtSpan = (s: { n: number; t0: number; t1: number; nCh: number }) =>
@@ -132,7 +148,15 @@ export default function TFMap() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Effect (ERP CORE)" options={ST_PARADIGMS.map((p) => ({ value: p.value, label: p.label }))} value={paradigm} onChange={setParadigm} />
+        <Segmented
+          label="Effect (ERP CORE)"
+          options={ST_PARADIGMS.map((p) => ({
+            value: p.value,
+            label: p.label,
+          }))}
+          value={paradigm}
+          onChange={setParadigm}
+        />
         <Segmented
           label="Show"
           options={[
@@ -172,9 +196,9 @@ export default function TFMap() {
           </div>
           <p className="demo-note">
             Real data: ERP CORE {cfg.label}, {data!.diff.length} participants, {cfg.contrast}, 28 electrodes, 0–600 ms at 128 Hz ({state.times.length} time points,{' '}
-            {state.times.length * 28} tests). Neighbours: the channel adjacency MNE finds for these electrodes (Delaunay triangulation, 2–7 neighbours each) at the same
-            time point, and the same channel at the adjacent time points. TFCE with E = 0.5, H = 2, step 0.2, start 0; {N_PERM} sign flips (the observed data included) shared by
-            TFCE and the cluster-mass test (cluster-forming threshold two-sided p &lt; .05). Faded cells are not significant. {ERPCORE_CREDIT}
+            {state.times.length * 28} tests). Neighbours: the channel adjacency MNE finds for these electrodes (Delaunay triangulation, 3–7 neighbours each) at the same time point,
+            and the same channel at the adjacent time points. TFCE with E = 0.5, H = 2, step 0.2, start 0; {N_PERM} sign flips (the observed data included) shared by TFCE and the
+            cluster-mass test (cluster-forming threshold two-sided p &lt; .05). Faded cells are not significant. {ERPCORE_CREDIT}
           </p>
         </>
       ) : (

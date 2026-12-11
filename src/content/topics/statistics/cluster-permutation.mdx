@@ -1,0 +1,291 @@
+---
+description: "The cluster-based permutation test for EEG step by step: t-map, cluster-forming threshold, channel and time adjacency, cluster mass, the sign-flip permutation distribution and cluster p-values, with real ERP CORE P3 and N400 data, the choice of threshold, and what a significant cluster does and does not tell you about the latency, location and extent of an effect (with a simulation), plus MNE-Python code."
+status: review
+updated: 2026-12-11
+---
+import CPSteps from '../../../components/demos/stats/CPSteps.tsx';
+import CPExtent from '../../../components/demos/stats/CPExtent.tsx';
+import CPPipelineFig from '../../../components/figures/stats/CPPipelineFig.astro';
+
+<TLDR>
+A <Term id="cluster-permutation">cluster-based permutation test</Term> tests a whole channel × time (or
+time-frequency, or source) map at once. Points whose statistic exceeds a
+<Term id="cluster-forming-threshold">cluster-forming threshold</Term> are grouped with their neighbours
+into clusters, each cluster is scored by its mass (the sum of its t-values), and the largest mass is
+compared with the largest masses obtained after permuting the condition labels. Because real effects are
+spread over neighbouring samples and channels, this is far more sensitive than point-wise corrections to
+broad effects, while still controlling the familywise error rate <Cite id="maris2007" />. The price is in
+what it can claim. A significant cluster means the conditions differ somewhere in the data; it does not mean
+that every point of the cluster differs, and it does not establish when the effect starts or ends, or where it
+is <Cite id="sassenhagen2019" />. The threshold is a free parameter that changes the clusters you find.
+</TLDR>
+
+## Why clusters
+
+A point-wise correction such as maxT ([FDR, Bonferroni and max-statistic](../fdr-bonferroni/)) asks each
+point to be extreme on its own. EEG effects are rarely confined to one point: a P3 lasts hundreds of
+milliseconds and covers most of the scalp, while noise produces short, scattered excursions. Summing the
+statistic over connected supra-threshold points rewards exactly that difference, so a weak but extended effect
+can be detected even when no single point would survive a point-wise correction
+<Cite id="maris2007,groppe2011a" />. The permutation step then calibrates the cluster statistic, whatever the
+smoothness of the data, the number of channels or the sampling rate, with no assumption beyond
+exchangeability of the condition labels under the null hypothesis.
+
+<Figure title="A cluster-based permutation test in six steps">
+  <CPPipelineFig />
+  <Fragment slot="caption">Schematic, one channel. The threshold (2) only decides which points may join a cluster (3); each cluster is reduced to one number, its mass (4); the data are permuted many times, and each permutation contributes its largest |mass| to the null distribution (5); each observed cluster’s p-value is its position in that distribution (6) <Cite id="maris2007" />.</Fragment>
+</Figure>
+
+## Step by step
+
+1. **A statistic at every point.** For a within-participant contrast, a paired t-test (one-sample t on each
+   participant’s condition difference) at every channel and time point; for groups, an independent-samples t;
+   for more conditions, an F.
+2. **Threshold.** Keep the points whose |t| exceeds the cluster-forming threshold, typically the t of an
+   uncorrected two-sided p &lt; .05 ($|t| > 2.20$ for 12 participants). This is not a significance test; it
+   decides which points can belong to a cluster.
+3. **Clusters.** Group supra-threshold points of the same sign that are neighbours. In time, neighbours are the
+   previous and next samples; in space, channels within some distance, or adjacent in a triangulation of the
+   electrode positions (MNE-Python’s `find_ch_adjacency` uses a Delaunay triangulation and finds 69 neighbour
+   pairs among the 28 ERP CORE electrodes); in time-frequency, the adjacent frequencies as well.
+4. **Cluster statistic.** Score each cluster, usually by its mass, the sum of its t-values (MNE’s default and
+   FieldTrip’s `maxsum`); its size (number of points) is an alternative that ignores how strong the effect is
+   <Cite id="maris2007" />.
+5. **Permutation distribution.** Under the null hypothesis the condition labels are exchangeable. For a paired
+   design, swapping the two conditions of a participant flips the sign of their difference. Draw a random
+   sign pattern, recompute the t-map, threshold it, find its clusters and keep the largest |mass|. Repeat
+   1000 times or more; with few participants, all $2^{n-1}$ distinct patterns can be used (an exact test). For
+   two groups, shuffle the group labels instead.
+6. **p-values.** The p-value of each observed cluster is the share of permutations, the observed data
+   included, whose largest |mass| is at least as large. Clusters with p ≤ .05 are significant. Using the
+   largest cluster of each permutation is what controls the familywise error rate over all clusters at once,
+   in the same way as maxT does over points.
+
+<Demo title="The cluster test on real data, one step at a time" dataset="erpcore" caption="Real data: ERP CORE P3 (rare − frequent), the first 12 of 34 participants, 28 channels × 256 samples, 1000 random sign flips. With a cluster-forming threshold of p < .05 (|t| > 2.20) there are 50 clusters; the largest covers 2170 points, from 184 to 688 ms over all 28 channels, with a mass of 7921, larger than every permutation’s largest cluster (p = .001, the smallest possible with 1000 permutations). The next largest, 38 points, has p = .65. With the same 12 participants, Bonferroni and maxT find almost nothing (see the FDR, Bonferroni and max-statistic page). Raise the threshold to p < .001: the large cluster breaks into pieces and three of 14 clusters are significant. Go through the steps with 6 participants to see an exact test: only 32 distinct sign patterns, so no p-value can be below 1/32.">
+  <CPSteps client:visible />
+</Demo>
+
+## Choosing the cluster-forming threshold
+
+The threshold sets what the test is sensitive to. A low threshold (p &lt; .05) lets weak points join, so
+broad, weak effects form large clusters with large mass; a strict threshold (p &lt; .001) keeps only the
+cores of strong effects, separates neighbouring effects and is better for focal ones. Both control the error
+rate, because the permutation distribution is recomputed with the same threshold, but they answer slightly
+different questions, and the clusters change. Groppe and colleagues advise against thresholds above
+p &lt; .05, which could make points significant in a cluster that would not be significant uncorrected, and
+note that cluster tests can miss narrow effects such as the N170, whose clusters are not much larger than
+noise clusters <Cite id="groppe2011a" />.
+
+Fix the threshold before seeing the data (p &lt; .05 is the usual default), and do not try several and keep
+the one that gives the nicest result: that is a hidden multiple comparison
+([the multiple comparisons problem](../multiple-comparisons/)). [TFCE](../tfce/) avoids the choice by
+integrating over all thresholds <Cite id="smith2009" />.
+
+## What a significant cluster tells you, and what it does not
+
+The null hypothesis of the test is that the data of the two conditions come from the same distribution
+everywhere in the map (the condition labels are exchangeable). A significant cluster rejects that: **somewhere
+in the data, the conditions differ** <Cite id="maris2007" />. The p-value belongs to the cluster as a whole,
+and the familywise error rate is controlled at the level of clusters, not of the points inside them
+(<Term id="weak-fwer">weak control</Term> at the level of points) <Cite id="groppe2011a" />. It follows that
+<Cite id="sassenhagen2019" />:
+
+- **The cluster’s onset and offset are not tested.** A cluster from 180 to 600 ms does not show that the effect
+  starts at 180 ms. Points at its edges join because they exceed an uncorrected threshold and touch the core;
+  some may be noise, and real effect may lie beyond the edges below threshold. Claims about latency (‘the
+  effect started earlier in group A’) need a test of latency.
+- **The cluster’s channels are not tested either.** A cluster spanning 20 electrodes says the effect is
+  somewhere in that set, not that it is present at each, nor that it is absent elsewhere; volume conduction
+  alone spreads one source over most of the scalp.
+- **Extent is not effect size.** The cluster grows with the number of participants, the smoothness of the data
+  (filters spread effects in time) and the threshold; its size or mass is not a measure of how large the effect
+  is.
+- **Two clusters are not two effects.** Clusters split by the threshold may be one effect; a single cluster
+  can join two (an N2 and a P3 of the same sign, touching).
+- **A non-significant region is not a null region.** Absence of a cluster is absence of evidence.
+
+<Demo title="Cluster extent is not effect extent" caption="Simulated: an effect that is exactly zero outside 300–500 ms, 100 experiments, each with its own cluster permutation test (500 sign flips). With 24 participants, a 1.5 µV peak and noise smoothed over 20 ms, a significant cluster appears in 87 experiments, but it is narrower than the effect: the onset has a median of 355 ms and the offset 450 ms, because the weak edges of the effect stay below threshold. With 60 participants and a 3 µV peak the median onset moves to 330 ms, and some significant clusters reach into time with no effect at all (an onset at 40 ms in one experiment, offsets up to 520 ms). Set the amplitude to 0: about 5 experiments in 100 find a significant cluster, as they should. Neither the onset nor the offset of a significant cluster is an estimate of where the effect starts or ends.">
+  <CPExtent client:visible />
+</Demo>
+
+What can you say? ‘The conditions differed (cluster p = .001); the cluster extended from 180 to 600 ms over
+centro-parietal electrodes’, as a description of where the data led to the decision, not as a tested latency
+or topography. If latency or location is the question, test it: with an a priori window or electrode, with a
+point-wise method with strong FWER control (maxT), or with a latency measure such as the jackknifed fractional
+area latency ([ERP measurement](../../analysis/erp-measurement/)).
+
+<Choosing>
+- **Assumes:** exchangeability of the condition labels under the null hypothesis (for sign flips, differences
+  symmetric around zero; for two groups, the same distribution, including the same variance, in both)
+  <Cite id="maris2007,groppe2011a" />; a sensible neighbourhood definition.
+- **Use it when:** you expect an effect extended in time, space or frequency, and the question is whether the
+  conditions differ at all, without an a priori window. It is usually the most powerful mass-univariate test
+  for broad effects <Cite id="groppe2011a" />.
+- **It fails when:** the question is when or where an effect is; the effect is narrow and brief (cluster
+  tests can miss it); the data are not exchangeable (unequal group variances with unequal group sizes,
+  trial-level dependence).
+- **Alternatives:** [TFCE](../tfce/) (no threshold to choose, point-wise inference with a cluster-like
+  boost), maxT or FDR at every point ([FDR, Bonferroni and max-statistic](../fdr-bonferroni/)), an a priori
+  window ([the multiple comparisons problem](../multiple-comparisons/)). See
+  [Compare: multiple-comparison corrections](../compare-corrections/). In source space, the same test runs
+  over the cortical mesh ([group analysis in source space](../../source/source-group-stats/)).
+</Choosing>
+
+<Decisions>
+| Parameter | Recommended default | Trade-off |
+|---|---|---|
+| Statistic | paired or independent t (F for more than two conditions, one-tailed) | Robust statistics are possible; the permutation scheme must match the design |
+| Cluster-forming threshold | t at p &lt; .05, two-sided, fixed in advance | Stricter: more focal clusters, misses weak broad effects; looser than .05 is not advised <Cite id="groppe2011a" /> |
+| Neighbours | Delaunay or distance-based channel adjacency (`find_ch_adjacency`), adjacent samples | More neighbours merge clusters; check the adjacency plot |
+| Cluster statistic | mass (sum of t) | Size ignores strength; TFCE avoids the threshold |
+| Tail | two-sided, unless the direction was predicted | One-sided doubles the sensitivity in one direction and ignores the other |
+| Permutations | 1000 to explore, 5000–10 000 to report | Smallest p = 1/permutations; p-values vary between runs by about $\sqrt{p(1-p)/N}$ |
+| Time window | the whole period where effects are plausible, set a priori | Adding baseline adds tests; restricting to a window seen in the data is circular |
+</Decisions>
+
+<TheMath>
+For participants $s = 1, \dots, n$ with condition differences $d_s(v)$ at each point $v$ (channel × time),
+the observed statistic is $t(v)$. For a threshold $u$, let $C_1, \dots, C_K$ be the connected components of
+$\{v : t(v) > u\}$ and of $\{v : t(v) < -u\}$ in the neighbourhood graph. The mass of cluster $k$ is
+
+$$
+M_k = \sum_{v \in C_k} t(v) .
+$$
+
+For a sign pattern $\epsilon \in \{-1, 1\}^n$, recompute $t^{\epsilon}(v)$ from the data $\epsilon_s d_s(v)$,
+find its clusters and keep
+
+$$
+M^{\max}(\epsilon) = \max_k \lvert M_k^{\epsilon} \rvert \quad (0 \text{ if there is no cluster}) .
+$$
+
+With $N$ patterns $\epsilon_1, \dots, \epsilon_N$ (the observed, all plus, among them), the p-value of
+observed cluster $k$ is
+
+$$
+p_k = \frac{1}{N} \sum_{j=1}^{N} \mathbf{1}\big[ M^{\max}(\epsilon_j) \ge \lvert M_k \rvert \big] .
+$$
+
+Under the null hypothesis that the $d_s$ are symmetric around zero, every $\epsilon$ is equally likely, so the
+observed $M^{\max}$ is one draw among the $N$ and $P(\min_k p_k \le \alpha) \le \alpha$: the probability of
+any false-positive cluster is controlled when there is no effect anywhere <Cite id="maris2007" />. Nothing is
+said about individual points in a cluster: if an effect exists in part of the map, a cluster can extend into
+null points without any error being counted. Using all $2^{n-1}$ distinct patterns up to a global sign flip
+(which leaves $|M|$ unchanged) gives an exact test.
+</TheMath>
+
+<ClassicResult cite="maris2007" title="Nonparametric statistical testing of EEG and MEG data">
+#### The study
+Maris and Oostenveld described how permutation tests solve the multiple comparisons problem for EEG and MEG,
+written both as a tutorial for experimenters and as a formal argument for methodologists. The key idea is the
+freedom a permutation test gives in choosing the test statistic: any statistic that can be computed on the
+data can be calibrated by permuting the condition labels. A statistic that sums evidence over neighbouring
+channels, times and frequencies (the maximum cluster mass) builds the expectation that effects are extended
+into the test, which can greatly increase its sensitivity.
+
+#### What they found
+They formulated the null hypothesis as identical probability distributions in the experimental conditions,
+and showed that the cluster-based test controls the false alarm rate under this null hypothesis. The method
+became the default for mass-univariate EEG and MEG analysis, through FieldTrip and later MNE-Python and
+other toolboxes.
+
+#### Why it matters for this method
+The guarantee is about the null hypothesis of no difference anywhere. That is what makes the test powerful
+and what limits its claims: rejecting it says that the conditions differ, not where. Maris later
+compared permutation, bootstrap and Bayesian approaches for spatiotemporal electrophysiological data
+<Cite id="maris2012" />.
+
+#### Later critique
+Sassenhagen and Draschkow showed with simulations how cluster tests are over-interpreted, most often as
+establishing the onset, offset or location of an effect, which the test does not support
+<Cite id="sassenhagen2019" />. Groppe and colleagues pointed out that cluster tests miss narrow effects and
+give weak control over individual points <Cite id="groppe2011a" />. TFCE was proposed to remove the
+threshold dependence <Cite id="smith2009" />.
+</ClassicResult>
+
+<Pitfalls>
+- **Reporting the cluster’s onset as the effect onset.** ‘The effect started at 180 ms (cluster test)’ is the
+  most common misreading <Cite id="sassenhagen2019" />. Report the extent descriptively, and test latency
+  separately if it matters.
+- **Choosing the threshold after seeing the result.** Fix it in advance; report it.
+- **Comparing clusters between groups or conditions.** ‘The cluster was larger in patients’ compares two
+  descriptive extents, neither tested. Test the interaction (the difference of differences) directly.
+- **Testing a window chosen from the same contrast.** Restricting the cluster test to 300–600 ms because the
+  grand averages differ there is circular <Cite id="luck2017" />.
+- **Permuting the wrong thing.** Sign flips are for within-participant contrasts; group labels for between;
+  trials within a participant are not exchangeable for a group-level question. In MNE, `permutation_cluster_1samp_test`
+  does sign flips and `permutation_cluster_test` shuffles groups.
+- **Two-sided tests that drop one side.** MNE’s two-sided test puts clusters of both signs into one
+  distribution of |mass|; testing each sign separately at .05 doubles the error rate.
+- **Forgetting the adjacency.** Without an explicit channel adjacency, MNE assumes a regular lattice, in
+  which channels next to each other in the data array are neighbours; compute it from the montage and plot it.
+- **Reading cluster mass as effect size.** Report a separate effect size (e.g. the mean difference in the
+  cluster’s time range at a priori electrodes, or Cohen’s d at the peak, labelled as biased by selection).
+</Pitfalls>
+
+## MNE-Python code
+
+A paired spatio-temporal cluster test on condition differences. The panels under the demos have runnable
+versions that download ERP CORE; clusters, cluster masses and t-values match the browser, the p-values agree up
+to the random sign flips.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+import scipy.stats
+
+# X: (participants, times, channels) condition differences; info: their channel info with a montage
+adjacency, ch_names = mne.channels.find_ch_adjacency(info, ch_type="eeg")
+n = len(X)
+threshold = scipy.stats.t.ppf(1 - 0.05 / 2, n - 1)  # cluster-forming threshold, p < .05 two-sided
+t_obs, clusters, cluster_p, H0 = mne.stats.spatio_temporal_cluster_1samp_test(
+    X, threshold=threshold, adjacency=adjacency, n_permutations=5000, tail=0, rng=1, out_type="indices")
+for (ti, ci), p in zip(clusters, cluster_p):
+    if p <= 0.05:
+        print(f"mass {t_obs[ti, ci].sum():.1f}, p = {p:.4f}, "
+              f"{1000 * times[ti.min()]:.0f}-{1000 * times[ti.max()]:.0f} ms (descriptive), {len(set(ci))} channels")
+```
+
+</CodeToggle>
+
+For an exact test with few participants, give `n_permutations` larger than $2^{n-1} - 1$ (for example 100 000):
+MNE then enumerates every sign pattern. `n_permutations="all"` draws a random subset in MNE 1.13.
+
+## How to report it
+
+<Reporting>
+COBIDAS MEEG asks that cluster-based tests be reported with every parameter needed to reproduce them
+<Cite id="pernet2020" />:
+
+- the test statistic and design (paired t on condition differences), the data entering the test (channels,
+  time window, frequencies) and why that window;
+- the cluster-forming threshold, the neighbourhood definition (how channel neighbours were defined, and over
+  time or frequency), the cluster statistic (mass or size), one- or two-sided;
+- the permutation scheme and the number of permutations, and the software and version;
+- for each significant cluster: its p-value, mass, time range and channels, described as the extent of the
+  cluster, not as the tested latency or location of the effect <Cite id="sassenhagen2019" />;
+- an effect size measured independently of the cluster selection, or with that bias acknowledged.
+
+> *"The conditions were compared with a two-sided cluster-based permutation test (Maris & Oostenveld, 2007)
+> over all 28 channels and time points from 0 to 800 ms (paired t; cluster-forming threshold |t| > 2.20,
+> p &lt; .05 uncorrected; channel neighbours from a Delaunay triangulation of the electrode positions; cluster
+> mass; 5000 sign-flip permutations; MNE-Python 1.13). One cluster was significant (p &lt; .001); it extended from
+> about 180 to 690 ms over all channels. Because cluster tests do not establish the latency or
+> location of an effect (Sassenhagen & Draschkow, 2019), this extent is descriptive."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['maris2007', 'sassenhagen2019', 'groppe2011a', 'maris2012', 'smith2009', 'pernet2020']}
+  notes={{
+    maris2007: 'The cluster-based permutation test for EEG and MEG, and why it controls the false alarm rate.',
+    sassenhagen2019: 'What a significant cluster does not establish: latency, location and extent.',
+    groppe2011a: 'Cluster tests against maxT and FDR for ERPs, with their strengths and blind spots.',
+    maris2012: 'Statistical testing in electrophysiology: permutation, bootstrap and Bayesian approaches.',
+    smith2009: 'TFCE: cluster-like sensitivity without a cluster-forming threshold.',
+    pernet2020: 'COBIDAS MEEG: reporting statistics.',
+  }}
+/>

@@ -21,7 +21,7 @@ const METHODS: { key: Method; label: string; long: string }[] = [
 ];
 
 export default function FBMethods() {
-  const [paradigm, setParadigm] = useState<StatsParadigm>('n400');
+  const [paradigm, setParadigm] = useState<StatsParadigm>('p3');
   const avg = useErpcore(paradigm);
   const [nSubj, setNSubj] = useState(12);
   const [alphaKey, setAlphaKey] = useState<'0.05' | '0.01'>('0.05');
@@ -55,7 +55,16 @@ export default function FBMethods() {
       }
       return { ...m, count, pre, first, minT };
     });
-    return { n, t, reject, rows, maxtCrit: percentileSorted(mt.H0, 100 * (1 - alpha)), bonfCrit: tThreshold(alpha / t.length, n - 1), m: t.length, exact: mt.exact };
+    return {
+      n,
+      t,
+      reject,
+      rows,
+      maxtCrit: percentileSorted(mt.H0, 100 * (1 - alpha)),
+      bonfCrit: tThreshold(alpha / t.length, n - 1),
+      m: t.length,
+      exact: mt.exact,
+    };
   }, [avg, nSubjD, alpha]);
 
   if (!avg || !res) return <p className="demo-note">Loading ERP CORE {PARADIGM_INFO[paradigm].label}…</p>;
@@ -67,12 +76,23 @@ export default function FBMethods() {
       <div className="demo-controls">
         <Segmented
           label="Data"
-          options={(['n400', 'p3'] as StatsParadigm[]).map((v) => ({ value: v, label: `${PARADIGM_INFO[v].label}: ${PARADIGM_INFO[v].contrast}` }))}
+          options={(['p3', 'n400'] as StatsParadigm[]).map((v) => ({
+            value: v,
+            label: `${PARADIGM_INFO[v].label}: ${PARADIGM_INFO[v].contrast}`,
+          }))}
           value={paradigm}
           onChange={setParadigm}
         />
         <Slider label="Participants" value={Math.min(nSubj, nMax)} min={6} max={nMax} onChange={setNSubj} />
-        <Segmented label="α" options={[{ value: '0.05', label: '.05' }, { value: '0.01', label: '.01' }]} value={alphaKey} onChange={setAlphaKey} />
+        <Segmented
+          label="α"
+          options={[
+            { value: '0.05', label: '.05' },
+            { value: '0.01', label: '.01' },
+          ]}
+          value={alphaKey}
+          onChange={setAlphaKey}
+        />
         <Segmented label="Correction" options={METHODS.map((m) => ({ value: m.key, label: m.label }))} value={method} onChange={setMethod} />
       </div>
       <StatRaster
@@ -84,30 +104,32 @@ export default function FBMethods() {
         vmax={8}
         mask={res.reject[method]}
         colorbarLabel="t"
-        title={`${info.label} ${info.contrast}, ${res.n} participants: significant points (${METHODS.find((m) => m.key === method)!.long}) in colour`}
+        title={`${info.label}, ${res.n} participants: significant with ${METHODS.find((m) => m.key === method)!.long} in colour`}
       />
-      <table className="demo-table">
-        <thead>
-          <tr>
-            <th>Correction</th>
-            <th>significant points (of {res.m})</th>
-            <th>smallest significant |t|</th>
-            <th>before 0 ms</th>
-            <th>first after 0 ms</th>
-          </tr>
-        </thead>
-        <tbody>
-          {res.rows.map((r) => (
-            <tr key={r.key} style={r.key === method ? { fontWeight: 600 } : undefined}>
-              <td>{r.long}</td>
-              <td>{r.count}</td>
-              <td>{r.count ? r.minT.toFixed(2) : '–'}</td>
-              <td>{r.pre}</td>
-              <td>{isFinite(r.first) ? `${Math.round(r.first * 1000)} ms` : '–'}</td>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="demo-table">
+          <thead>
+            <tr>
+              <th>Correction</th>
+              <th>significant points (of {res.m})</th>
+              <th>smallest significant |t|</th>
+              <th>before 0 ms</th>
+              <th>first after 0 ms</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {res.rows.map((r) => (
+              <tr key={r.key} style={r.key === method ? { fontWeight: 600 } : undefined}>
+                <td>{r.long}</td>
+                <td>{r.count}</td>
+                <td>{r.count ? r.minT.toFixed(2) : '–'}</td>
+                <td>{r.pre}</td>
+                <td>{isFinite(r.first) ? `${Math.round(r.first * 1000)} ms` : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="demo-readout">
         <span>
           Bonferroni critical |t|: <b>{res.bonfCrit.toFixed(2)}</b>
@@ -117,11 +139,19 @@ export default function FBMethods() {
         </span>
       </div>
       <p className="demo-note">
-        Real data: ERP CORE {info.label}, first {res.n} of {nMax} participants, 28 channels × 256 samples from −200 to 800 ms, a paired t-test at every point. Rows run front
-        (top) to back. Points before 0 ms are a rough check: the baseline was subtracted, so an effect there is almost certainly a false positive (or a slow drift). The maxT
-        test uses {N_PERM} random sign flips (seed 1); the others need only the p-values.
+        Real data: ERP CORE {info.label}, first {res.n} of {nMax} participants, 28 channels × 256 samples from −200 to 800 ms, a paired t-test at every point. Rows run front (top)
+        to back. Points before 0 ms are a rough check: the baseline was subtracted, so an effect there is almost certainly a false positive (or a slow drift). The maxT test uses{' '}
+        {N_PERM} random sign flips (seed 1); the others need only the p-values.
       </p>
-      <CodeBlock title="scipy + statsmodels + MNE-Python: the same tests" code={fbMethodsCode({ paradigm: info.py, subjects: avg.meta.subjects.slice(0, res.n), alpha, nPerm: N_PERM })} />
+      <CodeBlock
+        title="scipy + statsmodels + MNE-Python: the same tests"
+        code={fbMethodsCode({
+          paradigm: info.py,
+          subjects: avg.meta.subjects.slice(0, res.n),
+          alpha,
+          nPerm: N_PERM,
+        })}
+      />
     </div>
   );
 }

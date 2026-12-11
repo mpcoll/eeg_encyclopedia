@@ -1,0 +1,70 @@
+---
+/** The Bayes factor as a ratio of predictions: the distribution of t expected under H0 (central
+ * t) and under H1 with a Cauchy(0, r) prior on δ (a mixture of noncentral t), for n = 39, with the
+ * observed t of two real ERP CORE contrasts. Computed at build time from src/lib/dsp/bayesStats.ts. */
+import { nctPdf, tPdf, jzsBf10 } from '../../../lib/dsp/bayesStats';
+const W = 660, H = 270;
+const n = 39, df = n - 1, r = Math.SQRT1_2;
+// H1 predictive density of t: ∫ nct(t; df, δ√n) Cauchy(δ; 0, r) dδ on a grid in δ = r tan(u)
+function h1(t: number): number {
+  let s = 0;
+  const K = 400;
+  for (let k = 0; k < K; k++) {
+    const u = -Math.PI / 2 + ((k + 0.5) * Math.PI) / K;
+    const d = r * Math.tan(u);
+    s += nctPdf(t, df, d * Math.sqrt(n)) / K; // Cauchy density × dδ/du = 1/π
+  }
+  return s;
+}
+const ts = Array.from({ length: 161 }, (_, i) => -8 + i * 0.1);
+const y0 = ts.map((t) => tPdf(t, df));
+const y1 = ts.map(h1);
+const L = 50, R = 30, T = 30, B = 46;
+const sx = (t: number) => L + ((t + 8) / 16) * (W - L - R);
+const ymax = 0.42;
+const sy = (v: number) => T + (1 - v / ymax) * (H - T - B);
+const path = (ys: number[]) => ys.map((v, i) => `${i ? 'L' : 'M'}${sx(ts[i]).toFixed(1)},${sy(v).toFixed(1)}`).join('');
+const obs = [
+  { t: 0.117, label: 'N400 contrast, 0–100 ms', anchor: 'start', dx: 6, up: 0 },
+  { t: -2.38, label: 'N400 contrast, 100–200 ms', anchor: 'end', dx: -6, up: 22 },
+].map((o) => ({ ...o, p0: tPdf(o.t, df), p1: h1(o.t), bf: jzsBf10(o.t, n, r) }));
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Two curves over the t statistic for 39 participants: the central t distribution expected if the effect is zero, tall and narrow, and the much wider distribution expected under the default Cauchy prior on the effect. At t = 0.12 the null curve is about six times higher (BF01 about 6); at t = −2.38 the alternative curve is about twice as high (BF10 about 2), although p = 0.02." class="by-pred">
+  <line x1={L} x2={W - R} y1={sy(0)} y2={sy(0)} class="axis" />
+  {[-8, -6, -4, -2, 0, 2, 4, 6, 8].map((t) => (
+    <g>
+      <line x1={sx(t)} x2={sx(t)} y1={sy(0)} y2={sy(0) + 4} class="axis" />
+      <text x={sx(t)} y={sy(0) + 16} class="t-col" text-anchor="middle">{t}</text>
+    </g>
+  ))}
+  <text x={(L + W - R) / 2} y={H - 8} class="t-col" text-anchor="middle">t statistic expected before seeing the data (n = {n})</text>
+  <path d={path(y0)} class="h0" />
+  <path d={path(y1)} class="h1" />
+  {obs.map((o) => (
+    <g>
+      <line x1={sx(o.t)} x2={sx(o.t)} y1={sy(0)} y2={sy(Math.max(o.p0, o.p1)) - 8} class="obs" />
+      <circle cx={sx(o.t)} cy={sy(o.p0)} r="4" class="d0" />
+      <circle cx={sx(o.t)} cy={sy(o.p1)} r="4" class="d1" />
+      <text x={sx(o.t) + o.dx} y={sy(Math.max(o.p0, o.p1)) - 12 - o.up} class="t-val" text-anchor={o.anchor}>{o.label}: t = {o.t}</text>
+      <text x={sx(o.t) + o.dx} y={sy(Math.max(o.p0, o.p1)) + 2 - o.up} class="t-col" text-anchor={o.anchor}>
+        {o.bf >= 1 ? `BF₁₀ = ${o.bf.toFixed(2)}` : `BF₀₁ = ${(1 / o.bf).toFixed(2)}`}
+      </text>
+    </g>
+  ))}
+  <g transform={`translate(${L + 10}, ${T + 4})`}>
+    <line x1="0" x2="22" y1="0" y2="0" class="h0" /><text x="28" y="4" class="t-col">H₀: δ = 0 (central t)</text>
+    <line x1="0" x2="22" y1="18" y2="18" class="h1" /><text x="28" y="22" class="t-col">H₁: δ ~ Cauchy(0, 0.707)</text>
+  </g>
+</svg>
+
+<style>
+  .by-pred { font-family: var(--font-sans); }
+  .axis { stroke: var(--fig-muted); stroke-width: 1; }
+  .h0 { fill: none; stroke: var(--fig-neg); stroke-width: 2; }
+  .h1 { fill: none; stroke: var(--fig-pos); stroke-width: 2; }
+  .obs { stroke: var(--fig-ink); stroke-dasharray: 3 3; opacity: 0.6; }
+  .d0 { fill: var(--fig-neg); }
+  .d1 { fill: var(--fig-pos); }
+  .t-col { fill: var(--fig-muted); font-size: 11px; }
+  .t-val { fill: var(--fig-ink); font-size: 11.5px; font-weight: 600; }
+</style>

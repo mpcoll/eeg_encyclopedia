@@ -14,14 +14,24 @@ import { reliabilityRealCode } from './code/reliability';
 
 /** Accepted trials per condition; Infinity = all (51 is the smallest count any participant has). */
 const NS = [6, 10, 20, 30, 40, 50, Infinity];
-const CURVE_NS = [4, 6, 8, 10, 14, 20, 28, 40, 50];
+const CURVE_NS = [6, 8, 10, 14, 20, 28, 40, 50];
+/** Each point of the curve averages several random subsamples of trials, each with its own splits. */
+const CURVE_SUBSAMPLES = 10;
 const N_SPLITS = 200;
-const N_SPLITS_CURVE = 60;
+const N_SPLITS_CURVE = 20;
 const WIN: [number, number] = [110, 150];
 
 type ScoreId = 'faces' | 'cars' | 'diff';
-const LABEL: Record<ScoreId, string> = { faces: 'Faces', cars: 'Cars', diff: 'Faces − cars' };
-const COLOR: Record<ScoreId, string> = { faces: 'var(--c-pitfall)', cars: 'var(--text-muted)', diff: 'var(--accent)' };
+const LABEL: Record<ScoreId, string> = {
+  faces: 'Faces',
+  cars: 'Cars',
+  diff: 'Faces − cars',
+};
+const COLOR: Record<ScoreId, string> = {
+  faces: 'var(--c-pitfall)',
+  cars: 'var(--text-muted)',
+  diff: 'var(--accent)',
+};
 
 interface Loaded {
   ids: number[];
@@ -53,7 +63,16 @@ function analyze(amps: { faces: number[]; cars: number[] }[], rand: () => number
     const scores = amps.map((a) => (id === 'diff' ? mean(a.faces) - mean(a.cars) : mean(a[id])));
     const smes = amps.map((a) => (id === 'diff' ? Math.hypot(smeMean(a.faces), smeMean(a.cars)) : smeMean(a[id])));
     const split = permutationSplitHalf(trialSets(amps, id), N_SPLITS, rand);
-    return { id, scores, smes, groupMean: mean(scores), groupSd: sd(scores), rmsSme: rms(smes), smeRel: smeReliability(scores, smes), split };
+    return {
+      id,
+      scores,
+      smes,
+      groupMean: mean(scores),
+      groupSd: sd(scores),
+      rmsSme: rms(smes),
+      smeRel: smeReliability(scores, smes),
+      split,
+    };
   });
   return rows;
 }
@@ -119,16 +138,29 @@ export default function RLRealData() {
   const result = useMemo(() => {
     if (!data) return null;
     const rand = rng(seed);
-    const amps = data.amps.map((a) => ({ faces: subsample(a.faces, nTrials, rand), cars: subsample(a.cars, nTrials, rand) }));
-    return { rows: analyze(amps, rand), minUsed: Math.min(...amps.map((a) => Math.min(a.faces.length, a.cars.length))) };
+    const amps = data.amps.map((a) => ({
+      faces: subsample(a.faces, nTrials, rand),
+      cars: subsample(a.cars, nTrials, rand),
+    }));
+    return {
+      rows: analyze(amps, rand),
+      minUsed: Math.min(...amps.map((a) => Math.min(a.faces.length, a.cars.length))),
+    };
   }, [data, nTrials, seed]);
   const curve = useMemo(() => {
     if (!data) return null;
     const rand = rng(7);
     return (['faces', 'cars', 'diff'] as ScoreId[]).map((id) =>
       CURVE_NS.map((n) => {
-        const amps = data.amps.map((a) => ({ faces: subsample(a.faces, n, rand), cars: subsample(a.cars, n, rand) }));
-        return permutationSplitHalf(trialSets(amps, id), N_SPLITS_CURVE, rand).estimate;
+        let sum = 0;
+        for (let k = 0; k < CURVE_SUBSAMPLES; k++) {
+          const amps = data.amps.map((a) => ({
+            faces: subsample(a.faces, n, rand),
+            cars: subsample(a.cars, n, rand),
+          }));
+          sum += permutationSplitHalf(trialSets(amps, id), N_SPLITS_CURVE, rand).estimate;
+        }
+        return sum / CURVE_SUBSAMPLES;
       }),
     );
   }, [data]);
@@ -156,7 +188,11 @@ export default function RLRealData() {
 
   const code = (
     <CodeBlock
-      code={reliabilityRealCode({ subjects: data?.ids ?? [], nTrials: Number.isFinite(nTrials) ? nTrials : null, nSplits: N_SPLITS })}
+      code={reliabilityRealCode({
+        subjects: data?.ids ?? [],
+        nTrials: Number.isFinite(nTrials) ? nTrials : null,
+        nSplits: N_SPLITS,
+      })}
       note="Downloads the authors’ epoch files of all 37 participants from OSF (about 8 MB each). The random draws differ from the demo’s, so split-half values agree closely but not exactly; the SMEs and means agree to about 0.01 µV."
     />
   );
@@ -227,13 +263,23 @@ export default function RLRealData() {
         xLabel="Accepted trials per condition"
         yLabel="Split-half reliability"
         yDomain={[Math.min(0, ...curve.flat()), 1]}
-        series={(['faces', 'cars', 'diff'] as ScoreId[]).map((id, j) => ({ y: curve[j], color: COLOR[id], label: LABEL[id] }))}
+        series={(['faces', 'cars', 'diff'] as ScoreId[]).map((id, j) => ({
+          y: curve[j],
+          color: COLOR[id],
+          label: LABEL[id],
+        }))}
         vlines={Number.isFinite(nTrials) ? [{ x: nTrials, label: 'slider' }] : undefined}
       />
-      <p className="demo-note">Split-half reliability against the number of trials per condition (random subsamples, {N_SPLITS_CURVE} splits each). Red: faces; grey: cars; blue: faces − cars.</p>
+      <p className="demo-note">
+        Split-half reliability against the number of trials per condition (mean over {CURVE_SUBSAMPLES} random subsamples of trials with {N_SPLITS_CURVE} splits each). Red: faces;
+        grey: cars; blue: faces − cars.
+      </p>
       <div className="demo-readout">
-        Faces alone: split-half <b>{signed(faces.split.estimate)}</b>. The faces − cars difference, from the same trials: <b>{signed(diff.split.estimate)}</b>. Its SME is larger (RMS {diff.rmsSme.toFixed(2)} vs {faces.rmsSme.toFixed(2)} µV) and the
-        participants’ face and car amplitudes are strongly correlated, so most of what differs between people cancels in the difference.
+        <span>
+          Faces alone: split-half <b>{signed(faces.split.estimate)}</b>. The faces − cars difference, from the same trials: <b>{signed(diff.split.estimate)}</b>. Its SME is larger
+          (RMS {diff.rmsSme.toFixed(2)} vs {faces.rmsSme.toFixed(2)} µV) and the participants’ face and car amplitudes are strongly correlated, so most of what differs between
+          people cancels in the difference.
+        </span>
       </div>
       {code}
     </div>

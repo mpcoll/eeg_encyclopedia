@@ -32,7 +32,7 @@ function SpecCurve({ res, highlight }: { res: MvResult[]; highlight: Highlight }
   const right = 10;
   const top = 14;
   const plotH = 190;
-  const rowH = 10;
+  const rowH = 14;
   const n = sorted.length;
   const sx = (i: number) => left + ((i + 0.5) / n) * (W - left - right);
   const dzs = sorted.map((r) => r.dz);
@@ -77,7 +77,7 @@ function SpecCurve({ res, highlight }: { res: MvResult[]; highlight: Highlight }
           <line x1={sx(authorsIdx)} x2={sx(authorsIdx)} y1={top} y2={H - 4} stroke="var(--text)" strokeDasharray="2 3" strokeWidth={1} />
           <circle cx={sx(authorsIdx)} cy={sy(sorted[authorsIdx].dz)} r={5} fill="none" stroke="var(--text)" strokeWidth={1.5} />
           <text x={sx(authorsIdx) + (authorsIdx > n * 0.7 ? -6 : 6)} y={top + plotH + 16} className="tick" textAnchor={authorsIdx > n * 0.7 ? 'end' : 'start'}>
-            registered analysis
+            recommended analysis
           </text>
         </g>
       )}
@@ -88,7 +88,7 @@ function SpecCurve({ res, highlight }: { res: MvResult[]; highlight: Highlight }
         const y = gridTop + j * rowH;
         if (row.title)
           return (
-            <text key={j} x={4} y={y + 8} className="tick" style={{ fontWeight: 600, fill: 'var(--text)' }}>
+            <text key={j} x={4} y={y + 11} className="tick" style={{ fontWeight: 600, fill: 'var(--text)' }}>
               {row.title}
             </text>
           );
@@ -96,12 +96,10 @@ function SpecCurve({ res, highlight }: { res: MvResult[]; highlight: Highlight }
         const color = highlight === k ? seriesColors[(MV_CHOICES[k] as string[]).indexOf(row.opt!) % seriesColors.length] : 'var(--text)';
         return (
           <g key={j}>
-            <text x={16} y={y + 8} className="tick">
+            <text x={16} y={y + 11} className="tick">
               {MV_LABELS[k].options[row.opt!]}
             </text>
-            {sorted.map((r, i) =>
-              r[k] === row.opt ? <rect key={i} x={sx(i) - 0.5} y={y + 1.5} width={1} height={rowH - 3} fill={color} opacity={0.85} /> : null,
-            )}
+            {sorted.map((r, i) => (r[k] === row.opt ? <rect key={i} x={sx(i) - 0.5} y={y + 2} width={1} height={rowH - 4} fill={color} opacity={0.85} /> : null))}
           </g>
         );
       })}
@@ -135,7 +133,19 @@ export default function MVSpecCurve() {
     return sample === 'all' ? Array.from({ length: n }, (_, i) => i) : permutation(n, rng(seed)).slice(0, SMALL_N).sort((a, b) => a - b);
   }, [data, sample, seed]);
   const res = useMemo(
-    () => (data ? runMultiverse({ times: data.times, sfreq: data.meta.sfreq, channels: data.meta.channels, data: data.data }, effect, subjects) : null),
+    () =>
+      data
+        ? runMultiverse(
+            {
+              times: data.times,
+              sfreq: data.meta.sfreq,
+              channels: data.meta.channels,
+              data: data.data,
+            },
+            effect,
+            subjects,
+          )
+        : null,
     [data, effect, subjects],
   );
 
@@ -146,8 +156,8 @@ export default function MVSpecCurve() {
         value={effect}
         onChange={setEffect}
         options={[
-          { value: 'category', label: 'Faces − cars (right site)' },
-          { value: 'lateral', label: 'Right − left site (faces)' },
+          { value: 'category', label: 'Faces − cars' },
+          { value: 'lateral', label: 'Right − left' },
         ]}
       />
       <div>
@@ -164,12 +174,17 @@ export default function MVSpecCurve() {
           Draw {SMALL_N} others
         </button>
       </div>
-      <Segmented<Highlight>
-        label="Colour the curve by"
-        value={highlight}
-        onChange={setHighlight}
-        options={[{ value: 'p', label: 'p < .05' }, ...MV_KEYS.map((k) => ({ value: k, label: MV_LABELS[k].title }))]}
-      />
+      <div>
+        <div className="demo-sub">Colour the curve by</div>
+        <select aria-label="Colour the curve by" value={highlight} onChange={(e) => setHighlight(e.target.value as Highlight)}>
+          <option value="p">significance (p &lt; .05)</option>
+          {MV_KEYS.map((k) => (
+            <option key={k} value={k}>
+              {MV_LABELS[k].title.toLowerCase()}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 
@@ -205,13 +220,20 @@ export default function MVSpecCurve() {
       {controls}
       <SpecCurve res={res} highlight={highlight} />
       <p className="demo-note">
-        Each dot is one specification’s d_z (mean ÷ SD of the {subjects.length} participants’ scores). {highlight === 'p' ? 'Blue: p < .05 with a negative difference (the expected direction); red: p < .05 with a positive difference; grey: p ≥ .05.' : `Coloured by ${MV_LABELS[highlight].title.toLowerCase()}, with the same colours in the grid.`}{' '}
-        Underneath, each column marks the six choices of the specification above it. The ring marks the analysis the ERP CORE authors registered (PO8, faces − cars, mean amplitude 110–150 ms, baseline −200–0 ms, average reference, no low-pass)
+        Each dot is one specification’s d_z (mean ÷ SD of the {subjects.length} participants’ scores).{' '}
+        {highlight === 'p'
+          ? 'Blue: p < .05 with a negative difference (the expected direction); red: p < .05 with a positive difference; grey: p ≥ .05.'
+          : `Coloured by ${MV_LABELS[highlight].title.toLowerCase()}, with the same colours in the grid.`}{' '}
+        Underneath, each column marks the six choices of the specification above it. The ring marks the measurement the ERP CORE authors recommend (PO8, faces − cars, mean
+        amplitude 110–150 ms, baseline −200–0 ms, average reference, no low-pass)
         {effect === 'lateral' ? ', here applied to the right − left contrast' : ''}.
       </p>
       <div className="demo-readout">
-        {res.length} specifications ({unique} with distinct scores). <b>{sig.length}</b> reach p &lt; .05: <b>{neg}</b> negative, <b>{pos}</b> positive. d_z ranges from <b>{signed(sortedDz[0])}</b> to <b>{signed(sortedDz[sortedDz.length - 1])}</b> (median {signed(median(dzs))}). The registered analysis gives d_z = <b>{signed(authors.dz)}</b> ({fmtP(authors.p)}), rank {rank} of {res.length}.
-        {sample === 'small' && <> Participants: {ids.join(', ')}.</>}
+        <span>
+          {res.length} specifications ({unique} with distinct scores). <b>{sig.length}</b> reach p &lt; .05: <b>{neg}</b> negative, <b>{pos}</b> positive. d_z ranges from{' '}
+          <b>{signed(sortedDz[0])}</b> to <b>{signed(sortedDz[sortedDz.length - 1])}</b> (median {signed(median(dzs))}). The recommended analysis gives d_z ={' '}
+          <b>{signed(authors.dz)}</b> ({fmtP(authors.p)}), rank {rank} of {res.length}.{sample === 'small' && <> Participants: {ids.join(', ')}.</>}
+        </span>
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table className="demo-table">

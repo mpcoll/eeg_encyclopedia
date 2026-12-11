@@ -1,0 +1,306 @@
+---
+description: "Researcher degrees of freedom in EEG analysis, the garden of forking paths, and how to show them: multiverse analysis and specification curves, many-analyst studies, pre-registration and registered reports, with a 576-specification multiverse of the ERP CORE N170 computed in the browser."
+status: review
+updated: 2026-12-11
+---
+import MVForkingPathsFig from '../../../components/figures/stats/MVForkingPathsFig.astro';
+import MVSpecCurve from '../../../components/demos/stats/MVSpecCurve.tsx';
+
+<TLDR>
+Every EEG analysis passes through dozens of defensible choices: filters, reference, artefact
+handling, baseline, electrodes, time window, measure, test. These **researcher degrees of
+freedom** are harmless when fixed in advance and dangerous when chosen after seeing the data,
+even with no intent to deceive: the analysis that "works" is the one that gets reported
+(the **garden of forking paths**). Two remedies complement each other. **Pre-registration** and
+**registered reports** fix the path before the data exist. A **multiverse analysis** runs every
+defensible combination and reports all results, often as a **specification curve** sorted by
+effect size with the choices shown underneath. A robust effect survives most of the multiverse; a
+fragile one appears only on some paths, and the multiverse shows which choices it depends on. Not
+every combination is defensible, though: a multiverse that includes biased measures will look
+robust for the wrong reason.
+</TLDR>
+
+## Intuition
+
+Take one data set and one question. Each processing step offers a few reasonable options, and
+the options multiply. The demo below uses six choices with two to four options each:
+
+<Figure title="Six forks, 576 paths">
+  <MVForkingPathsFig />
+  <Fragment slot="caption">The choices of the multiverse on this page: reference, low-pass filter, baseline, electrode, measurement window and measure. Each combination is a complete, defensible analysis of the same N170 data; their number is the product of the numbers of options. Highlighted: the measurement the ERP CORE authors recommended for the N170 (average reference, no additional low-pass, −200 to 0 ms baseline, PO8, 110–150 ms, mean amplitude). Real pipelines have many more forks (high-pass, artefact correction, rejection thresholds, epoch length, statistical model).</Fragment>
+</Figure>
+
+<Cite id="simmons2011" narrative /> showed by simulation that undisclosed flexibility in
+collecting and analysing data, such as choosing among dependent variables, adding participants
+after a look at the results or controlling for a covariate, raises the false-positive rate far
+above the nominal 5%. <Cite id="gelmanloken2014" narrative /> pointed out that no deliberate search
+is needed: a researcher who runs a single analysis, but would have run a different one had the
+data looked different, faces the same multiplicity. The data choose the path. In EEG, where the
+component, its window and its electrodes are often defined by looking at the grand average, the
+paths are many and the choice is easily made after the fact <Cite id="pernet2020" />.
+
+## Two remedies
+
+**Fix the path in advance.** A pre-registration records the hypotheses, the processing and the
+analysis before the data are seen, which separates confirmatory tests from exploration
+<Cite id="nosek2018" />. A **registered report** goes further: the introduction and methods are
+peer reviewed before data collection, and the journal commits to publishing the results whatever
+they are <Cite id="chambers2013" />, which also removes the publication filter described in
+[Small studies and inflated effects](../small-studies/). ERP CORE published recommended
+measurement windows and electrodes for seven components, which later studies can adopt as a
+priori parameters <Cite id="kappenman2021" />.
+
+**Show all the paths.** A **multiverse analysis** constructs every data set and result that the
+reasonable processing choices produce and reports them together, so the reader sees how much the
+conclusion depends on the choices <Cite id="steegen2016" />. A **specification curve** displays
+them: the estimates sorted from smallest to largest, with the choices of each specification marked
+underneath, followed by a joint test of whether the set of results is more extreme than expected
+under the null <Cite id="simonsohn2020" />. A multiverse does not choose a path; it describes the
+space of paths, and its value depends on which paths are admitted.
+
+## A multiverse of the N170
+
+The demo runs 576 analyses of the ERP CORE N170 averages of 37 participants
+<Cite id="kappenman2021" />, all computed in the browser. Each specification builds a
+difference wave for each participant, filters, baselines and scores it, then tests the scores
+against zero across participants. Two effects are available: the **face effect** (faces − cars
+at a right occipitotemporal site, the effect the paradigm was designed for) and a
+**lateralization** (right minus homologous left site, for faces), which is a weaker and less
+settled question.
+
+<Demo title="Specification curve of 576 N170 analyses" dataset="erpcore" caption="Real data: ERP CORE N170 averages, 37 participants. Each specification is one combination of reference (average or Cz), low-pass (none, or 30 or 20 Hz Butterworth applied forward and backward), baseline (−200 or −100 to 0 ms), electrode (PO8, P8, their mean, or O2; for the lateral contrast, minus PO7, P7, their mean or O1), window and measure (mean amplitude, most negative peak, or the mean of 7 samples around that peak), scored on the difference wave and tested with a one-sample t-test. Face effect, all participants: 522 of 576 specifications reach p < .05, all in the expected direction, with d_z from −2.48 to 0.13 (median −1.64); the recommended analysis gives d_z = −1.24. The measure matters most (median d_z −0.59 for mean amplitude, −1.84 for the peak) and the filter and baseline least. Switch to ‘Right − left’ (faces only): 384 specifications are significant, all negative, but the recommended analysis gives d_z = −0.05 (p = .75), and the mean-amplitude specifications sit around zero (median 0.02) while the peak-based ones are negative. Only 288 specifications are distinct, because a common reference cancels in a right − left difference. Then choose ‘12 at random’: with the default draw (participants 6, 12, 13, 18, 24, 26, 28, 31, 32, 33, 36 and 39), 98 specifications are significant, 20 negative and 78 positive: the same small sample supports opposite conclusions depending on the path.">
+  <MVSpecCurve client:visible />
+</Demo>
+
+What the curve shows:
+
+- **A robust effect survives the multiverse.** The face effect is significant in the expected
+  direction in 91% of the specifications, and the non-significant ones are all mean amplitudes, 48 of 54 in the late 140–180 ms
+  window, after the face effect has largely passed. Its size, however, varies by a factor of more than two
+  across defensible analyses: the recommended estimate is one point on a wide curve.
+- **The forks are not equally important.** The table under the curve gives the median d_z for each
+  option. For the face effect, the low-pass filter and the baseline barely matter, the reference
+  matters somewhat (faces produce a positive difference of about 2.7 µV at Cz in the same window, so
+  subtracting Cz deepens the negativity at PO8), and the measure and window matter most. A multiverse is also a sensitivity analysis.
+- **Not every path is equally valid.** The most negative peak of a difference wave is negative even
+  when there is no true difference, because noise always produces some negative excursion in the
+  window; peak measures are biased away from zero, increasingly so with fewer trials
+  ([Compare: ERP measurement methods](../../analysis/compare-erp-measures/)). For the lateral
+  contrast, all 384 significant specifications use the peak or the adaptive mean, which is centred
+  on the peak; none of the 192 mean-amplitude specifications is significant. A multiverse that counts these paths as equally defensible would call
+  a lateralization robust that the data do not show. Decide which specifications are valid before
+  counting them.
+- **Small samples make the paths diverge.** With 12 participants, the specification curve of the
+  lateral contrast crosses zero and has significant results on both sides. A study of 12 that
+  reports one of these paths reports a coin toss among paths, and its estimate inherits the
+  inflation of [small studies](../small-studies/).
+- **The nominal count overstates the multiverse.** Some choices make no difference to some contrasts
+  (here the reference, for a right − left difference): 576 specifications, 288 distinct results.
+  Report the effective number, and do not treat the share of significant specifications as a
+  p-value: the specifications are strongly dependent. A joint test needs a permutation or bootstrap
+  of the whole multiverse under the null <Cite id="simonsohn2020" />.
+
+<ClassicResult cite="clayson2021multiverse" title="The data-processing multiverse of the ERN and Pe">
+
+#### The question
+
+ERP scores pass through many processing decisions whose effects on data quality, reliability and
+the scores themselves were largely unknown. Can a multiverse of these decisions identify better
+pipelines, as a step towards standardization?
+
+#### What was done
+
+<Cite id="clayson2021multiverse" narrative /> processed error-related negativity (ERN) and error
+positivity (Pe) data from 298 healthy young adults through all combinations of high-pass filter,
+low-pass filter, ocular artefact correction, reference, baseline, scoring sensors and measurement
+procedure, yielding 3,456 ERN scores and 576 Pe scores per person. They evaluated the impact of
+each choice on data quality (between-trial standard deviations) and on the experimental effect
+(error versus correct trials).
+
+#### What was found
+
+The choices changed data quality and effects systematically. The optimized ERN pipeline used a
+15 Hz low-pass filter, ICA-based ocular correction and a region-of-interest score; the optimized Pe
+pipeline a 0.1 Hz high-pass, a 30 Hz low-pass, regression-based ocular correction, a −200 to 0 ms
+baseline and a region-of-interest score.
+
+#### Why it matters for the method
+
+The study uses the multiverse not only to test robustness but to choose: the pipeline is selected
+on criteria (data quality, the size of an established effect) that are defined before, and
+independently of, the question of interest. The same logic applies to the demo: choose the
+pipeline on the face effect or on the SME, then apply it to the question you care about.
+
+#### Many analysts
+
+Multiverses list the choices one team can think of. Many-analyst studies give the same data and
+hypotheses to independent teams. In fMRI, 70 teams testing nine hypotheses on one data set used no
+two identical workflows, and their conclusions varied substantially <Cite id="botviniknezer2020" />.
+EEGManyPipelines gave one unpublished EEG data set and predefined hypotheses to 168 analyst teams,
+396 researchers from 37 countries <Cite id="trubutschek2024" />; that paper describes the design
+of the project, whose results were not part of it. For frontal alpha asymmetry, a multiverse across
+five data sets found 13 significant results among 270 analyses <Cite id="kolodziej2021" />.
+
+</ClassicResult>
+
+## Building a multiverse
+
+1. **List the choices and their defensible options**, from the literature and guidelines, before
+   running anything. Leave out options known to be biased or invalid for the question (a peak
+   measure on a difference wave without a bias check; a reference that contains the effect).
+2. **Separate arbitrary choices from substantive ones.** Arbitrary choices (a 20 or 30 Hz low-pass)
+   belong in the multiverse. Choices that change the question (a different component, a different
+   population) are different analyses and belong in different multiverses.
+3. **Compute every specification** with the same code, so that only the choices differ. Record which
+   choices produce identical results.
+4. **Show the specification curve** with the choices underneath, and a summary of how much each
+   choice moves the result (the table in the demo).
+5. **Test the set jointly** if a single inference is needed, by repeating the whole multiverse on
+   data with the effect removed (sign-flipping participants’ scores for a one-sample test, permuting
+   labels for group comparisons) and comparing, for example, the median estimate or the number of
+   significant specifications with that null distribution <Cite id="simonsohn2020" />.
+6. **Pre-register the multiverse itself**, or at least the registered path within it, so that the
+   multiverse does not become one more fork.
+
+<TheMath>
+**Multiplicity of paths.** With $m$ independent tests of a true null at level $\alpha$, the probability
+that at least one is significant is $1 - (1-\alpha)^m$: 0.23 for $m = 5$, 0.64 for $m = 20$. Paths in a
+multiverse are strongly correlated, so the real inflation is smaller, but it is not zero, and it is
+largest when the choices act on the noise (window, electrode, measure) rather than on the signal.
+
+**One specification.** For participant $i$ the score is $s_i = M\big(B(F(w_i))\big)$, where $w_i$ is the
+difference wave after referencing, $F$ the low-pass filter, $B$ the baseline correction and $M$ the
+measure in the window. The test across $n$ participants is
+$t = \bar s / (\mathrm{SD}(s)/\sqrt n)$ with $n - 1$ degrees of freedom, and $d_z = \bar s/\mathrm{SD}(s)$.
+
+**Why references cancel.** With a common reference $r(t)$, a right − left difference is
+$(x_R - r) - (x_L - r) = x_R - x_L$: any common reference gives the same lateral difference wave.
+Filtering and baseline correction are linear, so they can be applied to the difference wave or to
+each condition with the same result; peaks are not linear, so the order matters for them.
+
+**Peak bias.** If the difference wave is pure noise $e(t)$ with SD $\sigma$ at each sample, the most negative
+value among $k$ roughly independent samples has expectation near $-\sigma\,\sqrt{2\ln k}$ for large $k$, not 0.
+A test of peak scores against zero then rejects even without an effect, and more often with noisier
+averages.
+
+**Joint test.** For a one-sample design, flipping the sign of each participant’s difference wave at
+random preserves the null distribution of the whole multiverse; recomputing all specifications for many
+flips gives the null distribution of any summary of the curve.
+</TheMath>
+
+<Choosing>
+- **Confirmatory question, established method:** pre-register one path, ideally as a registered report;
+  add a multiverse as a robustness check.
+- **New measure or contested literature:** run a multiverse of the defensible options and report the
+  specification curve; treat effects that appear only on some paths as hypotheses.
+- **Choosing a pipeline:** optimize on criteria independent of the hypothesis (SME, reliability, an
+  established effect), then apply it, as in <Cite id="clayson2021multiverse" narrative />.
+- **Results that differ across teams or pipelines:** describe the variation rather than picking the
+  preferred result; many-analyst designs quantify it.
+- **Pipeline order and preprocessing forks** are discussed in [Pipeline order](../../preprocessing/pipeline-order/)
+  and [Compare: baselines](../../analysis/compare-baselines/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Which analysis to report** | The pre-registered path, labelled confirmatory; everything else labelled exploratory | Pre-registration needs decisions before seeing data. |
+| **Which choices enter the multiverse** | Options defensible from the literature, excluding known biased measures | Too narrow: false robustness; too wide: invalid paths dilute the curve. |
+| **How to show it** | Specification curve with the choices underneath, plus the median effect for each option | Large multiverses need summaries; show both. |
+| **Inference across the multiverse** | A joint permutation or sign-flip test of a pre-specified summary | Counting significant specifications is not a test. |
+| **Sample size** | Enough for the registered path to have adequate power; small samples make paths diverge | Larger studies cost more. |
+| **Code and data** | Shared, so that any path can be rerun | Data sharing needs consent and curation. |
+</Decisions>
+
+<Pitfalls>
+- **Choosing the window, electrodes or measure from the grand average of the same contrast.** The
+  choice then captures part of the noise in the effect; use prior studies, independent data or an
+  orthogonal contrast <Cite id="pernet2020" />.
+- **Reporting the path that worked.** The garden of forking paths does not require trying many
+  analyses, only that the analysis depend on the data.
+- **Admitting biased specifications.** Peaks of difference waves are biased away from zero; in the
+  demo they make a null lateralization look robust.
+- **Reading the share of significant specifications as evidence.** In the demo, 384 of 576 paths
+  are significant for the lateral contrast, all of them peak-based; the specifications are not independent tests.
+- **Ignoring duplicate specifications.** Choices that cannot affect a contrast inflate the count.
+- **Using a multiverse to find the best p-value.** Selecting the strongest specification is the
+  problem a multiverse is meant to expose.
+</Pitfalls>
+
+## Python code
+
+The demo’s code panel reproduces the multiverse from the authors’ epoch files (MNE-Python, scipy,
+pandas and matplotlib). Its core, for scores already computed for every specification:
+
+<CodeToggle>
+
+```python
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+
+def specification_curve(spec, n_flips=1000, seed=0):
+    """spec: DataFrame with one row per specification, the choice columns, and 'scores'
+    (one array of participant scores per row). Returns the curve and a sign-flip test of its median t."""
+    rng = np.random.default_rng(seed)
+    S = np.vstack(spec["scores"].to_numpy())  # specifications x participants
+    t = stats.ttest_1samp(S, 0.0, axis=1).statistic
+    curve = spec.assign(t=t, dz=S.mean(1) / S.std(1, ddof=1)).sort_values("dz")
+    observed = np.median(t)
+    null = []
+    for _ in range(n_flips):  # flip each participant's sign in all specifications at once
+        flips = rng.choice([-1.0, 1.0], size=S.shape[1])
+        null.append(np.median(stats.ttest_1samp(S * flips, 0.0, axis=1).statistic))
+    p = (1 + np.sum(np.abs(null) >= abs(observed))) / (n_flips + 1)
+    return curve, observed, p
+```
+
+</CodeToggle>
+
+The browser multiverse is tested against numpy, scipy and MNE-Python (`filter_data` with the same
+Butterworth filter) for all 1152 specifications of both contrasts, and reproduces the authors’ N170
+mean amplitudes to 0.002 µV (`data/scripts/make_stats_z_fixtures.py`).
+
+<Reporting>
+Follow the COBIDAS MEEG recommendations <Cite id="pernet2020" /> for every processing step of the
+registered path: filters with their type, order and cut-offs, the reference, artefact handling, the
+baseline, and the latency windows and electrodes with their a priori justification. For a
+multiverse, add:
+
+- the list of choices and options, why each option is defensible, and which were excluded and why;
+- the number of specifications, and the number of distinct results;
+- the specification curve with the choices underneath, the median effect for each option, and the
+  registered or preferred path marked on it;
+- the joint test used, if any, and its result;
+- the pre-registration or registered report, with any deviations;
+- the code and, where possible, the data.
+
+> *"The pre-registered analysis (PO8, mean amplitude 110–150 ms, faces − cars) showed a larger
+> negativity for faces (d_z = −1.24, p < .001). Across 576 specifications (reference, low-pass,
+> baseline, electrode, window, measure), 522 were significant, all in the same direction (d_z −2.48 to
+> 0.13). The measure and window affected the effect size most; the filter and baseline least. A
+> lateralization analysis was not significant in the pre-registered specification (d_z = −0.05) and
+> was significant only for peak-based measures, which are biased on difference waves; we do not
+> interpret it."* (Numbers from the demo.)
+</Reporting>
+
+## Key references
+
+<References
+  ids={['simmons2011', 'gelmanloken2014', 'steegen2016', 'simonsohn2020', 'clayson2021multiverse', 'botviniknezer2020', 'trubutschek2024', 'kolodziej2021', 'nosek2018', 'chambers2013', 'kappenman2021', 'pernet2020']}
+  notes={{
+    simmons2011: 'Undisclosed flexibility in data collection and analysis inflates false positives.',
+    gelmanloken2014: 'The garden of forking paths: multiplicity without fishing.',
+    steegen2016: 'Multiverse analysis: report the results of all reasonable processing choices.',
+    simonsohn2020: 'Specification curve analysis: identify, display, and test jointly.',
+    clayson2021multiverse: 'The classic result: a processing multiverse of the ERN and Pe in 298 adults.',
+    botviniknezer2020: 'Seventy teams, one fMRI data set: substantial variation in conclusions.',
+    trubutschek2024: 'EEGManyPipelines: design of a many-analyst study of EEG analysis.',
+    kolodziej2021: 'Multiverse analysis of frontal alpha asymmetry and depression across five data sets.',
+    nosek2018: 'Pre-registration and the distinction between prediction and postdiction.',
+    chambers2013: 'Registered reports: peer review before data collection.',
+    kappenman2021: 'ERP CORE, the source of the real data and of the recommended N170 measurement.',
+    pernet2020: 'The published COBIDAS MEEG recommendations.',
+  }}
+/>

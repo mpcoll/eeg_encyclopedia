@@ -101,7 +101,7 @@ for method in ["bonferroni", "holm", "fdr_bh", "fdr_by"]:
 
 # maxT: the distribution of the largest |t| over all channels and time points under sign flips.
 # MNE draws its own random flips, so the count can differ from the browser's by a few points.
-t_obs, p_maxt, H0 = mne.stats.permutation_t_test(X.reshape(n, -1), n_permutations=${o.nPerm}, seed=1)
+t_obs, p_maxt, H0 = mne.stats.permutation_t_test(X.reshape(n, -1), n_permutations=${o.nPerm}, rng=1)
 summary("maxT", p_maxt.reshape(p.shape) <= alpha)
 print(f"maxT critical |t| = {np.percentile(H0, 100 * (1 - alpha)):.2f}, "
       f"Bonferroni critical |t| = {scipy.stats.t.ppf(1 - alpha / p.size / 2, n - 1):.2f}")
@@ -118,7 +118,7 @@ adjacency, names = mne.channels.find_ch_adjacency(info, "eeg")  # Delaunay neigh
 threshold = scipy.stats.t.ppf(1 - ${o.pThresh} / 2, n - 1)  # cluster-forming threshold, two-sided p < ${o.pThresh}
 t_obs, clusters, cluster_p, H0 = mne.stats.spatio_temporal_cluster_1samp_test(
     X.transpose(0, 2, 1),  # (participants, times, channels)
-    threshold=threshold, adjacency=adjacency, n_permutations=${o.nPerm}, tail=0, seed=1, out_type="indices")
+    threshold=threshold, adjacency=adjacency, n_permutations=${o.nPerm}, tail=0, rng=1, out_type="indices")
 print(f"|t| > {threshold:.2f} to form clusters; {len(clusters)} clusters")
 order = np.argsort([-abs(t_obs[c].sum()) for c in clusters])
 for k in order[:5]:
@@ -150,7 +150,7 @@ for e in range(${o.nExp}):
     noise *= 2.0 / noise.std(axis=1, keepdims=True)  # 2 µV SD per participant
     X = effect + noise
     t, clusters, p, H0 = mne.stats.permutation_cluster_1samp_test(
-        X, threshold=threshold, n_permutations=${o.nPerm}, tail=0, seed=e, out_type="indices", verbose=False)
+        X, threshold=threshold, n_permutations=${o.nPerm}, tail=0, rng=e, out_type="indices", verbose=False)
     sig = [c[0] for c, pc in zip(clusters, p) if pc < 0.05]
     if sig:
         idx = np.concatenate(sig)
