@@ -1,0 +1,313 @@
+---
+description: "Time-resolved decoding (MVPA) of EEG: training a classifier on the pattern across electrodes at every time point, cross-validation, shrinkage LDA, ROC AUC, chance levels and permutation tests, group inference, and why decoder weights are not brain maps. With ERP CORE N170 data decoded in the browser."
+updated: 2026-12-10
+status: review
+---
+import DCLive from '../../../components/demos/mvpa/DCLive.tsx';
+import DCGroup from '../../../components/demos/mvpa/DCGroup.tsx';
+import DCPatterns from '../../../components/demos/mvpa/DCPatterns.tsx';
+import DecodingPipelineFig from '../../../components/figures/mvpa/DecodingPipelineFig.astro';
+
+<TLDR>
+<Term id="time-resolved-decoding">Time-resolved decoding</Term> asks, at every time point, whether the
+**pattern across all electrodes** tells two conditions apart in single trials. A classifier is trained on
+part of the trials and **tested on trials it has never seen** (<Term id="cross-validation">cross-validation</Term>);
+the time course of its score says *when* the information is there, not where or how. For ERPs, a
+**shrinkage LDA** on z-scored channels and the **ROC AUC** (chance 0.5 whatever the class balance) are good
+defaults. Test against chance with **permutations** within participants and with a **one-sided test across
+participants** at the group level, corrected over time. Decoder **weights are not brain maps**: transform
+them into activation patterns before showing a topography.
+</TLDR>
+
+## The question decoding asks
+
+An ERP analysis asks whether the voltage at one electrode differs between conditions, then repeats the
+question at every electrode and time point ([mass-univariate analysis](../mass-univariate-glm/)).
+Decoding turns the question around: given the voltages at **all** electrodes at one moment of one trial,
+can we guess the condition? If a classifier does better than chance on new trials, the scalp pattern at
+that moment carries information about the condition, even if no single electrode shows a reliable
+difference. Repeating this at every sample gives a decoding time course, the multivariate cousin of a
+[difference wave](../difference-waves/).
+
+Decoding methods were long used in brain–computer interfaces before they were applied to cognitive
+questions with MEG and EEG (see the classic result below). <Cite id="grootswagers2017" narrative /> give a tutorial on its many choices and show
+on real data that choices at both the preprocessing stage (dimensionality reduction, subsampling, trial
+averaging) and the decoding stage (classifier, cross-validation design) change the results.
+
+<Figure title="Time-resolved decoding">
+  <DecodingPipelineFig />
+  <Fragment slot="caption">
+    At each time point every trial is a vector of channel values (here 28). The trials are split into
+    folds; a classifier fitted to the training folds draws a boundary between the classes and scores the
+    held-out fold. Repeating over folds and time points gives the cross-validated score as a function of
+    time. Schematic.
+  </Fragment>
+</Figure>
+
+## A decoder at every time point
+
+The demo decodes **faces versus cars** in the ERP CORE N170 task <Cite id="kappenman2021" />, for two
+participants whose every non-flagged trial is shipped with the page (about 75 per class, 28 channels,
+resampled to 50 Hz). At each of the 36 time points a classifier is trained and tested with 5-fold
+cross-validation, in your browser; the participants are the best decoder of the 37 and the median one.
+
+<Demo title="Decoding faces vs cars, one participant" dataset="erpcore" caption="Real data, decoded live: one participant’s faces and cars trials, 28 channels, 50 Hz. Default: each channel z-scored using the training trials only, then shrinkage LDA, 5-fold stratified cross-validation, ROC AUC averaged over folds. Participant 36 peaks at 0.895 around 180 ms and participant 39 at 0.818 around 160 ms; before the stimulus the scores scatter around 0.5. Set cross-validation to None: the classifier is now scored on the trials it was fitted to, the peak rises to 0.90–0.95 and, worse, the pre-stimulus baseline reaches 0.73–0.76, ‘decoding’ noise. Switch off shrinkage: 28 channels’ covariance from about 120 training trials is noisy and the peak drops (0.880 and 0.795). Logistic regression lands close to shrinkage LDA. Switch to accuracy: the dashed line is the accuracy that pure guessing exceeds with p = .05 for this many trials, about 0.57, well above 0.5. Average trials into pseudo-trials of 5 or 10 (formed separately in the training and test folds): peaks reach 1.0 because averages are much less noisy than trials, but the score now describes averages, and with only a few test pseudo-trials per fold the curve becomes coarse. Tick the null distribution: the labels are shuffled 100 times and the whole analysis rerun (about 15 s); the grey band is the pointwise 95% range of the shuffled scores and the red line the 95th percentile of each shuffle’s maximum, which controls the error rate over all time points at once. For participant 36 the observed curve crosses it from 121 ms.">
+  <DCLive client:visible />
+</Demo>
+
+**Why each default.** <Term id="shrinkage-lda">*Shrinkage LDA*</Term> is linear discriminant analysis whose covariance matrix is pulled
+toward a scaled identity by an amount computed from the data (Ledoit–Wolf); with tens of channels and
+around a hundred trials this regularization makes single-trial ERP classification far better than
+classical LDA <Cite id="blankertz2011" />, and it needs no hyperparameter search. *Z-scoring* puts channels on a
+common scale; like everything else that is fitted, it must be fitted on the training trials only, which
+is what a scikit-learn pipeline does. <Term id="roc-auc">*ROC AUC*</Term> uses the classifier's graded output, is 0.5 for a
+classifier that knows nothing whatever the proportion of each class, and stays meaningful in the P3
+oddball where frequent trials outnumber rare ones four to one: there, always answering "frequent"
+reaches 80% accuracy. *Stratified k-fold* keeps the class proportions in every fold; leave-one-out is
+unstable and biased, and repeated random splits are a better choice when there is time to compute
+them <Cite id="varoquaux2017" />.
+
+<TheMath>
+**LDA for two classes.** With class means $\mu_0, \mu_1$, pooled within-class covariance
+$\Sigma$ and class proportions $\pi_0, \pi_1$, the decision value of a trial $x$ (channels at one time) is
+
+$$
+f(x) = w^\top x + b, \qquad w = \Sigma^{-1}(\mu_1 - \mu_0), \qquad b = -\tfrac{1}{2}(\mu_1 + \mu_0)^\top w + \log\frac{\pi_1}{\pi_0},
+$$
+
+and the trial is assigned to class 1 when $f(x) > 0$.
+
+**Shrinkage.** The covariance estimate is
+$\hat\Sigma = (1 - \gamma) S + \gamma\, \nu I$, with $S$ the sample covariance, $\nu$ the mean of its
+eigenvalues (trace / $p$) and $\gamma \in [0, 1]$ chosen analytically to minimize the expected squared
+error (Ledoit–Wolf) <Cite id="ledoit2004" />. scikit-learn's `LinearDiscriminantAnalysis` with `solver="lsqr"` and
+`shrinkage="auto"` computes it on z-scored data, per class.
+
+**ROC AUC.** With $n_1$ test trials of class 1 and $n_0$ of class 0,
+
+$$
+\mathrm{AUC} = \frac{1}{n_1 n_0} \sum_{i \in 1} \sum_{j \in 0} \Big( [f(x_i) > f(x_j)] + \tfrac{1}{2}[f(x_i) = f(x_j)] \Big),
+$$
+
+the probability that a random class-1 trial outscores a random class-0 trial (Mann–Whitney $U / n_1 n_0$).
+
+**Binomial chance level.** For accuracy on $n$ independent test trials and $c$ balanced classes, the
+score that random guessing exceeds with probability $\alpha$ is $F^{-1}(1 - \alpha;\, n, 1/c) / n$,
+with $F$ the binomial distribution function <Cite id="combrisson2015" />. For $n = 150$ and $\alpha = .05$ it is 0.57.
+
+**Activation pattern.** For a linear decoder with weights $w$ on data with covariance $\Sigma_x$, the
+pattern is
+
+$$
+A = \frac{\Sigma_x w}{w^\top \Sigma_x w},
+$$
+
+the covariance of each channel with the decoder output, scaled <Cite id="haufe2014" />. For LDA without
+shrinkage, $A$ is proportional to $\mu_1 - \mu_0$, the ERP difference.
+</TheMath>
+
+## Is it above chance?
+
+**In one participant.** 0.5 (or 50%) is the <Term id="chance-level">chance level</Term> only for infinitely many trials. With finite
+samples a classifier that learns nothing scatters around it: on pure Gaussian noise, two-class decoding
+with small samples can reach 70% accuracy or more <Cite id="combrisson2015" />. Compare the observed score
+with a binomial threshold (accuracy only, and it assumes independent test trials) or, better, with a
+**permutation null**: shuffle the labels, rerun the whole pipeline, cross-validation included, and see how
+often shuffled data do as well. Taking each shuffle's maximum over time points gives one threshold that
+corrects for testing every time point, as in the demo above.
+
+**Across participants.** The usual group analysis enters each participant's time course into a test
+against 0.5 at every time point, corrected for multiple comparisons, for example with a
+[cluster-based permutation test](../../statistics/cluster-permutation/) <Cite id="maris2007" />. Because a
+true AUC cannot be below chance, the test is one-sided, and it has a narrower meaning than for ERP
+amplitudes: rejecting the null says that *some* participants carry information, not that the typical
+participant does, which makes it closer to a fixed-effects analysis <Cite id="allefeld2016" />. Inferring
+that the effect is prevalent in the population needs a prevalence analysis, which Allefeld and colleagues
+describe; at the least, show every participant's curve, as in the demo below.
+
+<Demo title="All participants: N170 and P3" dataset="erpcore" caption="Real data, every included ERP CORE participant (37 for N170, 34 for P3), decoded with the same pipeline as the demo above (computed with MNE-Python and scikit-learn; the browser reproduces these curves exactly for the two participants above). Thin grey lines: each participant; blue: mean ± SEM; red bar: time points in a significant cluster (one-sided test of AUC − 0.5, cluster-forming threshold p < .05, 1000 sign-flip permutations). N170 (faces vs cars): the mean peaks at 0.74 at 141 ms, individual peaks range from 0.67 to 0.94, and the cluster spans 81 to 601 ms. P3 (rare vs frequent letters): later and broader, peaking at 0.69 around 360 ms, with a cluster from 201 ms. Move the slider to pick out one participant: the spread is large, and the weakest participants barely leave the noise.">
+  <DCGroup client:visible />
+</Demo>
+
+Two things are worth noticing. The **N170 cluster starts at 81 ms**, before the N170 itself: faces and
+cars also differ in low-level properties that the visual P1 is sensitive to, and decoding has no way to
+know which differences you care about. And the cluster's edges are themselves uncertain: a cluster test
+controls the error rate for the claim that there is an effect somewhere in the cluster, not for its
+onset or offset <Cite id="sassenhagen2019" />. Resampling, low-pass and high-pass filters can also move
+information earlier in time (see Pitfalls).
+
+## Weights are not patterns
+
+It is tempting to plot the classifier's weights as a topography and read them as "where the
+information is". They are not that. A decoder combines channels to extract the signal *and cancel the
+noise*; a channel with no effect of its own can get a large weight because it measures noise that it helps
+subtract from another channel. Weights can therefore be large at channels whose activity is independent of
+the process of interest, while the parameters of forward models are not <Cite id="haufe2014" />. The
+remedy for linear decoders is to transform the weights into an **activation pattern**,
+$A = \Sigma_x w / (w^\top \Sigma_x w)$, which is the [same transformation](../temporal-response-functions/)
+used for backward temporal response functions.
+
+<Demo title="Weights, patterns and the ERP difference" dataset="erpcore" caption="Real data: at one time point, a decoder fitted to all of one participant’s trials (nothing is tested here; we only look at what it uses). Maps: the ERP difference, faces − cars, in µV; the decoder’s weights on the µV data, scaled to unit length; and its activation pattern, in µV. At 141 ms, where group decoding peaks, the ERP difference is the familiar occipito-temporal N170 effect, larger on the right (PO8 and P8 are marked). The pattern reproduces it; the weights do not: they mix signs between neighbouring electrodes and can be large far from the effect. Move to 161 ms for participant 36: the difference reverses, because this participant’s N170 peaks about 20 ms earlier for faces than for cars; a decoder exploits a latency difference as readily as an amplitude difference. With LDA without shrinkage the pattern is exactly the ERP difference up to a scale factor; shrinkage and logistic regression change it only slightly. ‘Mean of 37’ averages the unit-length weights and the patterns over all participants: the patterns agree across people; the averaged weights are smoother because weights that differ between people partly cancel, yet they still differ from the pattern. With participant 39 and LDA without shrinkage, the largest weights sit at the frontal pole while the pattern is the N170 effect.">
+  <DCPatterns client:visible />
+</Demo>
+
+What a decoder does *not* tell you: that the brain uses the information it finds, or what the
+information is. A classifier can exploit any systematic difference: low-level stimulus properties, eye
+movements, blinks or muscle activity that differ between conditions. If eye movements could differ
+between the classes, decode the EOG channels alone, or check the patterns for an ocular topography.
+
+## A classic result
+
+<ClassicResult cite="cichy2014" title="Resolving object recognition in space and time">
+
+<Cite id="cichy2014" narrative /> recorded MEG and fMRI while participants viewed 92 images of
+objects. Classifying the MEG patterns over time showed the time course of object processing: individual
+images were discriminated early, while ordinate and superordinate category levels emerged later. By comparing the similarity structure of MEG patterns over time with that of fMRI
+patterns in each region (see [representational similarity analysis](../rsa/)), they linked early MEG
+responses to primary visual cortex and later ones to inferior temporal cortex, and they related the
+human MEG signals to single-unit recordings in monkey inferior temporal cortex.
+
+Its logic, decoding within participants at each time point and then making inferences on the time
+courses across participants, is the one used in the demos above, here with a single pair of
+categories.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the same conditions recur over many trials per participant; the information of interest
+  is linearly readable from the scalp pattern at one time (or a short window).
+- **Use it when:** you want to know *when* conditions can be told apart without choosing electrodes in
+  advance; effects are distributed over many electrodes; you want a single, comparable measure across
+  conditions, tasks or participants (for example, as input to
+  [temporal generalization](../temporal-generalization/) or [RSA](../rsa/)).
+- **It falls short when:**
+  - you need to know where or how conditions differ (use the patterns, the
+    [ERP components](../erp-components/) or [source analysis](../../source/why-source/));
+  - trials are few: scores from a few dozen trials per class are very noisy;
+  - conditions differ in artifacts, eye movements or low-level properties you cannot control.
+- **Alternatives:** [mass-univariate analysis](../mass-univariate-glm/) with a correction over
+  channels and time; [RSA](../rsa/) for more than two conditions; for continuous stimuli, backward
+  [temporal response functions](../temporal-response-functions/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Features** | All scalp channels at one time point, after the usual [preprocessing](../../preprocessing/pipeline-order/); optionally downsample to 50–100 Hz | Windows of several samples add information but blur timing; more features need more trials. |
+| **Classifier** | Shrinkage LDA (Ledoit–Wolf) on z-scored channels | Logistic regression and linear SVM perform similarly with sensible regularization; see [classifiers compared](../compare-classifiers/). |
+| **Cross-validation** | Stratified 5-fold, repeated with several random splits if time allows | Leave-one-out is unstable; fewer folds train on fewer trials. |
+| **Score** | ROC AUC | Accuracy is easier to communicate but depends on class balance and on the decision threshold. |
+| **Pseudo-trials** | None for single-trial questions; averages of a few trials for many-class or low-SNR designs | Higher scores on less, noisier samples; formed separately in training and test sets. |
+| **Within-participant test** | Label permutation (≥ 100 shuffles, maximum over time) | Binomial thresholds hold only for accuracy and independent test trials. |
+| **Group test** | One-sided cluster-based permutation test of AUC − 0.5 over time | Says the effect is present in some participants, not prevalent; cluster edges are not onsets. |
+</Decisions>
+
+<Pitfalls>
+- **Testing on the training trials.** Without cross-validation every time point, the baseline included,
+  looks decodable (0.73 to 0.76 AUC before the stimulus in the demo). The same circularity creeps in
+  whenever anything is chosen using all the data: channels picked from the grand ERP, a regularization
+  strength tuned on the test folds, a time window chosen where decoding was best
+  <Cite id="kriegeskorte2009" />.
+- **Fitting preprocessing on all trials.** Scaling, PCA or ICA fitted before the split lets the test
+  trials leak into training. Put them inside the pipeline.
+- **Decoding that starts too early.** High-pass filters, and to a lesser extent low-pass filtering and
+  resampling, spread information in time; with baseline correction a later effect can be displaced into
+  the baseline or other silent periods, especially visible in temporal generalization, even with
+  cut-offs as low as 0.05 Hz <Cite id="vandriel2021" />. Report the filters, prefer low high-pass cut-offs,
+  and be wary of onsets that precede plausible latencies (see
+  [filtering](../../preprocessing/filtering/)).
+- **Reading cluster edges as onsets.** A significant cluster from 81 ms does not establish that the effect
+  starts at 81 ms <Cite id="sassenhagen2019" />.
+- **Accuracy with unbalanced classes.** With four frequent trials for every rare one, a classifier that
+  always says "frequent" scores 80%. Use AUC or balanced accuracy, or balance the classes.
+- **Treating 50% as chance in small samples.** With few trials chance scores scatter widely
+  <Cite id="combrisson2015" />; use permutations.
+- **Comparing scores across pipelines.** <Term id="pseudo-trials">Pseudo-trial</Term> size, the number of trials, the number of channels
+  and the classifier all change the score. A higher AUC on averages is not more information.
+- **Plotting weights as brain maps.** Transform them into patterns first <Cite id="haufe2014" />.
+- **Reading decodability as use.** Information that a classifier finds in the EEG may be epiphenomenal
+  for the brain, or may come from eye movements and other confounds.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.decoding import SlidingEstimator, cross_val_multiscore
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+# epochs: one participant, two conditions; 50 Hz is plenty for ERP decoding
+epochs = epochs.copy().resample(50)
+X = epochs.get_data(picks="eeg")                      # trials x channels x times
+y = (epochs.events[:, 2] == epochs.event_id["faces"]).astype(int)
+
+clf = make_pipeline(StandardScaler(),                 # fitted on training trials only
+                    LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+scores = cross_val_multiscore(SlidingEstimator(clf, scoring="roc_auc"), X, y, cv=cv)
+auc = scores.mean(axis=0)                             # one value per time point
+
+# Permutation null for this participant (maximum over time)
+rng = np.random.default_rng(0)
+null_max = [cross_val_multiscore(SlidingEstimator(clf, scoring="roc_auc"), X, rng.permutation(y), cv=cv)
+            .mean(axis=0).max() for _ in range(200)]
+threshold = np.percentile(null_max, 95)
+
+# Activation patterns (Haufe et al., 2014) from a decoder fitted on all trials
+from mne.decoding import LinearModel, get_coef
+model = make_pipeline(StandardScaler(), LinearModel(LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto")))
+sl = SlidingEstimator(model).fit(X, y)
+patterns = get_coef(sl, "patterns_", inverse_transform=True)   # channels x times
+mne.EvokedArray(patterns, epochs.info, tmin=epochs.tmin).plot_topomap(times=[0.1, 0.16, 0.25])
+```
+
+</CodeToggle>
+
+The demos' code panels give runnable versions on the ERP CORE files, with the browser's folds and
+shuffles ported so that the numbers match.
+
+<Reporting>
+Report the features (channels, time resolution, any windowing or dimensionality reduction), the
+classifier and its regularization, the cross-validation scheme (folds, repetitions, stratification), the
+score, how trials were balanced or averaged, and how chance was assessed within and across participants,
+including the correction over time. COBIDAS MEEG asks that decoding use cross-validation in which independent
+subsets of the data estimate the parameters, fit the classifier and measure performance, that the choice of
+data split be justified, that any normalization across channels (and its covariance estimator) be described,
+and that the score be reported with its chance level <Cite id="pernet2020" />.
+
+> *"At each time point (50 Hz, −100 to 600 ms), faces and cars were decoded from the 28 scalp channels
+> with shrinkage LDA (Ledoit–Wolf; scikit-learn 1.10, MNE-Python 1.13) after z-scoring each channel within
+> the training folds, using stratified 5-fold cross-validation and ROC AUC as the score. Group-level
+> decoding was tested against 0.5 with a one-sided cluster-based permutation test over time (cluster-forming
+> threshold p < .05, 1000 permutations); decoding was above chance from 81 to 601 ms (p < .001), peaking at
+> 141 ms (mean AUC = 0.74)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['grootswagers2017', 'cichy2014', 'blankertz2011', 'haufe2014', 'combrisson2015', 'varoquaux2017', 'allefeld2016', 'vandriel2021', 'sassenhagen2019', 'king2014', 'maris2007', 'kriegeskorte2009', 'ledoit2004', 'pernet2020', 'kappenman2021']}
+  notes={{
+    grootswagers2017: 'Tutorial on time-resolved decoding of MEG/EEG, showing how preprocessing and decoding choices change the results.',
+    cichy2014: 'The classic result above: the time course of object recognition from MEG decoding, linked to fMRI by RSA.',
+    blankertz2011: 'Shrinkage LDA for single-trial ERP classification, and spatial patterns versus spatial filters.',
+    haufe2014: 'Why decoder weights are not interpretable as brain maps, and how to turn them into activation patterns.',
+    combrisson2015: 'Chance levels with small samples: up to 70% accuracy or more on noise; binomial and permutation solutions.',
+    varoquaux2017: 'Cross-validation for decoders: leave-one-out is unstable and biased; prefer repeated random splits.',
+    allefeld2016: 'Why a t-test on decoding accuracies across participants does not support population inference, and prevalence inference instead.',
+    vandriel2021: 'High-pass filtering (and baseline correction) displaces decodable patterns into silent periods.',
+    sassenhagen2019: 'Cluster-based permutation tests do not establish the latency or location of an effect.',
+    king2014: 'Temporal generalization, the extension of time-resolved decoding on the next page.',
+    maris2007: 'Cluster-based permutation tests for EEG and MEG.',
+    kriegeskorte2009: 'Circular analysis (double dipping) and how to avoid it.',
+    ledoit2004: 'The shrinkage covariance estimator used by shrinkage LDA.',
+    pernet2020: 'The published COBIDAS MEEG recommendations on what to report.',
+    kappenman2021: 'ERP CORE, the source of the N170 and P3 data in the demos (CC BY-SA 4.0).',
+  }}
+/>

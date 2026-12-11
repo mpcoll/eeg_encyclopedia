@@ -1,0 +1,75 @@
+---
+/** Why cross-validated distances are unbiased: the true pattern difference δ, two noisy estimates
+ *  d1 = δ + e1 and d2 = δ + e2 from independent halves of the data. |d|² overestimates |δ|² by the
+ *  noise; d1·d2 does not, because e1 and e2 are independent. Right: with no true difference, |d|²
+ *  is always positive, d1·d2 scatters around 0. Schematic geometry, fixed values. */
+const O = { x: 70, y: 230 };
+const S = 1;
+const delta = { x: 150, y: -70 };
+const e1 = { x: 30, y: -50 };
+const e2 = { x: -40, y: 30 };
+const d1 = { x: delta.x + e1.x, y: delta.y + e1.y };
+const d2 = { x: delta.x + e2.x, y: delta.y + e2.y };
+const P = (v: { x: number; y: number }) => `${O.x + S * v.x},${O.y + S * v.y}`;
+// right panel: null case, many draws of |d|² and d1·d2 (deterministic pseudo-random values)
+const rand = (k: number) => {
+  const s = Math.sin(k * 12.9898) * 43758.5453;
+  return s - Math.floor(s);
+};
+const gauss = (k: number) => Math.sqrt(-2 * Math.log(rand(k) + 1e-9)) * Math.cos(2 * Math.PI * rand(k + 1000));
+const draws = Array.from({ length: 28 }, (_, k) => {
+  const a = [gauss(k), gauss(k + 50)];
+  const b = [gauss(k + 100), gauss(k + 150)];
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return { sq: m[0] ** 2 + m[1] ** 2, cv: (a[0] * b[0] + a[1] * b[1]) / 2 };
+});
+const RX = 430;
+const RZ = 150; // y of zero
+const sc = 24;
+---
+<svg viewBox="0 0 660 300" role="img" class="fig-xnobis"
+  aria-label="Left: the true difference between two condition patterns is a vector delta. Each half of the data gives a noisy estimate of it: d1 equals delta plus noise e1, d2 equals delta plus noise e2. The squared length of an estimate is on average the squared length of delta plus the squared length of the noise, so it overestimates the distance. The product d1 dot d2 has expected value delta squared, because the two noise vectors are independent. Right: when the two conditions do not differ, squared distances from repeated experiments are all positive, while the cross-validated products scatter around zero.">
+  <style>
+    .fig-xnobis text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 15px; }
+    .fig-xnobis .small { font-size: 13px; fill: var(--fig-muted); }
+    .fig-xnobis .head { font-weight: 650; }
+    .fig-xnobis .delta { stroke: var(--fig-ink); stroke-width: 2.4; fill: none; }
+    .fig-xnobis .d1 { stroke: var(--fig-pos); stroke-width: 2; fill: none; }
+    .fig-xnobis .d2 { stroke: var(--fig-neg); stroke-width: 2; fill: none; }
+    .fig-xnobis .noise { stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 4 3; fill: none; }
+    .fig-xnobis .axis { stroke: var(--fig-muted); stroke-width: 1; }
+    .fig-xnobis .sq { fill: var(--fig-pos); opacity: 0.8; }
+    .fig-xnobis .cv { fill: var(--fig-accent); opacity: 0.85; }
+    .fig-xnobis .ahk { fill: var(--fig-ink); }
+    .fig-xnobis .ahp { fill: var(--fig-pos); }
+    .fig-xnobis .ahn { fill: var(--fig-neg); }
+  </style>
+  <defs>
+    <marker id="xn-k" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ahk" /></marker>
+    <marker id="xn-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ahp" /></marker>
+    <marker id="xn-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ahn" /></marker>
+  </defs>
+
+  <text x="14" y="24" class="head">One pattern difference, two halves of the data</text>
+  <path d={`M${P({ x: 0, y: 0 })} L${P(delta)}`} class="delta" marker-end="url(#xn-k)" />
+  <path d={`M${P({ x: 0, y: 0 })} L${P(d1)}`} class="d1" marker-end="url(#xn-p)" />
+  <path d={`M${P({ x: 0, y: 0 })} L${P(d2)}`} class="d2" marker-end="url(#xn-n)" />
+  <path d={`M${P(delta)} L${P(d1)}`} class="noise" />
+  <path d={`M${P(delta)} L${P(d2)}`} class="noise" />
+  <circle cx={O.x} cy={O.y} r="3" fill="var(--fig-ink)" />
+  <text x={O.x + delta.x + 8} y={O.y + delta.y + 6}>δ (true)</text>
+  <text x={O.x + d1.x - 4} y={O.y + d1.y - 8} style="fill: var(--fig-pos)">d₁ = δ + e₁</text>
+  <text x={O.x + d2.x - 34} y={O.y + d2.y + 22} style="fill: var(--fig-neg)">d₂ = δ + e₂</text>
+  <text x="14" y="262">E|d₁|² = |δ|² + E|e₁|²  (biased up)</text>
+  <text x="14" y="284">E[d₁·d₂] = |δ|²  (e₁, e₂ independent)</text>
+
+  <text x={RX - 20} y="24" class="head">No true difference: 28 repeats</text>
+  <line x1={RX - 10} x2={640} y1={RZ} y2={RZ} class="axis" />
+  <text x={RX - 16} y={RZ + 4} class="small" text-anchor="end">0</text>
+  {draws.map((d, k) => <rect x={RX + k * 3.2} y={RZ - d.sq * sc} width="2.4" height={d.sq * sc} class="sq" />)}
+  {draws.map((d, k) => <rect x={RX + 125 + k * 3.2} y={d.cv > 0 ? RZ - d.cv * sc : RZ} width="2.4" height={Math.abs(d.cv) * sc} class="cv" />)}
+  <text x={RX} y="274" class="small">squared distance</text>
+  <text x={RX} y="290" class="small">always &gt; 0</text>
+  <text x={RX + 125} y="274" class="small">cross-validated</text>
+  <text x={RX + 125} y="290" class="small">mean ≈ 0</text>
+</svg>

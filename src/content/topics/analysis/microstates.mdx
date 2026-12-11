@@ -1,0 +1,341 @@
+---
+description: "EEG microstates: global field power, polarity-invariant clustering of scalp maps (modified k-means), choosing the number of classes, back-fitting and smoothing, durations, occurrence, coverage and transitions, and what the canonical classes A–D can and cannot tell you."
+status: review
+updated: 2026-12-10
+---
+import MSExplorer from '../../../components/demos/other/MSExplorer.tsx';
+import MSPeaks from '../../../components/demos/other/MSPeaks.tsx';
+import MSGroup from '../../../components/demos/other/MSGroup.tsx';
+import MSPipeline from '../../../components/figures/other/MSPipeline.astro';
+
+<TLDR>
+At any instant, the EEG over the whole scalp forms one **map**. In resting EEG, the shape of that map
+does not change continuously: it stays nearly constant for around 100 ms while its strength waxes and
+wanes, then jumps to another shape. These periods are **<Term id="microstate">microstates</Term>**.
+The analysis takes the maps at the peaks of the <Term id="gfp">global field power</Term>, clusters them
+into a few classes with a <Term id="modified-k-means">modified k-means</Term> that ignores polarity, then
+**back-fits** the class maps to every sample. The result is a sequence of labels, summarized by the mean
+**duration**, **occurrence** per second and **coverage** of each class, and by the **transitions**
+between them. Four classes (A–D) explain most of the topographic variance of resting EEG in many
+studies, but the number is a choice, the maps depend on the filter band, the reference and the
+dominant rhythm (often alpha), and the classes are labels, not proven networks.
+</TLDR>
+
+## What a microstate is
+
+<Cite id="lehmann1987" narrative /> looked at resting alpha EEG as a series of scalp maps rather than as
+a set of channels. The configuration of the field (where the positive and negative poles are) stayed
+stable over successive maps, while its polarity reversed with every half cycle of the alpha rhythm,
+before jumping to a new configuration. They called these stable periods **brain micro-states** and
+proposed that different configurations reflect different steps of information processing. Because a
+map is reference-free in shape, the approach describes the activity of the whole brain at once, at the
+temporal resolution of EEG.
+
+Two quantities carry the analysis. The <Term id="gfp">global field power</Term> (GFP) is the spatial
+standard deviation of the map: high when the field has strong poles, low between two configurations
+or at a polarity reversal. The **spatial correlation** between two maps measures how similar their
+shapes are, whatever their strength; microstate analyses use its absolute value, so that a map and its
+inverse count as the same state.
+
+<Figure title="Microstate analysis in three steps" maxWidth="680px">
+  <MSPipeline />
+  <Fragment slot="caption">Schematic. (1) The maps at the GFP peaks, where the signal-to-noise ratio of the topography is highest, are collected. (2) They are clustered into k classes; a map and its polarity-reversed copy belong to the same class. (3) Every sample is assigned to the class whose map it matches best, which gives a sequence of segments; smoothing removes segments shorter than its window, and the temporal parameters are computed from the sequence.</Fragment>
+</Figure>
+
+<Demo title="Maps at successive GFP peaks" dataset="eegbci" caption="Real data: EEGBCI participant 2 at rest, 64 electrodes, average reference, 2–20 Hz, 128 Hz. Top: the GFP over 0.6 s with its peaks (dots). Below: the raw map at each peak and its spatial correlation r with the previous one. In the default window (eyes closed, 4.2 s), all 13 maps have the same configuration and every r is negative (−0.67 to −0.95): the field keeps its shape while its polarity reverses about every 50 ms, with each half cycle of the alpha rhythm, as Lehmann and colleagues described. Move the window to see the configuration change, and switch to eyes open, where alpha is weaker and the sequences of reversals are shorter and less regular.">
+  <MSPeaks client:visible />
+</Demo>
+
+## The pipeline
+
+### Preprocessing
+
+Microstate analyses usually band-pass the data between about 1–2 and 20–40 Hz; 2–20 Hz is common for
+resting EEG <Cite id="michel2018" />. The maps must be computed with the **average reference**
+(see [referencing](../../preprocessing/referencing/)): GFP and spatial correlation are then
+independent of the recording reference, while a single reference electrode would distort every map.
+Bad channels should be interpolated rather than dropped, so that every recording has the same
+montage, and stretches with artifacts excluded: an eye blink is a strong, stable map and will become a
+class of its own if it is left in.
+
+### Clustering: modified k-means
+
+The maps at the GFP peaks are clustered into k classes. The **modified k-means**
+<Cite id="pascualmarqui1995" /> differs from ordinary k-means in two ways: a map is assigned to the class
+whose template has the largest *absolute* projection (polarity is ignored), and each template is
+updated as the first principal component of its members rather than their mean (the mean of a map and
+its inverse would be zero). The result depends on the starting templates, so the algorithm is run from
+many random starts and the solution with the highest <Term id="gev">global explained variance</Term>
+(GEV) is kept. An alternative, the atomize-and-agglomerate hierarchical clustering (AAHC), starts from
+every map as its own class and merges them, which removes the random starts.
+
+### Back-fitting and smoothing
+
+The class maps are then **back-fitted**: every sample (or only every GFP peak, with the labels
+interpolated between peaks) gets the label of the template it correlates with best. Near the minima of
+GFP the map is weak and noisy, and without smoothing the labels flicker from sample to sample.
+<Cite id="pascualmarqui1995" narrative /> proposed a temporal smoothing that penalizes labels differing
+from their neighbours within a window, with a strength λ; pycrostates exposes it as `factor` and
+`half_window_size`.
+
+### Parameters
+
+From the label sequence, for each class:
+
+- **mean duration**: the average length of its uninterrupted segments, in ms;
+- **occurrence**: the number of its segments per second of labelled data;
+- **coverage**: the fraction of labelled samples it occupies;
+- **GEV**: its share of the explained variance;
+- **transition probabilities**: given that a segment of class $i$ ends, how often the next one is $j$.
+
+<Demo title="Microstates of one recording, computed in your browser" dataset="eegbci" caption="Real data: 25 s of EEGBCI participant 2 at rest (64 electrodes, average reference, 2–20 Hz, 128 Hz); hatched stretches, where GFP exceeded 3 times its median, are excluded. The modified k-means runs on the GFP peaks for k = 2 to 8 (20 random starts each, the best GEV kept); the maps are named after the group maps below they resemble most (r under each map). With the defaults (eyes closed, k = 4, λ = 10, half-window 5 samples), the 554 peaks give four maps that match the group maps A–D (r = 0.86 to 0.96), the GEV is 72.8% at the peaks and 53.6% over all labelled samples, and segments last 145–152 ms on average with 1.5–2.0 occurrences per second. Set λ to 0: the labels flicker and mean durations drop to 17–19 ms, about two samples, while the GEV rises to 63.8% (each sample takes its best map). Any λ of 1 or more gives nearly the same labels here; the half-window sets the shortest surviving segment. Switch to eyes open: 17% of the 25 s is excluded for artifacts, the GEV of the 523 remaining peaks falls to 55.7%, and no map resembles class B well (two resemble C): with 25 s of data, individual maps are noisy. The GEV curve rises with every k (66.0% to 78.3% with eyes closed) and has no clear elbow.">
+  <MSExplorer client:visible />
+</Demo>
+
+## Choosing the number of classes
+
+More classes always explain more variance, so GEV alone cannot choose k: in the demo it grows from 66%
+at k = 2 to 78% at k = 8 with no elbow. Criteria that balance fit against the number of classes include
+the **cross-validation criterion** <Cite id="pascualmarqui1995" />, which corrects the residual variance
+for the degrees of freedom left by k templates on the number of electrodes, and the
+**Krzanowski–Lai criterion**, which looks for the k at which the gain in fit drops most sharply. They
+often disagree, and they are noisy for single recordings. In practice, many studies fix k = 4 to
+compare with the literature, or choose k at the group level with several criteria and report them.
+
+Four classes, labelled **A** (right-frontal to left-posterior orientation), **B** (left-frontal to
+right-posterior), **C** (anterior–posterior) and **D** (fronto-central, with a more medial maximum),
+are found in many resting-state studies and explain a large part of the variance <Cite id="michel2018,koenig2002" />.
+With more electrodes and more participants, more classes appear: <Cite id="custo2017" narrative />
+found seven topographies in 164 participants recorded with 256 electrodes. The letters are a
+convention for *recognizing* maps across studies, assigned by visual similarity to published
+templates; they are not produced by the algorithm, whose class order and polarity are arbitrary.
+
+### Individual and group maps
+
+Each participant's maps can be clustered separately, and the individual maps then clustered again
+into group maps (the two-step approach), or the GFP peaks of all participants pooled. Group maps are
+then back-fitted to every recording, which makes the parameters comparable: class A means the same
+template for everyone. The cost is that a participant whose own maps differ from the group's is
+described by templates that fit them less well.
+
+<Demo title="Group microstates in 20 participants, eyes open and closed" dataset="eegbci" caption="Real data: EEGBCI participants 1–20, 60 s each with eyes open and closed, preprocessed as above (bad channels of participants 3 and 4 interpolated; high-GFP stretches excluded: 11.6% of the samples with eyes open, 2.0% closed). Each recording was clustered into 4 classes, the 160 individual maps were clustered into the 4 group maps shown (labelled A–D by eye), and the group maps were back-fitted to every recording (λ = 10, half-window 5 samples). Mean durations are 100–126 ms with eyes open and 106–145 ms with eyes closed, with C the longest and most frequent class in both; durations are longer with eyes closed for 13 to 16 of the 20 participants depending on the class, while coverage barely changes. The group maps explain 27.9% of the variance with eyes open and 41.7% closed (all labelled samples, not just peaks). Show ‘Match of own maps’: each participant’s best-matching individual map correlates with the group map at 0.83–0.94 on average, but below 0.8 for 8 or 9 of the 20 participants for classes A, B and D with eyes open.">
+  <MSGroup client:visible />
+</Demo>
+
+<TheMath>
+With $\mathbf{v}_t \in \mathbb{R}^{C}$ the average-referenced map at sample $t$ ($C$ electrodes,
+$\bar v_t = 0$), the global field power is
+
+$$
+\mathrm{GFP}_t = \sqrt{\frac{1}{C} \sum_{c=1}^{C} v_{c,t}^2 } .
+$$
+
+**Modified k-means** on the $N$ GFP-peak maps, with unit-norm templates $\mathbf{a}_1,\dots,\mathbf{a}_k$:
+assign each map to $L_t = \arg\max_j |\mathbf{a}_j^\top \mathbf{v}_t|$; replace each template by the
+normalized first eigenvector of $\sum_{t: L_t = j} \mathbf{v}_t \mathbf{v}_t^\top$, approximated by one
+power iteration $\mathbf{a}_j \propto \sum_{t: L_t = j} (\mathbf{a}_j^\top \mathbf{v}_t)\, \mathbf{v}_t$;
+repeat until the residual variance
+
+$$
+\sigma^2_\mu = \frac{1}{N (C - 1)} \sum_{t} \left( \lVert \mathbf{v}_t \rVert^2 - (\mathbf{a}_{L_t}^\top \mathbf{v}_t)^2 \right)
+$$
+
+changes by less than a relative tolerance. The **global explained variance** is
+
+$$
+\mathrm{GEV} = \frac{\sum_t \left( \mathrm{GFP}_t \cdot \operatorname{corr}(\mathbf{v}_t, \mathbf{a}_{L_t}) \right)^2}{\sum_t \mathrm{GFP}_t^2} .
+$$
+
+**Smoothing** <Cite id="pascualmarqui1995" />: with $e$ the residual variance of the unsmoothed
+labels and $N_j(t)$ the number of samples labelled $j$ within $\pm h$ samples of $t$, each iteration
+relabels every sample by
+
+$$
+L_t = \arg\min_j \left[ \frac{\lVert \mathbf{v}_t \rVert^2 - (\mathbf{a}_j^\top \mathbf{v}_t)^2}{2 e (C - 1)} - \lambda\, N_j(t) \right] ,
+$$
+
+until the residual variance stops changing. The first term is about 0.5 on average, so for λ ≥ 1 the
+neighbourhood term dominates and the smoothing approaches a majority vote within the window.
+
+**Parameters** for class $j$, from the runs (uninterrupted segments) of the label sequence, with $T$
+labelled samples at sampling rate $f_s$: mean duration = mean run length $/ f_s$; occurrence =
+number of runs $\cdot f_s / T$; coverage = samples labelled $j$ $/ T$.
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="britz2010" title="Microstates and fMRI resting-state networks">
+
+#### The question
+
+Resting-state fMRI describes spontaneous brain activity as a handful of large-scale networks whose
+BOLD signals fluctuate together over seconds. Microstates describe it as a handful of scalp maps that
+alternate every ~100 ms. <Cite id="britz2010" narrative /> asked whether the two descriptions are
+related.
+
+#### What they did
+
+They recorded 64-channel EEG simultaneously with fMRI in participants resting with eyes closed,
+identified four microstate classes, and used the time course of each class (convolved with the
+haemodynamic response) as a regressor for the BOLD signal.
+
+#### What they found
+
+The four microstate time courses were associated with BOLD fluctuations in four distinct sets of
+regions, which resembled resting-state networks previously described with fMRI; none corresponded to
+the default-mode network. Because a microstate lasts around 100 ms while a BOLD network fluctuates over
+about 10 s, they concluded that the resting-state networks reflect fast-switching electrical activity
+summarized at a slow time scale.
+
+#### Why it matters for the method
+
+This study is the main reason microstates are described as the electrophysiological signature of
+resting-state networks, and why changes in their durations or occurrences are interpreted as changes
+in network dynamics. Note what it shows and what it does not: a correlation between the time courses of
+four classes and BOLD signals, not that each class is generated by one network.
+
+#### Later critiques and extensions
+
+<Cite id="custo2017" narrative /> estimated the sources of seven microstate classes in 164
+participants and found that each involved several regions, with partly overlapping generators. <Cite id="milz2017" narrative />
+found in two datasets that the strength and spatial distribution of intracortical **alpha** activity
+mainly determined which of classes A–D appeared, with class C showing stronger alpha than the others,
+which ties the classes closely to the alpha rhythm. The review by <Cite id="michel2018" narrative />
+summarizes the evidence and the open questions.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** many electrodes (at least 19–32; more is better), the average reference, data band-passed
+  around the dominant activity (typically 2–20 Hz), and a few minutes of artifact-free data per
+  condition.
+- **Use it when:** you want to describe the global temporal structure of spontaneous EEG (or of the
+  scalp field in an ERP) in a reference-free way, and to compare durations, occurrences and
+  transitions between groups or states.
+- **It falls short when:**
+  - recordings are short or few electrodes are available;
+  - the classes are interpreted as specific networks or cognitive operations without further evidence;
+  - groups differ in alpha power or in artifacts, which change the maps and the parameters;
+  - individual maps differ from the group templates (back-fitted parameters then describe a poor fit).
+- **Alternatives:** spectral analysis of the same data ([power spectra](../power-spectra/),
+  [alpha](../bands-alpha/)), source-space connectivity
+  ([connectivity](../connectivity-intro/), [graph metrics](../graph-metrics/)), or
+  topographic ERP analyses for event-related data.
+</Choosing>
+
+<Decisions>
+| Decision | Common choice | Trade-off |
+|---|---|---|
+| **Band-pass** | 2–20 Hz (resting state) | Wider bands keep more fast activity and noise; the alpha rhythm dominates the maps either way. |
+| **Reference** | Average | Required: the maps and GFP are only reference-free with the average reference. |
+| **Input to clustering** | GFP peaks | All samples: slower, more noise from low-GFP samples. |
+| **Algorithm** | Modified k-means, 50–100 random starts | AAHC is deterministic but slower; both give similar maps on clean data. |
+| **Number of classes** | 4 for comparison with the literature, or chosen with CV / Krzanowski–Lai at group level | GEV always increases with k; above about 5, different starts give different maps with the same GEV. |
+| **Level** | Individual → group maps, back-fitted to every recording | Individual maps fit each person better but do not have the same meaning across people. |
+| **Smoothing** | λ ≈ 5–10, a window of 20–80 ms | Without it, durations reflect noise at GFP minima; with a wide window, short segments disappear by construction. |
+| **Edges and bad segments** | Discard the first and last segment of each good stretch | Truncated segments bias durations. |
+</Decisions>
+
+<Pitfalls>
+- **Filter settings change the result.** Durations, occurrences and even the maps depend on the
+  band-pass; compare studies only with the same band, and report it.
+- **Average reference.** A mastoid or Cz reference distorts every map and the GFP; re-reference before
+  clustering.
+- **Label assignment across participants.** Class order and polarity from k-means are arbitrary;
+  letters are assigned by visual similarity to templates. With individual maps, matching them to group
+  maps is a separate step that can fail (see the eyes-open match in the group demo); check and report
+  the correlations.
+- **"Microstate C is the salience network."** The link between classes and networks comes from
+  correlational EEG–fMRI and source-imaging studies <Cite id="britz2010,custo2017" />. A change in the
+  duration of class C is a change in how long a scalp map persists, not proof of a change in a
+  specific network.
+- **Dependence on alpha.** In eyes-closed EEG the maps reverse with every alpha half-cycle and the
+  classes reflect where alpha is generated <Cite id="lehmann1987,milz2017" />. A group difference in
+  alpha power or frequency can therefore appear as a difference in microstate parameters; report
+  spectra alongside.
+- **GEV is not a quality score across studies.** It depends on the number of electrodes, the filter,
+  the number of classes and whether it is computed at GFP peaks or over all samples (72.8% and 53.6% for
+  the same fit in the demo).
+- **Artifacts make classes.** Blinks, eye movements and bad channels produce strong, stable maps;
+  in our first pass at the group analysis, two of four classes were artifacts until bad channels were
+  interpolated and high-GFP stretches excluded.
+- **Smoothing defines the durations.** With a half-window of h samples, segments shorter than about
+  2h + 1 samples cannot survive; report the smoothing parameters with the durations.
+- **Several solutions with the same fit.** For k above about 5, different random starts give different
+  maps with nearly the same GEV (in the demo recording, the browser and pycrostates agree on the GEV
+  within 0.2 points for every k but on the maps only up to k = 5).
+</Pitfalls>
+
+## MNE-Python code
+
+MNE-Python handles the preprocessing; [pycrostates](https://pycrostates.readthedocs.io/) implements
+GFP peak extraction, the modified k-means, back-fitting with smoothing, the parameters and the
+transition matrices. The demos on this page use the same algorithms, tested against pycrostates
+0.7.0 on the demo recording.
+
+<CodeToggle>
+
+```python
+import mne
+from pycrostates.cluster import ModKMeans
+from pycrostates.preprocessing import extract_gfp_peaks
+
+# raw: continuous resting EEG, bad channels interpolated, artifacts annotated as BAD_*
+raw.set_eeg_reference("average")
+raw.filter(2.0, 20.0)
+
+peaks = extract_gfp_peaks(raw, min_peak_distance=2)          # skips BAD_ annotations
+km = ModKMeans(n_clusters=4, n_init=100, max_iter=300, tol=1e-6, random_state=42)
+km.fit(peaks)
+print(f"GEV at the peaks: {km.GEV_:.3f}")
+km.plot()                                                     # inspect, then name the classes
+km.reorder_clusters(order=[0, 3, 2, 1])                       # example: match the A-D templates
+km.rename_clusters(new_names=["A", "B", "C", "D"])
+
+seg = km.predict(raw, factor=10, half_window_size=5, reject_edges=True,
+                 reject_by_annotation=True)
+params = seg.compute_parameters(norm_gfp=True)                # meandurs (s), occurrences (/s), timecov
+T = seg.compute_transition_matrix(stat="probability")
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the electrodes and reference (average), the filter band and type, how artifacts and bad
+channels were handled and how much data per participant and condition remained, whether clustering
+used GFP peaks or all samples, the algorithm (modified k-means or AAHC), the number of random starts
+and the convergence settings, how k was chosen (criteria and values), whether maps were computed per
+participant, per group or pooled and how individual maps were matched to group maps (with the
+correlations), how the A–D labels were assigned, the back-fitting and smoothing parameters, whether
+edge segments were discarded, the GEV (stating over what it was computed), and the software with its
+version. These follow the COBIDAS MEEG recommendation to report all analysis parameters and software
+<Cite id="pernet2020" />.
+
+> *"EEG was re-referenced to the average, band-pass filtered between 2 and 20 Hz (zero-phase FIR) and
+> resampled to 128 Hz; bad channels were interpolated and stretches whose GFP exceeded three times
+> its median were excluded (mean 2.0% of samples, eyes closed). Maps at GFP peaks were clustered into
+> four classes per participant with a modified k-means (pycrostates 0.7.0; 100 random starts;
+> tolerance 10⁻⁶), and the individual maps of all participants into four group maps, labelled A–D by
+> visual comparison with Michel & Koenig (2018). Group maps were back-fitted to every sample with
+> temporal smoothing (λ = 10, half-window 39 ms), discarding the first and last segment of each good
+> stretch. Mean duration, occurrence and coverage were computed for each class; the group maps
+> explained 41.7% of the variance over all labelled samples."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['lehmann1987', 'pascualmarqui1995', 'michel2018', 'koenig2002', 'britz2010', 'custo2017', 'milz2017', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    lehmann1987: 'The original description of brain micro-states in alpha EEG, with polarity reversals within a stable configuration.',
+    pascualmarqui1995: 'The modified k-means, the cross-validation criterion and the temporal smoothing used by most software.',
+    michel2018: 'A comprehensive review of the method, the canonical classes and their interpretation.',
+    koenig2002: 'Normative microstate parameters in 496 participants aged 6 to 80.',
+    britz2010: 'The classic result above: microstate time courses correlate with resting-state fMRI networks.',
+    custo2017: 'Seven microstate classes and their sources in 164 participants with 256 electrodes.',
+    milz2017: 'Intracortical alpha activity largely determines which class A–D appears.',
+    pernet2020: 'The published COBIDAS MEEG recommendations on reporting.',
+    schalk2004: 'The BCI2000 system with which the EEGBCI demo data were recorded.',
+    goldberger2000: 'PhysioNet, which distributes the EEGBCI data (ODC-By licence).',
+  }}
+/>

@@ -1,0 +1,72 @@
+---
+/** Archetypes of temporal generalization (after King & Dehaene, 2014), computed from the same hidden
+ *  time courses as the simulation on the page (src/lib/dsp/decodingSim.ts): a decoder trained at t1
+ *  learns the direction of the active patterns at t1; its score at t2 grows with the projection of
+ *  the activity at t2 on that direction (noise-free, idealized; shading ∝ projection). */
+import { scenarioCourses, type TgScenario } from '../../../lib/dsp/decodingSim';
+
+const N = 44;
+const times = Array.from({ length: N }, (_, i) => -100 + (750 * i) / (N - 1));
+const panels: { s: TgScenario; title: string; sub: string }[] = [
+  { s: 'sustained', title: 'Sustained', sub: 'one code, held' },
+  { s: 'chain', title: 'Chain', sub: 'a sequence of codes' },
+  { s: 'reversal', title: 'Reversal', sub: 'one code, sign flipped' },
+  { s: 'reactivation', title: 'Reactivation', sub: 'A, B, then A again' },
+];
+const S = 120; // matrix size (px)
+const cell = S / N;
+const LEVELS = [-4, -3, -2, -1, 1, 2, 3, 4];
+function matrix(s: TgScenario) {
+  const c = times.map((t) => scenarioCourses(s, t));
+  const paths = new Map<number, string>();
+  for (let a = 0; a < N; a++) {
+    const na = Math.hypot(...c[a]);
+    for (let b = 0; b < N; b++) {
+      if (na < 0.15) continue;
+      let proj = 0;
+      for (let k = 0; k < c[a].length; k++) proj += c[a][k] * c[b][k];
+      proj /= na;
+      const v = Math.max(-1, Math.min(1, proj)); // −1..1
+      const lvl = Math.round(v * 4);
+      if (lvl === 0) continue;
+      const x = b * cell;
+      const y = (N - 1 - a) * cell;
+      paths.set(lvl, (paths.get(lvl) ?? '') + `M${x.toFixed(2)},${y.toFixed(2)}h${(cell + 0.5).toFixed(2)}v${(cell + 0.5).toFixed(2)}h-${(cell + 0.5).toFixed(2)}z`);
+    }
+  }
+  return LEVELS.filter((l) => paths.has(l)).map((l) => ({ l, d: paths.get(l)! }));
+}
+const data = panels.map((p) => ({ ...p, m: matrix(p.s) }));
+const zero = ((0 - times[0]) / (times[N - 1] - times[0])) * (S - cell) + cell / 2;
+const W = 640, H = 200;
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Four idealized temporal generalization matrices, training time vertical, testing time horizontal. Sustained: a large square, every decoder generalizes to the whole period. Chain: a thin diagonal, each decoder works only at its own time. Reversal: a diagonal with blue off-diagonal blocks, decoders score below chance when the pattern reverses. Reactivation: a diagonal plus off-diagonal islands where the first code returns.">
+  {data.map((p, i) => {
+    const x0 = 22 + i * 156;
+    const y0 = 26;
+    return (
+      <g transform={`translate(${x0} ${y0})`}>
+        <text x={S / 2} y="-9" class="t-head" text-anchor="middle">{p.title}</text>
+        <rect x="0" y="0" width={S} height={S} class="frame" />
+        {p.m.map(({ l, d }) => <path d={d} class={l > 0 ? 'pos' : 'neg'} style={`opacity:${(Math.abs(l) / 4).toFixed(2)}`} />)}
+        <line x1="0" y1={S} x2={S} y2="0" class="diag" />
+        <line x1={zero} x2={zero} y1="0" y2={S} class="onset" />
+        <line x1="0" x2={S} y1={S - zero} y2={S - zero} class="onset" />
+        <text x={S / 2} y={S + 14} class="t-col" text-anchor="middle">testing time →</text>
+        <text transform={`translate(-7 ${S / 2}) rotate(-90)`} class="t-col" text-anchor="middle">training time →</text>
+        <text x={S / 2} y={S + 30} class="t-col" text-anchor="middle">{p.sub}</text>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  svg { font-family: var(--font-sans); }
+  .t-head { fill: var(--fig-ink); font-size: 12px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 10.5px; }
+  .frame { fill: none; stroke: var(--fig-muted); stroke-width: 0.8; }
+  .pos { fill: var(--fig-pos); }
+  .neg { fill: var(--fig-neg); }
+  .diag { stroke: var(--fig-ink); stroke-width: 0.6; stroke-dasharray: 3 3; opacity: 0.6; }
+  .onset { stroke: var(--fig-muted); stroke-width: 0.6; opacity: 0.6; }
+</style>

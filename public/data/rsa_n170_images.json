@@ -1,0 +1,154 @@
+{
+ "dataset": "ERP CORE (Kappenman et al., 2021)",
+ "licence": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+ "attribution": "ERP CORE by Emily S. Kappenman and Steven J. Luck (https://doi.org/10.18115/D5JW4R); Kappenman et al. (2021), NeuroImage 225, 117465, doi:10.1016/j.neuroimage.2020.117465",
+ "description": "crossnobis distance (whitened with each participant's noise covariance, first vs second showing, divided by the number of channels) between the 160 images, at every time point; images order: 40 faces, 40 cars, 40 scrambled faces, 40 scrambled cars (codes 1-40, 41-80, 101-140, 141-180); only images with both showings artifact-free enter",
+ "windows_ms": [
+  [
+   -100,
+   0
+  ],
+  [
+   80,
+   120
+  ],
+  [
+   140,
+   200
+  ],
+  [
+   250,
+   400
+  ]
+ ],
+ "group_rdm": "upper triangle (numpy triu_indices(160, 1) order) of the participant-average RDM, averaged over each window",
+ "exemplar": "per participant and time point: mean distance between different images of the same category",
+ "category": "per participant and time point: mean distance between categories minus mean within",
+ "models": [
+  "face vs rest",
+  "intact vs scrambled",
+  "face-like vs car-like",
+  "category (4)"
+ ],
+ "model_tau_a": "per participant and time point: Kendall tau-a between the participant's RDM and each model RDM",
+ "ceiling_tau_a": "per time point: lower and upper noise ceiling for tau-a (rsatoolbox boot_noise_ceiling rule: ranks pooled over participants, leave-one-out for the lower bound)",
+ "n_images": [
+  133,
+  130,
+  120,
+  85,
+  147,
+  142,
+  146,
+  76,
+  142,
+  100,
+  136,
+  151,
+  111,
+  140,
+  80,
+  145,
+  130,
+  133,
+  125,
+  114,
+  118,
+  135,
+  144,
+  80,
+  93,
+  93,
+  91,
+  125,
+  138,
+  135,
+  136,
+  100,
+  136,
+  125,
+  130,
+  127,
+  115
+ ],
+ "subjects": [
+  2,
+  3,
+  4,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40
+ ],
+ "tmin": -0.1015625,
+ "sfreq": 128.0,
+ "n_times": 65,
+ "blocks": {
+  "group_rdm_windows": {
+   "offset": 0,
+   "shape": [
+    4,
+    12720
+   ]
+  },
+  "exemplar": {
+   "offset": 203520,
+   "shape": [
+    37,
+    65
+   ]
+  },
+  "category": {
+   "offset": 213140,
+   "shape": [
+    37,
+    65
+   ]
+  },
+  "model_tau_a": {
+   "offset": 222760,
+   "shape": [
+    37,
+    65,
+    4
+   ]
+  },
+  "ceiling_tau_a": {
+   "offset": 261240,
+   "shape": [
+    65,
+    2
+   ]
+  }
+ }
+}

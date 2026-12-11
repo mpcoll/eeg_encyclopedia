@@ -814,4 +814,125 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'analysis/temporal-response-functions',
   },
   /* end analysis/single-trial-models + analysis/temporal-response-functions */
+  /* begin analysis/decoding + analysis/temporal-generalization */
+  'time-resolved-decoding': {
+    term: 'Time-resolved decoding (MVPA)',
+    definition: 'Training a classifier on the pattern across channels at each time point and testing it on held-out trials. The resulting time course of cross-validated accuracy (or AUC) says when the conditions can be told apart from the scalp pattern, not where or how.',
+    see: 'analysis/decoding',
+  },
+  'cross-validation': {
+    term: 'Cross-validation',
+    definition: 'Estimating how well a model predicts new data by fitting it on part of the trials and scoring it on the rest, rotating so that every trial is tested once (k-fold) or repeatedly (repeated random splits). Everything that is fitted, including scaling, must be fitted inside the training part.',
+    see: 'analysis/decoding',
+  },
+  'roc-auc': {
+    term: 'ROC AUC',
+    definition: 'Area under the receiver operating characteristic curve: the probability that a randomly chosen trial of class 1 gets a higher classifier score than a randomly chosen trial of class 0. Chance is 0.5 whatever the class balance, and it uses the graded scores rather than hard decisions.',
+    see: 'analysis/decoding',
+  },
+  'shrinkage-lda': {
+    term: 'Shrinkage LDA',
+    definition: 'Linear discriminant analysis whose covariance estimate is pulled toward a scaled identity matrix, with the amount chosen analytically (Ledoit–Wolf). Stable with many channels and few trials; the usual first choice for ERP decoding (Blankertz et al., 2011).',
+    see: 'analysis/decoding',
+  },
+  'pseudo-trials': {
+    term: 'Pseudo-trials',
+    definition: 'Averages of small random groups of same-class trials, used as the samples for decoding. Averaging raises the signal-to-noise ratio of each sample at the cost of fewer samples; the groups must be formed within the training and test sets separately.',
+    see: 'analysis/decoding',
+  },
+  'chance-level': {
+    term: 'Chance level (decoding)',
+    definition: 'The score of a classifier that has learned nothing: 50% accuracy or 0.5 AUC for two balanced classes in the limit of infinite trials. With few trials, chance scores scatter widely around it, so a single participant’s 60% can be noise (Combrisson & Jerbi, 2015); test against a permutation null instead.',
+    see: 'analysis/decoding',
+  },
+  'temporal-generalization': {
+    term: 'Temporal generalization',
+    definition: 'Training a classifier at one time and testing it at every other time, giving a train-time × test-time matrix of scores. A narrow diagonal means the code keeps changing; a square means one code is sustained (King & Dehaene, 2014).',
+    see: 'analysis/temporal-generalization',
+  },
+  /* end analysis/decoding + analysis/temporal-generalization */
+  /* begin analysis/rsa + analysis/compare-classifiers */
+  rdm: {
+    term: 'Representational dissimilarity matrix (RDM)',
+    definition: 'A conditions × conditions matrix whose cells are the distances between the brain patterns evoked by each pair of conditions. It summarizes what a representation distinguishes without reference to channels, so RDMs from EEG, fMRI, behaviour and models can be compared directly (Kriegeskorte et al., 2008).',
+    see: 'analysis/rsa',
+  },
+  rsa: {
+    term: 'Representational similarity analysis (RSA)',
+    definition: 'Testing hypotheses about a representation by comparing its RDM with model RDMs (or with RDMs from another modality) using a rank correlation, instead of comparing activity patterns channel by channel.',
+    see: 'analysis/rsa',
+  },
+  crossnobis: {
+    term: 'Crossnobis distance',
+    definition: 'The cross-validated Mahalanobis distance: the product of a pattern difference measured in one data split and the same difference in another split, after whitening by the noise covariance. Noise is independent across splits, so its expected value is zero when the patterns are equal, unlike any squared distance (Walther et al., 2016).',
+    see: 'analysis/rsa',
+  },
+  'noise-ceiling': {
+    term: 'Noise ceiling',
+    definition: 'The range of model fit that the true model could reach given the noise in the data, estimated from how well each participant’s RDM matches the group mean RDM (upper bound: group mean including that participant; lower bound: excluding them). A model reaching the lower bound explains as much as the data allow (Nili et al., 2014).',
+    see: 'analysis/rsa',
+  },
+  'kendall-tau-a': {
+    term: 'Kendall’s τa',
+    definition: 'A rank correlation that counts concordant minus discordant pairs of pairs, divided by all pairs, without correcting for ties. Recommended for comparing RDMs with models that predict ties (e.g. two-category models), because tie-corrected coefficients reward such models unduly (Nili et al., 2014).',
+    see: 'analysis/rsa',
+  },
+  'data-leakage': {
+    term: 'Data leakage (decoding)',
+    definition: 'Any route by which information from the test trials reaches the fitted model: scaling, feature selection or hyperparameter choice on all trials, neighbouring correlated trials split across train and test, or picking the best time point after looking at the scores. It inflates accuracy, even on pure noise.',
+    see: 'analysis/compare-classifiers',
+  },
+  'balanced-accuracy': {
+    term: 'Balanced accuracy',
+    definition: 'The mean of the per-class hit rates. Chance is 1/(number of classes) regardless of class proportions, whereas plain accuracy rewards always guessing the majority class.',
+    see: 'analysis/compare-classifiers',
+  },
+  /* end analysis/rsa + analysis/compare-classifiers */
+  /* begin analysis/microstates + analysis/complexity */
+  gfp: {
+    term: 'Global field power (GFP)',
+    definition: 'The spatial standard deviation of the potentials over all electrodes at one time point (with the average reference). It measures the strength of the scalp field, independently of its shape and of the reference.',
+    see: 'analysis/microstates',
+  },
+  microstate: {
+    term: 'Microstate',
+    definition: 'A period, typically around 100 ms, during which the topography of the scalp field stays nearly constant (up to its polarity) while its strength waxes and wanes; resting EEG is described as a sequence of a few recurring microstate classes.',
+    see: 'analysis/microstates',
+  },
+  'modified-k-means': {
+    term: 'Modified k-means',
+    definition: 'The clustering used for microstates: k-means on topographies in which a map and its polarity-reversed copy count as the same, so the similarity is the absolute spatial correlation and each centroid is the first principal component of its members.',
+    see: 'analysis/microstates',
+  },
+  gev: {
+    term: 'Global explained variance (GEV)',
+    definition: 'The share of the variance of the scalp field explained by a set of microstate maps: the squared spatial correlation between each time point and its assigned map, weighted by the squared GFP, summed and divided by the summed squared GFP.',
+    see: 'analysis/microstates',
+  },
+  'back-fitting': {
+    term: 'Back-fitting',
+    definition: 'Assigning every time point of a recording to the microstate map it correlates with best (ignoring polarity), usually followed by temporal smoothing; durations, occurrences and coverage are computed from the resulting label sequence.',
+    see: 'analysis/microstates',
+  },
+  'sample-entropy': {
+    term: 'Sample entropy',
+    definition: 'Minus the logarithm of the conditional probability that two segments of a signal that are similar for m samples (within a tolerance r) remain similar at the next sample, excluding self-matches. Low values mean regular, predictable signals.',
+    see: 'analysis/complexity',
+  },
+  'permutation-entropy': {
+    term: 'Permutation entropy',
+    definition: 'The Shannon entropy of the ordinal patterns (rank orders) of short sequences of samples. It ignores amplitudes and is fast and robust, but depends on the sampling rate and on the spectrum.',
+    see: 'analysis/complexity',
+  },
+  'lempel-ziv-complexity': {
+    term: 'Lempel-Ziv complexity (LZC)',
+    definition: 'The number of distinct patterns found when a binarized signal is parsed from left to right (Lempel & Ziv, 1976), usually normalized so that a random sequence scores about 1.',
+    see: 'analysis/complexity',
+  },
+  'multiscale-entropy': {
+    term: 'Multiscale entropy (MSE)',
+    definition: 'Sample entropy computed on successively coarse-grained versions of a signal (means of non-overlapping windows of 1, 2, 3, … samples), giving entropy as a function of time scale. Coarse-graining is a low-pass filter, so the curve depends strongly on the spectrum.',
+    see: 'analysis/complexity',
+  },
+  /* end analysis/microstates + analysis/complexity */
 };

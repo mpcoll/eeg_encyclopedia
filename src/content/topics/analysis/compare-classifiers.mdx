@@ -1,0 +1,368 @@
+---
+description: "Comparing classifiers for EEG decoding (shrinkage LDA, LDA, logistic regression, linear SVM, naive Bayes, correlation) on real ERP CORE data, cross-validation schemes (k-fold, leave-one-out, repeated splits, nested) and how wide their error bars are, and six ways to decode pure noise above chance: feature selection, blocked designs, peak picking, hyperparameter tuning and class imbalance."
+status: review
+updated: 2026-12-10
+---
+import CCArena from '../../../components/demos/mvpa/CCArena.tsx';
+import CCSchemes from '../../../components/demos/mvpa/CCSchemes.tsx';
+import CCLeakage from '../../../components/demos/mvpa/CCLeakage.tsx';
+import CcSchemesFig from '../../../components/figures/mvpa/CcSchemesFig.astro';
+import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
+
+<TLDR>
+For EEG [decoding](../decoding/), the choice among **regularized linear classifiers** (shrinkage LDA,
+L2 logistic regression, linear SVM) matters little; an **unregularized** LDA fails when the number of
+features approaches the number of training trials. What matters more is the validation: with 100
+trials, a cross-validated accuracy is typically within about ±10 points of the truth, and the
+standard error across folds understates that. And what matters most is that nothing about the test
+trials leaks into training: selecting features, tuning hyperparameters or picking the best time point
+on all the data, or splitting correlated neighbouring trials between training and test, yields
+above-chance accuracy on pure noise. Use <Term id="balanced-accuracy">balanced accuracy</Term> or
+<Term id="roc-auc">ROC AUC</Term> when classes are unbalanced.
+</TLDR>
+
+## The contenders
+
+All six classifiers below draw a boundary between two classes from the training trials; the first
+four draw a linear one, and the first five model the noise in some way.
+
+<div class="compare-table">
+
+| | Shrinkage LDA | LDA | Logistic (L2) | Linear SVM | Gaussian naive Bayes | Correlation |
+|---|---|---|---|---|---|---|
+| **Model** | Gaussian classes, shared covariance | Same | Log-odds linear in the features | Maximum margin | Gaussian classes, independent features | Nearest class mean by correlation |
+| **Regularization** | Covariance shrunk toward a scaled identity, amount set analytically (Ledoit–Wolf) | None | Penalty α on ‖w‖² | Penalty 1/C on ‖w‖² | Ignores correlations between features | None needed |
+| **Uses the noise covariance** | Yes, regularized | Yes, raw | Implicitly | Implicitly | Variances only | No |
+| **Decision** | Linear | Linear | Linear | Linear | Quadratic (class-specific variances) | Nonlinear (correlations) |
+| **Strengths** | No hyperparameter to tune; fast; stable with few trials | Optimal with many trials and Gaussian noise | Probabilistic outputs; well-studied | Robust to outliers far from the boundary | Very fast; works with very few trials | Insensitive to overall amplitude |
+| **Weaknesses** | Assumes a shared covariance | Unstable or fails when features approach trials | α to choose (the default is often fine) | C to choose; no probabilities | Ignores the correlated noise across channels | Ignores amplitude and the noise covariance |
+| **scikit-learn** | `LinearDiscriminantAnalysis` with `solver="lsqr"`, `shrinkage="auto"` | the same with `shrinkage=None` | `LogisticRegression()` (L2 by default) | `LinearSVC()` | `GaussianNB()` | a few lines of numpy |
+
+</div>
+
+Neighbouring EEG channels share most of their noise, so a classifier that knows the noise covariance
+can subtract it, which is why the LDA family does well on ERPs <Cite id="blankertz2011" />. The
+covariance must be estimated from the training trials, and with tens of channels and tens of trials
+the raw estimate is poor: its smallest eigenvalues are too small, and inverting it amplifies noise.
+<Term id="shrinkage-lda">Shrinkage</Term> pulls it toward a scaled identity by an amount computed
+from the data <Cite id="ledoit2004,blankertz2011" />. Logistic regression and the linear SVM reach
+a similar boundary through a penalty on the weights. In an MEG comparison, LDA, the SVM and a
+weighted robust distance classifier gave high, nearly identical decoding time courses
+<Cite id="guggenmos2018" />, and the same study found multivariate noise normalization to improve
+every measure. <Cite id="grootswagers2017" narrative /> illustrated with MEG data how classifier
+choice, along with other analysis choices, can change the results.
+
+## The arena
+
+<Demo title="Six classifiers, one decoding problem, real data" dataset="erpcore" caption="Real data: faces vs cars from one ERP CORE N170 participant, voltage at 160 ms. Default (participant 36, 28 channels, accuracy): with every trial (76 per class), the classifiers span 0.71 to 0.79, plain LDA highest, the correlation classifier lowest; with 10 trials per class, plain LDA drops to 0.57 while naive Bayes (0.69), the correlation classifier (0.68) and shrinkage LDA (0.66) hold up best. Switch to 28 channels × 3 times (84 features) and participant 39 with ROC AUC: the regularized classifiers improve (shrinkage LDA 0.85 with all trials), but plain LDA collapses for training sets near the number of features (0.59 with 50 trials per class, i.e. 80 training trials for 84 features) and recovers only partly with all trials (0.75). With 8 channels, all classifiers are close. The curves wiggle by a few hundredths because each point averages only six subsamples: differences of that size between classifiers are noise.">
+  <CCArena client:visible />
+</Demo>
+
+Three lessons hold beyond this participant. **Regularization is what matters**: the regularized
+classifiers (shrinkage LDA, logistic, SVM) stay together, and the unregularized LDA is the one that
+fails, worst when the number of training trials is close to the number of features, where its
+covariance estimate is nearly singular. **Simple classifiers win with few trials**: naive Bayes and
+the correlation classifier have almost nothing to estimate, so they do well with ten trials per
+class and fall behind with many, when knowing the noise covariance pays off. **More features help
+only a regularized classifier**: adding time points raises shrinkage LDA by about 0.1 AUC here and
+breaks plain LDA.
+
+## Cross-validation schemes
+
+Every score on this page is <Term id="cross-validation">cross-validated</Term>: the classifier is
+fitted on some trials and scored on others. The schemes differ in how the trials are split.
+
+<Figure title="Four ways to split 20 trials" maxWidth="660px">
+  <CcSchemesFig />
+  <Fragment slot="caption">Schematic: one row per fit, filled squares tested, outlined squares used for training. K-fold tests every trial once; leave-one-out is k-fold with k = n; repeated random splits test a random fifth many times, so the average uses many different training sets; nested cross-validation splits each outer training set again to choose a hyperparameter, so the outer test trials play no part in that choice.</Fragment>
+</Figure>
+
+- **K-fold** (5 or 10 folds, stratified so that each fold has the class proportions of the whole):
+  the default.
+- **Leave-one-out**: k = n. It uses the most training data per fit, costs n fits, and each fold’s
+  score is 0 or 1. <Cite id="varoquaux2017" narrative /> found it unstable and biased in their
+  empirical study of neuroimaging decoders, and recommended repeated random splits instead.
+- **Repeated random splits** (or repeated k-fold): many random partitions, averaged. Averaging over
+  partitions removes the luck of one particular split, though not the luck of the sample itself.
+- **Leave-group-out**: whole runs, blocks, sessions or participants are left out together. Needed
+  whenever trials within a group are more alike than trials across groups, which in EEG is almost
+  always the case for neighbouring trials (slow drifts, fatigue, electrode changes).
+- **<Term id="nested-cross-validation">Nested</Term>**: an inner cross-validation inside each training set chooses hyperparameters (the
+  shrinkage, α, C, the features); the outer one scores the result <Cite id="varoquaux2017" />.
+
+Whatever the scheme, the estimate is noisy. <Cite id="varoquaux2018" narrative /> showed that the
+sample sizes of many neuroimaging studies imply error bars of about ±10% for 100 samples, and that
+the standard error across folds strongly underestimates them. The folds share most of their
+training trials and their test trials come from the same small sample, so they are not independent
+replications.
+
+## A classic result
+
+<ClassicResult cite="varoquaux2017" title="Cross-validation: caveats and guidelines for brain decoders">
+
+#### The question
+
+Cross-validation is how decoders are evaluated and tuned, but there are many ways to do it. Which
+schemes give trustworthy estimates for neuroimaging data, how uncertain are they, and how should
+hyperparameters be set?
+
+#### What was done
+
+<Cite id="varoquaux2017" narrative /> reviewed the theory of cross-validation for decoding and ran an
+extensive empirical study of common decoders on multiple datasets (anatomical and functional MRI,
+MEG) and simulations.
+
+#### What was found
+
+The popular leave-one-out strategy gave unstable and biased estimates, and a repeated random splits
+method was preferable. The error bars of cross-validation were large in neuroimaging settings,
+typically confidence intervals of 10%. Nested cross-validation could tune decoders’ parameters
+while avoiding circularity bias, but it could be favourable to use sane default parameters instead,
+in particular for non-sparse decoders.
+
+<Demo title="How far is a cross-validated accuracy from the truth? Simulated" caption="Simulated data, in the spirit of Varoquaux et al. (2017) and Varoquaux (2018), not their data. 100 experiments of 100 trials (default): the classifiers’ true accuracy averages 71%, and 95% of the 5-fold estimates fall within −9.5 to +8.1 points of it: error bars of about ±10%, as Varoquaux (2018) reported for 100 samples. The standard error across folds averages 4.1 points for 5-fold, somewhat below the actual SD of the error (4.9); for the 50 random splits it is 1.3 points against an actual 4.2, because the splits reuse the same trials over and over. Leave-one-out is no worse than the others here (SD 4.4), in an idealized simulation where every trial is independent. Move the slider: with 40 trials the errors span about −19 to +9 points and the estimates are biased low (the classifier evaluated in each fold has fewer training trials than the one fitted to all), with 200 they shrink to about ±6.">
+  <CCSchemes client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The paper is the standard reference for two practical rules: cross-validated scores need error
+bars that reflect the size of the sample rather than the variability across folds
+<Cite id="varoquaux2018" />, and anything tuned on the data must be tuned inside the
+cross-validation loop. For EEG decoding within participants, where trials number in the tens to
+hundreds, the first rule means that one participant’s accuracy is a rough estimate, and that
+inference belongs at the group level (see [decoding](../decoding/)).
+
+#### Later critiques
+
+The demo shows where the leave-one-out verdict depends on the data: with independent trials, its
+error is as small as k-fold’s. Its problems in practice come from its cost, from scores that are
+0 or 1 per fold (no fold-wise variance, no AUC per fold), and from correlated samples, where leaving
+out one sample leaves its near-duplicates in training. In EEG the last point argues for leaving out
+whole blocks rather than for any particular k.
+
+</ClassicResult>
+
+## Leakage: decoding noise above chance
+
+A cross-validated score is honest only if the test trials played no part in building the model.
+<Term id="data-leakage">Leakage</Term> breaks this, often invisibly. It is the decoding form of
+circular analysis, the double dipping that <Cite id="kriegeskorte2009" narrative /> documented in
+systems neuroscience.
+
+<Demo title="Six leaks, tested on pure noise, simulated" caption="Simulated pure noise, 100 experiments of 80 trials each, analysed with a leaky pipeline (orange) and the correct one (blue). Feature selection (default): choosing the 10 best of 500 noise features on all trials gives a mean cross-validated accuracy of 79%, and every one of the 100 experiments passes the binomial threshold (58.75%); selecting inside each training fold gives 50%. Standardization on all trials changes nothing measurable (49.5% either way): it leaks only the mean and SD of each feature, which carry no class information. Blocked design: with slow drift and conditions in alternating blocks, shuffled 5-fold reaches 60% (55 of 100 experiments ‘significant’); leaving whole blocks out gives 39%, below chance, because the drift learned from the training blocks says nothing, or the opposite, about the test blocks. Peak time point: the best of 40 time points averages 64% (93 of 100 above threshold). Hyperparameter: the best score over six shrinkage values averages 53%, nested CV 49%. Class imbalance: with 80% of trials in one class, accuracy averages 75%, balanced accuracy 50% and ROC AUC 0.48. Even the correct pipelines pass the binomial threshold in 5 to 12 of 100 experiments, more than the nominal 5: cross-validated accuracies vary more than a binomial count.">
+  <CCLeakage client:visible />
+</Demo>
+
+The leaks differ in size. Anything that **uses the labels** on all trials is severe: feature
+selection, choosing channels or time windows by their class difference, choosing the best of many
+hyperparameters, time points or classifiers. Anything that uses **only the features** (scaling,
+PCA, ICA, filtering fitted on all trials without labels) is usually mild, but becomes a problem with
+few trials or with a transductive step that is tuned to the test data; fitting it inside the folds
+costs nothing. **Dependence between trials** is the leak specific to time series: neighbouring
+trials share drift, so a model can learn *when* a trial was recorded, and when conditions are blocked,
+*when* predicts the class. Shuffled k-fold then credits the classifier with the drift; leaving out
+whole blocks, runs or sessions does not. The cure for the peak and the hyperparameter is the same as
+for selection: decide on the time window and the settings in advance or on independent data, or
+nest the choice inside the cross-validation.
+
+Two related traps are not leaks. **Class imbalance** makes accuracy meaningless (here 75% for a
+classifier that knows nothing); balanced accuracy and ROC AUC have chance at 0.5 whatever the class
+proportions, or classes can be equalized by subsampling. **<Term id="chance-level">Chance</Term> itself** is not 50% for one
+participant with few trials: its accuracy scatters widely around 50%, and a fixed threshold, or a
+binomial test applied to cross-validated accuracy, is not a substitute for a permutation test or a
+group-level test <Cite id="combrisson2015" />.
+
+<TheMath>
+With training trials $(\mathbf{x}_i, y_i)$, $y_i \in \{0, 1\}$ (or $\tilde y_i = 2y_i - 1 \in \{-1, 1\}$), class
+means $\boldsymbol{\mu}_k$ and pooled covariance $\hat\Sigma$:
+
+$$
+\text{LDA:}\quad \mathbf{w} = \hat\Sigma^{-1}(\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0), \qquad
+\text{shrinkage:}\quad \hat\Sigma_\gamma = (1-\gamma)\,\hat\Sigma + \gamma\,\tfrac{\mathrm{tr}(\hat\Sigma)}{p}\,I,
+$$
+
+with γ from the Ledoit–Wolf formula <Cite id="ledoit2004" />. Logistic regression and the linear SVM
+(scikit-learn’s LinearSVC, squared hinge loss) minimize a penalized loss over $\mathbf{w}, b$:
+
+$$
+\tfrac{\alpha}{2}\lVert\mathbf{w}\rVert^2 + \sum_i \log\bigl(1 + e^{-\tilde y_i(\mathbf{w}^\top\mathbf{x}_i + b)}\bigr),
+\qquad
+\tfrac{1}{2}\lVert(\mathbf{w}, b)\rVert^2 + C \sum_i \max\bigl(0,\, 1 - \tilde y_i(\mathbf{w}^\top\mathbf{x}_i + b)\bigr)^2 .
+$$
+
+Gaussian naive Bayes scores $\log \pi_1 - \log \pi_0 + \sum_j \bigl[\log \mathcal{N}(x_j; \mu_{1j}, \sigma^2_{1j}) - \log \mathcal{N}(x_j; \mu_{0j}, \sigma^2_{0j})\bigr]$,
+and the correlation classifier $r(\mathbf{x}, \boldsymbol{\mu}_1) - r(\mathbf{x}, \boldsymbol{\mu}_0)$.
+
+For K folds with test sets $T_k$, the k-fold estimate is $\widehat{\mathrm{acc}} = \tfrac{1}{K}\sum_k \mathrm{acc}_k$.
+The "standard error" $\mathrm{SD}(\mathrm{acc}_k)/\sqrt{K}$ treats the folds as independent, but the
+training sets overlap by a fraction $(K-2)/(K-1)$ and all test sets come from one sample of $n$ trials,
+so even with a perfectly stable classifier the estimate cannot be more precise than the binomial
+limit $\sqrt{\mathrm{acc}(1-\mathrm{acc})/n}$ (4.5 points for 70% and $n = 100$). Balanced accuracy is
+$\tfrac{1}{2}\bigl(\mathrm{TPR} + \mathrm{TNR}\bigr)$; the ROC AUC is the probability that a random class-1 trial
+gets a higher decision value than a random class-0 trial.
+</TheMath>
+
+<Pitfalls>
+- **Selecting anything on all trials.** Features, channels, time windows or frequency bands chosen
+  by their class difference on the whole data set, then cross-validated: high accuracy on pure noise.
+  Select inside the training folds, or on independent data <Cite id="kriegeskorte2009" />.
+- **Reporting the best of many.** The best time point, the best hyperparameter, the best classifier:
+  each is an optimistic estimate. Pre-specify, or nest the choice <Cite id="varoquaux2017" />.
+- **Shuffled k-fold on blocked or drifting data.** Leave out whole blocks, runs or sessions.
+  Below-chance accuracy with blocked cross-validation often signals drift between blocks, not an effect.
+- **Accuracy with unbalanced classes.** Report balanced accuracy or AUC, or equalize the classes.
+- **Error bars from the folds.** The standard error across folds understates the uncertainty
+  <Cite id="varoquaux2018" />; for group studies, test across participants.
+- **Unregularized LDA with many features.** It fails near p ≈ n; use shrinkage.
+- **Ranking classifiers on one participant.** Differences of a few points are within the noise of a
+  single cross-validated estimate (see the arena’s wiggles).
+- **Pseudo-trials formed before splitting.** Averages that mix training and test trials leak; form
+  them within each fold (see [decoding](../decoding/)).
+</Pitfalls>
+
+## Decision guide
+
+<Demo title="Which classifier and which validation?" caption="A starting point, not a rule. Whatever you choose, fix it before looking at the test scores, and report it.">
+  <DecisionGuide
+    client:visible
+    start="goal"
+    nodes={{
+      goal: {
+        q: 'What is the decoding for?',
+        options: [
+          { label: 'Time-resolved decoding of ERP-like patterns within participants (the usual case)', to: 'trials' },
+          { label: 'Predicting something about each participant (a group, a score) from their data', to: 'r_across' },
+        ],
+      },
+      trials: {
+        q: 'How do trials compare with features (channels × time points)?',
+        options: [
+          { label: 'Many more trials than features', to: 'design' },
+          { label: 'Similar numbers, or more features than trials', to: 'r_shrink' },
+          { label: 'Very few trials per class (under about 15)', to: 'r_few' },
+        ],
+      },
+      design: {
+        q: 'Were the conditions recorded in blocks, runs or sessions?',
+        options: [
+          { label: 'Interleaved trials, randomized order', to: 'r_shrink' },
+          { label: 'Blocked, or one condition per run or session', to: 'r_blocked' },
+        ],
+      },
+      r_shrink: {
+        result: 'Shrinkage LDA, stratified 5-fold (repeated)',
+        href: '../decoding/',
+        body: 'StandardScaler + LDA with Ledoit–Wolf shrinkage, no hyperparameter to tune; stratified 5-fold cross-validation, repeated with different splits, scored by ROC AUC. L2 logistic regression or a linear SVM at their default settings are equivalent alternatives.',
+        caveats: ['Fit the scaler and anything else inside the folds (a scikit-learn Pipeline does this).', 'Test across participants, with a correction over time points.'],
+        alternatives: [{ label: 'Logistic regression or linear SVM', href: '../decoding/', why: 'at default settings; tune α or C only with nested cross-validation.' }],
+      },
+      r_few: {
+        result: 'Shrinkage LDA on fewer features, or pseudo-trials',
+        href: '../decoding/',
+        body: 'Reduce the features (fewer channels, average time windows) or average trials into pseudo-trials within each fold. Very simple classifiers (naive Bayes, correlation) can match LDA with a handful of trials.',
+        caveats: ['Single-participant accuracies are very noisy with few trials: rely on group statistics.'],
+        alternatives: [{ label: 'RSA with cross-validated distances', href: '../rsa/', why: 'continuous distances are more reliable than accuracies.' }],
+      },
+      r_blocked: {
+        result: 'Leave-block-out cross-validation',
+        href: '../decoding/',
+        body: 'Leave out whole blocks, runs or sessions (GroupKFold or LeaveOneGroupOut), each fold containing both conditions where possible. Shuffled k-fold would credit the classifier with drift.',
+        caveats: ['Below-chance scores signal drift between blocks.', 'If each condition is confined to its own block, condition and time are confounded and no cross-validation can separate them.'],
+        alternatives: [],
+      },
+      r_across: {
+        result: 'Repeated random splits (or leave-participants-out), nested tuning',
+        href: '../decoding/',
+        body: 'With one sample per participant, sample size is the number of participants: use repeated random splits of participants, keep all of a participant’s data on one side, tune inside a nested loop, and report the uncertainty of the score, which is large with fewer than a few hundred participants.',
+        caveats: ['Error bars of ±10% at 100 participants (Varoquaux, 2018).', 'Confounds (site, age, motion) must be handled inside the folds.'],
+        alternatives: [],
+      },
+    }}
+  />
+</Demo>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Classifier** | Shrinkage LDA (with StandardScaler) | Logistic or SVM at default settings are equivalent; tuning them needs nested CV. |
+| **Features** | Channels at each time point; a few neighbouring samples if trials allow | More features help only regularized classifiers. |
+| **Cross-validation** | Stratified 5-fold, repeated with different splits; leave-block-out when trials are blocked | Repeats remove split-to-split luck, not sample-size noise. |
+| **Score** | ROC AUC, or balanced accuracy | Accuracy is meaningless with unbalanced classes. |
+| **Hyperparameters, features, time windows** | Fixed in advance; otherwise nested inside the cross-validation | Nesting multiplies the cost. |
+| **Inference** | Across participants (t-test or sign-flip permutation, corrected over time) | Single-participant tests need permutations, not binomial thresholds. |
+</Decisions>
+
+## MNE-Python and scikit-learn code
+
+Each demo has a code panel that reproduces its numbers: the arena from the ERP CORE files, the
+simulations with a port of the browser’s random generator. The essentials of a leak-free pipeline:
+
+<CodeToggle>
+
+```python
+import numpy as np
+from mne.decoding import SlidingEstimator, cross_val_multiscore
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.model_selection import GridSearchCV, GroupKFold, StratifiedKFold, RepeatedStratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+# X: trials x channels x times, y: 0/1, block: block (or run) number of each trial
+clf = make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))
+sliding = SlidingEstimator(clf, scoring="roc_auc")
+
+# Interleaved trials: repeated stratified 5-fold
+cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=10, random_state=0)
+auc = cross_val_multiscore(sliding, X, y, cv=cv).mean(axis=0)
+
+# Blocked design: whole blocks left out
+auc_blocked = cross_val_multiscore(sliding, X, y, cv=GroupKFold(5), groups=block).mean(axis=0)
+
+# Feature selection and tuning belong inside the model, so they are refitted in every fold;
+# the outer cross-validation then scores the whole procedure (nested CV)
+Xw = X[:, :, (times >= 0.14) & (times <= 0.20)].reshape(len(y), -1)  # window fixed in advance
+tuned = GridSearchCV(make_pipeline(StandardScaler(), SelectKBest(f_classif),
+                                   LinearDiscriminantAnalysis(solver="lsqr")),
+                     {"selectkbest__k": [10, 30, 60], "lineardiscriminantanalysis__shrinkage": [0.01, 0.1, 0.5]},
+                     cv=StratifiedKFold(4), scoring="roc_auc")
+outer = cross_val_multiscore(tuned, Xw, y, cv=StratifiedKFold(5, shuffle=True, random_state=0), scoring="roc_auc")
+```
+
+</CodeToggle>
+
+<Reporting>
+Report the classifier and its settings (including how regularization was set), the features
+(channels, time points or windows, any reduction), the preprocessing fitted inside the folds, the
+cross-validation scheme (number of folds and repeats, stratification, grouping by block or run),
+the score (AUC or balanced accuracy and why), how hyperparameters were chosen (fixed, or nested),
+and the inference (across participants, test, correction over time). State the number of trials per
+class and participant. The COBIDAS MEEG recommendations ask that the analysis steps and software
+versions be described in enough detail to reproduce them <Cite id="pernet2020" />.
+
+> *"Decoding used scikit-learn (version) via MNE-Python (version): a StandardScaler followed by linear
+> discriminant analysis with Ledoit–Wolf shrinkage, fitted at each time point to the 28-channel
+> pattern. Performance was the ROC AUC from stratified 5-fold cross-validation repeated 10 times
+> (folds shuffled); all fitting, including scaling, was done within the training folds, and no
+> hyperparameters were tuned. Trial counts per class were 70 to 80 per participant. AUCs were tested
+> against 0.5 across participants with a cluster-based sign-flip permutation test."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['varoquaux2017', 'varoquaux2018', 'kriegeskorte2009', 'blankertz2011', 'guggenmos2018', 'grootswagers2017', 'combrisson2015', 'ledoit2004', 'pernet2020', 'kappenman2021']}
+  notes={{
+    varoquaux2017: 'The classic result above: cross-validation schemes for decoders, their error bars, nested tuning and sane defaults.',
+    varoquaux2018: 'Error bars of cross-validation: about ±10% for 100 samples, underestimated by the standard error across folds.',
+    kriegeskorte2009: 'Circular analysis (double dipping): selection on the same data that is then analysed.',
+    blankertz2011: 'Shrinkage LDA for single-trial ERP classification: the standard tutorial.',
+    guggenmos2018: 'MEG comparison of classifiers (LDA, SVM, WeiRD, GNB) and of noise normalization.',
+    grootswagers2017: 'Tutorial on time-series decoding, including how classifier and cross-validation choices change results.',
+    combrisson2015: 'Chance levels with few trials: why 50% is not the threshold.',
+    ledoit2004: 'The analytic shrinkage of covariance estimates used by shrinkage LDA.',
+    pernet2020: 'The published COBIDAS MEEG recommendations for reporting.',
+    kappenman2021: 'ERP CORE, the source of the N170 data (CC BY-SA 4.0).',
+  }}
+/>

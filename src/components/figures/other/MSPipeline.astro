@@ -1,0 +1,92 @@
+---
+/** Microstate analysis in three steps: maps at GFP peaks, polarity-invariant clustering into a few
+ *  classes, back-fitting of the classes to every sample. Schematic (made-up signal and maps). */
+const W = 680;
+// a made-up GFP curve: rectified alpha-like oscillation with a slow envelope
+const N = 220;
+const gx = (i: number) => 30 + (i / (N - 1)) * 300;
+const gfpv = Array.from({ length: N }, (_, i) => {
+  const env = 0.55 + 0.45 * Math.sin(i / 23 + 0.6) ** 2;
+  return env * Math.abs(Math.sin(i / 7.2));
+});
+const gy = (v: number) => 130 - v * 80;
+const gpath = gfpv.map((v, i) => `${i ? 'L' : 'M'}${gx(i).toFixed(1)},${gy(v).toFixed(1)}`).join('');
+const peaks: number[] = [];
+for (let i = 1; i < N - 1; i++) if (gfpv[i] > gfpv[i - 1] && gfpv[i] >= gfpv[i + 1]) peaks.push(i);
+// classes along time (for the colours of the back-fitted bar)
+const segs = [
+  { a: 0, b: 52, c: 0 },
+  { a: 52, b: 98, c: 2 },
+  { a: 98, b: 128, c: 1 },
+  { a: 128, b: 178, c: 3 },
+  { a: 178, b: 220, c: 0 },
+];
+const classOf = (i: number) => segs.find((s) => i >= s.a && i < s.b)!.c;
+const COLORS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7'];
+// map orientation of each class (angle of the positive pole, degrees)
+const ANG = [210, 330, 90, 0];
+const map = (cx: number, cy: number, r: number, ang: number, flip: boolean, both = true) => {
+  const a = ((ang + (flip ? 180 : 0)) * Math.PI) / 180;
+  const dx = Math.cos(a) * r * 0.45;
+  const dy = -Math.sin(a) * r * 0.45;
+  return { cx, cy, r, px: cx + dx, py: cy + dy, nx: cx - dx, ny: cy - dy, both };
+};
+const firstPeaks = peaks.slice(0, 12);
+---
+<svg viewBox={`0 0 ${W} 330`} role="img" class="fig-mspipe"
+  aria-label="Three panels. Left: a global field power curve over time with dots at its peaks. Middle: the scalp maps at successive peaks, each drawn as a head with a positive and a negative pole; maps with the same configuration but opposite polarity are grouped into the same class, giving four classes A to D. Bottom: every sample of the recording is labelled with the class whose map it matches best, producing a sequence of coloured segments of variable duration.">
+  <style>
+    .fig-mspipe text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 14px; }
+    .fig-mspipe .small { font-size: 12px; fill: var(--fig-muted); }
+    .fig-mspipe .axis { stroke: var(--fig-muted); stroke-width: 1.2; }
+    .fig-mspipe .gfp { stroke: var(--fig-ink); stroke-width: 1.8; fill: none; }
+    .fig-mspipe .pk { fill: var(--fig-accent); }
+    .fig-mspipe .head { fill: none; stroke: var(--fig-ink); stroke-width: 1.2; }
+    .fig-mspipe .pos { fill: var(--fig-pos); }
+    .fig-mspipe .neg { fill: var(--fig-neg); }
+    .fig-mspipe .arrow { stroke: var(--fig-muted); stroke-width: 1.5; fill: none; marker-end: url(#msp-arrow); }
+  </style>
+  <defs>
+    <marker id="msp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="var(--fig-muted)" />
+    </marker>
+  </defs>
+
+  <text x="30" y="22">1. Global field power and its peaks</text>
+  <line x1="30" x2="330" y1="130" y2="130" class="axis" />
+  <path d={gpath} class="gfp" />
+  {peaks.map((p) => <circle cx={gx(p)} cy={gy(gfpv[p])} r="3.2" class="pk" />)}
+  <text x="180" y="148" class="small" text-anchor="middle">time</text>
+
+  <text x="370" y="22">2. Maps at the peaks → k classes</text>
+  {firstPeaks.map((p, j) => {
+    const c = classOf(p);
+    const m = map(388 + (j % 6) * 48, 52 + Math.floor(j / 6) * 46, 17, ANG[c], j % 2 === 1);
+    return (
+      <g>
+        <ellipse cx={m.px} cy={m.py} rx="6" ry="6" class="pos" />
+        <ellipse cx={m.nx} cy={m.ny} rx="6" ry="6" class="neg" />
+        <circle cx={m.cx} cy={m.cy} r={m.r} class="head" />
+      </g>
+    );
+  })}
+  <path d="M520 130 L520 158" class="arrow" />
+  {ANG.map((ang, c) => {
+    const m = map(410 + c * 72, 190, 22, ang, false);
+    return (
+      <g>
+        <ellipse cx={m.px} cy={m.py} rx="8" ry="8" class="pos" />
+        <ellipse cx={m.nx} cy={m.ny} rx="8" ry="8" class="neg" />
+        <circle cx={m.cx} cy={m.cy} r={m.r} class="head" stroke={COLORS[c]} style={`stroke:${COLORS[c]};stroke-width:3`} />
+        <text x={m.cx} y={m.cy + 40} text-anchor="middle" style={`fill:${COLORS[c]};font-weight:700`}>{'ABCD'[c]}</text>
+      </g>
+    );
+  })}
+  <text x="520" y="250" class="small" text-anchor="middle">polarity ignored: a map and its inverse are one class</text>
+
+  <text x="30" y="200">3. Back-fitting: every sample gets a class</text>
+  {segs.map((s) => <rect x={gx(s.a)} y="222" width={gx(s.b) - gx(s.a)} height="26" style={`fill:${COLORS[s.c]}`} opacity="0.85" />)}
+  {segs.map((s) => <text x={(gx(s.a) + gx(s.b)) / 2} y="240" text-anchor="middle" style="fill:#fff;font-weight:700">{'ABCD'[s.c]}</text>)}
+  <text x="30" y="276" class="small">→ mean duration, occurrence per second, coverage, transitions</text>
+  <text x="30" y="296" class="small">(smoothing removes segments shorter than the window)</text>
+</svg>

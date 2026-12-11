@@ -1,0 +1,118 @@
+---
+/** RSA pipeline: condition patterns across channels at one time point → a data RDM → comparison
+ *  with model RDMs (and with RDMs from other modalities) → a time course of fit. Schematic; the
+ *  RDM values are illustrative (shaped like the N170 data on the page). */
+const labels = ['F', 'C', 'SF', 'SC'];
+// Illustrative patterns over 8 channels for the four categories
+const pats = [
+  [0.2, 0.5, -0.9, -1.0, 0.3, 0.8, 0.6, 0.1],
+  [0.1, 0.4, -0.5, -0.6, 0.2, 0.5, 0.4, 0.1],
+  [0.0, 0.1, 0.2, 0.1, -0.1, 0.0, 0.1, 0.0],
+  [0.05, 0.1, 0.15, 0.1, 0.0, 0.05, 0.1, 0.0],
+];
+const dataRdm = [
+  [0, 0.3, 0.95, 0.9],
+  [0.3, 0, 0.65, 0.6],
+  [0.95, 0.65, 0, 0.05],
+  [0.9, 0.6, 0.05, 0],
+];
+const model = [
+  [0, 0, 1, 1],
+  [0, 0, 1, 1],
+  [1, 1, 0, 0],
+  [1, 1, 0, 0],
+];
+const cell = 22;
+const matrix = (m: number[][], x0: number, y0: number, cls: string) =>
+  m.flatMap((row, i) =>
+    row.map((v, j) => ({ x: x0 + j * cell, y: y0 + i * cell, o: i === j ? 0 : 0.12 + 0.88 * v, cls, diag: i === j })),
+  );
+const dCells = matrix(dataRdm, 236, 70, 'dcell');
+const mCells = matrix(model, 452, 70, 'mcell');
+const bw = 9;
+// fit time course
+const N = 80;
+const tc = Array.from({ length: N }, (_, i) => {
+  const t = -100 + (500 * i) / (N - 1);
+  return { t, v: 0.05 * Math.sin(i * 1.7) * 0.4 + 0.62 * Math.exp(-0.5 * ((t - 150) / 35) ** 2) + 0.18 * Math.exp(-0.5 * ((t - 300) / 70) ** 2) };
+});
+const TX0 = 452;
+const TX1 = 640;
+const TY = 290;
+const tPath = tc.map((p, i) => `${i ? 'L' : 'M'}${(TX0 + ((p.t + 100) / 500) * (TX1 - TX0)).toFixed(1)},${(TY - p.v * 70).toFixed(1)}`).join('');
+---
+<svg viewBox="0 0 660 330" role="img" class="fig-rsapipe"
+  aria-label="Left: the patterns across eight channels evoked by four conditions, faces, cars, scrambled faces and scrambled cars, at one time point. Middle: the four by four representational dissimilarity matrix of the distances between every pair of patterns; it is symmetric with zeros on the diagonal. Right top: a model RDM that predicts that intact and scrambled images differ. The off-diagonal cells of the data RDM and the model RDM are compared with a rank correlation. Right bottom: repeating this at every time point gives a time course of model fit. Bottom middle: RDMs from fMRI regions, deep network layers or behaviour can be compared with the EEG RDM in the same way, since an RDM does not depend on the channels it came from.">
+  <style>
+    .fig-rsapipe text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 15px; }
+    .fig-rsapipe .small { font-size: 13px; fill: var(--fig-muted); }
+    .fig-rsapipe .head { font-weight: 650; }
+    .fig-rsapipe .barp { fill: var(--fig-pos); }
+    .fig-rsapipe .barn { fill: var(--fig-neg); }
+    .fig-rsapipe .base { stroke: var(--fig-muted); stroke-width: 1; }
+    .fig-rsapipe .dcell { fill: var(--fig-accent); }
+    .fig-rsapipe .mcell { fill: var(--fig-pos); }
+    .fig-rsapipe .frame { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+    .fig-rsapipe .arrow { stroke: var(--fig-muted); stroke-width: 1.5; fill: none; }
+    .fig-rsapipe .arrowhead { fill: var(--fig-muted); }
+    .fig-rsapipe .fit { stroke: var(--fig-accent); stroke-width: 2.2; fill: none; }
+    .fig-rsapipe .axis { stroke: var(--fig-muted); stroke-width: 1; }
+    .fig-rsapipe .other { fill: none; stroke: var(--fig-muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+  </style>
+  <defs>
+    <marker id="rsapipe-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10z" class="arrowhead" />
+    </marker>
+  </defs>
+
+  <text x="14" y="24" class="head">1. Patterns at time t</text>
+  {pats.map((p, k) => (
+    <g>
+      <text x="14" y={84 + k * 50} class="small">{labels[k]}</text>
+      <line x1="44" x2={44 + p.length * (bw + 3)} y1={80 + k * 50} y2={80 + k * 50} class="base" />
+      {p.map((v, c) => (
+        <rect x={44 + c * (bw + 3)} y={v > 0 ? 80 + k * 50 - v * 20 : 80 + k * 50} width={bw} height={Math.abs(v) * 20} class={v > 0 ? 'barp' : 'barn'} />
+      ))}
+    </g>
+  ))}
+  <text x="14" y="290" class="small">one value per channel,</text>
+  <text x="14" y="306" class="small">per condition (µV)</text>
+
+  <path d="M150 160 L 222 160" class="arrow" marker-end="url(#rsapipe-ah)" />
+  <text x="152" y="150" class="small">distance</text>
+  <text x="152" y="180" class="small">per pair</text>
+
+  <text x="236" y="24" class="head">2. Data RDM</text>
+  <text x="236" y="44" class="small">4 × 4, symmetric</text>
+  {dCells.map((c) => <rect x={c.x} y={c.y} width={cell - 1} height={cell - 1} class={c.cls} opacity={c.diag ? 0.05 : c.o} />)}
+  <rect x="236" y="70" width={cell * 4 - 1} height={cell * 4 - 1} class="frame" />
+  {labels.map((l, i) => <text x={230} y={70 + i * cell + 16} class="small" text-anchor="end">{l}</text>)}
+  {labels.map((l, i) => <text x={236 + i * cell + cell / 2} y={70 + 4 * cell + 16} class="small" text-anchor="middle">{l}</text>)}
+
+  <path d="M336 115 L 440 115" class="arrow" marker-end="url(#rsapipe-ah)" />
+  <text x="344" y="105" class="small">rank</text>
+  <text x="344" y="136" class="small">correlation</text>
+
+  <text x="452" y="24" class="head">3. Model RDM</text>
+  <text x="452" y="44" class="small">intact vs scrambled</text>
+  {mCells.map((c) => <rect x={c.x} y={c.y} width={cell - 1} height={cell - 1} class={c.cls} opacity={c.diag ? 0.05 : c.o} />)}
+  <rect x="452" y="70" width={cell * 4 - 1} height={cell * 4 - 1} class="frame" />
+
+  <text x="452" y="200" class="head">4. Repeat at every t</text>
+  <line x1={TX0} x2={TX1} y1={TY} y2={TY} class="axis" />
+  <line x1={TX0 + (100 / 500) * (TX1 - TX0)} x2={TX0 + (100 / 500) * (TX1 - TX0)} y1={TY - 70} y2={TY + 4} class="axis" />
+  <path d={tPath} class="fit" />
+  <text x={TX0} y={TY + 18} class="small">−100</text>
+  <text x={TX1} y={TY + 18} class="small" text-anchor="end">400 ms</text>
+  <text x={TX0 + 100} y={TY - 72} class="small">model fit</text>
+
+  <rect x="236" y="226" width="44" height="44" class="other" />
+  <rect x="290" y="226" width="44" height="44" class="other" />
+  <rect x="344" y="226" width="44" height="44" class="other" />
+  <text x="258" y="253" class="small" text-anchor="middle">fMRI</text>
+  <text x="312" y="253" class="small" text-anchor="middle">DNN</text>
+  <text x="366" y="253" class="small" text-anchor="middle">behav.</text>
+  <text x="236" y="292" class="small">RDMs of other modalities:</text>
+  <text x="236" y="308" class="small">compared the same way</text>
+  <path d="M290 222 L 290 166" class="arrow" marker-end="url(#rsapipe-ah)" />
+</svg>

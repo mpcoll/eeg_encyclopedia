@@ -1,0 +1,93 @@
+---
+/** Time-resolved decoding: at each time point, the trials' patterns across channels are split into
+ *  folds; a classifier fitted on the training folds scores the held-out fold; repeating this at
+ *  every time point gives a time course of cross-validated accuracy. Schematic. */
+const W = 660, H = 250;
+// Trial waveforms for the epoch stack (illustrative)
+const wave = (x0: number, w: number, y0: number, amp: number, k: number, cls: number) => {
+  const p: string[] = [];
+  for (let i = 0; i <= 50; i++) {
+    const t = i / 50;
+    const erp = (cls ? -1 : -0.35) * Math.exp(-0.5 * ((t - 0.42) / 0.06) ** 2) + 0.4 * Math.exp(-0.5 * ((t - 0.3) / 0.05) ** 2);
+    const v = erp + 0.25 * Math.sin(19 * t + k) + 0.15 * Math.cos(31 * t + 2 * k);
+    p.push(`${(x0 + t * w).toFixed(1)},${(y0 - amp * v).toFixed(1)}`);
+  }
+  return p.join(' ');
+};
+// Pattern dots (trials × channels) at one time point
+const dots: { x: number; y: number; cls: number; test: boolean }[] = [];
+for (let i = 0; i < 10; i++) {
+  const cls = i % 2;
+  dots.push({ x: 250 + (i % 5) * 18, y: 70 + Math.floor(i / 5) * 18 + (cls ? 50 : 0), cls, test: i % 5 === 4 });
+}
+// Scatter of the two classes in a 2-channel feature space and a decision line
+const pts: { x: number; y: number; cls: number }[] = [];
+const r = (k: number) => Math.sin(k * 12.9898) * 43758.5453 % 1;
+for (let k = 0; k < 18; k++) {
+  const cls = k % 2;
+  pts.push({ x: 420 + (cls ? 18 : -18) + 22 * r(k + 1), y: 120 + (cls ? -14 : 14) + 22 * r(k + 50), cls });
+}
+// Decoding time course
+const curve = (() => {
+  const p: string[] = [];
+  for (let i = 0; i <= 50; i++) {
+    const t = i / 50;
+    const v = 0.5 + 0.32 * Math.exp(-0.5 * ((t - 0.42) / 0.07) ** 2) + 0.06 * Math.exp(-0.5 * ((t - 0.65) / 0.12) ** 2) + 0.012 * Math.sin(23 * t);
+    p.push(`${(540 + t * 105).toFixed(1)},${(200 - (v - 0.4) * 230).toFixed(1)}`);
+  }
+  return p.join(' ');
+})();
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Left: a stack of epochs, trials by channels by time, with a vertical slice at one time point. Middle: at that time point each trial is a vector of channel values; the trials are split into five folds, four for training and one for testing. Right of middle: a classifier fitted to the training trials draws a boundary between the classes and scores the test trials. Right: repeating at every time point and averaging over folds gives a time course of cross-validated accuracy that rises above chance after the stimulus." class="dec-pipe">
+  <text x="12" y="18" class="t-head">1. Epochs</text>
+  <text x="12" y="33" class="t-col">trials × channels × time</text>
+  {[0, 1, 2, 3, 4, 5].map((k) => <polyline points={wave(20 + k * 6, 160, 70 + k * 22, 16, k, k % 2)} class={k % 2 ? 'w-a' : 'w-b'} />)}
+  <rect x={20 + 0.42 * 160 + 14} y="42" width="10" height="160" class="slice" />
+  <text x="104" y="224" class="t-col" text-anchor="middle">one time point = one slice</text>
+
+  <text x="236" y="18" class="t-head">2. Split into folds</text>
+  <text x="236" y="33" class="t-col">one pattern per trial</text>
+  {dots.map((d) => <rect x={d.x} y={d.y} width="14" height="14" rx="2" class={(d.cls ? 'd-a' : 'd-b') + (d.test ? ' d-test' : '')} />)}
+  <text x="290" y="58" class="t-col" text-anchor="middle">faces</text>
+  <text x="290" y="108" class="t-col" text-anchor="middle">cars</text>
+  <line x1="319" x2="319" y1="64" y2="172" class="sep" />
+  <text x="272" y="196" class="t-col" text-anchor="middle">train (4 folds)</text>
+  <text x="330" y="196" class="t-col" text-anchor="middle">test</text>
+  <text x="290" y="224" class="t-col" text-anchor="middle">each square: 28 channel values</text>
+
+  <text x="380" y="18" class="t-head">3. Fit, then test</text>
+  <text x="380" y="33" class="t-col">2 of 28 channels shown</text>
+  <rect x="380" y="64" width="110" height="110" class="panel" />
+  {pts.map((p) => <circle cx={p.x} cy={p.y} r="3.4" class={p.cls ? 'd-a' : 'd-b'} />)}
+  <line x1="385" y1="80" x2="485" y2="164" class="bound" />
+  <text x="435" y="196" class="t-col" text-anchor="middle">boundary from training trials;</text>
+  <text x="435" y="210" class="t-col" text-anchor="middle">test trials scored (AUC)</text>
+
+  <text x="530" y="18" class="t-head">4. Every time point</text>
+  <text x="530" y="33" class="t-col">score vs time</text>
+  <line x1="540" x2="645" y1={200 - 0.1 * 230} y2={200 - 0.1 * 230} class="chance" />
+  <text x="645" y={200 - 0.1 * 230 + 13} class="t-col" text-anchor="end">chance</text>
+  <line x1="540" x2="645" y1="200" y2="200" class="axis" />
+  <line x1="540" x2="540" y1="60" y2="200" class="axis" />
+  <polyline points={curve} class="w-curve" />
+  <text x="592" y="218" class="t-col" text-anchor="middle">time</text>
+  <text x="592" y="232" class="t-col" text-anchor="middle">(mean over folds)</text>
+</svg>
+
+<style>
+  .dec-pipe { font-family: var(--font-sans); }
+  .t-head { fill: var(--fig-ink); font-size: 12px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 10.5px; }
+  .axis { stroke: var(--fig-muted); stroke-width: 0.8; }
+  .sep { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 3 3; }
+  .chance { stroke: var(--fig-muted); stroke-width: 0.8; stroke-dasharray: 4 3; }
+  .w-a { fill: none; stroke: var(--fig-accent); stroke-width: 1.1; }
+  .w-b { fill: none; stroke: var(--fig-neg); stroke-width: 1.1; }
+  .slice { fill: var(--fig-ink); opacity: 0.12; stroke: var(--fig-ink); stroke-width: 0.8; }
+  .d-a { fill: var(--fig-accent); }
+  .d-b { fill: var(--fig-neg); }
+  .d-test { opacity: 0.45; stroke: var(--fig-ink); stroke-width: 1; }
+  .panel { fill: none; stroke: var(--fig-muted); stroke-width: 0.8; }
+  .bound { stroke: var(--fig-ink); stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .w-curve { fill: none; stroke: var(--fig-accent); stroke-width: 2; }
+</style>

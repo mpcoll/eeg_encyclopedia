@@ -1,0 +1,403 @@
+---
+description: "Representational similarity analysis (RSA) for EEG: building time-resolved representational dissimilarity matrices with correlation, Euclidean, Mahalanobis and cross-validated (crossnobis) distances, comparing them with models using Spearman or Kendall’s τa, the noise ceiling, and fusion with fMRI and computational models, on real ERP CORE data."
+status: review
+updated: 2026-12-10
+---
+import RSABuild from '../../../components/demos/mvpa/RSABuild.tsx';
+import RSAModels from '../../../components/demos/mvpa/RSAModels.tsx';
+import RSAImages from '../../../components/demos/mvpa/RSAImages.tsx';
+import RsaPipelineFig from '../../../components/figures/mvpa/RsaPipelineFig.astro';
+import RsaCrossnobisFig from '../../../components/figures/mvpa/RsaCrossnobisFig.astro';
+
+<TLDR>
+**Representational similarity analysis** (RSA) summarizes what the scalp pattern distinguishes at
+each moment in a <Term id="rdm">representational dissimilarity matrix</Term> (RDM): the distance
+between the patterns evoked by every pair of conditions. RDMs do not depend on channels, so they can
+be compared with model predictions, with fMRI, with deep networks or with behaviour by a rank
+correlation. Use a **cross-validated distance** (crossnobis): every other distance is biased upwards
+by noise, so it is above zero even when the conditions do not differ, and by an amount that
+depends on the number of trials. Compare RDMs with models using **Kendall’s τa** when the models
+predict ties, and read model fits against the **noise ceiling**.
+</TLDR>
+
+## Why distances between patterns
+
+[Time-resolved decoding](../decoding/) asks *whether* two conditions can be told apart from the scalp
+pattern. RSA asks a broader question: *which* conditions are told apart, and by how much, across many
+conditions at once. The answer is a matrix with one cell per pair of conditions, the RDM. Its
+appeal is that it abstracts away from the measurement: an RDM computed from 28 EEG channels at
+150 ms, one computed from voxels in the fusiform gyrus, one computed from a layer of a deep neural
+network and one computed from similarity judgements all have the same rows and columns, the
+conditions, and can be compared directly. <Cite id="kriegeskorte2008" narrative /> proposed this as a
+way to relate brain-activity measurement, behavioural measurement and computational modelling without
+having to say which model unit corresponds to which channel or voxel.
+
+<Figure title="From patterns to a model fit over time" maxWidth="660px">
+  <RsaPipelineFig />
+  <Fragment slot="caption">Schematic. At each time point, every condition evokes a pattern across channels (1). The distance between every pair of patterns fills the data RDM (2), symmetric with zeros on the diagonal; only the upper triangle, here six pairs, carries information. A model RDM (3) states which conditions the model predicts to differ. The data and model RDMs are compared by a rank correlation of their off-diagonal cells, and repeating this at every time point gives a time course of model fit (4). An RDM from fMRI, a network layer or behaviour can take the place of the model.</Fragment>
+</Figure>
+
+For EEG, RSA is almost always **time-resolved**: one RDM per time point (or short window) and per
+participant, built from the patterns across channels. The analysis then has three steps, each with
+choices that matter:
+
+1. **Patterns.** One pattern per condition: usually the average of that condition’s trials, at one
+   time point, across channels. With few repetitions per condition, average several time points or
+   use pseudo-trials.
+2. **Distances.** A measure of dissimilarity between two patterns, which fills the RDM.
+3. **Comparison.** A correlation between the RDM and each model RDM, per participant, followed by a
+   test across participants and, if several models are tested, a comparison between them.
+
+## Building an RDM: the choice of distance
+
+Four families of distance are in common use <Cite id="walther2016,guggenmos2018" />:
+
+- **Correlation distance**, 1 − *r* between the two patterns across channels. Insensitive to the
+  overall amplitude and offset of the patterns, which is either the point or the problem.
+- **Squared Euclidean distance**, the sum of squared differences across channels (divided here by the
+  number of channels, as rsatoolbox does). Sensitive to everything that differs, including the
+  noisiest channels.
+- **Mahalanobis distance**: the Euclidean distance after *noise normalization*, i.e. after
+  whitening the patterns with the noise covariance between channels. Channels that are noisy, or that
+  share their noise with others, count less. Multivariate noise normalization improves the
+  reliability of every measure <Cite id="walther2016,guggenmos2018" />.
+- **Cross-validated distances**: the difference between the two patterns is estimated in two
+  independent parts of the data (two folds), and the distance is the product of the two estimates
+  rather than the square of one. With noise normalization this is the cross-validated Mahalanobis or
+  <Term id="crossnobis">crossnobis</Term> distance.
+
+A fifth option is the **accuracy of a classifier** trained to tell the two conditions apart, one
+cross-validated [decoding](../decoding/) analysis per pair of conditions. It is common in MEG and
+EEG, and it is cross-validated by construction, but it discretizes a graded quantity into hits and
+misses: <Cite id="walther2016" narrative /> found continuous distances substantially more reliable
+than classification accuracy, and <Cite id="guggenmos2018" narrative /> found accuracies markedly less
+reliable than continuous distances for RSA, a disadvantage reduced by weighting them by the
+classifier’s decision values.
+
+### Squared distances are biased; cross-validated ones are not
+
+The pattern of a condition is an average of noisy trials, so the difference between two
+condition patterns is the true difference plus noise. Squaring adds the noise variance: the expected
+squared distance is the true squared distance *plus* a positive term that shrinks with the number of
+trials. Two conditions that evoke identical responses therefore have a positive distance, larger
+when there are fewer trials. Cross-validation removes the term: when the two estimates of the
+difference come from independent trials, their noise is independent, and the expected value of
+their product is the true squared distance <Cite id="walther2016" />.
+
+<Figure title="Why cross-validation removes the noise bias" maxWidth="660px">
+  <RsaCrossnobisFig />
+  <Fragment slot="caption">Schematic. Left: two halves of the data give two noisy estimates, d₁ and d₂, of the true difference δ between two condition patterns. The squared length of either estimate exceeds |δ|² on average by the variance of the noise; the product d₁·d₂ does not, because the noise in the two halves is independent. Right: with no true difference, 28 repeats of a simulated experiment give squared distances that are all positive, and cross-validated distances that scatter around zero, some of them negative.</Fragment>
+</Figure>
+
+The consequences are practical. A cross-validated distance has a meaningful zero, so a distance
+can be tested against zero, and two distances, conditions, groups or sessions with different trial
+counts can be compared. Its ratio scale also means that one distance can be said to be twice
+another <Cite id="walther2016" />. The price is that it can be negative, and that the folds must be
+truly independent: every condition must appear in every fold, and no trial or average may contribute
+to two folds.
+
+<Demo title="Time-resolved RDMs from four distances, real data" dataset="erpcore" caption="Real data: four categories of the ERP CORE N170 task, 37 participants. With the default crossnobis distance at 148 ms, faces differ most from scrambled faces (0.164) and scrambled cars (0.154), cars from the scrambled images somewhat less (0.110 and 0.093), faces from cars less still (0.049), and the two scrambled categories hardly at all (0.004). Over −100 to 0 ms, before any image could have an effect, the mean crossnobis distance is 0.0003: zero, as it should be. Switch to the Euclidean distance: the same RDM structure, but the baseline is 0.96 µV² per channel, and every pair’s time course starts well above zero. Its peak is 14 times the baseline and comes later (172 ms), at the largest voltage rather than the most reliable difference. Mahalanobis shrinks the baseline to 0.015 but does not remove it. Switch to the correlation distance: it is about 0.91 at baseline, where the patterns are pure noise and therefore uncorrelated, and falls to 0.47 at 148 ms, because all four categories share the visual evoked response. Pick a single participant with the lower slider: the single-participant RDMs are noisy, and the non-cross-validated distances have a different baseline for every participant.">
+  <RSABuild client:visible />
+</Demo>
+
+The correlation distance deserves its warning. It measures how *differently shaped* two patterns
+are, and here every condition evokes a large shared visual response, so the patterns become *more*
+correlated, and their correlation distance *smaller*, exactly when the brain responds most. Its
+largest values are in the baseline, where it measures nothing but noise. Correlation distances
+computed after removing the mean pattern across conditions behave better, but the problem shows why
+<Cite id="walther2016" narrative /> and <Cite id="guggenmos2018" narrative /> recommended
+cross-validated Euclidean or Mahalanobis distances over the correlation distance.
+
+## Comparing RDMs with models
+
+A model RDM states which pairs of conditions should be far apart. Here, three simple models of the
+four N170 categories: a **face** model (faces differ from everything else, nothing else differs), an
+**intact vs scrambled** model, and a **face-like vs car-like** model (faces and scrambled faces
+against cars and scrambled cars, a crude model of low-level image statistics). Each participant’s
+RDM is compared with each model at each time point, and the correlations are tested across
+participants.
+
+Which correlation? The model RDMs predict only the order of the distances, often with many ties
+(here, only 0s and 1s). <Cite id="nili2014" narrative /> therefore recommended rank correlations,
+and among them **<Term id="kendall-tau-a">Kendall’s τa</Term>** when models that predict ties are
+compared with models that make more detailed predictions: in their simulations, Spearman’s ρ, τb
+and Pearson’s r preferred a simplified categorical model over the true one, τa did not. Pearson
+correlation assumes that the model predicts the distances on an interval scale, and that the
+measurement reflects them linearly.
+
+### The noise ceiling
+
+How high could a model’s correlation be? Even the true model would not correlate perfectly with
+noisy RDMs. The <Term id="noise-ceiling">noise ceiling</Term> estimates the range in which the true
+model’s average correlation should lie, from the consistency of the participants’ RDMs
+<Cite id="nili2014" />. The **upper bound** is the average correlation of each participant’s RDM with
+the group average RDM (computed in the same way as the comparison, e.g. averaged ranks for
+Spearman and τa), which includes that participant and so overfits their noise. The **lower bound**
+is the same with the participant left out of the average. A model reaching the lower bound explains
+as much of the RDMs as the noise allows; a model far below it leaves something unexplained.
+
+<Demo title="Model fits and the noise ceiling, real data" dataset="erpcore" caption="Real data: the RDMs of the demo above compared with three model RDMs, separately for each of the 37 participants and each time point. With crossnobis and Spearman: the face model peaks first, ρ = 0.636 at 133 ms (t(36) = 13.1), the intact-vs-scrambled model a little later, 0.632 at 156 ms (t(36) = 13.2); the face-like vs car-like model never fits reliably (its peak, 0.10, falls in the baseline). At 156 ms the intact-vs-scrambled model reaches the lower bound of the noise ceiling (0.630); at 133 ms the face model stays well below it (ceiling 0.775): neither model alone describes the RDM at the N170, which contains both distinctions. Switch to Kendall’s τa: the values shrink (the face model peaks at 0.434) because τa counts tied pairs as neither concordant nor discordant, and a model with three 1s and three 0s can reach at most 0.6. Switch to the Euclidean distance with τa: the intact-vs-scrambled model now peaks late (0.375 at 328 ms), following the slow, large voltage differences rather than the most reliable ones.">
+  <RSAModels client:visible />
+</Demo>
+
+With four conditions there are only six pairs, and the coefficients are coarse (<Cite id="nili2014" narrative /> suggest at least six conditions for their tests across participants): the two bounds of
+the noise ceiling nearly coincide, and two models that share pairs (the face and intact models both
+predict faces to differ from scrambled faces and from scrambled cars) are correlated with each other.
+To ask which of several correlated models explains the data, compare them directly (a paired test
+across participants of their fits, as rsatoolbox’s inference functions do), or fit them jointly by
+regressing the data RDM on several model RDMs. RSA gains its power with many conditions: each
+added condition adds a row of pairs, and the RDM constrains the representation more tightly.
+
+### Group statistics
+
+Correlations are computed within participants and tested across them: a one-sample t-test or a
+sign-flip permutation test of the fits against zero at each time point, with a correction for the
+number of time points tested (cluster-based permutation, as for [decoding](../decoding/)). Do not
+test across the cells of a group RDM: cells share conditions and are not independent.
+<Cite id="nili2014" narrative /> recommend a signed-rank test across participants (with 12 or more)
+and also describe bootstrapping over conditions, which aims at generalization to other stimuli from
+the same population rather than only to other participants.
+
+## Fusion: comparing RDMs across modalities
+
+The same comparison works between any two RDMs over the same conditions. **MEG–fMRI fusion**
+correlates the time-resolved MEG/EEG RDM with the RDM of each fMRI region (or of each searchlight),
+giving for every region a time course of correspondence <Cite id="cichy2014" />: a way to combine
+the temporal resolution of MEG/EEG with the spatial resolution of fMRI without solving an inverse
+problem. The same logic relates EEG RDMs to the layers of a deep neural network, to behavioural
+similarity judgements or to stimulus features. The usual caveats apply in stronger form: the
+correspondence is a correlation between correlations, inherits the noise of both modalities, and
+shows that two representations distinguish the same pairs, not that they are the same
+representation or the same neurons.
+
+<TheMath>
+For conditions $i$ and $j$ with patterns $\mathbf{x}_i, \mathbf{x}_j \in \mathbb{R}^P$ (P channels):
+
+$$
+d^{\mathrm{corr}}_{ij} = 1 - r(\mathbf{x}_i, \mathbf{x}_j), \qquad
+d^{\mathrm{euc}}_{ij} = \tfrac{1}{P}\,\lVert \mathbf{x}_i - \mathbf{x}_j \rVert^2, \qquad
+d^{\mathrm{mah}}_{ij} = \tfrac{1}{P}\,(\mathbf{x}_i - \mathbf{x}_j)^\top \Sigma^{-1} (\mathbf{x}_i - \mathbf{x}_j),
+$$
+
+with $\Sigma$ the noise covariance between channels (here a Ledoit–Wolf
+<Term id="covariance-shrinkage">shrinkage</Term> estimate from single-trial residuals). With $M$
+independent folds, each giving patterns $\mathbf{x}^{(m)}$, the crossnobis distance is
+
+$$
+d^{\mathrm{cv}}_{ij} = \frac{1}{P\,M(M-1)} \sum_{m \ne n} \bigl(\mathbf{x}^{(m)}_i - \mathbf{x}^{(m)}_j\bigr)^\top \Sigma^{-1} \bigl(\mathbf{x}^{(n)}_i - \mathbf{x}^{(n)}_j\bigr).
+$$
+
+If each pattern is the true response $\boldsymbol{\mu}$ plus the mean of $n$ trials of noise with
+covariance $\Sigma_\varepsilon$, then
+
+$$
+\mathbb{E}\bigl[d^{\mathrm{euc}}_{ij}\bigr] = \tfrac{1}{P}\lVert \boldsymbol{\mu}_i - \boldsymbol{\mu}_j \rVert^2 + \tfrac{1}{P}\,\mathrm{tr}(\Sigma_\varepsilon)\Bigl(\tfrac{1}{n_i} + \tfrac{1}{n_j}\Bigr),
+\qquad
+\mathbb{E}\bigl[d^{\mathrm{cv}}_{ij}\bigr] = \tfrac{1}{P}(\boldsymbol{\mu}_i - \boldsymbol{\mu}_j)^\top \Sigma^{-1} (\boldsymbol{\mu}_i - \boldsymbol{\mu}_j),
+$$
+
+because the noise in different folds is independent and has zero mean <Cite id="walther2016" />.
+
+For an RDM vector $\mathbf{a}$ and a model vector $\mathbf{b}$ over $K = n(n-1)/2$ pairs of conditions,
+Kendall’s τa counts the $K(K-1)/2$ pairs of pairs:
+
+$$
+\tau_a = \frac{n_{\mathrm{concordant}} - n_{\mathrm{discordant}}}{K(K-1)/2},
+$$
+
+where pairs of pairs tied in either vector count as neither. For a model with $k_1$ ones and $k_0$
+zeros, $|\tau_a| \le k_1 k_0 / (K(K-1)/2)$: $9/15 = 0.6$ for the face model. With $\bar{\mathbf{a}}$ the
+group RDM (z-scored and averaged for Pearson, ranked and averaged otherwise) and $\bar{\mathbf{a}}_{-s}$
+the same without participant $s$, the noise ceiling over $S$ participants is
+
+$$
+\text{upper} = \frac{1}{S}\sum_s \mathrm{corr}(\bar{\mathbf{a}}, \mathbf{a}_s), \qquad
+\text{lower} = \frac{1}{S}\sum_s \mathrm{corr}(\bar{\mathbf{a}}_{-s}, \mathbf{a}_s).
+$$
+</TheMath>
+
+## A classic result
+
+<ClassicResult cite="cichy2014" title="Resolving object recognition in space and time">
+
+#### The question
+
+Object recognition unfolds in a few hundred milliseconds along the ventral visual stream. MEG
+resolves the timing but not the location; fMRI the location but not the timing.
+<Cite id="cichy2014" narrative /> asked when different levels of object category emerge, and whether
+RSA could combine the two measurements into one picture.
+
+#### What was done
+
+Sixteen participants saw 92 images (human and non-human faces and bodies, natural and artificial
+objects) in two MEG sessions, with 20 to 30 trials per image and session, and in separate fMRI
+sessions. At every millisecond, a linear support vector machine was trained to tell apart every pair
+of images from the 306 MEG sensors; the 92 × 92 matrix of pairwise decoding accuracies served as the
+MEG RDM. The fMRI RDMs of primary visual cortex (V1) and inferior temporal cortex (IT) were built
+from correlation distances between voxel patterns, and each was correlated (Spearman) with the MEG
+RDM of each participant at each time point. The MEG RDMs were also compared with an RDM from
+single-unit recordings in monkey IT.
+
+#### What was found
+
+Decoding of individual images, averaged over all pairs, became significant at 48 ms and peaked at
+102 ms; category distinctions peaked later (naturalness at 122 ms, animacy at 157 ms). The MEG RDMs
+correlated with the V1 RDM first (peak at 101 ms) and with the IT RDM later (peak at 132 ms), and the
+difference between the two correlations changed sign over time. The MEG RDMs also correlated with
+the monkey IT RDM, peaking at 141 ms.
+
+<Demo title="Image-level RDMs of the N170 task, real data" dataset="erpcore" caption="Real data, in the spirit of Cichy et al. (2014) but not their data: the 160 images of the ERP CORE N170 task, each shown twice, give a 160 × 160 crossnobis RDM per participant and time point, with the two showings as folds (computed offline). Default window, 140 to 200 ms: the blocks of the matrix show the intact images (faces, cars) far from the scrambled ones, faces and cars moderately apart, and the two scrambled categories close to each other; within each block, most cells are near zero. Category information (between-category minus within-category distance) peaks at 133 ms (0.107 ± 0.013). Exemplar information, the distance between two different images of the same category, stays near zero (at most 0.019 ± 0.008): with two single trials per image, individual images cannot be told apart, unlike in Cichy et al., who had many repetitions per image. Below: the intact-vs-scrambled model peaks at τa = 0.084 (141 ms) and the face model at 0.078 (133 ms), both above the lower bound of the noise ceiling (0.069–0.161 at 133 ms). At baseline the ceiling runs from 0.000 to 0.117: the upper bound is inflated by each participant’s own noise in the group average it is compared with.">
+  <RSAImages client:visible />
+</Demo>
+
+#### Why it matters for the method
+
+The study made time-resolved RSA and MEG–fMRI fusion standard tools for MEG and EEG, and it showed
+how a single RDM per time point can link three measurements (MEG, fMRI, monkey electrophysiology)
+that share no units. Its MEG dissimilarities were pairwise decoding accuracies, the measure that
+<Cite id="walther2016" narrative /> and <Cite id="guggenmos2018" narrative /> later found less
+reliable than continuous cross-validated distances.
+
+#### Later critiques
+
+The authors themselves qualified the ‘early images, late categories’ sequence: it concerns peak
+latencies, while the onsets of significant decoding were early for every level (48 to 70 ms, except
+naturalness), and category membership in photographs is often confounded with low-level image
+properties. The demo shows another limit, of image-level RSA in EEG: an RDM between individual
+stimuli needs enough repetitions of each stimulus for the stimulus-specific part of the response to
+rise above the noise. Cichy et al. had 20 to 30 trials per image and session; with two trials per
+image, the 160 × 160 RDM of the N170 task is dominated by noise, and only the category structure,
+averaged over thousands of cells, survives. Fusion inherits a second limit: the MEG–fMRI
+correspondence at a region and time shows that both measurements distinguish the same images, not
+that the MEG signal comes from that region.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** the conditions evoke patterns that differ across channels; the RDM is estimated
+  within participants; for cross-validated distances, folds with independent noise that each contain
+  every condition.
+- **Use it when:** you have many conditions (stimuli, categories, features) and hypotheses about
+  which of them should be represented alike; you want to compare EEG with models, behaviour or
+  another modality; you need distances that can be compared across conditions or groups.
+- **It falls short when:**
+  - there are only two conditions (use [decoding](../decoding/));
+  - you need to know where the representation is (EEG RDMs say what is distinguished, not by which
+    source);
+  - stimuli are repeated too rarely for stimulus-level patterns (average to categories or use
+    pseudo-trials);
+  - models are strongly correlated with each other, so their fits cannot be told apart.
+- **Alternatives:** pairwise [decoding](../decoding/) (accuracy or AUC as a distance);
+  [temporal generalization](../temporal-generalization/) for the dynamics of one distinction;
+  encoding models ([temporal response functions](../temporal-response-functions/)) when the stimulus
+  features are continuous.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Distance** | Crossnobis (cross-validated Mahalanobis) | Can be negative; needs independent folds. Non-cross-validated distances are biased by noise, by an amount that depends on trial counts. |
+| **Noise normalization** | Whiten with a shrinkage estimate of the noise covariance from single-trial residuals | Needs single trials; without it, noisy channels dominate. |
+| **Folds** | Split by repetition, run or block, so that each fold has every condition | Fewer trials per fold: noisier but unbiased. |
+| **Patterns** | Condition averages per time point; average a few samples or use pseudo-trials with few trials | Averaging over time blurs the dynamics. |
+| **Comparison** | Kendall’s τa for models with ties; Spearman for graded models; Pearson only for interval-scale predictions | τa values are smaller and have a model-dependent maximum. |
+| **Inference** | Fits per participant, one-sample tests across participants with cluster correction over time; paired tests between models | Bootstrapping conditions is needed to generalize to other stimuli. |
+| **Noise ceiling** | Always report it with the model fits | Uncertain with few conditions or few participants. |
+</Decisions>
+
+<Pitfalls>
+- **Interpreting a non-cross-validated distance as an effect.** Euclidean, Mahalanobis and
+  correlation distances are above zero when conditions do not differ, and their baseline depends on
+  the number of trials. A condition with fewer trials looks more distinct <Cite id="walther2016" />.
+- **Reading the correlation distance as a measure of difference.** It ignores amplitude and is
+  dominated by any response the conditions share: in the N170 data it is largest in the baseline.
+- **Folds that are not independent.** Averaging the same trial into both folds, or estimating the
+  noise covariance in a way that uses one fold to predict the other, reintroduces the bias.
+- **Testing across RDM cells.** Cells share conditions; test fits across participants (or bootstrap
+  conditions) instead.
+- **Spearman or τb for models with ties.** They favour models that predict ties
+  <Cite id="nili2014" />; use τa.
+- **Comparing models one at a time.** Two models that share pairs both fit; compare them directly or
+  fit them jointly.
+- **Misreading the noise ceiling.** Its upper bound includes each participant’s own noise (it is
+  positive at baseline, 0.117 in the image-level demo), and its lower bound is a conservative
+  estimate, which a good model can exceed. With few conditions both bounds are imprecise.
+- **Too few repetitions for stimulus-level RDMs.** With one or two trials per stimulus, individual
+  stimuli cannot be discriminated, whatever the distance.
+- **Equating fusion with localization.** An EEG–fMRI correspondence shows shared distinctions, not a
+  shared source.
+</Pitfalls>
+
+## MNE-Python and rsatoolbox code
+
+MNE-Python prepares the epochs; RSA itself is done here with rsatoolbox, the Python toolbox of the
+group behind the MATLAB toolbox of <Cite id="nili2014" narrative />. Each demo has a code panel that
+reproduces its numbers from the ERP CORE files (checked against the browser: the RDMs of participant 2
+and all group fits and ceilings agree to the third decimal). The core of the analysis:
+
+<CodeToggle>
+
+```python
+import numpy as np
+from rsatoolbox.data import Dataset
+from rsatoolbox.inference import boot_noise_ceiling
+from rsatoolbox.rdm import RDMs, calc_rdm, compare
+from sklearn.covariance import LedoitWolf
+
+# x: trials x channels x times (µV) from epochs.get_data(); cats: condition of each trial (0..K-1);
+# fold: 0 or 1 for each trial (e.g. first vs second showing of each stimulus)
+K, C, T = cats.max() + 1, x.shape[1], x.shape[2]
+patterns = np.array([[x[(fold == f) & (cats == k)].mean(0) for k in range(K)] for f in range(2)])
+resid = np.concatenate([x[(fold == f) & (cats == k)] - patterns[f, k] for f in range(2) for k in range(K)])
+cov = LedoitWolf(assume_centered=True).fit(resid.transpose(0, 2, 1).reshape(-1, C)).covariance_
+
+desc = {"cond": np.tile(np.arange(K), 2), "fold": np.repeat([0, 1], K)}
+rdm = np.array([
+    calc_rdm(Dataset(patterns[..., t].reshape(2 * K, C), obs_descriptors=desc),
+             method="crossnobis", descriptor="cond", cv_descriptor="fold",
+             noise=np.linalg.inv(cov)).get_vectors()[0]
+    for t in range(T)
+])  # times x pairs, for one participant
+
+# Across participants: all_rdms is participants x times x pairs; model is a vector over pairs
+fit = np.array([compare(RDMs(model[None]), RDMs(all_rdms[:, t]), method="tau-a")[0] for t in range(T)])
+ceiling = np.array([boot_noise_ceiling(RDMs(all_rdms[:, t]), method="tau-a") for t in range(T)])
+```
+
+</CodeToggle>
+
+<Reporting>
+Report how the patterns were formed (trials averaged per condition, time points or windows,
+channels), the distance and, for noise normalization, how the noise covariance was estimated and
+regularized; for cross-validated distances, how the folds were defined. Report the model RDMs
+(show them), the comparison statistic, the noise ceiling and how it was computed, and the inference:
+test, correction for multiple time points, and whether participants or conditions were treated as
+random. More generally, the COBIDAS MEEG recommendations ask that the processing and analysis
+steps, and the software with its version, be reported in enough detail to reproduce them
+<Cite id="pernet2020" />.
+
+> *"For each participant, condition-average patterns across 28 channels were computed at each time
+> point (128 Hz) separately for the first and second presentation of each image. RDMs were computed
+> with the cross-validated Mahalanobis distance (crossnobis; rsatoolbox 1.0), using the two
+> presentations as folds and a Ledoit–Wolf estimate of the noise covariance from single-trial
+> residuals. Each participant’s RDM was compared with three model RDMs using Kendall’s τa; fits were
+> tested against zero across participants (one-sample t-tests, cluster-corrected over time) and
+> shown with the noise ceiling (Nili et al., 2014)."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['kriegeskorte2008', 'nili2014', 'walther2016', 'guggenmos2018', 'cichy2014', 'grootswagers2017', 'ledoit2004', 'pernet2020', 'kappenman2021']}
+  notes={{
+    kriegeskorte2008: 'The proposal of RSA: RDMs as a common currency between brain measurements, behaviour and computational models.',
+    nili2014: 'The RSA toolbox: rank correlations and Kendall’s τa for models with ties, the noise ceiling, and inference over participants or conditions.',
+    walther2016: 'Reliability of dissimilarity measures: continuous distances beat classification accuracy, noise normalization helps, and cross-validated distances are unbiased with an interpretable zero.',
+    guggenmos2018: 'The same comparison for MEG: multivariate noise normalization and the cross-validated Euclidean distance as defaults.',
+    cichy2014: 'The classic result above: time-resolved RSA of MEG and its fusion with fMRI and monkey electrophysiology.',
+    grootswagers2017: 'Tutorial on decoding and RSA for MEG and EEG time series.',
+    ledoit2004: 'The shrinkage covariance estimator used for noise normalization.',
+    pernet2020: 'The published COBIDAS MEEG recommendations for reporting.',
+    kappenman2021: 'ERP CORE, the source of the N170 data (CC BY-SA 4.0).',
+  }}
+/>

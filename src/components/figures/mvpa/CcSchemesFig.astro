@@ -1,0 +1,65 @@
+---
+/** Cross-validation schemes on 20 trials: 5-fold, leave-one-out, repeated random splits, and
+ *  nested cross-validation (an inner split of each outer training set chooses a hyperparameter).
+ *  Each row is one fit: filled = test trials, outline = training trials. Schematic. */
+const N = 20;
+const cw = 11;
+const ch = 11;
+const gap = 2;
+// deterministic pseudo-random permutation for the random splits
+const rand = (k: number) => {
+  const s = Math.sin(k * 78.233 + 1.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const perm = (seed: number) =>
+  Array.from({ length: N }, (_, i) => i)
+    .map((i) => ({ i, r: rand(seed * 31 + i) }))
+    .sort((a, b) => a.r - b.r)
+    .map((o) => o.i);
+type Row = ('test' | 'train' | 'inner')[];
+const kfold: Row[] = Array.from({ length: 5 }, (_, f) => Array.from({ length: N }, (_, i) => (Math.floor(i / 4) === f ? 'test' : 'train')));
+const loo: Row[] = [0, 1, 2, 19].map((f) => Array.from({ length: N }, (_, i) => (i === f ? 'test' : 'train')));
+const splits: Row[] = [1, 2, 3, 4].map((s) => {
+  const t = new Set(perm(s).slice(0, 4));
+  return Array.from({ length: N }, (_, i) => (t.has(i) ? 'test' : 'train'));
+});
+const nested: Row[] = [
+  Array.from({ length: N }, (_, i) => (i < 4 ? 'test' : 'train')),
+  Array.from({ length: N }, (_, i) => (i < 4 ? 'test' : i < 8 ? 'inner' : 'train')),
+  Array.from({ length: N }, (_, i) => (i < 4 ? 'test' : i < 12 && i >= 8 ? 'inner' : 'train')),
+];
+const panels: { title: string; sub: string; rows: Row[]; x: number; y: number; dots?: number }[] = [
+  { title: '5-fold', sub: 'every trial tested once', rows: kfold, x: 14, y: 40 },
+  { title: 'Leave-one-out', sub: '20 fits, one trial each', rows: loo, x: 344, y: 40, dots: 3 },
+  { title: 'Repeated random splits', sub: 'e.g. 50 × 80/20', rows: splits, x: 14, y: 196, dots: 4 },
+  { title: 'Nested', sub: 'inner folds choose, outer test scores', rows: nested, x: 344, y: 196 },
+];
+---
+<svg viewBox="0 0 660 340" role="img" class="fig-ccschemes"
+  aria-label="Four cross-validation schemes drawn on 20 trials, one row per fit. Five-fold: five fits, each tests a different block of four trials and trains on the other sixteen. Leave-one-out: twenty fits, each tests a single trial. Repeated random splits: many fits, each tests a random fifth of the trials, so a trial can be tested several times or not at all. Nested: within each outer fit, the training trials are split again; the inner test trials are used only to choose a hyperparameter, and the outer test trials only to score the chosen model.">
+  <style>
+    .fig-ccschemes text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 15px; }
+    .fig-ccschemes .small { font-size: 13px; fill: var(--fig-muted); }
+    .fig-ccschemes .head { font-weight: 650; }
+    .fig-ccschemes .test { fill: var(--fig-pos); stroke: var(--fig-pos); }
+    .fig-ccschemes .train { fill: none; stroke: var(--fig-muted); }
+    .fig-ccschemes .inner { fill: var(--fig-neg); stroke: var(--fig-neg); opacity: 0.75; }
+  </style>
+  {panels.map((p) => (
+    <g>
+      <text x={p.x} y={p.y - 18} class="head">{p.title}</text>
+      <text x={p.x + 8 + p.title.length * 8.6} y={p.y - 18} class="small">{p.sub}</text>
+      {p.rows.map((row, r) => {
+        const yy = p.y + r * (ch + 7) + (p.dots && r === p.rows.length - 1 ? 14 : 0);
+        return row.map((c, i) => <rect x={p.x + i * (cw + gap)} y={yy} width={cw} height={ch} rx="2" class={c} stroke-width="1.2" />);
+      })}
+      {p.dots && <text x={p.x + 4} y={p.y + (p.rows.length - 1) * (ch + 7) + 8} class="small">⋮</text>}
+    </g>
+  ))}
+  <rect x="14" y="306" width={cw} height={ch} rx="2" class="test" />
+  <text x="32" y="316" class="small">test</text>
+  <rect x="82" y="306" width={cw} height={ch} rx="2" class="train" stroke-width="1.2" />
+  <text x="100" y="316" class="small">train</text>
+  <rect x="154" y="306" width={cw} height={ch} rx="2" class="inner" />
+  <text x="172" y="316" class="small">inner test (choosing a hyperparameter only)</text>
+</svg>

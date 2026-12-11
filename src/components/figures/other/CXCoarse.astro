@@ -1,0 +1,62 @@
+---
+/** Coarse-graining in multiscale entropy: averaging non-overlapping windows of tau samples is a
+ *  moving-average low-pass filter followed by downsampling. Left: a signal and its scale-4 version.
+ *  Right: amplitude response of a tau-point average. Schematic signal; exact responses. */
+const N = 64;
+const sig = Array.from({ length: N }, (_, i) => Math.sin(i / 3.1) * 0.6 + Math.sin(i * 1.9 + 1) * 0.35 + Math.sin(i * 2.7) * 0.2);
+const sx = (i: number) => 30 + (i / (N - 1)) * 290;
+const sy = (v: number) => 110 - v * 55;
+const path = sig.map((v, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join('');
+const TAU = 4;
+const cg = Array.from({ length: N / TAU }, (_, j) => sig.slice(j * TAU, (j + 1) * TAU).reduce((a, b) => a + b, 0) / TAU);
+// amplitude response |sin(pi f tau) / (tau sin(pi f))|, f in cycles per sample (0..0.5)
+const fx = (f: number) => 380 + (f / 0.5) * 270;
+const fy = (g: number) => 200 - g * 160;
+const resp = (tau: number) =>
+  Array.from({ length: 201 }, (_, i) => {
+    const f = (i / 200) * 0.5;
+    const g = f === 0 ? 1 : Math.abs(Math.sin(Math.PI * f * tau) / (tau * Math.sin(Math.PI * f)));
+    return `${i ? 'L' : 'M'}${fx(f).toFixed(1)},${fy(g).toFixed(1)}`;
+  }).join('');
+const TAUS = [
+  { t: 2, cls: 'r2' },
+  { t: 4, cls: 'r4' },
+  { t: 8, cls: 'r8' },
+];
+---
+<svg viewBox="0 0 680 260" role="img" class="fig-cxcoarse"
+  aria-label="Left: a signal of 64 samples with shaded windows of 4 samples and, for each window, a dot at its mean: the coarse-grained series at scale 4 is smoother and four times shorter. Right: the amplitude response of averaging 2, 4 and 8 samples, plotted against frequency from 0 to the Nyquist frequency: each is a low-pass filter whose first zero lies at the sampling rate divided by the scale, so larger scales remove more of the fast activity.">
+  <style>
+    .fig-cxcoarse text { font-family: var(--font-sans); fill: var(--fig-ink); font-size: 14px; }
+    .fig-cxcoarse .small { font-size: 12px; fill: var(--fig-muted); }
+    .fig-cxcoarse .axis { stroke: var(--fig-muted); stroke-width: 1.2; }
+    .fig-cxcoarse .sig { stroke: var(--fig-muted); stroke-width: 1.5; fill: none; }
+    .fig-cxcoarse .cg { fill: var(--fig-accent); }
+    .fig-cxcoarse .cgl { stroke: var(--fig-accent); stroke-width: 2; fill: none; }
+    .fig-cxcoarse .win { fill: var(--fig-accent); opacity: 0.08; }
+    .fig-cxcoarse .r2 { stroke: var(--fig-ink); stroke-width: 2; fill: none; }
+    .fig-cxcoarse .r4 { stroke: var(--fig-accent); stroke-width: 2; fill: none; }
+    .fig-cxcoarse .r8 { stroke: var(--fig-neg); stroke-width: 2; fill: none; stroke-dasharray: 5 3; }
+  </style>
+  <text x="30" y="22">Coarse-graining at scale τ = 4</text>
+  {cg.map((_, j) => j % 2 === 0 && <rect x={sx(j * TAU) - 4} y="40" width={sx(TAU) - sx(0)} height="140" class="win" />)}
+  <path d={path} class="sig" />
+  <path d={cg.map((v, j) => `${j ? 'L' : 'M'}${sx(j * TAU + 1.5).toFixed(1)},${sy(v).toFixed(1)}`).join('')} class="cgl" />
+  {cg.map((v, j) => <circle cx={sx(j * TAU + 1.5)} cy={sy(v)} r="3.5" class="cg" />)}
+  <text x="30" y="205" class="small">grey: original samples · blue: one mean per window of 4</text>
+  <text x="30" y="225" class="small">(16 points left, fast wiggles averaged out)</text>
+
+  <text x="380" y="22">The average of τ samples is a low-pass filter</text>
+  <line x1="380" x2="650" y1="200" y2="200" class="axis" />
+  <line x1="380" x2="380" y1="35" y2="200" class="axis" />
+  {TAUS.map((r) => <path d={resp(r.t)} class={r.cls} />)}
+  <text x="380" y="218" class="small" text-anchor="middle">0</text>
+  <text x="650" y="218" class="small" text-anchor="middle">fs/2</text>
+  <text x="515" y="240" class="small" text-anchor="middle">frequency</text>
+  <text x="372" y="44" class="small" text-anchor="end">1</text>
+  <g transform="translate(560 60)">
+    <line x1="0" x2="22" y1="0" y2="0" class="r2" /><text x="28" y="5" class="small">τ = 2</text>
+    <line x1="0" x2="22" y1="20" y2="20" class="r4" /><text x="28" y="25" class="small">τ = 4</text>
+    <line x1="0" x2="22" y1="40" y2="40" class="r8" /><text x="28" y="45" class="small">τ = 8</text>
+  </g>
+</svg>

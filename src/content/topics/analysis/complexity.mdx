@@ -1,0 +1,320 @@
+---
+description: "Entropy and complexity measures for EEG: approximate and sample entropy, permutation entropy, Lempel-Ziv complexity and multiscale entropy, how their parameters work, and why they largely track the power spectrum, data length and preprocessing."
+status: review
+updated: 2026-12-10
+---
+import CXEegbci from '../../../components/demos/other/CXEegbci.tsx';
+import CXSim from '../../../components/demos/other/CXSim.tsx';
+import CXCosta from '../../../components/demos/other/CXCosta.tsx';
+import CXCoarse from '../../../components/figures/other/CXCoarse.astro';
+
+<TLDR>
+Entropy and complexity measures summarize how **irregular** or **unpredictable** a signal is in a single
+number. <Term id="sample-entropy">Sample entropy</Term> asks how often patterns of a few samples that
+look alike keep looking alike one sample later; <Term id="permutation-entropy">permutation entropy</Term>
+counts the variety of rank-order patterns; <Term id="lempel-ziv-complexity">Lempel-Ziv complexity</Term>
+counts the distinct patterns in a binarized signal; <Term id="multiscale-entropy">multiscale entropy</Term>
+repeats sample entropy on progressively smoothed versions of the signal. They have been used to
+track anaesthesia, sleep, ageing and disease. Their central weakness is that they are **not
+independent of the power spectrum**: a steeper 1/f slope or more alpha lowers entropy, and so do
+filtering, short recordings and parameter choices. Always compare with the spectrum and with
+**surrogates** that keep the spectrum but destroy everything else, and fix the parameters, data length,
+sampling rate and filters across conditions.
+</TLDR>
+
+## The measures
+
+### Approximate and sample entropy
+
+Take short templates of m consecutive samples (usually m = 2) and call two templates similar when no
+pair of corresponding samples differs by more than a tolerance r (usually 0.15–0.2 times the signal’s
+standard deviation). **Approximate entropy** (ApEn) <Cite id="pincus1991" /> measures how much less
+likely templates are to stay similar when extended to m + 1 samples, and was designed for short,
+noisy clinical series; Pincus suggested at least 1000 data values. Because it counts each template as
+similar to itself, ApEn is biased towards regularity and depends on the length of the record.
+**Sample entropy** (SampEn) <Cite id="richman2000" /> removes the self-matches: it is minus the
+logarithm of the ratio between the number of template pairs similar at length m + 1 and at length m.
+Richman and Moorman showed that SampEn agreed better with theory than ApEn for random numbers with
+known probabilistic character. A regular signal (a sinusoid) has SampEn near zero; white noise has
+the highest values.
+
+### Permutation entropy
+
+**Permutation entropy** <Cite id="bandt2002" /> replaces amplitudes by rank orders. For order 3, each
+group of three samples (spaced by a delay τ) falls into one of 3! = 6 patterns (rising, falling, peak,
+trough, …); the measure is the Shannon entropy of the pattern frequencies, normalized by log₂(3!) so
+that white noise gives 1. It is fast, needs no tolerance, and is robust to slow drifts and amplitude
+scaling, but with τ = 1 at a high sampling rate it is dominated by the highest frequencies.
+
+### Lempel-Ziv complexity
+
+**Lempel-Ziv complexity** (LZC) <Cite id="lempel1976" /> binarizes the signal, usually at its median,
+and counts the number of new patterns met while reading the binary string from left to right. A
+constant or periodic string has few, a random one many. Normalized by n / log₂(n), random binary
+sequences score about 1. <Cite id="schartner2015" narrative /> applied LZC and two related measures to
+multichannel spontaneous EEG and found that all three decreased when participants lost consciousness
+under propofol. The perturbational complexity index <Cite id="casali2013" /> applies the same
+compression idea to the cortical response to transcranial magnetic stimulation, not to spontaneous EEG.
+
+### Multiscale entropy
+
+Physiological signals have structure at several time scales. **Multiscale entropy** (MSE)
+<Cite id="costa2002" /> computes sample entropy on **coarse-grained** versions of the signal: the
+means of non-overlapping windows of τ = 1, 2, 3, … samples, with r fixed at 0.15 times the standard
+deviation of the *original* signal. The result is a curve of entropy against scale.
+
+<Figure title="Coarse-graining is a low-pass filter" maxWidth="680px">
+  <CXCoarse />
+  <Fragment slot="caption">Left (schematic signal): coarse-graining at scale τ = 4 replaces each window of four samples by its mean, keeping a quarter of the points. Right (exact): averaging τ samples is a moving-average filter, whose amplitude response falls to zero at fs/τ; coarse-graining therefore removes fast activity before downsampling. Entropy at scale τ describes mainly the frequencies below about fs/(2τ), with leakage from above through the filter’s side lobes.</Fragment>
+</Figure>
+
+Coarse-graining is a crude low-pass filter followed by downsampling, so entropy at large scales
+describes slow activity. But because r stays fixed while the variance of the coarse-grained signal
+drops, the similarity criterion becomes relatively more lenient with scale. <Cite id="courtiol2016" narrative />
+showed with simulations and EEG that the shape of MSE curves follows the shape of the power spectrum
+when the dynamics are linear, and that the reported crossing of young and old adults’ MSE curves
+could be explained mainly by linear stochastic processes. <Cite id="kosciessa2020" narrative /> showed
+that MSE was strongly linked to spectral power: at coarse scales the fixed similarity bound makes
+entropy depend on high-frequency power, and at fine scales on broadband power (the spectral slope),
+so that scale and frequency are mismatched.
+
+<TheMath>
+For a signal $x_1, \dots, x_N$, templates $\mathbf{u}_i^{(m)} = (x_i, \dots, x_{i+m-1})$ and the
+Chebyshev distance $d(\mathbf{u}_i, \mathbf{u}_j) = \max_k |x_{i+k} - x_{j+k}|$:
+
+**Sample entropy.** With $B$ the number of pairs $i < j \le N - m$ such that
+$d(\mathbf{u}_i^{(m)}, \mathbf{u}_j^{(m)}) < r$ and $A$ the number of those pairs that also satisfy
+$d(\mathbf{u}_i^{(m+1)}, \mathbf{u}_j^{(m+1)}) < r$,
+
+$$
+\mathrm{SampEn}(m, r, N) = -\ln \frac{A}{B} .
+$$
+
+**Approximate entropy.** With $C_i^{m}(r)$ the fraction of the $N - m + 1$ templates within $r$ of
+$\mathbf{u}_i^{(m)}$ (itself included) and $\Phi^m(r) = \frac{1}{N-m+1} \sum_i \ln C_i^m(r)$,
+$\mathrm{ApEn} = \Phi^m(r) - \Phi^{m+1}(r)$.
+
+**Permutation entropy** of order $n$ and delay $\tau$: with $p_\pi$ the relative frequency of the
+ordinal pattern $\pi$ among the vectors $(x_t, x_{t+\tau}, \dots, x_{t+(n-1)\tau})$,
+
+$$
+\mathrm{PE} = -\frac{1}{\log_2 n!} \sum_{\pi} p_\pi \log_2 p_\pi .
+$$
+
+**Lempel-Ziv complexity.** With $c(n)$ the number of phrases in the Lempel-Ziv parsing of the binary
+sequence $b_t = [x_t \ge \operatorname{median}(x)]$, $\mathrm{LZC} = c(n) \,/\, (n / \log_2 n)$.
+
+**Multiscale entropy.** At scale $\tau$, $y_j^{(\tau)} = \frac{1}{\tau} \sum_{i=(j-1)\tau+1}^{j\tau} x_i$
+for $j = 1, \dots, \lfloor N/\tau \rfloor$, and
+$\mathrm{MSE}(\tau) = \mathrm{SampEn}(m, r, y^{(\tau)})$ with $r = 0.15\, \mathrm{SD}(x)$ fixed.
+
+**Phase-randomized surrogate.** With $X_k$ the discrete Fourier transform of $x$, draw independent
+phases $\phi_k \sim U(0, 2\pi)$ for $0 < k < N/2$, set $\tilde X_k = |X_k| e^{i\phi_k}$ and
+$\tilde X_{N-k} = \overline{\tilde X_k}$, and invert: the surrogate has exactly the same power spectrum
+(and autocorrelation) as $x$, but Gaussian, linear structure only.
+</TheMath>
+
+## What the measures track
+
+Every one of these measures is a function of the signal’s autocorrelation, at least in part. A
+signal dominated by slow fluctuations (a steep 1/f spectrum, see [aperiodic activity](../aperiodic/))
+is locally predictable: neighbouring samples are similar, templates stay similar, rank patterns are
+monotonic, and the binarized sequence has long runs. An oscillation does the same at its frequency.
+Entropy therefore falls when the spectrum steepens or when a rhythm grows, with nothing about
+“complexity” in the usual sense having changed.
+
+<Demo title="Entropy of noise defined only by its spectrum" caption="Simulated data: 4096 samples at 160 Hz of Gaussian noise with a 1/f^χ spectrum plus an optional Gaussian alpha peak at 10 Hz (SD 1 Hz), scaled to unit SD; the measures are sample entropy (m = 2, r = 0.2 SD), permutation entropy (order 3, delay 1, normalized) and Lempel-Ziv complexity (median split, normalized). There is no structure in this signal other than its spectrum. With white noise (χ = 0) the values are 2.17, 1.00 and 1.04; at the default χ = 1.5 they fall to 0.70, 0.975 and 0.26; at χ = 3 to 0.01, 0.70 and 0.02. Sample entropy and LZC collapse first, permutation entropy last, because with a delay of one sample it is dominated by the highest frequencies. Adding an alpha peak changes the values too, in either direction depending on χ (at χ = 1.5, an alpha peak of 10 raises sample entropy from 0.70 to 0.77, because r scales with the larger total variance).">
+  <CXSim client:visible />
+</Demo>
+
+The usual control is a **surrogate** signal with the same power spectrum but random Fourier phases
+<Cite id="theiler1992" />: whatever a measure finds in the surrogate, it finds in the spectrum. A
+difference between data and surrogates indicates structure beyond the spectrum (non-Gaussian amplitude
+distributions, non-sinusoidal waveforms, bursts and other non-stationarities), not necessarily
+nonlinear dynamics.
+
+<Demo title="Eyes open and closed, and their surrogates" dataset="eegbci" caption="Real data: EEGBCI participants 1–20, 25.6 s (4096 samples at 160 Hz) of resting EEG with eyes open and closed, average reference, 1–40 Hz (MNE’s default FIR); each recording also has one phase-randomized surrogate. First plot: mean spectra; the eyes-closed alpha peak is the main difference. Second: multiscale entropy (scales 1–10, r = 0.15 SD of the original; dashed: surrogates). Below: per-participant values (grey lines) and means (colour). At O1, permutation entropy is lower with eyes closed for 19 of 20 participants (0.879 → 0.818), and exactly as much in the surrogates (0.875 → 0.818, 19 of 20): the whole effect is in the spectrum. Sample entropy does not change consistently (1.05 → 1.09, lower in 10 of 20). LZC drops slightly in the data (0.620 → 0.601) but rises in the surrogates (0.537 → 0.614), and LZC of the data is higher than that of its surrogates with eyes open: the median split is sensitive to the amplitude distribution and to bursts, which phase randomization removes. Multiscale entropy at scale 5 is higher with eyes closed for 19 of 20 participants, and for 16 of 20 surrogates. Try other channels: the pattern changes with the size of the alpha difference. Computing takes several seconds.">
+  <CXEegbci client:visible />
+</Demo>
+
+## A classic result
+
+<ClassicResult cite="costa2002" title="Multiscale entropy: white noise is not the most complex signal">
+
+#### The question
+
+By 2002, entropy measures such as ApEn and SampEn were used to quantify the complexity of heart-rate
+series, with a paradox: they gave higher values to some pathological processes with more random
+outputs than to healthy heart rhythms, whose fluctuations have long-range correlations.
+<Cite id="costa2002" narrative /> argued that this was because single-scale entropy ignores the
+multiple time scales of healthy physiological dynamics.
+
+#### What they did
+
+They introduced multiscale entropy: sample entropy computed on coarse-grained series at increasing
+scales, with the tolerance fixed from the original series. They applied it to simulated white noise
+and 1/f (long-range correlated) noise, and to heartbeat interval series from healthy people and
+patients.
+
+#### What they found
+
+The entropy of white noise decreased with scale, while that of 1/f noise stayed nearly constant and,
+beyond the smallest scales, was higher: MSE yielded consistently higher values for long-range
+correlated noise than for uncorrelated noise, and robustly separated healthy and pathological groups.
+
+#### Why it matters for the method
+
+The paper made complexity a property of a curve across scales rather than a single number, and MSE
+became one of the most used complexity measures in EEG research, in ageing and development
+especially. The demo shows the core of the result and its fragility: with r fixed (as in the paper),
+white noise falls from 2.47 at scale 1 to 0.99 at scale 20 while 1/f noise stays near 1.8–1.9; recompute
+r at each scale and white noise stays flat at about 2.47, above the 1/f noise at every scale.
+
+#### Later critiques and extensions
+
+The decrease for white noise comes from coarse-graining lowering its variance against a fixed
+tolerance, which is why MSE is so closely tied to the spectrum. <Cite id="courtiol2016" narrative />
+related the shape of MSE curves to the power spectrum and showed that a reported age difference was
+largely explained by linear stochastic processes. <Cite id="kosciessa2020" narrative /> showed that
+MSE at coarse scales reflected high-frequency power through the similarity bound, and at fine scales
+broadband power, and proposed adaptations of the procedure that align scales with frequencies.
+
+</ClassicResult>
+
+<Demo title="Multiscale entropy of white and 1/f noise" caption="Simulated data: 16 384 samples of Gaussian white noise and of 1/f noise (unit SD, spectra shaped in the frequency domain), sample entropy with m = 2 at scales 1–20. With r = 0.15 SD of the original signal (Costa et al.), white noise starts highest (2.47) and falls steadily (0.99 at scale 20), while 1/f noise stays nearly constant (1.94 at scale 1, 1.79 at scale 20) and is higher beyond the first few scales. Switch to r recomputed at each scale: white noise is flat at about 2.47 and stays above 1/f noise (1.94 to 2.03) at every scale. The crossing is created by the fixed tolerance.">
+  <CXCosta client:visible />
+</Demo>
+
+<Choosing>
+- **Assumes:** stationary segments of fixed length, the same sampling rate and filters in every
+  condition, artifact-free data, and parameters (m, r, delay, scales) fixed in advance.
+- **Use it when:** you need a compact, model-free summary of signal regularity, for example to track
+  states such as anaesthesia or sleep, and you can show that the effect survives a control for the
+  spectrum.
+- **It falls short when:**
+  - conditions differ in power, 1/f slope or alpha (most of the effect is then spectral);
+  - recordings are short (SampEn needs hundreds to thousands of samples; MSE much more at coarse scales);
+  - it is interpreted as “brain complexity” or “information processing” without further evidence;
+  - artifacts (muscle activity raises entropy, slow drifts lower it) differ between conditions.
+- **Alternatives:** describe the spectrum directly ([power spectra](../power-spectra/),
+  [aperiodic exponent](../aperiodic/), [alpha](../bands-alpha/)); for multichannel diversity, the
+  Lempel-Ziv measures across channels <Cite id="schartner2015" />; for evoked responses, the
+  perturbational complexity index <Cite id="casali2013" />.
+</Choosing>
+
+<Decisions>
+| Decision | Common choice | Trade-off |
+|---|---|---|
+| **Measure** | Sample entropy, permutation entropy or LZC, chosen before looking | Each weighs frequencies differently; reporting several and picking the significant one is a multiple-comparison problem. |
+| **Template length m** | 2 | Larger m needs much more data for reliable counts. |
+| **Tolerance r** | 0.15–0.2 × SD of each segment | Proportional r removes amplitude differences but makes the measure depend on total variance; a fixed absolute r reintroduces amplitude. |
+| **Permutation order and delay** | Order 3–5, delay chosen for the frequencies of interest | Order n needs many more samples than the n! patterns; delay 1 at high sampling rates sees only the fastest activity. |
+| **LZC binarization** | Median split | Mean split or the analytic amplitude give different values; report it. |
+| **Data length** | Identical in all conditions, ≥ 1000 samples per segment | All measures are biased by length; never compare different lengths. |
+| **Filtering and sampling rate** | The same for every recording | Low-pass filters lower entropy; resampling changes what each lag means. |
+| **Control** | Spectrum and phase-randomized surrogates, or the aperiodic exponent as a covariate | Without it, an entropy effect cannot be told apart from a spectral one. |
+</Decisions>
+
+<Pitfalls>
+- **Entropy tracks the spectrum.** A steeper 1/f slope, more alpha or less high-frequency activity
+  lowers every measure (see the simulation). An eyes-closed decrease in permutation entropy was
+  entirely reproduced by surrogates in the demo. Report spectra and the
+  [aperiodic exponent](../aperiodic/) alongside.
+- **Multiscale entropy is not scale-specific.** With r fixed from the original signal, coarse scales
+  are influenced by high-frequency power and fine scales by broadband power
+  <Cite id="kosciessa2020" />; curves can cross without any change in the dynamics (the classic demo).
+- **Data length and parameters.** Values change with N, m, r, delay and the scales; ApEn is biased by
+  the self-matches <Cite id="richman2000" />. Fix them before the analysis and use the same N
+  everywhere.
+- **Undefined values.** Sample entropy is undefined when no templates match (B = 0) and infinite when
+  none extend (A = 0), which happens for short series or small r, especially at coarse scales.
+- **Preprocessing changes the answer.** Filters, re-referencing, ICA cleaning and resampling all
+  change the autocorrelation and therefore entropy; muscle artifacts raise it.
+- **Surrogates test linear Gaussian structure only.** A difference between data and phase-randomized
+  surrogates can come from non-Gaussian amplitude distributions, non-sinusoidal waveforms or bursts;
+  it is not proof of nonlinear dynamics or chaos.
+- **“Complexity” is not one thing.** The measures disagree with each other (in the demo, eyes closed
+  lowers permutation entropy, leaves sample entropy unchanged and raises MSE at scale 5); name the
+  measure, not the concept.
+</Pitfalls>
+
+## MNE-Python code
+
+MNE-Python handles the preprocessing; [antropy](https://raphaelvallat.com/antropy/) and
+[NeuroKit2](https://neuropsychology.github.io/NeuroKit/) implement the measures. The demos use the
+same definitions, tested against antropy 0.2.3 (and NeuroKit2 0.3.0 for multiscale entropy).
+
+<CodeToggle>
+
+```python
+import numpy as np
+import antropy as ant
+import mne
+
+# raw: continuous EEG, same preprocessing and length for every recording
+raw.set_eeg_reference("average")
+raw.filter(1.0, 40.0)
+x = raw.get_data(picks="O1")[0, :4096] * 1e6
+
+sampen = ant.sample_entropy(x, order=2)          # r = 0.2 SD
+pe = ant.perm_entropy(x, order=3, delay=1, normalize=True)
+lzc = ant.lziv_complexity((x >= np.median(x)).astype(int), normalize=True)
+
+
+def mse(x, scales, r_factor=0.15):
+    r = r_factor * x.std()                        # fixed, as in Costa et al. (2002)
+    out = []
+    for tau in scales:
+        n = len(x) // tau
+        y = np.ascontiguousarray(x[: n * tau].reshape(n, tau).mean(axis=1))
+        out.append(ant.sample_entropy(y, order=2, tolerance=r))
+    return np.array(out)
+
+
+# control: the same measure on a surrogate with the same spectrum
+X = np.fft.rfft(x)
+phases = np.random.default_rng(0).uniform(0, 2 * np.pi, len(X))
+phases[0] = 0
+phases[-1] = 0                                     # keep DC and Nyquist real (even length)
+surrogate = np.fft.irfft(np.abs(X) * np.exp(1j * phases), n=len(x))
+psd = raw.compute_psd(picks="O1", fmin=1, fmax=40)   # report the spectrum too
+```
+
+</CodeToggle>
+
+<Reporting>
+Name the exact measure and implementation (software and version), all its parameters (m and r, and
+whether r is relative to each segment’s SD; order and delay; the binarization rule; the scales and how
+r was set across them), the sampling rate, filters and other preprocessing, the segment length and the
+number of segments per condition, how undefined values were handled, and the spectral control:
+spectra, the aperiodic exponent or surrogate comparisons. These follow the COBIDAS MEEG recommendation
+to report all analysis parameters and software <Cite id="pernet2020" />.
+
+> *"EEG at O1 (average reference, 1–40 Hz zero-phase FIR, 160 Hz) was cut into one 25.6 s segment
+> (4096 samples) per participant and condition. We computed sample entropy (m = 2, r = 0.2 × SD of the
+> segment), permutation entropy (order 3, delay 1, normalized) and Lempel-Ziv complexity (median
+> split, normalized) with antropy 0.2.3. To test whether differences exceeded those expected from the
+> power spectrum, each measure was also computed on a phase-randomized surrogate of every segment, and
+> the condition effect was compared between data and surrogates; mean spectra are shown in Figure X."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['richman2000', 'pincus1991', 'bandt2002', 'lempel1976', 'costa2002', 'courtiol2016', 'kosciessa2020', 'schartner2015', 'casali2013', 'theiler1992', 'pernet2020', 'schalk2004', 'goldberger2000']}
+  notes={{
+    richman2000: 'Sample entropy, and why it is preferable to approximate entropy.',
+    pincus1991: 'Approximate entropy, designed for short and noisy clinical series.',
+    bandt2002: 'Permutation entropy: the entropy of ordinal patterns.',
+    lempel1976: 'The complexity of finite sequences behind Lempel-Ziv complexity.',
+    costa2002: 'The classic result above: multiscale entropy and white versus 1/f noise.',
+    courtiol2016: 'How MSE curves relate to the power spectrum; guidelines for interpretation.',
+    kosciessa2020: 'MSE is strongly tied to spectral power, with scales mismatched to frequencies.',
+    schartner2015: 'Lempel-Ziv measures of spontaneous EEG decrease under propofol anaesthesia.',
+    casali2013: 'The perturbational complexity index of TMS-evoked responses.',
+    theiler1992: 'The method of surrogate data, including phase randomization.',
+    pernet2020: 'The published COBIDAS MEEG recommendations on reporting.',
+    schalk2004: 'The BCI2000 system with which the EEGBCI demo data were recorded.',
+    goldberger2000: 'PhysioNet, which distributes the EEGBCI data (ODC-By licence).',
+  }}
+/>

@@ -1,0 +1,224 @@
+---
+description: "Temporal generalization: training a decoder at one time and testing it at every other time, giving a train × test matrix that distinguishes sustained, sequential, reversing and reactivated neural codes. Simulated archetypes and ERP CORE N170 and P3 matrices."
+updated: 2026-12-10
+status: review
+---
+import TGArchetypes from '../../../components/demos/mvpa/TGArchetypes.tsx';
+import TGReal from '../../../components/demos/mvpa/TGReal.tsx';
+import TGArchetypesFig from '../../../components/figures/mvpa/TGArchetypesFig.astro';
+
+<TLDR>
+<Term id="temporal-generalization">Temporal generalization</Term> extends [time-resolved decoding](../decoding/):
+a classifier trained at time $t_1$ is tested at **every** time $t_2$, giving a **train × test matrix** of
+scores. The diagonal is ordinary decoding; the rest says whether the **same scalp pattern** carries the
+information at other times. A **square** means one code is sustained; a **thin diagonal** means a chain of
+codes, each brief; **below-chance** off-diagonal blocks mean the pattern reversed its sign; **islands** off
+the diagonal mean an earlier code came back. Two analyses with identical decoding curves can have very
+different matrices. Test the matrix with a cluster-based permutation test over both time axes, and remember
+that filtering can smear patterns in time.
+</TLDR>
+
+## From a time course to a matrix
+
+Time-resolved decoding trains and tests a classifier at the same moment. It tells you *when*
+information is present, but not whether the information at 200 ms is carried by the same pattern as at
+400 ms. Temporal generalization asks that directly: take the classifier trained at 200 ms and apply it,
+unchanged, to the data at 400 ms. If it still works, the brain activity that distinguished the conditions
+at 200 ms is still there, with the same spatial pattern, at 400 ms. Doing this for every pair of training and
+testing times gives a matrix whose diagonal is the decoding time course.
+
+<Cite id="king2014" narrative /> argued that the way classifiers generalize across time (and from one
+experimental condition to another) reveals how information-processing stages are organized, and that a
+repertoire of canonical patterns recurs across experiments and brain regions.
+
+<Figure title="Archetypes of temporal generalization">
+  <TGArchetypesFig />
+  <Fragment slot="caption">
+    Idealized matrices (training time vertical, testing time horizontal, stimulus onset at the thin
+    lines, diagonal dashed). Warm colours: above chance; blue: below chance. A sustained code generalizes
+    everywhere it is active; a chain of brief codes gives a thin diagonal; a code that reverses its sign
+    gives below-chance blocks; a code that returns gives off-diagonal islands. After King and Dehaene (2014),
+    computed from the same hidden time courses as the simulation below, without noise.
+  </Fragment>
+</Figure>
+
+## The archetypes, simulated
+
+In the demo below, trials are simulated from hidden spatial patterns (16 channels, 60 trials per class)
+whose activity follows one of five scenarios, plus noise that is partly shared across channels. The trials
+are then decoded exactly as real data would be, with shrinkage LDA and 5-fold cross-validation at every
+pair of times.
+
+<Demo title="Same diagonal, different dynamics" caption="Simulated data. Top: the activity of each hidden pattern (the ground truth). Left: the generalization matrix from 120 simulated trials (red above chance, blue below; click a row to choose a training time). Right: the diagonal (blue) and the row of the selected training time (dashed). Sustained and Chain give nearly the same diagonal, high from about 150 to 550 ms, but the sustained code makes a square, every decoder working over the whole period, while the chain makes a thin diagonal: the decoder trained at 200 ms is near chance at 400 ms. Off-diagonal values scatter widely around 0.5 (by up to about ±0.25 here), because a strong test signal amplifies whatever part of the decoder’s weights is noise. Reversal: the decoder trained on the first phase scores well below 0.5 during the second, because the same pattern returns with the opposite sign. Reactivation: the first pattern comes back at 420 ms, producing islands far from the diagonal. Slow ramp: one pattern growing in strength; decoders trained late generalize to early times less well than early decoders generalize to late times, so the square is asymmetric. Add latency jitter across trials to the chain: the diagonal falls and widens, because at any moment different trials are at different stages, so each decoder partly fits the neighbouring codes. Rows trained before the stimulus show stripes of one colour across the active period: a decoder that learned only noise still projects a strong test signal onto its arbitrary weights, positively or negatively, so these stripes are not generalization (they change with New random trials). Lower the signal-to-noise ratio: the matrix becomes noisy everywhere, and a few hundred trials no longer distinguish the archetypes clearly.">
+  <TGArchetypes client:visible />
+</Demo>
+
+The lesson of the chain-versus-sustained comparison is that the decoding curve cannot tell a single
+maintained representation from a succession of different ones. The matrix can, with one caveat that the
+jitter slider shows: a chain whose timing varies from trial to trial also spreads off the diagonal, because
+the average over trials of a transient code at a variable latency looks like a longer code.
+
+<TheMath>
+**Definition.** For training time $t_1$ and testing time $t_2$, fit a classifier $f_{t_1}$ on the training
+trials at $t_1$ and score it on the test trials at $t_2$, averaging over folds:
+
+$$
+G(t_1, t_2) = \frac{1}{K} \sum_{k=1}^{K} \mathrm{AUC}\big(y_{\mathrm{test}_k},\, f_{t_1}^{(k)}(X_{\mathrm{test}_k}(t_2))\big).
+$$
+
+$G(t, t)$ is the decoding time course. A $T \times T$ matrix costs $T$ fits per fold (one per training time)
+and $T^2$ evaluations; fitting is the expensive part, so it costs about as much as the decoding curve.
+
+**Why patterns decide generalization.** For a linear decoder $f_{t_1}(x) = w_{t_1}^\top x + b$, the
+classes at $t_2$ are separated along $w_{t_1}$ by $w_{t_1}^\top(\mu_1(t_2) - \mu_0(t_2))$. If the class
+difference at $t_2$ is $a(t_2)\,p$ for a fixed pattern $p$ (a sustained code) the projection is
+proportional to $a(t_2)$, so the decoder works wherever the code is active, and scores below chance where
+$a(t_2)$ changes sign. If the difference at $t_2$ is carried by a pattern orthogonal (in the metric of
+the noise) to the one at $t_1$, the projection is zero and $G(t_1, t_2) = 0.5$.
+
+**Asymmetry.** $G(t_1, t_2) \ne G(t_2, t_1)$ in general: the decoder trained where the signal is weak is
+noisier, and noise that differs between times changes which channels the decoder weights.
+</TheMath>
+
+## Real data: N170 and P3
+
+<Demo title="Generalization matrices, real data" dataset="erpcore" caption="Real data: ERP CORE N170 (faces vs cars, 37 participants) and P3 (rare vs frequent letters, 34 participants), each participant’s matrix computed with the pipeline of the decoding page (shrinkage LDA, 5 folds, ROC AUC, 50 Hz) and averaged. Outlines mark clusters with p < .05 in a two-sided cluster-based permutation test of AUC − 0.5 over the whole matrix (500 sign-flip permutations). Right: the diagonal and the row of the selected training time, with its SEM across participants and the testing times inside the cluster. N170: the diagonal peaks at 0.74 at 141 ms, and the decoder trained there is inside the significant cluster at 11 testing times (about 220 ms, between 121 and 481 ms), its scores falling quickly away from the diagonal. The decoder trained at 161 ms even dips below chance at 121 ms (0.42, a small region that does not survive the cluster test): a reversal, because faces’ N170 tends to peak earlier than cars’ (see the weights demo on the decoding page). From about 250 ms a weaker but broader band appears. P3: decoders trained between 300 and 500 ms work over 19 to 24 testing times (about 400 to 480 ms): a broad square, the signature of a sustained pattern, though at lower peak values (0.69). The two individual N170 participants are decoded live; their matrices are much noisier than the group mean.">
+  <TGReal client:visible />
+</Demo>
+
+The contrast is what one would expect from the ERPs. The face-sensitive N170 is a brief deflection followed
+by other components with other topographies, so its decoder generalizes mainly to nearby times, and a
+difference in latency between the conditions turns into a brief reversal just off the diagonal; the later,
+broader band reflects slower differences that follow it. The P3 is a long, slow positivity with a
+stable parietal topography, so a decoder trained anywhere in it works across most of it. A matrix does
+not explain *why* a pattern is sustained: a square means that the same scalp pattern separates the
+conditions, which could be one process held in time, several processes with similar topographies, or a
+slow wave of any origin.
+
+## A classic result
+
+<ClassicResult cite="king2014" title="The temporal generalization method">
+
+<Cite id="king2014" narrative /> proposed that testing at which moment a mental content becomes decodable
+from EEG, MEG or intracranial recordings characterizes the time course of cognitive codes, and,
+most importantly, that **the way trained classifiers generalize across time**, and from one experimental
+condition to another, sheds light on the temporal organization of processing stages. They described a
+repertoire of canonical dynamical patterns, recurring across experiments and brain regions, that map onto
+hypotheses about serial and parallel processing, such as a single sustained stage, a chain of brief stages
+or the reactivation of an earlier code.
+
+The method turned the decoding curve, a one-dimensional summary, into a test of models of processing
+architecture. It is also a test of *transfer*: training on one condition and testing on another (for
+example, seen and imagined stimuli, or one task and another) asks whether the two share a neural code, and
+is analysed in exactly the same way.
+
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** what is assumed for [time-resolved decoding](../decoding/); in addition, that "the same
+  scalp pattern" is the code you care about, since generalization is defined by the decoder's spatial filter.
+- **Use it when:** you want to know whether information at different times is carried by the same pattern
+  (maintenance, sequences of stages, reactivation); or whether a code transfers between conditions or tasks.
+- **It falls short when:**
+  - the decoding curve itself is weak: there is little to generalize, and the matrix is mostly noise;
+  - latencies vary across trials or participants, which widens chains toward squares;
+  - you need the identity of the processes: similar topographies can come from different generators.
+- **Alternatives:** [RSA](../rsa/) with time-by-time comparisons of representational structure;
+  cross-condition decoding at matched times; [source analysis](../../source/why-source/) of the patterns.
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Pipeline** | The same as for the decoding curve (shrinkage LDA, z-scoring inside the folds, stratified folds, AUC) | Any difference makes the diagonal and the matrix incomparable. |
+| **Time resolution** | Downsample to 50–100 Hz | Cost grows with $T^2$ evaluations; finer sampling adds little for ERPs. |
+| **Statistics** | Cluster-based permutation test over the 2-D matrix (neighbours along both axes) | Cluster shapes are not precise; point-wise corrections over $T^2$ cells are very conservative. |
+| **Display** | Diverging colour scale centred on chance, diagonal and stimulus onset marked, significant clusters outlined | Plot below-chance values: they carry information (a reversed pattern). |
+| **Summaries** | Rows (one training time tested everywhere) and the width of generalization | A single number per matrix hides its shape. |
+</Decisions>
+
+<Pitfalls>
+- **Filtering artefacts.** High-pass filtering, especially combined with baseline correction, displaces
+  patterns into silent periods, and temporal generalization makes the displacement especially visible:
+  late decoders appear to generalize into the baseline <Cite id="vandriel2021" />. Low-pass filtering and
+  resampling smear patterns over neighbouring samples and widen the diagonal.
+- **Reading a square as one process.** A sustained pattern can be several generators with similar
+  topographies, or one slow wave. Generalization is about scalp patterns.
+- **Latency jitter.** Variable timing across trials or participants widens a chain's diagonal toward a square.
+  Check single participants and, if possible, align trials to a behavioural event.
+- **Ignoring below-chance values.** Below-chance generalization means a pattern reversed its sign; it is
+  not noise to be clipped from the colour scale.
+- **Over-reading the shape of clusters.** As for decoding curves, a cluster test does not establish where
+  its edges are <Cite id="sassenhagen2019" />.
+- **Comparing matrices from different pipelines** or different numbers of trials: peak values and the
+  extent of significant generalization both depend on the signal-to-noise ratio.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import numpy as np
+import mne
+from mne.decoding import GeneralizingEstimator, cross_val_multiscore
+from mne.stats import combine_adjacency, permutation_cluster_1samp_test
+from scipy import stats
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+clf = make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+
+gen = []
+for X, y in participants:                              # X: trials x channels x times (50 Hz)
+    ge = GeneralizingEstimator(clf, scoring="roc_auc", n_jobs=-1)
+    gen.append(cross_val_multiscore(ge, X, y, cv=cv).mean(axis=0))   # train x test
+gen = np.array(gen)
+
+# Transfer across conditions: train on condition A, test on condition B
+# ge.fit(X_a, y_a); scores = ge.score(X_b, y_b)
+
+# Cluster test over the whole matrix
+T = gen.shape[1]
+t_obs, clusters, p, _ = permutation_cluster_1samp_test(
+    gen - 0.5, threshold=stats.t.ppf(0.975, len(gen) - 1),
+    adjacency=combine_adjacency(T, T), n_permutations=1000, tail=0, seed=0)
+```
+
+</CodeToggle>
+
+<Reporting>
+Report everything required for the decoding curve (features, classifier, cross-validation, score,
+balancing; see [decoding](../decoding/)), plus the time resolution of the matrix, the statistical test and
+its neighbourhood definition, and how generalization was summarized. Show the full, unthresholded matrix
+with a diverging colour scale centred on chance and the significant clusters outlined, and report the
+filters applied to the data. COBIDAS MEEG recommends showing statistical maps of the whole space tested rather
+than only thresholded ones, reporting chance levels, and correcting multivariate tests over time for
+multiple comparisons <Cite id="pernet2020" />.
+
+> *"Temporal generalization matrices (50 Hz, −100 to 800 ms) were computed for each participant by training
+> shrinkage LDA classifiers at each time point and testing them at all time points (stratified 5-fold
+> cross-validation, ROC AUC; MNE-Python 1.13). Matrices were tested against 0.5 with a two-sided
+> cluster-based permutation test (cluster-forming threshold p < .05; neighbours along both time axes;
+> 1000 permutations). Data were high-pass filtered at 0.1 Hz before epoching."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['king2014', 'grootswagers2017', 'cichy2014', 'vandriel2021', 'sassenhagen2019', 'maris2007', 'blankertz2011', 'pernet2020', 'kappenman2021']}
+  notes={{
+    king2014: 'The temporal generalization method and its canonical patterns (the classic result above).',
+    grootswagers2017: 'Tutorial on time-series decoding, including temporal generalization.',
+    cichy2014: 'MEG decoding of object recognition over time, linked to fMRI with RSA; identified transient and persistent activity.',
+    vandriel2021: 'High-pass filtering artefacts displace patterns in time, most visibly in temporal generalization.',
+    sassenhagen2019: 'What cluster-based permutation tests do and do not establish.',
+    maris2007: 'Cluster-based permutation tests for EEG and MEG.',
+    blankertz2011: 'Shrinkage LDA for ERP classification, the classifier used here.',
+    pernet2020: 'The published COBIDAS MEEG recommendations on what to report.',
+    kappenman2021: 'ERP CORE, the source of the N170 and P3 data (CC BY-SA 4.0).',
+  }}
+/>
