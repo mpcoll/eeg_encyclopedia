@@ -2303,6 +2303,17 @@ const core: Record<string, Reference> = {
     pages: '184–187',
     doi: '10.1016/0013-4694(89)90180-6',
   },
+  hjorth1975: {
+    authors: 'Hjorth, B.',
+    short: 'Hjorth',
+    year: 1975,
+    title: 'An on-line transformation of EEG scalp potentials into orthogonal source derivations',
+    source: 'Electroencephalography and Clinical Neurophysiology',
+    volume: '39',
+    issue: '5',
+    pages: '526–530',
+    doi: '10.1016/0013-4694(75)90056-5',
+  },
   plochl2012: {
     authors: 'Plöchl, M., Ossandón, J. P., & König, P.',
     short: 'Plöchl et al.',

@@ -4,6 +4,7 @@ status: review
 updated: 2026-12-11
 ---
 import FBMethods from '../../../components/demos/stats/FBMethods.tsx';
+import FBStepUp from '../../../components/demos/stats/FBStepUp.tsx';
 
 <TLDR>
 Point-wise corrections take the p-value of every test (every channel and time point) and decide which
@@ -44,6 +45,17 @@ $\alpha$.
 FDR control is adaptive: the more true effects there are, the more lenient the threshold, because a share of
 5% false discoveries among many discoveries allows more false ones. With a broad effect like the N400,
 covering about half of the channel × time map, BH declares nearly as many points as no correction at all.
+
+Each procedure can be drawn as a line on the p-values sorted from smallest to largest. Bonferroni's is flat
+at $\alpha/m$. Holm's starts there and rises slowly; it walks up from the smallest p-value and stops at the
+first one above its line (step-down). The BH line rises from $\alpha/m$ to $\alpha$, and BH works the other
+way: it finds the last p-value under the line and declares it and every smaller one (step-up), so a p-value
+that lies above the line is still declared when a larger one lies below it. The demo below draws these lines
+on a simulated family of independent tests, where the truth is known.
+
+<Demo title="Four corrections as lines on the sorted p-values" why="Bonferroni and Holm compare the smallest p-values with about α/m, while Benjamini–Hochberg’s threshold rises with the rank, so it declares more as true effects accumulate." task="Compare ‘Bonferroni’ with ‘BH (FDR)’, raise ‘Tests with a true effect’ and watch BH’s declared region grow; then set ‘Tests with a true effect’ to 0." caption="Simulated: 100 independent two-sided z-tests at α = .05, 20 with a true effect (z = 3 on average). In this experiment, uncorrected testing declares 19, 2 of them false; Bonferroni, Holm and BY declare 8 and BH 16, all true effects. Over 1000 experiments Bonferroni has a familywise error rate of 3.7% and finds 31.4% of the true effects; BH lets a false discovery through in 39.3% of experiments, but these are a small share of its discoveries (false discovery rate 3.9%, close to α × 80/100 = 4%), and it finds 60.6%. With no true effect, BH’s familywise error rate is 4.6%, as is Bonferroni’s, and BY’s is 0.7%. With 500 tests and the same 20 effects, BH finds only 36.5% (Bonferroni 18.6%), because its line is five times lower. At z = 2, BH declares 7 in the first experiment, 3 of them above its line.">
+  <FBStepUp client:visible />
+</Demo>
 
 ## The maximum statistic
 

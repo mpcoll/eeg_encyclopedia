@@ -166,3 +166,52 @@ if len(onsets):
           f"after 500 ms in {np.mean(offsets >= 500):.0%}")
 `;
 }
+
+/** FBStepUp: a toy family of z-tests, the corrections as lines on the sorted p-values, and their error rates. */
+export function fbStepUpCode(o: { m: number; k: number; delta: number; alpha: number }): string {
+  return `import mne
+import numpy as np
+import scipy.stats
+from statsmodels.stats.multitest import multipletests
+
+m, k, delta, alpha = ${o.m}, ${o.k}, ${o.delta.toFixed(1)}, ${o.alpha}  # tests, tests with a true effect, effect size (z), level
+is_true = np.arange(m) < k
+rng = np.random.default_rng(1)  # NumPy's generator: the experiments differ from the browser's
+
+
+def experiment():
+    z = rng.standard_normal(m) + delta * is_true
+    return 2 * scipy.stats.norm.sf(np.abs(z))  # two-sided p-values
+
+
+# One experiment: the sorted p-values against the line of each procedure
+p = experiment()
+ranks = np.arange(1, m + 1)
+lines = {
+    "bonferroni": np.full(m, alpha / m),
+    "holm": alpha / (m - ranks + 1),  # step-down: stop at the first p above the line
+    "fdr_bh": ranks * alpha / m,  # step-up: declare up to the last p under the line
+    "fdr_by": ranks * alpha / (m * np.sum(1 / ranks)),
+}
+under = np.sort(p) <= lines["fdr_bh"]
+print("BH declares the", ranks[under].max() if under.any() else 0, "smallest p-values")
+for method in lines:
+    reject = multipletests(p, alpha=alpha, method=method)[0]
+    print(f"{method:10s} declared {reject.sum():3d}, false {np.sum(reject & ~is_true):3d}")
+# The same in MNE-Python: method="indep" is BH, "negcorr" is BY
+reject_bh, p_bh = mne.stats.fdr_correction(p, alpha=alpha, method="indep")
+reject_bonf, p_bonf = mne.stats.bonferroni_correction(p, alpha=alpha)
+
+# Many experiments: familywise error rate, false discovery rate and power
+n_exp = 1000
+for method in lines:
+    fwer = fdr = power = 0.0
+    for _ in range(n_exp):
+        reject = multipletests(experiment(), alpha=alpha, method=method)[0]
+        R, V = reject.sum(), np.sum(reject & ~is_true)
+        fwer += V > 0
+        fdr += V / R if R else 0.0
+        power += (R - V) / k if k else 0.0
+    print(f"{method:10s} FWER {fwer / n_exp:.3f}  FDR {fdr / n_exp:.3f}  power {power / n_exp:.3f}")
+`;
+}

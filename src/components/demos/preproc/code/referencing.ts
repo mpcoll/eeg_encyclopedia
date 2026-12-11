@@ -475,3 +475,41 @@ print("ICA after interpolation:", mne.preprocessing.ICA(n_components=None, metho
       random_state=97).fit(interp.copy().filter(1.0, 100.0)).n_components_)  # 27
 `;
 }
+
+/** RFLaplacian: potentials and the one-dimensional CSD on the toy head's scalp arc. */
+export function laplacianToyCode(p: { nElec: number; sepCm: number; depthCm: number; ref: 'infinity' | 'average' | 'left' }): string {
+  const refLine = { infinity: 'v_ref = v  # relative to infinity', average: 'v_ref = v - v.mean()  # average reference', left: 'v_ref = v - v[0]  # left-edge electrode as the reference' }[p.ref];
+  return `import mne
+import numpy as np
+
+mne.set_log_level("error")
+R = 0.09  # scalp radius (m); four-shell sphere with MNE's default radii and conductivities
+sphere = mne.make_sphere_model(r0=(0.0, 0.0, 0.0), head_radius=R)
+n_elec, sep_cm, depth = ${p.nElec}, ${p.sepCm.toFixed(1)}, ${(p.depthCm / 100).toFixed(4)}
+
+# Electrodes evenly spaced on the scalp arc from -80 to 80 degrees, through the vertex
+deg = np.deg2rad(np.linspace(-80, 80, n_elec))
+el = R * np.c_[np.sin(deg), np.zeros(n_elec), np.cos(deg)]
+names = [f"E{i}" for i in range(n_elec)]
+info = mne.create_info(names, 1000.0, "eeg")
+info.set_montage(mne.channels.make_dig_montage(dict(zip(names, el)), coord_frame="head"))
+
+# Two radial dipoles of 10 nA.m, sep_cm apart along the scalp, at the chosen depth
+th = np.array([-1, 1]) * sep_cm / 2 / 100 / R
+u = np.c_[np.sin(th), np.zeros(2), np.cos(th)]
+dip = mne.Dipole(np.zeros(2), u * (R - depth), np.full(2, 1e-9), u, np.ones(2))
+fwd, _ = mne.make_forward_dipole(dip, sphere, info)
+v = fwd["sol"]["data"] @ np.full(2, 10e-9) * 1e6  # uV
+${refLine}
+
+# CSD along the arc: minus the second difference between neighbours over the squared spacing.
+# A constant (the reference) cancels; the two edge electrodes have no value.
+h_cm = np.deg2rad(160) * R * 100 / (n_elec - 1)
+csd = np.full(n_elec, np.nan)
+csd[1:-1] = -(v_ref[:-2] - 2 * v_ref[1:-1] + v_ref[2:]) / h_cm**2  # uV/cm^2
+print(f"spacing {h_cm:.2f} cm, peak potential {v_ref.max():.2f} uV, peak CSD {np.nanmax(csd):.3f} uV/cm^2")
+
+# On a real cap, MNE estimates the surface Laplacian with spherical splines (Perrin et al., 1989):
+# csd_inst = mne.preprocessing.compute_current_source_density(inst)  # V/m^2; lambda2=1e-5, order 4
+`;
+}
