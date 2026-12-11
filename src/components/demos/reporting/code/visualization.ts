@@ -170,15 +170,18 @@ power = epochs["right"]${pick}.compute_tfr("morlet", freqs=freqs, n_cycles=n_cyc
 
 # Per-pixel test across trials: each trial's change in dB from its own baseline mean
 base = power.copy().crop(-1.5, -0.5).data.mean(axis=-1, keepdims=True)
-power.crop(-1.0, 5.5)                                     # the window shown
 dB = 10 * np.log10(power.data / base)[:, 0]               # trials x freqs x times
-t, p = stats.ttest_1samp(dB, 0, axis=0)
-mask = p < ${alpha}
+t, p = stats.ttest_1samp(dB, 0, axis=0)                   # freqs x times
 
+# Baseline-correct the average before cropping (the baseline lies outside the window shown)
 avg = power.average()
-avg.apply_baseline((-1.5, -0.5), mode="${mode}")${p.unit === 'db' ? '\navg.data *= 10                                  # logratio is log10: x 10 for dB' : ''}
+avg.apply_baseline((-1.5, -0.5), mode="${mode}")${p.unit === 'db' ? '\navg.data *= 10                                  # logratio is log10: x 10 for dB' : p.unit === 'percent' ? '\navg.data *= 100                                 # percent mode returns fractions' : ''}
+view = (avg.times >= -1.0) & (avg.times <= 5.5)
+avg.crop(-1.0, 5.5)
+p = p[:, view]
+mask = p < ${alpha}                                    # same shape as one channel: freqs x times
 ${p.limits === 'sym' ? 'lim = np.abs(avg.data).max()\nvlim = (-lim, lim)                               # 0 in the middle of RdBu_r' : 'vlim = (avg.data.min(), avg.data.max())          # 0 is no longer white'}
-avg.plot(picks="C3", vlim=vlim, cmap="RdBu_r"${p.display === 'none' ? '' : `, mask=mask[None], ${style}`})
+avg.plot(picks="C3", vlim=vlim, cmap="RdBu_r"${p.display === 'none' ? '' : `, mask=mask, ${style}`})
 `;
 }
 
