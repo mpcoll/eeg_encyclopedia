@@ -233,6 +233,15 @@ import mne
 from mne_connectivity import spectral_connectivity_epochs  # pip install mne-connectivity
 from statsmodels.tsa.api import VAR
 
+# Example data: 60 simulated epochs (2 s at 200 Hz) of two damped 10 Hz oscillators, A driving B with a 10 ms lag
+rng = np.random.default_rng(0)
+a1, a2 = 2 * 0.9 * np.cos(2 * np.pi * 10 / 200), -0.9**2       # AR(2) coefficients: a 10 Hz resonance
+x = np.zeros((60, 2, 900))
+for t in range(2, 900):
+    x[:, :, t] = a1 * x[:, :, t - 1] + a2 * x[:, :, t - 2] + rng.standard_normal((60, 2))
+    x[:, 1, t] += 0.5 * x[:, 0, t - 2]                          # A -> B
+epochs = mne.EpochsArray(x[:, :, 500:], mne.create_info(["A", "B"], 200.0, "misc"))  # 500 samples of burn-in dropped
+
 # epochs: mne.Epochs of a few source or component time courses (not filtered into a band)
 seeds, targets = ["A"], ["B"]
 i = [epochs.ch_names.index(c) for c in seeds]

@@ -1,8 +1,10 @@
 /**
  * MNE-Python code for the demos on the tf-introduction, evoked-induced and itc pages, built from
  * each demo's current controls. Simulated demos get the same analysis applied to the reader's own
- * epochs; real-data demos assume the EEGBCI epochs built by data/scripts/make_eegbci_data.py.
+ * epochs, after example data that make the snippet run (EEGBCI, see exampleData.ts); real-data demos
+ * assume the EEGBCI epochs built by data/scripts/make_eegbci_data.py.
  */
+import { eegbciEpochs } from './exampleData';
 
 /** Number formatting for Python literals: always a float, trailing zeros removed. */
 const num = (v: number, d = 3) => {
@@ -19,7 +21,7 @@ const EEGBCI_COMMENT = `# epochs: PhysioNet EEG Motor Movement/Imagery Dataset (
 export function whyTFCode(p: { nTrials: number }): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo's trials are simulated at 250 Hz, -0.8 to 1.6 s)
 pick = "Cz"  # a channel in your data
 epochs = epochs[:${p.nTrials}]  # the number of trials in the demo
@@ -102,7 +104,7 @@ export function evokedInducedCode(p: { nTrials: number }): string {
   const floor = (-10 * Math.log10(p.nTrials)).toFixed(1);
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo's ${p.nTrials} trials are simulated at 250 Hz)
 # The longest wavelet (6 cycles at 3 Hz) lasts ~3.2 s: the epochs must be at least that long.
 freqs = np.geomspace(3, 60, 30)
@@ -125,7 +127,7 @@ total_db, evoked_db, induced_db = (10 * np.log10(p.data / ref) for p in (total, 
 export function intertrialVarianceCode(): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs({ tmin: -2.0, tmax: 3.0 })}
 # epochs: your mne.Epochs (the demo's 80 trials are simulated at 128 Hz, -2 to 3 s)
 ep = epochs.copy().pick("Cz")  # one channel
 
@@ -208,7 +210,7 @@ critical = np.sqrt(-np.log(0.05) / n)  # Rayleigh p < 0.05 at one point, uncorre
 export function phaseResetCode(): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo's 100 trials per model are simulated at 250 Hz, -1 to 1.5 s)
 pick = "Cz"
 erp = epochs.average(picks=pick)
@@ -225,14 +227,15 @@ power.data *= 10  # dB re. baseline
 export function phaseIntroCode(p: { source: 'sim' | 'real'; freq: number; nCycles: number; tCursor: number; trial: number }): string {
   const head =
     p.source === 'real'
-      ? `${EEGBCI_COMMENT}
+      ? `
+${EEGBCI_COMMENT}
 epochs = epochs["right"]
 pick = "C3"`
-      : `# epochs: your mne.Epochs (the demo's trials are simulated)
+      : `${eegbciEpochs()}
+# epochs: your mne.Epochs (the demo's trials are simulated)
 pick = "Cz"  # a channel in your data`;
   return `import numpy as np
 import mne
-
 ${head}
 freq, n_cycles = ${num(p.freq, 1)}, ${num(p.nCycles, 1)}
 

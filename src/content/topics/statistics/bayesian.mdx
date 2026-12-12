@@ -239,9 +239,41 @@ two conditions from MNE epochs:
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
+import mne
 import numpy as np
 import pingouin as pg
+import pooch
 from scipy import stats
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N400 epochs of participants 1-5 from OSF (about 8 MB each), ICA-corrected by the authors
+# OSF ids of each participant's .set and .fdt file
+OSF = {1: ("mzkdf", "dxk9g"), 2: ("6pwg2", "37btv"), 3: ("bmcf8", "bcwfj"), 4: ("su3g5", "fsy43"), 5: ("daew8", "8v35n")}
+
+
+def erpcore_epochs(subject, paradigm="N400"):
+    """One participant's epochs, without those the authors flagged, and the ERPLAB bin of each."""
+    stem = f"{subject}_{paradigm}_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    epochs.drop_channels([ch for ch in epochs.ch_names if "EOG" in ch])
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": bin 1
+    bins = np.array([int(names[c][1]) for c in epochs.events[:, 2]])
+    flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    keep = np.flatnonzero(flagged == 0)
+    return epochs[keep], bins[keep]
+
+
+evokeds_unrelated, evokeds_related = [], []
+for s in OSF:
+    epochs, bins = erpcore_epochs(s)
+    evokeds_unrelated.append(epochs[np.flatnonzero(bins == 1)].average())  # bin 1: unrelated word pairs
+    evokeds_related.append(epochs[np.flatnonzero(bins == 2)].average())    # bin 2: related word pairs
 
 # One value per participant and condition, e.g. mean amplitude at CPz, 300-500 ms
 def mean_amp(evoked, ch, tmin, tmax):

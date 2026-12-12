@@ -160,6 +160,14 @@ proposed an *adjusted power* that is unaffected by trial-to-trial variations in 
 ```python
 import numpy as np
 import mne
+from mne.datasets import eegbci
+
+# Example data: one EEGBCI participant opening and closing the left or right fist (PhysioNet, ~8 MB)
+raw = mne.concatenate_raws([mne.io.read_raw_edf(f, preload=True) for f in eegbci.load_data(1, [3, 7, 11])])
+eegbci.standardize(raw)
+raw.set_montage("colin27_1005")
+events, _ = mne.events_from_annotations(raw)  # T0 = rest (1), T1 = left fist (2), T2 = right fist (3)
+epochs = mne.Epochs(raw, events, dict(left=2, right=3), tmin=-1.5, tmax=4.0, baseline=None, preload=True)
 
 # epochs: long enough for the longest wavelet (6 cycles at 3 Hz span about 3.2 s in MNE)
 freqs = np.geomspace(3, 60, 30)

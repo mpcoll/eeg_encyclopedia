@@ -159,7 +159,16 @@ source-level tools, and the starting point for the phase-lag index and its weigh
 ```python
 import numpy as np
 import mne
+from mne.datasets import eegbci
 from mne_connectivity import spectral_connectivity_epochs
+
+# Example data: one minute of eyes-closed resting EEG from one EEGBCI participant (PhysioNet, ~1.3 MB),
+# the demo's eight electrodes after an average reference over all 64, in 1.6 s epochs
+raw = mne.io.read_raw_edf(eegbci.load_data(1, [2])[0], preload=True)
+eegbci.standardize(raw)
+raw.set_eeg_reference("average").filter(0.5, None)
+raw.pick(["F7", "F3", "F4", "F8", "Cz", "Pz", "O1", "O2"])
+epochs = mne.make_fixed_length_epochs(raw, duration=1.6, preload=True)
 
 # epochs: mne.Epochs of at least 1-2 s, equal counts per condition
 con = spectral_connectivity_epochs(

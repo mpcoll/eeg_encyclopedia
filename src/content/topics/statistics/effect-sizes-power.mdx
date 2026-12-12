@@ -231,10 +231,44 @@ Each demo’s code panel reproduces its numbers with NumPy, SciPy and statsmodel
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
+import mne
 import numpy as np
 import pingouin as pg
+import pooch
 from scipy import optimize, stats
+from scipy.io import loadmat
 from statsmodels.stats.power import TTestPower
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of participants 2, 3, 4, 6 and 7 from OSF (about 8 MB each), ICA-corrected by the authors
+# OSF ids of each participant's .set and .fdt file
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"), 7: ("mb9rq", "n4psu")}
+
+
+def erpcore_epochs(subject, paradigm="N170"):
+    """One participant's epochs, without those the authors flagged, and the ERPLAB bin of each."""
+    stem = f"{subject}_{paradigm}_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    epochs.drop_channels([ch for ch in epochs.ch_names if "EOG" in ch])
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": bin 1
+    bins = np.array([int(names[c][1]) for c in epochs.events[:, 2]])
+    flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    keep = np.flatnonzero(flagged == 0)
+    return epochs[keep], bins[keep]
+
+
+x1, x2 = [], []
+for s in OSF:
+    epochs, bins = erpcore_epochs(s)
+    amp = epochs.get_data(picks="PO8", tmin=0.110, tmax=0.150).mean(axis=(1, 2)) * 1e6  # µV per trial
+    x1.append(amp[bins == 1].mean())  # bin 1: faces
+    x2.append(amp[bins == 2].mean())  # bin 2: cars
+x1, x2 = np.array(x1), np.array(x2)
 
 # x1, x2: one value per participant (e.g. mean amplitude in µV) for the two conditions
 d = x1 - x2

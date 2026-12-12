@@ -1,8 +1,10 @@
 /**
  * MNE-Python code for the demos on the foundations/evoked-induced-ongoing page, built from each
  * demo's current controls. The demos are simulated; the code applies the same analysis to the
- * reader's own data.
+ * reader's own data, after example data that make each snippet run (EEGBCI, see
+ * tf/code/exampleData.ts).
  */
+import { eegbciEpochs } from '../../tf/code/exampleData';
 
 /** Number formatting for Python literals: always a float, trailing zeros removed. */
 const num = (v: number, d = 3) => {
@@ -14,7 +16,7 @@ const num = (v: number, d = 3) => {
 export function threeKindsCode(p: { nTrials: number }): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo's trials are simulated at 250 Hz, -0.8 to 1.2 s)
 pick = "Cz"  # a channel in your data
 epochs = epochs[:${p.nTrials}]  # the number of trials in the demo
@@ -45,7 +47,7 @@ for k, f in enumerate(freqs):
 export function baselineShiftCode(): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs, long enough to cover the alpha decrease (the demo: -0.6 to 1.4 s, 250 Hz)
 pick = "Oz"  # a channel with strong alpha
 
@@ -77,7 +79,7 @@ print(f"correlation between alpha amplitude change and slow ERP: r = {r:.2f}")
 export function phaseDetectionCode(p: { freq: number }): string {
   return `import numpy as np
 import mne
-
+${eegbciEpochs({ names: ['hit', 'miss'], namesComment: 'Stand-ins for hits and misses: the left- and right-fist trials (no phase difference expected)' })}
 # epochs: your mne.Epochs with event_id={"hit": 1, "miss": 2} (the demo's trials are simulated)
 pick = "Fz"
 freq, n_cycles = ${num(p.freq, 1)}, 4.0

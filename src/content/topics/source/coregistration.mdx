@@ -41,7 +41,7 @@ is nothing to align, but the positions are a guess.
 
 **Template positions.** Most EEG studies know only the label of each electrode (Cz, PO8…). Software then
 places each label at its standard 10-10 position on a template head <Cite id="oostenveld2001" />. This
-is what MNE does with `set_montage("standard_1005")` (renamed `colin27_1005` in MNE 1.13) and what every
+is what MNE does with `set_montage("colin27_1005")` (renamed `colin27_1005` in MNE 1.13) and what every
 demo on these pages does. A real cap does not land exactly there: heads differ in shape and size, caps
 come in a few sizes, stretch unevenly and are placed by hand. In one comparison, the manufacturer’s template positions had a median error of 13.8 mm (maximum 57.0 mm)
 and cap-specific template positions 10.9 mm, against 9.4 mm for positions from a structured-light 3D
@@ -244,8 +244,8 @@ positions <Cite id="shirazi2019" />.
 
 ## MNE-Python code
 
-The usual steps with an individual MRI (FreeSurfer subject `sub-01`) and digitized positions saved
-with the recording; then the template route without either. Each demo’s code panel reproduces that demo
+The usual steps with an individual MRI and digitized positions saved with the recording (here MNE’s
+sample participant, FreeSurfer subject `sample`); then the template route without either. Each demo’s code panel reproduces that demo
 with its current settings.
 
 <CodeToggle>
@@ -254,14 +254,19 @@ with its current settings.
 import mne
 import numpy as np
 
-subjects_dir = "/path/to/freesurfer/subjects"
-raw = mne.io.read_raw_fif("sub-01_task-x_raw.fif")  # positions, fiducials and head shape in raw.info["dig"]
+# subjects_dir = "/path/to/freesurfer/subjects"
+# raw = mne.io.read_raw_fif("sub-01_task-x_raw.fif")  # positions, fiducials and head shape in raw.info["dig"]
+# Example data: MNE's sample participant (FreeSurfer subject "sample"), with 60 EEG positions, the
+# fiducials and head-shape points digitized with the recording
+data_path = mne.datasets.sample.data_path()
+subjects_dir = data_path / "subjects"
+raw = mne.io.read_raw_fif(data_path / "MEG" / "sample" / "sample_audvis_raw.fif")
 # For other formats: mne.channels.read_dig_captrak(), read_dig_polhemus_isotrak(), read_custom_montage()
 # then raw.set_montage(montage)
 
 # --- Coregistration with an individual MRI --------------------------------------------------
-coreg = mne.coreg.Coregistration(raw.info, subject="sub-01", subjects_dir=subjects_dir,
-                                 fiducials="auto")  # MRI fiducials: from sub-01's fiducials file, or
+coreg = mne.coreg.Coregistration(raw.info, subject="sample", subjects_dir=subjects_dir,
+                                 fiducials="auto")  # MRI fiducials: from the subject's fiducials file, or
                                                     # estimated from MNI coordinates if there is none
 coreg.fit_fiducials(verbose=True)                   # 1. align the three fiducials
 coreg.fit_icp(n_iterations=20, nasion_weight=2.0)   # 2. head-shape points onto the MRI scalp
@@ -272,16 +277,17 @@ print(f"head-shape points to scalp: median {np.median(dists):.1f} mm, max {dists
 mne.write_trans("sub-01-trans.fif", coreg.trans, overwrite=True)
 
 # 4. Look at it: electrodes on the scalp, nose where the nose is
-mne.viz.plot_alignment(raw.info, trans=coreg.trans, subject="sub-01", subjects_dir=subjects_dir,
+mne.viz.plot_alignment(raw.info, trans=coreg.trans, subject="sample", subjects_dir=subjects_dir,
                        surfaces=dict(head=0.6, brain=1.0), eeg=["original", "projected"],
                        dig=True, coord_frame="mri")
 # (or the interactive tool: mne coreg -s sub-01 -d /path/to/freesurfer/subjects)
 
 # --- No MRI: the fsaverage template --------------------------------------------------------
 fs_dir = mne.datasets.fetch_fsaverage()
-# a) template positions on the template head: no coregistration
-raw.set_montage("colin27_1005", match_case=False)  # "standard_1005" before MNE 1.13
-trans = "fsaverage"
+# a) template positions on the template head: no coregistration (needs 10-20 channel names, which
+#    the sample data do not have; it also replaces the digitized positions that b) uses)
+# raw.set_montage("colin27_1005", match_case=False)  # "standard_1005" before MNE 1.13
+# trans = "fsaverage"
 # b) digitized positions: fit the fiducials and scale fsaverage to the head shape
 coreg = mne.coreg.Coregistration(raw.info, subject="fsaverage", subjects_dir=fs_dir.parent,
                                  fiducials="auto")

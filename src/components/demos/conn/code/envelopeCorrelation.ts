@@ -136,7 +136,7 @@ for orth in (False, "pairwise"):
     # Chance: electrode i of one participant with electrode j != i of the next participant
     chance[orth] = np.mean([aec(np.vstack([a, signals[(s + 1) % 20]]), orth)[:n, n:][off] for s, a in enumerate(signals)])
 
-pos = mne.channels.make_standard_montage("standard_1005").get_positions()["ch_pos"]
+pos = mne.channels.make_standard_montage("colin27_1005").get_positions()["ch_pos"]
 xyz = np.array([pos[ch] for ch in CHANNELS]) * 100  # cm
 dist = np.linalg.norm(xyz[:, None] - xyz[None], axis=-1)
 iu = np.triu_indices(n, 1)

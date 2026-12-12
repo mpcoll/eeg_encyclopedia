@@ -151,6 +151,8 @@ import mne
 
 mne.sys_info()                      # versions of MNE-Python and its dependencies, for the methods
 
+# Example data: one ERP CORE participant, flankers task (MNE's copy)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
 raw.anonymize()                     # placeholder names, default id and sex, no handedness;
                                     # dates shifted to 2000-01-01 with ages preserved
 print(raw.info["meas_date"], raw.info["subject_info"])

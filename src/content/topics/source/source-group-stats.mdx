@@ -213,21 +213,58 @@ depend on a cluster-forming threshold, which TFCE avoids <Cite id="smith2009" />
 
 ## MNE-Python code
 
-A spatio-temporal cluster test on morphed estimates, with `stcs` (a dict from each participant’s
-FreeSurfer subject name to their source estimate of a contrast), `src` and `subjects_dir` from your own pipeline. The
-demos’ code panels reproduce them on fsaverage from the ERP CORE files.
+A spatio-temporal cluster test on morphed estimates, with `stcs` (one pair per participant: their
+FreeSurfer subject name and their source estimate of a contrast) and `subjects_dir` from your own pipeline;
+here they are made from twelve ERP CORE participants on the fsaverage template. The demos’ code panels
+reproduce them on fsaverage from the ERP CORE files.
 
 <CodeToggle>
 
 ```python
+import re
+from pathlib import Path
+
 import mne
 import numpy as np
+import pooch
 import scipy.stats
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of 12 participants from OSF (about 8 MB each), ICA-corrected by the authors; for each,
+# the dSPM estimate of faces - cars on the fsaverage template (ico-4 sources), as subject "fsaverage"
+# OSF ids of each participant's .set and .fdt file
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"),
+       7: ("mb9rq", "n4psu"), 8: ("t3q2n", "4jnhc"), 9: ("jk75p", "6zm2t"), 10: ("2uzcj", "2xn8e"),
+       11: ("cp2yw", "ry5e4"), 12: ("5fs7e", "9g2tn"), 13: ("jgnmq", "vz67u"), 14: ("d8sfx", "5m9gq")}
+subjects_dir = mne.datasets.fetch_fsaverage().parent
+src = mne.setup_source_space("fsaverage", "ico4", subjects_dir=subjects_dir, add_dist=False)
+bem = subjects_dir / "fsaverage" / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+stcs = []
+for participant, osf_ids in OSF.items():
+    stem = f"{participant}_N170_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), osf_ids):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / (stem + ".set"), verbose="error")
+    flagged = loadmat(folder / (stem + ".set"), squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": ERPLAB bin 1
+    bins = np.array([int(re.match(r"B(\d+)", names[code]).group(1)) for code in epochs.events[:, 2]])
+    epochs = epochs[~np.asarray(flagged, bool)].pick(slice(0, 28))  # the 28 scalp channels
+    bins = bins[~np.asarray(flagged, bool)]
+    epochs.rename_channels({"FP1": "Fp1", "FP2": "Fp2"}).set_montage("colin27_1005")
+    epochs.set_eeg_reference(projection=True)
+    if participant == 2:
+        fwd = mne.make_forward_solution(epochs.info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+    noise_cov = mne.compute_covariance(epochs, tmax=0.0, method="shrunk")
+    contrast = mne.combine_evoked([epochs[bins == 1].average(), epochs[bins == 2].average()], weights=[1, -1])
+    inv = mne.minimum_norm.make_inverse_operator(contrast.info, fwd, noise_cov, loose=0.2, depth=0.8)
+    stcs.append(("fsaverage", mne.minimum_norm.apply_inverse(contrast, inv, 1 / 9, "dSPM", pick_ori="normal")))
 
 # Morph every participant's contrast to fsaverage (ico-5 by default)
 fs_src = mne.read_source_spaces(subjects_dir / "fsaverage" / "bem" / "fsaverage-ico-5-src.fif")
 morphed = []
-for subject, stc in stcs.items():
+for subject, stc in stcs:
     morph = mne.compute_source_morph(stc, subject_from=subject, subject_to="fsaverage",
                                      src_to=fs_src, subjects_dir=subjects_dir, smooth=5)
     morphed.append(morph.apply(stc))

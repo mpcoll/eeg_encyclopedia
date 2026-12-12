@@ -220,6 +220,17 @@ from meegkit.asr import ASR  # pip install meegkit
 
 # raw: continuous data with EEG and EOG ("VEOG", "HEOG") channels, filtered and referenced;
 # events, event_id: stimulus events
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 30 EEG + 3 EOG, P9/P10 reference)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
+raw.filter(0.1, 40.0).resample(256)  # 256 Hz keeps ICA and ASR quick
+raw = mne.set_bipolar_reference(raw, ["VEOG_lower", "HEOG_left"], ["FP2", "HEOG_right"],
+                                ch_name=["VEOG", "HEOG"], drop_refs=False)  # bipolar EOG channels
+raw.drop_channels(["VEOG_lower", "HEOG_left", "HEOG_right"])
+events, event_id = mne.events_from_annotations(raw)
+event_id = {k: v for k, v in event_id.items() if k.startswith("stimulus")}
+
+
 def epochs_of(r, reject=None):
     return mne.Epochs(r, events, event_id, tmin=-0.2, tmax=0.8, baseline=(None, 0),
                       reject=reject, preload=True, verbose=False)

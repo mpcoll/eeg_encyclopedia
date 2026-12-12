@@ -240,8 +240,43 @@ files.
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
 import mne
 import numpy as np
+import pooch
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of the first 12 included participants (2-14) from OSF, about 8 MB each,
+# ICA-corrected by the authors
+# OSF ids of each participant's .set and .fdt file
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"),
+       7: ("mb9rq", "n4psu"), 8: ("t3q2n", "4jnhc"), 9: ("jk75p", "6zm2t"), 10: ("2uzcj", "2xn8e"),
+       11: ("cp2yw", "ry5e4"), 12: ("5fs7e", "9g2tn"), 13: ("jgnmq", "vz67u"), 14: ("d8sfx", "5m9gq")}
+
+
+def erpcore_epochs(subject, paradigm="N170"):
+    """One participant's epochs, without those the authors flagged, and the ERPLAB bin of each."""
+    stem = f"{subject}_{paradigm}_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    epochs.drop_channels([ch for ch in epochs.ch_names if "EOG" in ch])
+    epochs.rename_channels({"FP1": "Fp1", "FP2": "Fp2"}).set_montage("colin27_1005")
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": bin 1
+    bins = np.array([int(names[c][1]) for c in epochs.events[:, 2]])
+    flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    keep = np.flatnonzero(flagged == 0)
+    return epochs[keep], bins[keep]
+
+
+evokeds_a, evokeds_b = [], []
+for s in OSF:
+    epochs, bins = erpcore_epochs(s)
+    evokeds_a.append(epochs[np.flatnonzero(bins == 1)].average().apply_baseline((-0.2, 0)))  # bin 1: faces
+    evokeds_b.append(epochs[np.flatnonzero(bins == 2)].average().apply_baseline((-0.2, 0)))  # bin 2: cars
 
 # participants x times x channels, as MNE expects
 X = np.array([(a.get_data() - b.get_data()).T for a, b in zip(evokeds_a, evokeds_b)])

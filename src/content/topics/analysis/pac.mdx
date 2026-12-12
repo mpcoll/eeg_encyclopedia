@@ -277,6 +277,9 @@ values in the demos match both, for the same filters).
 import numpy as np
 import mne
 
+# Example data: one ERP CORE participant, flankers task (MNE's copy of the BioSemi recording, 1024 Hz)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif", preload=True)
+
 # raw: continuous recording; the high-frequency band must lie well below Nyquist
 x = raw.copy().load_data().pick("Pz")
 sfreq = x.info["sfreq"]

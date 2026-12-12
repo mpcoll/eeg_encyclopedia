@@ -203,14 +203,17 @@ best suited to long, continuous data; polyphase filtering works locally in time.
 ```python
 import mne
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # e.g. 1000 Hz
-events = mne.find_events(raw)  # find events at the original rate
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 1024 Hz, 30 EEG + 3 EOG channels)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
+events, _ = mne.events_from_annotations(raw)  # find events at the original rate (1024 Hz)
 
 # Recommended for event-related analyses: low-pass, then decimate while epoching
 raw.filter(l_freq=0.1, h_freq=40.0)  # documented anti-aliasing filter
-decim = 4  # 1000 Hz -> 250 Hz, more than 3 x 40 Hz
+decim = 4  # 1024 Hz -> 256 Hz, more than 3 x 40 Hz
 epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, decim=decim, preload=True)
-print(epochs.info["sfreq"])  # 250.0
+print(epochs.info["sfreq"])  # 256.0
 
 # Alternatively, resample the epochs (anti-aliasing included)
 epochs_200 = epochs.copy().resample(200.0, method="polyphase")  # default method="fft", see the note on padding

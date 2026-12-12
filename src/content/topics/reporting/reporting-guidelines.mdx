@@ -162,6 +162,17 @@ contains most of the numbers a methods section needs.
 ```python
 import mne
 
+# Example data: the first 5 minutes of one ERP CORE participant, flankers task (MNE's copy), filtered at
+# 0.1-30 Hz, corrected with ICA (fitted on a 1 Hz high-passed copy) and epoched with a 100 µV limit
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
+raw.crop(0, 300).load_data().filter(0.1, 30.0)
+ica = mne.preprocessing.ICA(n_components=15, random_state=97)
+ica.fit(raw.copy().filter(1.0, None))
+ica.exclude, _ = ica.find_bads_eog(raw)
+ica.apply(raw)
+events, event_id = mne.events_from_annotations(raw, regexp="^stimulus")
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8, reject=dict(eeg=100e-6), preload=True)
+
 mne.sys_info()  # versions of MNE-Python, NumPy, SciPy and the platform
 print(f"sampling rate {raw.info['sfreq']:g} Hz; filters in info: "
       f"{raw.info['highpass']:g}–{raw.info['lowpass']:g} Hz")

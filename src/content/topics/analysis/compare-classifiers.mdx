@@ -302,12 +302,23 @@ simulations with a port of the browser’s random generator. The essentials of a
 
 ```python
 import numpy as np
+import mne
 from mne.decoding import SlidingEstimator, cross_val_multiscore
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.model_selection import GridSearchCV, GroupKFold, StratifiedKFold, RepeatedStratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+
+# Example data: one ERP CORE participant, flankers task (MNE's copy), compatible (0) vs incompatible (1)
+# flankers, -0.2 to 0.8 s at 128 Hz; the recording cut into five consecutive parts stands in for blocks
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif", preload=True)
+raw.filter(0.1, 40.0)
+events, _ = mne.events_from_annotations(raw)          # stimuli: 3, 4 compatible; 5, 6 incompatible
+epochs = mne.Epochs(raw, events, [3, 4, 5, 6], tmin=-0.2, tmax=0.8, decim=8, preload=True)
+X, times = epochs.get_data(picks="eeg"), epochs.times
+y = (epochs.events[:, 2] >= 5).astype(int)
+block = np.arange(len(y)) * 5 // len(y)
 
 # X: trials x channels x times, y: 0/1, block: block (or run) number of each trial
 clf = make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))

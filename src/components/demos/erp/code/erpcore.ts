@@ -40,7 +40,7 @@ def load_erpcore(paradigm, subject):
     epochs = mne.read_epochs_eeglab(set_file, verbose="error")  # data already in volts
     epochs.rename_channels({"FP1": "Fp1", "FP2": "Fp2"})
     epochs.set_channel_types({ch: "eog" for ch in epochs.ch_names if "EOG" in ch})
-    epochs.set_montage("standard_1005")
+    epochs.set_montage("colin27_1005")
     eeg = loadmat(set_file, squeeze_me=True, struct_as_record=False)["EEG"]
     flagged = np.asarray(eeg.reject.rejmanual, dtype=bool)
     names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201"

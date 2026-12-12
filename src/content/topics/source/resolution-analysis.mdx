@@ -244,7 +244,26 @@ from mne.minimum_norm import (get_cross_talk, get_point_spread, make_inverse_ope
 
 # fwd: a fixed-orientation forward solution (convert_forward_solution(..., force_fixed=True,
 # surf_ori=True)); noise_cov: the noise covariance of your data; info with the average reference
-inv = make_inverse_operator(info, fwd, noise_cov, loose=0.0, fixed=True, depth=0.8)
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 30 electrodes at template positions):
+# epochs around the stimuli, 0.1-30 Hz, decimated to 256 Hz, average reference
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True).filter(0.1, 30.0)
+events, event_id = mne.events_from_annotations(raw, regexp="^stimulus")
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8, picks="eeg", reject=dict(eeg=150e-6),
+                    decim=4, preload=True).set_eeg_reference(projection=True)
+evoked = epochs.average()
+noise_cov = mne.compute_covariance(epochs, tmax=0.0, method="shrunk")
+data_cov = mne.compute_covariance(epochs, tmin=0.0, tmax=0.5, method="shrunk")
+info = evoked.info
+# and a forward model on the fsaverage template (ico-4 sources, 3-layer BEM)
+subjects_dir = mne.datasets.fetch_fsaverage().parent
+src = mne.setup_source_space("fsaverage", "ico4", subjects_dir=subjects_dir, add_dist=False)
+bem = subjects_dir / "fsaverage" / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
+fwd = mne.make_forward_solution(evoked.info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+fwd = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)
+
+depth = dict(exp=0.8, limit=10, allow_fixed_depth=True)  # needed with a fixed-orientation forward
+inv = make_inverse_operator(info, fwd, noise_cov, loose=0.0, fixed=True, depth=depth)
 R = make_inverse_resolution_matrix(fwd, inv, method="dSPM", lambda2=1.0 / 9.0)
 
 # PSF and CTF of one source, as source estimates you can plot

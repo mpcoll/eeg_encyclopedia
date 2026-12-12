@@ -11,7 +11,7 @@ def alpha_matrix(subject, run, method):
     (fname,) = eegbci.load_data(subject, [run])
     raw = mne.io.read_raw_edf(fname, preload=True)
     eegbci.standardize(raw)
-    raw.set_montage("standard_1005")
+    raw.set_montage("colin27_1005")
     raw.set_eeg_reference("average", projection=False)
     raw.filter(0.5, None, picks="eeg")
     raw.crop(0, 60 - 1 / raw.info["sfreq"])
@@ -103,7 +103,7 @@ subjects_dir = fs_dir.parent
 raw = mne.io.read_raw_edf(eegbci.load_data(1, [1])[0])
 eegbci.standardize(raw)
 info = mne.create_info(raw.ch_names, 160.0, "eeg")
-info.set_montage("standard_1005")
+info.set_montage("colin27_1005")
 src = mne.setup_source_space("fsaverage", "ico4", subjects_dir=subjects_dir, add_dist=False)
 bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
 fwd = mne.make_forward_solution(info, "fsaverage", src, bem, eeg=True, meg=False)

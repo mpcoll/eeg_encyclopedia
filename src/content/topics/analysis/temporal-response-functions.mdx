@@ -260,10 +260,28 @@ import mtrf
 from mtrf.stats import nested_crossval
 
 FS = 64
+
+# Example data: simulated, not a recording. Six 20-s trials of a speech-like envelope (at FS) and eight EEG
+# channels at 128 Hz that follow it through a known TRF (positive at 100 ms, negative at 200 ms), plus noise
+rng = np.random.default_rng(0)
+lags = np.arange(0, 0.4, 1 / FS)
+trf_true = np.exp(-((lags - 0.1) / 0.03) ** 2) - 0.6 * np.exp(-((lags - 0.2) / 0.04) ** 2)
+envs = [np.abs(np.convolve(rng.standard_normal(20 * FS), np.hanning(16), "same")) for _ in range(6)]
+x = np.zeros((9, 6 * 22 * 128 + 256))                       # 8 EEG channels and a stimulus channel
+for i, env in enumerate(envs):
+    onset = 256 + i * 22 * 128                              # a trial every 22 s
+    eeg = np.convolve(env, trf_true)[: len(env)].repeat(2)   # the response, upsampled to 128 Hz
+    x[:8, onset:onset + len(eeg)] += np.outer(rng.uniform(0.5, 1.0, 8), eeg) * 1e-6
+    x[8, onset] = 1
+x[:8] += 20e-6 * rng.standard_normal((8, x.shape[1]))
+info = mne.create_info([f"EEG{i:02d}" for i in range(8)] + ["STI"], 128.0, ["eeg"] * 8 + ["stim"])
+raw = mne.io.RawArray(x, info)
+
 # raw: mne.io.Raw of one participant listening to speech; envs: list of stimulus envelopes (one per trial)
 raw.filter(1.0, 15.0).resample(FS)
 events = mne.find_events(raw)                               # trial onsets
-resp = [raw.get_data(start=e[0], stop=e[0] + len(env)).T for e, env in zip(events, envs)]
+start = events[:, 0] - raw.first_samp                       # event samples count from first_samp
+resp = [raw.get_data(picks="eeg", start=s, stop=s + len(env)).T for s, env in zip(start, envs)]
 resp = [(r - r.mean(0)) / r.std(0) for r in resp]          # samples x channels, z-scored
 stim = [((env - env.mean()) / env.std())[:, None] for env in envs]  # filtered/resampled like the EEG
 

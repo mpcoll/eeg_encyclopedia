@@ -240,9 +240,12 @@ saccadic spike potential, was shown to produce induced gamma-band responses in E
 import mne
 from mne.preprocessing import annotate_amplitude, annotate_muscle_zscore, create_ecg_epochs, create_eog_epochs
 
-raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)
+# raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy of the BioSemi recording, 1024 Hz)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
 raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})
-raw.set_montage("colin27_1005", on_missing="ignore")  # called "standard_1005" before MNE 1.13
+raw.set_montage("colin27_1005", match_case=False, on_missing="ignore")  # "standard_1005" before MNE 1.13
 raw.set_eeg_reference(["P9", "P10"])
 
 # Look: traces, and spectra of every channel (line noise, muscle, outlier channels)
@@ -259,8 +262,10 @@ eog_epochs.average().plot_joint()  # frontal maximum, polarity reversed below th
 # Muscle bursts: z-scored 110-140 Hz envelope (the band must be below the Nyquist frequency)
 muscle, scores = annotate_muscle_zscore(raw, ch_type="eeg", threshold=4, filter_freq=(110, 140))
 
-# Pops, flat segments and large deflections: peak-to-peak limits per channel
-amp, bads = annotate_amplitude(raw, peak=dict(eeg=500e-6), flat=dict(eeg=1e-6))
+# Pops and flat stretches: steps between consecutive samples above `peak`, or below `flat` for at
+# least 5 ms (not a peak-to-peak limit over a window; at 1024 Hz, neighbouring samples of clean EEG
+# often differ by less than 1 µV, so a flat limit of 1 µV would mark much of the recording)
+amp, bads = annotate_amplitude(raw, peak=dict(eeg=500e-6), flat=dict(eeg=0.1e-6))
 
 raw.set_annotations(raw.annotations + muscle + amp)
 raw.info["bads"] += bads  # channels beyond the limits for more than 5% of the recording

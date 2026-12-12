@@ -229,7 +229,19 @@ $F_{y \to x} = \ln\left(\sigma^2_{x|x} / \sigma^2_{x|x,y}\right)$ <Cite id="gran
 ```python
 import numpy as np
 import mne
+from mne.datasets import eegbci
 from mne_connectivity import envelope_correlation, spectral_connectivity_epochs
+
+# Example data: one minute each of eyes-open (a) and eyes-closed (b) resting EEG from one EEGBCI participant
+# (PhysioNet, ~2.5 MB), eight electrodes after an average reference over all 64, in 2 s epochs
+def rest_epochs(run):
+    raw = mne.io.read_raw_edf(eegbci.load_data(1, [run])[0], preload=True)
+    eegbci.standardize(raw)
+    raw.set_eeg_reference("average").filter(0.5, None)
+    raw.pick(["F7", "F3", "F4", "F8", "Cz", "Pz", "O1", "O2"])
+    return mne.make_fixed_length_epochs(raw, duration=2.0, preload=True)
+
+epochs_a, epochs_b = rest_epochs(1), rest_epochs(2)
 
 # Equal epoch counts before comparing conditions
 mne.epochs.equalize_epoch_counts([epochs_a, epochs_b], method="random")

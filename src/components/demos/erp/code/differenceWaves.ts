@@ -1,6 +1,7 @@
 /**
  * MNE-Python code for the demos on the analysis/difference-waves page. The demos are simulated;
- * each snippet applies the same computation to the reader's own mne.Epochs.
+ * each snippet applies the same computation to example epochs (ERP CORE participant 1, or simulated
+ * epochs for the CDA), which the reader can replace with their own mne.Epochs.
  */
 import { erpcoreLoader } from './erpcore';
 
@@ -11,9 +12,15 @@ const num = (v: number, d = 3) => {
 
 /** DWSubtraction: A − B, its mean amplitude in a window, and baseline noise of each average. */
 export function subtractionCode(p: { win: [number, number] }): string {
-  return `import mne
+  return `${erpcoreLoader('MMN', [1])}
 
-# epochs: your mne.Epochs with two conditions, e.g. an auditory oddball
+# Example data: ERP CORE participant 1, passive auditory oddball (ERPLAB bins 1 = deviants, 2 = standards).
+# With your own data: an mne.Epochs with two conditions, e.g. "deviant" and "standard"
+epochs, bins, flagged = load_erpcore("MMN", 1)
+epochs.events[:, 2] = [1 if 1 in b else 2 for b in bins]
+epochs.event_id = dict(deviant=1, standard=2)
+epochs = epochs[np.flatnonzero(~flagged)].apply_baseline(BASELINE["MMN"])  # flagged epochs left out
+
 pick = "FCz"
 evoked_a = epochs["deviant"].average()
 evoked_b = epochs["standard"].average()
@@ -39,10 +46,16 @@ diff.plot(picks=pick)
 
 /** DWLateralized: single subtraction vs the LRP double subtraction. */
 export function lateralizedCode(p: { win: [number, number] }): string {
-  return `import mne
+  return `${erpcoreLoader('LRP', [1])}
 
-# epochs: response-locked mne.Epochs (e.g. -0.8 to 0.2 s around the button press)
-# with "left" and "right" conditions for the responding hand
+# Example data: ERP CORE participant 1, flankers task, epochs from -0.8 to 0.2 s around the button press
+# (ERPLAB bins 1 = left-hand response, 2 = right-hand response).
+# With your own data: response-locked mne.Epochs with "left" and "right" conditions for the responding hand
+epochs, bins, flagged = load_erpcore("LRP", 1)
+epochs.events[:, 2] = [1 if 1 in b else 2 for b in bins]
+epochs.event_id = dict(left=1, right=2)
+epochs = epochs[np.flatnonzero(~flagged)].apply_baseline(BASELINE["LRP"])  # flagged epochs left out
+
 left = epochs["left"].average(picks=["C3", "C4"])
 right = epochs["right"].average(picks=["C3", "C4"])
 
@@ -67,9 +80,26 @@ print(f"mean ${Math.round(p.win[0] * 1000)} to ${Math.round(p.win[1] * 1000)} ms
 /** DWClassicCDA: contralateral − ipsilateral at PO7/PO8 by set size. */
 export function cdaCode(p: { win: [number, number] }): string {
   return `import mne
+import numpy as np
 
-# epochs: one participant, locked to the memory array, with tags for the cued
+# Example data: simulated epochs at PO7 and PO8 (not a recording), 100 per cued side and set size:
+# a contralateral negativity of -0.4 µV per item held from 0.3 s, for a capacity of 3 items, in 10 µV noise.
+# With your own data: one participant's epochs, locked to the memory array, with tags for the cued
 # hemifield and the set size, e.g. "left/2", "right/2", "left/4", "right/4"
+rng = np.random.default_rng(0)
+times = np.arange(-0.2, 1.2, 0.01)
+event_id = {"left/2": 1, "right/2": 2, "left/4": 3, "right/4": 4}
+data, codes = [], []
+for tag, code in event_id.items():
+    side, n_items = tag.split("/")
+    x = rng.normal(0, 10, (100, 2, times.size))  # µV; channels PO7, PO8
+    x[:, 1 if side == "left" else 0] += -0.4 * min(int(n_items), 3) * (times >= 0.3)
+    data.append(x * 1e-6)
+    codes += [code] * 100
+events = np.c_[np.arange(len(codes)) * 200, np.zeros(len(codes), int), codes]
+epochs = mne.EpochsArray(np.concatenate(data), mne.create_info(["PO7", "PO8"], 100.0, "eeg"),
+                         events, tmin=times[0], event_id=event_id)
+
 win = (${num(p.win[0])}, ${num(p.win[1])})
 
 

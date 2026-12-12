@@ -284,8 +284,12 @@ import mne
 from mne.preprocessing import ICA
 from mne_icalabel import label_components  # pip install mne-icalabel onnxruntime
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
-raw.info["bads"] = ["T7"]  # mark bad channels before ICA (see the bad-channels page)
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 30 EEG + 3 EOG channels),
+# resampled to 256 Hz to keep the ICA fit quick
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True).resample(256)
+raw.info["bads"] = ["F8"]  # mark bad channels before ICA (see the bad-channels page)
 raw.set_eeg_reference("average")  # ICLabel expects an average reference
 
 # 1. Fit on a filtered copy: 1 Hz high-pass for ICA, 1-100 Hz for ICLabel

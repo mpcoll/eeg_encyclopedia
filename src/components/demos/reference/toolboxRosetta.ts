@@ -48,7 +48,7 @@ export const STEPS: Step[] = [
         code: `import mne
 
 raw = mne.io.read_raw_brainvision("sub-01_task-oddball_eeg.vhdr", preload=True)
-raw.set_montage("standard_1005")  # template positions, if none were digitized
+raw.set_montage("colin27_1005")  # template positions, if none were digitized
 events, event_id = mne.events_from_annotations(raw)  # markers become 'Stimulus/S 11', ...`,
         byDefault: 'Data stay in the recording reference. Positions are absent until set_montage is called.',
       },

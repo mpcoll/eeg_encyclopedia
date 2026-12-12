@@ -204,7 +204,10 @@ high-pass cutoffs (baseline effects at 0.3 and 0.4 Hz) but less at a 20 Hz low-p
 ```python
 import mne
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 1024 Hz, 30 EEG + 3 EOG channels)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
 sfreq = raw.info["sfreq"]
 
 designs = {
@@ -221,7 +224,7 @@ for name, kw in designs.items():
     mne.viz.plot_filter(filt, sfreq, title=name, compensate=kw["phase"] == "zero")
 
 # apply one design to a copy of the continuous data, then epoch and compare with the unfiltered ERP
-events = mne.find_events(raw)
+events, _ = mne.events_from_annotations(raw, regexp="^stimulus")  # or mne.find_events(raw)
 evoked_raw = mne.Epochs(raw, events, tmin=-0.5, tmax=1.5, baseline=(-0.2, 0)).average()
 raw_f = raw.copy().filter(l_freq=1.0, h_freq=None, **designs["FIR, causal"])
 evoked_f = mne.Epochs(raw_f, events, tmin=-0.5, tmax=1.5, baseline=(-0.2, 0)).average()

@@ -1,8 +1,10 @@
 /**
  * MNE-Python code for the baseline demos (ClassicSingleTrialBaseline, BaselineArena,
  * ConditionBaselineDemo). The demos use simulated trials; the code applies the same analysis to
- * the reader's own epochs, following the demo's current settings.
+ * the reader's own epochs, following the demo's current settings; example data (EEGBCI, see
+ * exampleData.ts) make each snippet run as copied.
  */
+import { eegbciEpochs } from './exampleData';
 
 /** Python float literal: 0 -> "0.0", -0.6 -> "-0.6". */
 const py = (v: number) => {
@@ -20,7 +22,7 @@ export type SingleTrialMethod = 'classic' | 'single' | 'fullepoch';
 export function singleTrialBaselineCode(method: SingleTrialMethod): string {
   const head = `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo: -1.5 to 2 s, 60 trials, no trials rejected)
 freqs = np.geomspace(4, 45, 26)
 n_cycles = 5.0  # Morlet wavelets, 5 cycles at every frequency
@@ -71,7 +73,7 @@ power_single.data *= 10
 `;
   return `import numpy as np
 import mne
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo: -1.6 to 2 s)
 epochs = epochs[:${nTrials}]  # the demo's number of trials
 freqs = np.geomspace(3, 45, 26)
@@ -93,7 +95,7 @@ ${singleCode}`;
 export function conditionBaselineCode(approach: 'raw' | 'condition' | 'shared'): string {
   const head = `import numpy as np
 import mne
-
+${eegbciEpochs({ names: ['A', 'B'], namesComment: 'A and B: the left- and right-fist trials' })}
 # epochs: your mne.Epochs with two conditions, here called "A" and "B" (the demo: -1.5 to 2 s)
 kw = dict(method="morlet", freqs=np.array([10.0]), n_cycles=7.0, average=True)
 power_a = epochs["A"].compute_tfr(**kw)

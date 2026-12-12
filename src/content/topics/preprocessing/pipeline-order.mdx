@@ -186,8 +186,13 @@ processing and analysis, and that at least some details were missing from all pa
 ```python
 import mne
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
-events = mne.find_events(raw)  # 1. events at the original rate (correct any trigger delay here)
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 1024 Hz, 30 EEG + 3 EOG channels),
+# first 5 minutes to keep ICA quick
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
+raw.crop(0, 300).load_data()
+# 1. events at the original rate (correct any trigger delay here)
+events, event_id = mne.events_from_annotations(raw, regexp="^stimulus")  # or mne.find_events(raw)
 
 raw.info["bads"] = ["F3", "C4"]  # 2. bad channels, marked before anything combines channels
 
@@ -206,14 +211,14 @@ raw.interpolate_bads()
 raw.set_eeg_reference("average")
 
 # 6. epoch (decimate here if needed) and baseline-correct
-epochs = mne.Epochs(raw, events, dict(rare=11, frequent=12), tmin=-0.2, tmax=0.8,
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8,
                     baseline=(-0.2, 0.0), preload=True)
 
 # 7. reject what is left, e.g. with Autoreject (pip install autoreject)
 # from autoreject import AutoReject
 # epochs = AutoReject(random_state=97).fit_transform(epochs)
 
-evokeds = {c: epochs[c].average() for c in ("rare", "frequent")}  # 8.
+evokeds = {c: epochs[c].average() for c in ("compatible", "incompatible")}  # 8.
 ```
 
 </CodeToggle>

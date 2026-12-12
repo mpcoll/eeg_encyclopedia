@@ -338,26 +338,61 @@ and all group fits and ceilings agree to the third decimal). The core of the ana
 <CodeToggle>
 
 ```python
+import re
+from pathlib import Path
+
+import mne
 import numpy as np
+import pooch
 from rsatoolbox.data import Dataset
 from rsatoolbox.inference import boot_noise_ceiling
 from rsatoolbox.rdm import RDMs, calc_rdm, compare
+from scipy.io import loadmat
 from sklearn.covariance import LedoitWolf
 
-# x: trials x channels x times (µV) from epochs.get_data(); cats: condition of each trial (0..K-1);
-# fold: 0 or 1 for each trial (e.g. first vs second showing of each stimulus)
-K, C, T = cats.max() + 1, x.shape[1], x.shape[2]
-patterns = np.array([[x[(fold == f) & (cats == k)].mean(0) for k in range(K)] for f in range(2)])
-resid = np.concatenate([x[(fold == f) & (cats == k)] - patterns[f, k] for f in range(2) for k in range(K)])
-cov = LedoitWolf(assume_centered=True).fit(resid.transpose(0, 2, 1).reshape(-1, C)).covariance_
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of participants 2, 3, 4, 6 and 7 from OSF (about 8 MB each), ICA-corrected by the authors
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"), 7: ("mb9rq", "n4psu")}
 
-desc = {"cond": np.tile(np.arange(K), 2), "fold": np.repeat([0, 1], K)}
-rdm = np.array([
-    calc_rdm(Dataset(patterns[..., t].reshape(2 * K, C), obs_descriptors=desc),
-             method="crossnobis", descriptor="cond", cv_descriptor="fold",
-             noise=np.linalg.inv(cov)).get_vectors()[0]
-    for t in range(T)
-])  # times x pairs, for one participant
+
+def rsa_data(subject):
+    """Trials not flagged by the authors at 50 Hz (µV), their category (ERPLAB bin - 1: faces, cars,
+    scrambled faces, scrambled cars) and fold (0: first, 1: second showing of the image)."""
+    stem = f"{subject}_N170_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    names = [{c: n for n, c in epochs.event_id.items()}[c] for c in epochs.events[:, 2]]  # e.g. "B1(23)/201"
+    cats = np.array([int(n[1]) - 1 for n in names])
+    image = [re.search(r"\((\d+)\)", n).group(1) for n in names]
+    fold = np.array([image[:i].count(im) > 0 for i, im in enumerate(image)], int)
+    flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    keep = np.flatnonzero(flagged == 0)
+    x = epochs[keep].resample(50).get_data(picks=[ch for ch in epochs.ch_names if "EOG" not in ch]) * 1e6
+    return x, cats[keep], fold[keep]
+
+
+all_rdms = []
+for s in OSF:  # each participant in turn
+    x, cats, fold = rsa_data(s)
+    # x: trials x channels x times (µV) from epochs.get_data(); cats: condition of each trial (0..K-1);
+    # fold: 0 or 1 for each trial (e.g. first vs second showing of each stimulus)
+    K, C, T = cats.max() + 1, x.shape[1], x.shape[2]
+    patterns = np.array([[x[(fold == f) & (cats == k)].mean(0) for k in range(K)] for f in range(2)])
+    resid = np.concatenate([x[(fold == f) & (cats == k)] - patterns[f, k] for f in range(2) for k in range(K)])
+    cov = LedoitWolf(assume_centered=True).fit(resid.transpose(0, 2, 1).reshape(-1, C)).covariance_
+
+    desc = {"cond": np.tile(np.arange(K), 2), "fold": np.repeat([0, 1], K)}
+    rdm = np.array([
+        calc_rdm(Dataset(patterns[..., t].reshape(2 * K, C), obs_descriptors=desc),
+                 method="crossnobis", descriptor="cond", cv_descriptor="fold",
+                 noise=np.linalg.inv(cov)).get_vectors()[0]
+        for t in range(T)
+    ])  # times x pairs, for one participant
+    all_rdms.append(rdm)
+all_rdms = np.array(all_rdms)
+model = np.array([0, 1, 1, 1, 1, 0.0])  # intact vs scrambled; pairs: face-car, face-sf, face-sc, car-sf, car-sc, sf-sc
 
 # Across participants: all_rdms is participants x times x pairs; model is a vector over pairs
 fit = np.array([compare(RDMs(model[None]), RDMs(all_rdms[:, t]), method="tau-a")[0] for t in range(T)])

@@ -262,6 +262,12 @@ is weak, intermittent or mixed with other activity.
 ```python
 import numpy as np
 import mne
+from mne.datasets import eegbci
+
+# Example data: one EEGBCI participant resting with eyes closed for one minute (PhysioNet, ~1.3 MB)
+raw = mne.io.read_raw_edf(eegbci.load_data(1, [2])[0], preload=True)
+eegbci.standardize(raw)
+raw.set_montage("colin27_1005")
 
 # raw: a continuous mne.io.Raw recording (e.g. a resting-state run), cleaned of artefacts
 

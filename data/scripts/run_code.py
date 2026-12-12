@@ -53,7 +53,10 @@ def run_panel(path, timeout):
     Status is "needs: <what>" when the script stops for want of something only the reader has: a file
     it names in its working directory (their own recording, sub-01_task-oddball_raw.fif) or FreeSurfer.
     """
-    env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONHASHSEED": "0", "PYTHONWARNINGS": "ignore"}
+    # One BLAS thread per script: --jobs scripts run at once, and multithreaded BLAS in each of them
+    # oversubscribes the CPUs badly (a small matrix inverse can take seconds instead of milliseconds).
+    threads = {k: "1" for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")}
+    env = {**os.environ, **threads, "MPLBACKEND": "Agg", "PYTHONHASHSEED": "0", "PYTHONWARNINGS": "ignore"}
     t0 = time.time()
     with tempfile.TemporaryDirectory() as cwd:
         try:

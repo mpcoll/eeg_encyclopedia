@@ -3,6 +3,7 @@
  * settings. Every snippet was run with the MNE version in src/data/versions.ts.
  */
 import type { CyclesSpec } from '../../../../lib/dsp/morlet';
+import { eegbciEpochs } from './exampleData';
 
 /** Python float literal: up to `d` decimals, always with a decimal point. */
 const num = (v: number, d = 2) => {
@@ -73,6 +74,11 @@ from mne.time_frequency import morlet, tfr_array_morlet
 
 # x: one trial as a 1-D array (the demo: 2 s at 250 Hz, with a 20 Hz and an 8 Hz burst)
 sfreq = 250.0
+# Example data: the demo's trial, simulated (Gaussian-windowed bursts at 0.45 and 1.3 s, white noise)
+t = np.arange(int(2 * sfreq) + 1) / sfreq
+x = (np.exp(-4 * np.log(2) * ((t - 0.45) / 0.25) ** 2) * np.cos(2 * np.pi * 20 * (t - 0.45))
+     + np.exp(-4 * np.log(2) * ((t - 1.3) / 0.45) ** 2) * np.cos(2 * np.pi * 8 * (t - 1.3))
+     + 0.25 * np.random.default_rng(7).standard_normal(t.size))
 freq, n_cycles = ${num(freq, 1)}, ${num(nCycles, 1)}
 
 # By hand: convolve with the wavelet. Scaled so that a sinusoid of amplitude A gives |output| = A,
@@ -92,7 +98,8 @@ amplitude_mne = np.sqrt(power[0, 0, 0])
 export function inducedGammaCode(cond: 'coherent' | 'none', view: 'total' | 'evoked'): string {
   const name = cond === 'coherent' ? 'coherent' : 'no_triangle';
   const head = `import numpy as np
-
+import mne
+${eegbciEpochs({ names: ['coherent', 'no_triangle'], namesComment: 'Stand-ins for the two conditions: the left- and right-fist trials' })}
 # epochs: your mne.Epochs with one event type per condition (the demo's trials are simulated)
 ch = "Oz"                      # the channel to analyse
 freqs = np.arange(20, 61, 2)   # 20–60 Hz in 2 Hz steps
@@ -123,8 +130,9 @@ export function cyclesTradeoffCode(spec: CyclesSpec): string {
   const cyc = cyclesExpr(spec, false);
   const longest = longestWavelet(CT_FREQS, nCyclesValues(spec, CT_FREQS));
   return `import numpy as np
+import mne
 from mne.time_frequency import fwhm
-
+${eegbciEpochs()}
 # epochs: your mne.Epochs (the demo's 30 trials are simulated: 200 Hz, -0.5 to 3 s)
 ch = "Cz"
 freqs = np.arange(3, 61)    # 3–60 Hz in 1 Hz steps
@@ -155,7 +163,7 @@ n_cycles = ${num(nCycles, 1)}
     const longest = (10 * nCycles) / (2 * Math.PI * 4);
     const margin = Math.max(1, Math.ceil(((longest - 2) / 2) * 2) / 2);
     return `${head}import mne
-
+${eegbciEpochs({ cuesOnly: true, epochs: false })}
 # raw, events: your continuous data and events (the demo's signal is simulated, 200 Hz)
 ${setup}# Cut epochs ${num(margin, 1)} s longer on each side than the -0.5 to 1.5 s of interest${margin > 1 ? `
 # (the demo adds 1 s; MNE needs the epoch to be longer than the longest wavelet, ${num(longest, 1)} s here)` : ''}
@@ -173,8 +181,9 @@ amplitude = np.sqrt(power.data)
 # but it refuses wavelets longer than the epoch (here up to ${num((10 * nCycles) / (2 * Math.PI * 4), 1)} s for a 2 s epoch),
 # so pad explicitly with zeros, decompose, and crop back.`
       : `# Mirror the data at both edges (MNE has no option for this), decompose, and crop back.`;
-  return `${head}from mne.time_frequency import tfr_array_morlet
-
+  return `${head}import mne
+from mne.time_frequency import tfr_array_morlet
+${eegbciEpochs({ tmin: -0.5, tmax: 1.5 })}
 # epochs: your mne.Epochs, -0.5 to 1.5 s (the demo's signal is simulated, 200 Hz)
 ${setup}${comment}
 data = epochs.get_data()                    # (n_epochs, n_channels, n_times)

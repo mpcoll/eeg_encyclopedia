@@ -218,10 +218,26 @@ Each demo shows the code for its current settings. In general:
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
 import mne
+import numpy as np
+import pooch
 from mne.stats import linear_regression_raw
 
-raw = mne.io.read_raw_eeglab("sub-001_task-P3_eeg.set", preload=True)  # continuous data
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# participant 13's raw P3 recording from OSF (BioSemi, 1024 Hz, about 67 MB)
+folder = Path(pooch.os_cache("erpcore_raw"))
+for ext, osf_id in ((".fdt", "cmnrp"), (".set", "ezhq7")):
+    pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=f"13_P3{ext}", path=folder)
+# raw = mne.io.read_raw_eeglab("sub-001_task-P3_eeg.set", preload=True)  # your recording
+raw = mne.io.read_raw_eeglab(folder / "13_P3.set", preload=True)  # continuous data
+raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})
+raw.set_eeg_reference(["P9", "P10"]).resample(128.0)  # the authors' P3 reference; 128 Hz keeps the model small
+# Codes 11-55: letters (rare if both digits match, e.g. 22), on screen 26 ms after the code; 201, 202: responses
+codes = raw.annotations.description.astype(int)
+raw.annotations.description = np.where(codes > 100, "response", np.where(codes // 10 == codes % 10, "rare", "frequent"))
+raw.annotations.onset[codes < 100] += 0.026
 raw.filter(l_freq=0.1, h_freq=None)
 events, event_id = mne.events_from_annotations(raw)
 # event_id e.g. {"rare": 1, "frequent": 2, "response": 3}

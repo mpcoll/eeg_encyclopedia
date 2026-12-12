@@ -175,6 +175,13 @@ them from neural activity: control for eye movements before interpreting gamma.
 import numpy as np
 import mne
 
+# Example data: one ERP CORE participant, flankers task (MNE's copy of the BioSemi recording, 1024 Hz)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif", preload=True)
+raw.pick(["PO3", "O1", "Oz", "O2", "PO4"]).resample(256)  # occipital channels at 256 Hz, to keep this fast
+events, event_id = mne.events_from_annotations(raw)
+stimuli = {name: code for name, code in event_id.items() if name.startswith("stimulus")}
+epochs = mne.Epochs(raw, events, stimuli, tmin=-1.0, tmax=2.5, baseline=None, preload=True)
+
 # epochs: an mne.Epochs object, e.g. -1 to 2.5 s around stimulus onset
 # Gamma with multitapers: 400 ms windows, ±10 Hz smoothing → time_bandwidth = 2 * 0.4 * 10 = 8 (7 tapers)
 freqs = np.arange(30.0, 101.0, 2.0)

@@ -224,11 +224,22 @@ import numpy as np
 mne.set_log_level("error")
 # evoked: an mne.Evoked with a montage and an average reference
 # fwd: a forward solution (mne.make_forward_solution); noise_cov from the baseline
-evoked_win = evoked.copy().crop(0.11, 0.15)  # e.g. the N170 window
+# Example data: MNE's sample participant, EEG only (59 good channels), tones to the left ear: the average
+# of the 0-40 Hz epochs, the noise covariance of their baseline and the EEG forward model
+data_path = mne.datasets.sample.data_path()
+meg_dir = data_path / "MEG" / "sample"
+raw = mne.io.read_raw_fif(meg_dir / "sample_audvis_filt-0-40_raw.fif")
+epochs = mne.Epochs(raw, mne.find_events(raw), event_id=1, tmin=-0.2, tmax=0.5, picks="eeg",
+                    reject=dict(eeg=150e-6), preload=True)  # with the file's average-reference projector
+evoked = epochs.average()
+noise_cov = mne.compute_covariance(epochs, tmax=0.0, method="shrunk")
+fwd = mne.read_forward_solution(meg_dir / "sample_audvis-eeg-oct-6-fwd.fif")
+
+evoked_win = evoked.copy().crop(0.08, 0.12)  # e.g. the auditory N1 window (N170: 0.11-0.15)
 
 # How many dimensions? Eigenvalues of the whitened data in the window
-whitener, _ = mne.cov.compute_whitener(noise_cov, evoked_win.info)
-Yw = whitener @ evoked_win.data
+whitener, ch_names = mne.cov.compute_whitener(noise_cov, evoked_win.info)  # bad channels left out
+Yw = whitener @ evoked_win.copy().pick(ch_names).data
 eig = np.linalg.eigvalsh(Yw @ Yw.T)[::-1]
 print(np.round(100 * eig[:6] / eig.sum(), 1))
 

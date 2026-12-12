@@ -274,8 +274,12 @@ import mne
 from mne.preprocessing import compute_bridged_electrodes
 from pyprep.find_noisy_channels import NoisyChannels  # pip install pyprep
 
-raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)
-raw.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
+# raw = mne.io.read_raw_bdf("sub-01_task-oddball.bdf", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; referenced to P9/P10, which
+# therefore look "bad by deviation"), first 5 minutes to keep RANSAC quick
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
+raw.crop(0, 300).load_data()
+raw.set_montage("colin27_1005", match_case=False)  # FP1 = Fp1; "standard_1005" before MNE 1.13
 
 # 1. Look: traces and per-channel spectra
 raw.plot(duration=20, scalings=dict(eeg=50e-6))

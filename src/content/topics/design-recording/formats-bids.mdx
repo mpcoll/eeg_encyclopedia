@@ -201,10 +201,20 @@ ERP CORE recording.
 <CodeToggle>
 
 ```python
+import tempfile
+from pathlib import Path
+
 import mne
 import mne_bids  # pip install mne-bids
 
-raw = mne.io.read_raw_bdf("sub-01.bdf", preload=True)  # or read_raw_brainvision, read_raw_eeglab...
+# Example data: the first 400 s (longer than the 0.01 Hz filter below) of one ERP CORE participant (MNE's
+# copy of the BioSemi recording, flankers task), written to a BDF file with its triggers as annotations
+fname = Path(tempfile.mkdtemp()) / "sub-01.bdf"
+example = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
+mne.export.export_raw(fname, example.crop(0, 400, include_tmax=False).load_data())
+
+# raw = mne.io.read_raw_bdf("sub-01.bdf", preload=True)  # your recording
+raw = mne.io.read_raw_bdf(fname, preload=True)  # or read_raw_brainvision, read_raw_eeglab...
 
 # --- EDF export without losing resolution ------------------------------------------------
 raw_hp = raw.copy().filter(l_freq=0.01, h_freq=None)  # removes DC offsets (or keep BDF)
@@ -213,8 +223,10 @@ back = mne.io.read_raw_edf("sub-01.edf", preload=True)
 print(len(raw.annotations), len(back.annotations), raw.info["sfreq"], back.info["sfreq"])
 
 # --- EEG-BIDS ----------------------------------------------------------------------------
-events = mne.find_events(raw, stim_channel="Status")   # BioSemi trigger channel
-event_id = {"stimulus/rare": 11, "stimulus/frequent": 12, "response/correct": 201}
+# events = mne.find_events(raw, stim_channel="Status")   # BioSemi trigger channel
+# event_id = {"stimulus/rare": 11, "stimulus/frequent": 12, "response/correct": 201}
+events, event_id = mne.events_from_annotations(raw)  # the example file has its triggers as annotations
+raw.set_annotations(None)  # write_raw_bids writes events and annotations: keep one copy
 bids_path = mne_bids.BIDSPath(subject="01", task="oddball", datatype="eeg", root="bids")
 mne_bids.write_raw_bids(raw, bids_path, events=events, event_id=event_id, format="BrainVision",
                         allow_preload=True, overwrite=True)  # preloaded data must be converted

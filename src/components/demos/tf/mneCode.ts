@@ -7,6 +7,7 @@
 import type { TFMethod } from '../../../lib/dsp/kernels';
 import { multitaperInfo } from '../../../lib/dsp/kernels';
 import type { TFParams } from './methods';
+import { eegbciEpochs } from './code/exampleData';
 
 export interface CodeContext {
   /** Python expression for the frequencies, and their values. */
@@ -67,7 +68,8 @@ export function mneCode(method: TFMethod, p: TFParams, ctx: CodeContext): string
     case 'morlet': {
       const cyc = cyclesCode(p, ctx);
       return `import numpy as np
-
+import mne
+${eegbciEpochs()}
 # epochs: an mne.Epochs object
 freqs = ${ctx.freqsExpr}
 n_cycles = ${cyc.expr}  # ${cyc.comment}
@@ -78,7 +80,8 @@ ${res}`;
     case 'multitaper': {
       const info = multitaperInfo(10, 10 * p.multitaper.win, p.multitaper.tb);
       return `import numpy as np
-
+import mne
+${eegbciEpochs()}
 # epochs: an mne.Epochs object
 freqs = ${ctx.freqsExpr}
 power = epochs.compute_tfr(
@@ -95,7 +98,8 @@ ${res}`;
       return `import numpy as np
 from scipy.signal import ShortTimeFFT
 from scipy.signal.windows import hann
-
+import mne
+${eegbciEpochs()}
 # epochs: an mne.Epochs object (MNE has no STFT time-frequency function; SciPy does it)
 sfreq = epochs.info["sfreq"]
 win_len = int(round(${num(p.stft.win)} * sfreq)) | 1  # ${Math.round(p.stft.win * 1000)} ms, odd length
@@ -115,7 +119,7 @@ ${res}`;
     case 'hilbert':
       return `import numpy as np
 import mne
-
+${eegbciEpochs({ cuesOnly: true, epochs: false })}
 # raw: continuous mne.io.Raw (filter before epoching); events: as used for the epochs
 bandwidth = ${num(p.hilbert.bw, 1)}  # pass band width (Hz)
 sfreq = raw.info["sfreq"]

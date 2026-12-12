@@ -250,6 +250,11 @@ same definitions, tested against antropy 0.2.3 (and NeuroKit2 0.3.0 for multisca
 import numpy as np
 import antropy as ant
 import mne
+from mne.datasets import eegbci
+
+# Example data: one minute of eyes-closed resting EEG from one EEGBCI participant (PhysioNet, ~1.3 MB)
+raw = mne.io.read_raw_edf(eegbci.load_data(1, [2])[0], preload=True)
+eegbci.standardize(raw)
 
 # raw: continuous EEG, same preprocessing and length for every recording
 raw.set_eeg_reference("average")

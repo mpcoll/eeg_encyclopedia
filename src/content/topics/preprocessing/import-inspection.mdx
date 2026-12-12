@@ -227,15 +227,24 @@ three tasks; the best settings depend on the data and the effect of interest.
 <CodeToggle>
 
 ```python
+import tempfile
+from pathlib import Path
+
 import mne
 
-raw = mne.io.read_raw("sub-01_task-oddball_eeg.bdf", preload=True)  # reader chosen from the extension
+# Example data: 2 minutes of one ERP CORE participant, flankers task (MNE's copy), written to a BDF file
+fname = Path(tempfile.mkdtemp()) / "sub-01_task-flankers_eeg.bdf"
+example = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif")
+mne.export.export_raw(fname, example.crop(0, 120, include_tmax=False).load_data())
+
+# raw = mne.io.read_raw("sub-01_task-oddball_eeg.bdf", preload=True)  # your recording
+raw = mne.io.read_raw(fname, preload=True)  # reader chosen from the extension
 print(raw)  # duration, number of channels
 print(raw.info)  # sampling rate, filters applied during recording, bad channels
 
 # Channel types and electrode positions
-raw.set_channel_types({"EXG1": "eog", "EXG2": "eog"})  # names depend on the system
-raw.set_montage("colin27_1005")  # called "standard_1005" before MNE 1.13
+raw.set_channel_types({"HEOG_left": "eog", "HEOG_right": "eog", "VEOG_lower": "eog"})  # names depend on the system
+raw.set_montage("colin27_1005", match_case=False)  # FP1 = Fp1; "standard_1005" before MNE 1.13
 raw.plot_sensors(show_names=True)  # do the positions look right?
 
 # Events

@@ -3,6 +3,8 @@
  * ERP CORE data are loaded with the shared loader (src/components/demos/erp/code/erpcore.ts).
  */
 import { erpcoreLoader } from '../../erp/code/erpcore';
+import { fsaverageForwardPy, pyList } from '../../source/code/sourceModel';
+import { N170_CHANNELS, N170_SUBJECTS } from '../../source/code/sourceAnalysisPy';
 import { EEGBCI_SCRIPT, EEGBCI_SOURCE } from '../../tf/code/morlet';
 
 const num = (v: number, d = 3) => {
@@ -185,18 +187,46 @@ avg.plot(picks="C3", vlim=vlim, cmap="RdBu_r"${p.display === 'none' ? '' : `, ma
 `;
 }
 
+/**
+ * The demo's data in Python: every participant's faces - cars difference (28 channels, 256 Hz, µV), the
+ * fsaverage forward model and operator options as the browser builds them, and the noise covariance of
+ * the grand average from the baselines (as on the compare-inverse page). Defines fwd, info, D, times,
+ * ch_names, noise_cov, depth, rank and subjects_dir.
+ */
+function n170EffectPy(): string {
+  const fwdPy = fsaverageForwardPy('64').replace(/ch_names = \[[\s\S]*?\n\]/, `ch_names = ${pyList(N170_CHANNELS)}  # the 28 scalp channels`);
+  return `${erpcoreLoader('N170', N170_SUBJECTS)}
+# Example data, as in the demo: the ERP CORE N170 effect (faces - cars) of the 37 included participants
+SUBJECTS = ${JSON.stringify(N170_SUBJECTS).replace(/,/g, ', ')}
+diffs = [mne.combine_evoked([erpcore_average("N170", s, 1), erpcore_average("N170", s, 2)], weights=[1, -1])
+         for s in SUBJECTS]
+ch = ${pyList(N170_CHANNELS)}
+D = np.array([d.copy().pick(ch).resample(256).data * 1e6 for d in diffs])  # µV, participants x channels x times
+times = diffs[0].copy().resample(256).times
+${fwdPy.replace(/^import mne\nimport numpy as np\n/, '')}fwd["sol"]["data"] = G  # the average-referenced forward, in µV per nA·m, as in the browser
+info = mne.io.RawArray(np.zeros((len(ch_names), 1)), info).set_eeg_reference(projection=True).info
+rank = {"eeg": len(ch_names) - 1}  # the average reference removes one dimension
+depth = dict(exp=0.8, limit=10.0, allow_fixed_depth=True)  # depth weighting of the fixed forward
+base = (times >= -0.2) & (times <= 0.0)
+noise_cov = mne.Covariance(np.einsum("sct,sdt->cd", D[:, :, base], D[:, :, base]) / (base.sum() * len(D)) / len(D),
+                           ch_names, bads=[], projs=[], nfree=1)  # noise of the grand average
+`;
+}
+
 export function sourceThresholdCode(p: { thr: number; inflated: boolean }): string {
   const t = p.thr / 100;
-  return `import numpy as np
-import mne
+  return `${n170EffectPy()}
+# stc: dSPM estimate of the N170 effect on fsaverage, as on the source/compare-inverse page
+evoked = mne.EvokedArray(D.mean(axis=0), mne.create_info(ch_names, 256.0, "eeg"), tmin=times[0], nave=1)
+evoked.set_eeg_reference(projection=True)
+inv = mne.minimum_norm.make_inverse_operator(info, fwd, noise_cov, loose=0.0, fixed=True, depth=depth, rank=rank)
+stc = mne.minimum_norm.apply_inverse(evoked, inv, lambda2=1 / 9, method="dSPM")
 
-# stc: dSPM estimate of the N170 effect on fsaverage, computed as on the source/compare-inverse page
-# (mne.minimum_norm.apply_inverse(diff, inv, lambda2=1 / 9, method="dSPM"))
 stc_abs = abs(stc.copy().crop(0.110, 0.150).mean())
 vmax = stc_abs.data.max()
 # Values below the first limit are transparent (transparent=True): that limit is the threshold.
-brain = stc_abs.plot(subject="fsaverage", surface="${p.inflated ? 'inflated' : 'pial'}", hemi="split",
-                     views=["lateral", "ventral"], transparent=True,
+brain = stc_abs.plot(subject="fsaverage", subjects_dir=subjects_dir, surface="${p.inflated ? 'inflated' : 'pial'}",
+                     hemi="split", views=["lateral", "ventral"], transparent=True,
                      clim=dict(kind="value", lims=[${num(t, 2)} * vmax, ${num((1 + t) / 2, 3)} * vmax, vmax]))
 
 # Point-spread function of one source at the peak, through the same inverse operator

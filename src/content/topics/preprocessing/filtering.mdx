@@ -316,7 +316,10 @@ effect. In their data, 0.1 Hz gave the best trade-off between statistical power 
 ```python
 import mne
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 1024 Hz, 30 EEG + 3 EOG channels)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
 
 # Look at the filter before applying it
 h = mne.filter.create_filter(raw.get_data(), raw.info["sfreq"], l_freq=0.1, h_freq=30.0)
@@ -340,7 +343,7 @@ raw_iir = raw.copy().filter(l_freq=0.1, h_freq=None, method="iir",
 raw_notch = raw.copy().notch_filter(freqs=[60, 120, 180])
 
 # Filter the continuous data first, then epoch
-events = mne.find_events(raw)
+events, _ = mne.events_from_annotations(raw, regexp="^stimulus")  # or mne.find_events(raw)
 epochs = mne.Epochs(raw, events, tmin=-0.2, tmax=0.8, baseline=(None, 0), preload=True)
 ```
 

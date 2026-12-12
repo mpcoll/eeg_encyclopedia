@@ -124,14 +124,21 @@ export function asymmetryGroupsCode(p: { n: number; d: number; rel: number }): s
   return `import numpy as np
 from scipy import stats
 
-# scores_a, scores_b: one asymmetry score per participant, ln(F4 alpha) - ln(F3 alpha)
+d_true, reliability, n = ${num(p.d)}, ${num(p.rel)}, ${p.n}  # true difference (SD units), reliability, n per group
+
+# Example data: one simulated study, as in the demo (observed = sqrt(rel) * true score + sqrt(1 - rel) * error)
+rng = np.random.default_rng(1)
+k, e = np.sqrt(reliability), np.sqrt(1 - reliability)
+scores_a = k * (d_true + rng.standard_normal(n)) + e * rng.standard_normal(n)  # controls
+scores_b = k * rng.standard_normal(n) + e * rng.standard_normal(n)  # depressed
+
+# With real data, scores_a and scores_b hold one asymmetry score per participant, ln(F4 alpha) - ln(F3 alpha)
 t, p = stats.ttest_ind(scores_a, scores_b)
 pooled_sd = np.sqrt((np.var(scores_a, ddof=1) + np.var(scores_b, ddof=1)) / 2)
 d = (np.mean(scores_a) - np.mean(scores_b)) / pooled_sd
 print(f"t = {t:.2f}, p = {p:.3f}, Cohen's d = {d:.2f}")
 
 # Planning: the true difference d_true is attenuated by the reliability of the score
-d_true, reliability, n = ${num(p.d)}, ${num(p.rel)}, ${p.n}  # n per group
 d_obs = d_true * np.sqrt(reliability)
 df = 2 * n - 2
 nc = d_obs * np.sqrt(n / 2)  # noncentrality of the two-sample t statistic

@@ -270,10 +270,47 @@ In outline:
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
+import mne
 import numpy as np
 import pandas as pd
+import pooch
 import statsmodels.formula.api as smf
 from scipy import stats
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the P3 epochs of participants 1-5 from OSF (about 8 MB each), ICA-corrected by the authors
+OSF = {1: ("dks7e", "k4ga8"), 2: ("4brsv", "tdn65"), 3: ("9e3ub", "rv7xn"), 4: ("8yxh2", "jy4hq"), 5: ("w5937", "4d9kq")}
+
+
+def p3_epochs(subject):
+    """Epochs not flagged by the authors; metadata: cond (+0.5 rare, -0.5 frequent) and rt (ms)."""
+    stem = f"{subject}_P3_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    eeg = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"]
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": bin 1 = rare
+    rt = [next((t for t in np.atleast_1d(e.eventlatency).astype(float) if t > 0), np.nan)
+          for e in eeg.epoch]  # ms: the first event after the stimulus is the response
+    epochs.metadata = pd.DataFrame({"cond": [0.5 if names[c].startswith("B1(") else -0.5
+                                             for c in epochs.events[:, 2]], "rt": rt})
+    return epochs[np.flatnonzero((eeg.reject.rejmanual == 0) & np.isfinite(rt))]
+
+
+all_epochs = [p3_epochs(s) for s in OSF]
+rows = []
+for s, ep in zip(OSF, all_epochs):
+    md = ep.metadata
+    rows.append(pd.DataFrame({
+        "subject": s, "cond": md.cond.values,
+        "rtc": md.groupby("cond")["rt"].transform(lambda r: (r - r.mean()) / 100).values,
+        "y": ep.get_data(picks="Pz", tmin=0.3, tmax=0.6).mean(axis=(1, 2)) * 1e6,  # µV, ERP CORE P3 window
+    }))
+trials_df = pd.concat(rows, ignore_index=True)
 
 # epochs: mne.Epochs of one participant; metadata with 'cond' (+0.5/-0.5) and 'rt' (ms)
 def first_level(epochs, pick="Pz"):

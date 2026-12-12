@@ -22,7 +22,7 @@ import numpy as np
 
 mne.set_log_level("error")
 HEAD_R = 0.09  # m; four-shell sphere with MNE's default radii and conductivities
-std = mne.channels.make_standard_montage("standard_1005").get_positions()
+std = mne.channels.make_standard_montage("colin27_1005").get_positions()
 names64 = mne.channels.make_standard_montage("biosemi64").ch_names + ["TP9", "TP10"]
 pts = np.array([std["ch_pos"][n] for n in names64])
 A = np.c_[2 * pts, np.ones(len(pts))]

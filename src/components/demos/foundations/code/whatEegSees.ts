@@ -16,7 +16,7 @@ from mne.io.constants import FIFF
 mne.set_log_level("error")
 # 64 electrodes of a 10-10 cap (BioSemi 64 layout) plus TP9/TP10, projected onto a 9 cm sphere
 names = mne.channels.make_standard_montage("biosemi64").ch_names + ["TP9", "TP10"]
-std = mne.channels.make_standard_montage("standard_1005").get_positions()["ch_pos"]
+std = mne.channels.make_standard_montage("colin27_1005").get_positions()["ch_pos"]
 pts = np.array([std[ch] for ch in names])
 A = np.c_[2 * pts, np.ones(len(pts))]
 centre = np.linalg.lstsq(A, (pts**2).sum(1), rcond=None)[0][:3]  # best-fitting sphere

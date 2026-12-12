@@ -278,20 +278,24 @@ responses modelled explicitly; it needs variable intervals between events (see
 ```python
 import mne
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 1024 Hz, 30 EEG + 3 EOG channels)
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True)
 raw.filter(l_freq=0.1, h_freq=30.0)  # on the continuous data, before epoching
 
-events = mne.find_events(raw)  # or mne.events_from_annotations(raw)
+events, _ = mne.events_from_annotations(raw)  # or mne.find_events(raw) for a stim channel
 delay = 0.026  # measured stimulus delay (s), e.g. with a photodiode
 events[:, 0] += round(delay * raw.info["sfreq"])
 
-event_id = dict(rare=11, frequent=12)
+event_id = {"compatible/left": 3, "compatible/right": 4, "incompatible/left": 5, "incompatible/right": 6}
+conditions = ["compatible", "incompatible"]  # "/" in the names lets epochs["compatible"] pool both
 epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8,
                     baseline=(-0.2, 0.0),  # subtract the mean from -200 to 0 ms
                     preload=True)
 
 # Check the baseline: the conditions should not differ before time 0
-evokeds = {c: epochs[c].average() for c in event_id}
+evokeds = {c: epochs[c].average() for c in conditions}
 mne.viz.plot_compare_evokeds(evokeds, picks="Pz")
 
 # Re-baseline with another interval (equivalent to having used it from the start)
@@ -301,7 +305,7 @@ epochs_early = epochs.copy().apply_baseline((-0.2, -0.1))
 epochs_tf = mne.Epochs(raw, events, event_id, tmin=-1.5, tmax=2.0, baseline=None, preload=True)
 
 # Equal trial counts, only if the measure depends on them
-epochs.equalize_event_counts(list(event_id))
+epochs.equalize_event_counts(conditions)
 ```
 
 </CodeToggle>

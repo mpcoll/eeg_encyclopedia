@@ -181,8 +181,25 @@ an auxiliary channel, and replaces each trigger time with the matched onset.
 ```python
 import numpy as np
 import mne
+from scipy.signal import lfilter
 
-raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# raw = mne.io.read_raw_fif("sub-01_task-oddball_raw.fif", preload=True)  # your recording
+# Example data: MNE's sample recording (EEG and trigger channels; visual stimuli coded 3, 4 and 5) with a
+# simulated photodiode channel "PHOTO": white for 100 ms from 10-27 ms after each visual trigger (one
+# 60 Hz frame of jitter plus 10 ms of display lag), first-order pixel response of 2 ms, a little noise
+raw = mne.io.read_raw_fif(mne.datasets.sample.data_path() / "MEG" / "sample" / "sample_audvis_raw.fif")
+raw.pick(["eeg", "stim"]).load_data()
+rng = np.random.default_rng(0)
+light = np.zeros(raw.n_times)
+for sample, _, code in mne.find_events(raw, stim_channel="STI 014"):
+    if code in (3, 4, 5):
+        on = sample - raw.first_samp + round((0.010 + rng.uniform(0, 1 / 60)) * raw.info["sfreq"])
+        light[on:on + round(0.100 * raw.info["sfreq"])] = 1
+a = 1 - np.exp(-1 / (0.002 * raw.info["sfreq"]))
+light = 0.05 + 0.95 * lfilter([a], [1, a - 1], light) + 0.02 * rng.standard_normal(raw.n_times)
+info = mne.create_info(["PHOTO"], raw.info["sfreq"], "misc")
+raw.add_channels([mne.io.RawArray(light[np.newaxis], info, first_samp=raw.first_samp)], force_update_info=True)
+
 events = mne.find_events(raw, stim_channel="STI 014", min_duration=0.002)
 fs = raw.info["sfreq"]
 
@@ -196,7 +213,7 @@ keep = np.r_[True, np.diff(onsets) > 0.150 * fs]
 onsets = onsets[keep] + raw.first_samp
 
 # Match each stimulus trigger to the first onset within 100 ms after it
-stim = events[np.isin(events[:, 2], [11, 12, 13, 14, 15])]
+stim = events[np.isin(events[:, 2], [3, 4, 5])]  # the stimulus codes
 idx = np.searchsorted(onsets, stim[:, 0])
 ok = (idx < len(onsets)) & ((onsets[np.minimum(idx, len(onsets) - 1)] - stim[:, 0]) < 0.100 * fs)
 lags_ms = (onsets[idx[ok]] - stim[ok, 0]) / fs * 1000

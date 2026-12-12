@@ -177,6 +177,13 @@ statistics and a check of the raw waveforms. See [phase-amplitude coupling](../p
 ```python
 import numpy as np
 import mne
+from mne.datasets import eegbci
+
+# Example data: one EEGBCI participant opening and closing the left or right fist (PhysioNet, ~8 MB)
+raw = mne.concatenate_raws([mne.io.read_raw_edf(f, preload=True) for f in eegbci.load_data(1, [3, 7, 11])])
+eegbci.standardize(raw)
+raw.set_montage("colin27_1005")
+events, _ = mne.events_from_annotations(raw, event_id=dict(T1=2, T2=3))  # cues: left (2) or right (3) fist
 
 # raw: continuous mne.io.Raw; events: from mne.find_events or annotations
 # 1) Alpha amplitude and phase: filter the continuous data, then the analytic signal

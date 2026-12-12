@@ -18,7 +18,7 @@ def load(subject, cond):
     (fname,) = eegbci.load_data(subject, [RUN[cond]], update_path=False)
     raw = mne.io.read_raw_edf(fname, preload=True)
     eegbci.standardize(raw)
-    raw.set_montage("standard_1005")
+    raw.set_montage("colin27_1005")
     raw.set_eeg_reference("average")      # microstate maps need the average reference
     raw.filter(2.0, 20.0)                  # the usual 2-20 Hz band
     raw.resample(128.0)

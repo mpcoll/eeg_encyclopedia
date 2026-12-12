@@ -304,11 +304,59 @@ collects the main plotting calls for a typical ERP study.
 <CodeToggle>
 
 ```python
+import re
+from pathlib import Path
+
 import numpy as np
 import mne
+import pooch
 from scipy import stats
+from scipy.io import loadmat
 
 # evokeds["faces"], evokeds["cars"]: one Evoked per participant (e.g. the ERP CORE N170)
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of 10 participants from OSF (about 8 MB each), ICA-corrected by the authors; MNE's sample
+# EEG estimate on fsaverage for the source map
+# OSF ids of each participant's .set and .fdt file
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"),
+       7: ("mb9rq", "n4psu"), 8: ("t3q2n", "4jnhc"), 9: ("jk75p", "6zm2t"), 10: ("2uzcj", "2xn8e"),
+       11: ("cp2yw", "ry5e4"), 12: ("5fs7e", "9g2tn")}
+
+
+def load_n170(participant):
+    """Epochs not flagged by the authors, their ERPLAB bins and response times (s; NaN after the epoch)."""
+    stem = f"{participant}_N170_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[participant]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / (stem + ".set"), verbose="error")
+    eeg = loadmat(folder / (stem + ".set"), squeeze_me=True, struct_as_record=False)["EEG"]
+    keep = ~np.asarray(eeg.reject.rejmanual, bool)
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": ERPLAB bin 1
+    bins = np.array([int(re.match(r"B(\d+)", names[code]).group(1)) for code in epochs.events[:, 2]])
+    lat = [np.atleast_1d(e.eventlatency).astype(float) for e in eeg.epoch]  # ms, events in each epoch
+    rt = np.array([x[x > 0][0] / 1000 if (x > 0).any() else np.nan for x in lat])
+    epochs = epochs[keep].pick(slice(0, 28))  # the 28 scalp channels
+    epochs.rename_channels({"FP1": "Fp1", "FP2": "Fp2"}).set_montage("colin27_1005")
+    return epochs, bins[keep], rt[keep]
+
+
+evokeds = {"faces": [], "cars": []}  # ERPLAB bins 1 and 2
+for participant in OSF:
+    ep, bins, _ = load_n170(participant)
+    evokeds["faces"].append(ep[bins == 1].average())
+    evokeds["cars"].append(ep[bins == 2].average())
+epochs, _, rt = load_n170(2)  # one participant, for the ERP image and the time-frequency map
+freqs = np.arange(6.0, 31.0, 2.0)
+tfr = epochs.compute_tfr("morlet", freqs, n_cycles=freqs / 4, picks="C3", average=False)
+base = tfr.copy().crop(None, 0.0).data.mean(axis=-1, keepdims=True)
+mask = stats.ttest_1samp(10 * np.log10(tfr.data / base)[:, 0], 0, axis=0).pvalue < 0.05  # freqs x times
+power = tfr.average().apply_baseline((None, 0.0), mode="logratio")
+power.data *= 10  # logratio is log10: x 10 for dB
+sample_path = mne.datasets.sample.data_path()
+subjects_dir = sample_path / "subjects"
+stc = mne.read_source_estimate(sample_path / "MEG" / "sample" / "fsaverage_audvis-eeg")
+
 ga = {c: mne.grand_average(evokeds[c]) for c in ("faces", "cars")}
 diff = mne.combine_evoked([ga["faces"], ga["cars"]], weights=[1, -1])
 
@@ -358,8 +406,9 @@ power.plot(picks="C3", vlim=(-4, 4), cmap="RdBu_r", mask=mask, mask_style="conto
 # 7) Source map: the first limit is the threshold below which nothing is drawn
 #    (kind="value" gives limits in data units; kind="percent" would give percentiles)
 vmax = np.abs(stc.data).max()
-stc.plot(subject="fsaverage", surface="inflated", hemi="split", views=["lateral", "ventral"],
-         transparent=True, clim=dict(kind="value", lims=[0.2 * vmax, 0.6 * vmax, vmax]))
+stc.plot(subject="fsaverage", subjects_dir=subjects_dir, surface="inflated", hemi="split",
+         views=["lateral", "ventral"], transparent=True,
+         clim=dict(kind="value", lims=[0.2 * vmax, 0.6 * vmax, vmax]))
 ```
 
 </CodeToggle>

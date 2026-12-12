@@ -274,10 +274,46 @@ codes or the metadata:
 <CodeToggle>
 
 ```python
+import re
+from pathlib import Path
+
+import mne
 import numpy as np
 import pandas as pd
+import pooch
 import statsmodels.formula.api as smf
 from scipy import stats
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# the N170 epochs of participants 2, 3, 4, 6 and 7 from OSF (about 8 MB each), ICA-corrected by the authors
+# OSF ids of each participant's .set and .fdt file
+OSF = {2: ("bdm5u", "8mn4k"), 3: ("mhfs5", "rzk7e"), 4: ("kv694", "jad3r"), 6: ("u9tjz", "5dey3"), 7: ("mb9rq", "n4psu")}
+
+
+def erpcore_epochs(subject, paradigm="N170"):
+    """One participant's epochs, without those the authors flagged, and the ERPLAB bin of each."""
+    stem = f"{subject}_{paradigm}_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+    folder = Path(pooch.os_cache("erpcore"))
+    for ext, osf_id in zip((".set", ".fdt"), OSF[subject]):
+        pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+    epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+    epochs.drop_channels([ch for ch in epochs.ch_names if "EOG" in ch])
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(11)/201": bin 1
+    bins = np.array([int(names[c][1]) for c in epochs.events[:, 2]])
+    flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+    keep = np.flatnonzero(flagged == 0)
+    return epochs[keep], bins[keep]
+
+
+epochs_by_subject = {}
+for s in OSF:
+    epochs, bins = erpcore_epochs(s)
+    names = {code: name for name, code in epochs.event_id.items()}  # e.g. "B1(23)/201": face image 23
+    image = [int(re.search(r"\((\d+)\)", names[c]).group(1)) for c in epochs.events[:, 2]]
+    epochs.metadata = pd.DataFrame({"category": np.select([bins == 1, bins == 2], ["face", "car"], "scrambled"),
+                                    "image": image})
+    epochs_by_subject[s] = epochs[np.flatnonzero(bins <= 2)]  # faces and cars
 
 rows = []
 for subject, epochs in epochs_by_subject.items():          # mne.Epochs per participant, artifacts rejected

@@ -75,8 +75,24 @@ print(f"P1: {avg[win].max():.2f} µV at {t[win][avg[win].argmax()]} ms (light-lo
 export function photodiodeCode(p: { relative: boolean; threshold: number; refractoryMs: number; maxLagMs: number }): string {
   return `import mne
 import numpy as np
+from scipy.signal import lfilter
 
-raw = mne.io.read_raw("sub-01_task-oddball_eeg.bdf", preload=True)  # your recording
+# raw = mne.io.read_raw("sub-01_task-oddball_eeg.bdf", preload=True)  # your recording
+# Example data: a recording simulated like the demo's at its default settings, with other random
+# numbers: 40 triggers 500 ms apart on "STI 014", and a "Photodiode" channel that turns white for
+# 100 ms 10-27 ms after each trigger (60 Hz display, 10 ms lag; pixel time constant 2 ms, noise 0.02)
+fs = 1024.0
+rng = np.random.default_rng(5)
+stim, light = np.zeros(round(20.25 * fs)), np.zeros(round(20.25 * fs))
+for k in range(40):
+    t = round((0.25 + 0.5 * k) * fs)
+    stim[t:t + 5] = 1
+    on = t + round((0.010 + rng.uniform(0, 1 / 60)) * fs)
+    light[on:on + round(0.100 * fs)] = 1
+a = 1 - np.exp(-1 / (0.002 * fs))
+light = 0.05 + 0.95 * lfilter([a], [1, a - 1], light) + 0.02 * rng.standard_normal(len(light))
+raw = mne.io.RawArray([stim, light], mne.create_info(["STI 014", "Photodiode"], fs, ["stim", "misc"]))
+
 events = mne.find_events(raw, shortest_event=1)  # trigger codes
 x = raw.get_data(picks="Photodiode")[0]  # the photodiode, recorded as an extra channel
 sfreq = raw.info["sfreq"]

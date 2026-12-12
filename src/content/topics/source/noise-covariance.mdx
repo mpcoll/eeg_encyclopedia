@@ -258,7 +258,14 @@ import numpy as np
 
 mne.set_log_level("error")
 
-epochs = mne.read_epochs("sub-01_task-faces-epo.fif")  # baseline-corrected, artifacts rejected
+# epochs = mne.read_epochs("sub-01_task-faces-epo.fif")  # your epochs: baseline-corrected, artifacts rejected
+# Example data: one ERP CORE participant, flankers task (MNE's copy; 30 electrodes): epochs around the
+# stimuli, 0.1-30 Hz, decimated to 256 Hz, trials above 150 µV rejected
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif",
+                      preload=True).filter(0.1, 30.0)
+events, event_id = mne.events_from_annotations(raw, regexp="^stimulus")
+epochs = mne.Epochs(raw, events, event_id, tmin=-0.2, tmax=0.8, picks="eeg", reject=dict(eeg=150e-6),
+                    decim=4, preload=True)
 epochs.set_eeg_reference("average", projection=True)
 
 # Rank: one less than the channels for the average reference (minus ICA components removed)

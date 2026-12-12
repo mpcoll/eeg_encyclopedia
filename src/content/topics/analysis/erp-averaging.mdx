@@ -318,8 +318,26 @@ to deal with responses whose latency varies <Cite id="woody1967" />.
 <CodeToggle>
 
 ```python
+from pathlib import Path
+
 import numpy as np
 import mne
+import pooch
+from scipy.io import loadmat
+
+# Example data: ERP CORE (Kappenman et al., 2021; CC BY-SA 4.0, "ERP CORE by Emily S. Kappenman and Steven J. Luck"):
+# participant 1's P3 epochs from OSF (about 8 MB), ICA-corrected by the authors
+stem = "1_P3_shifted_ds_reref_ucbip_hpfilt_ica_corr_cbip_elist_bins_epoch_interp_ar"
+folder = Path(pooch.os_cache("erpcore"))
+for ext, osf_id in ((".set", "dks7e"), (".fdt", "k4ga8")):
+    pooch.retrieve(f"https://osf.io/download/{osf_id}/", known_hash=None, fname=stem + ext, path=folder)
+epochs = mne.read_epochs_eeglab(folder / f"{stem}.set", verbose="error")  # data in volts
+epochs.drop_channels([ch for ch in epochs.ch_names if "EOG" in ch])
+names = {code: name for name, code in epochs.event_id.items()}            # e.g. "B1(11)/201": ERPLAB bin 1
+epochs.events[:, 2] = [1 if names[c].startswith("B1(") else 2 for c in epochs.events[:, 2]]
+epochs.event_id = dict(target=1, standard=2)                              # bin 1: rare target, 2: frequent
+flagged = loadmat(folder / f"{stem}.set", squeeze_me=True, struct_as_record=False)["EEG"].reject.rejmanual
+epochs = epochs[np.flatnonzero(flagged == 0)]                             # drop the epochs the authors flagged
 
 # epochs: an mne.Epochs object, cleaned of artefacts, with event types e.g. "standard" and "target"
 

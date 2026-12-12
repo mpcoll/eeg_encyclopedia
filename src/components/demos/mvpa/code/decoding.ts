@@ -190,7 +190,7 @@ w = clf[-1].coef_.ravel() / clf[0].scale_  # weights on the uV data
 pattern = np.cov(Xt.T, bias=True) @ w / (w @ np.cov(Xt.T, bias=True) @ w)  # Haufe et al. (2014), uV
 erp_diff = Xt[y == 1].mean(axis=0) - Xt[y == 0].mean(axis=0)  # faces - cars, uV
 
-info = mne.create_info(CHANNELS, 50.0, "eeg").set_montage("standard_1005")
+info = mne.create_info(CHANNELS, 50.0, "eeg").set_montage("colin27_1005")
 for name, v in (("weights", w / np.abs(w).max()), ("pattern", pattern), ("faces - cars", erp_diff)):
     mne.viz.plot_topomap(v, info, show=False)
     print(name, np.round(v[[CHANNELS.index("PO8"), CHANNELS.index("Fz")]], 3))

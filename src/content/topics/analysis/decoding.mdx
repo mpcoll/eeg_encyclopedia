@@ -242,10 +242,18 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+# Example data: one ERP CORE participant, flankers task (MNE's copy), compatible vs incompatible flankers
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif", preload=True)
+raw.filter(0.1, 40.0)
+events, _ = mne.events_from_annotations(raw)
+events = mne.merge_events(events, [3, 4], 3)          # compatible, target left or right
+events = mne.merge_events(events, [5, 6], 5)          # incompatible
+epochs = mne.Epochs(raw, events, dict(compatible=3, incompatible=5), tmin=-0.2, tmax=0.8, preload=True)
+
 # epochs: one participant, two conditions; 50 Hz is plenty for ERP decoding
 epochs = epochs.copy().resample(50)
 X = epochs.get_data(picks="eeg")                      # trials x channels x times
-y = (epochs.events[:, 2] == epochs.event_id["faces"]).astype(int)
+y = (epochs.events[:, 2] == epochs.event_id["incompatible"]).astype(int)
 
 clf = make_pipeline(StandardScaler(),                 # fitted on training trials only
                     LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))
@@ -253,10 +261,11 @@ cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
 scores = cross_val_multiscore(SlidingEstimator(clf, scoring="roc_auc"), X, y, cv=cv)
 auc = scores.mean(axis=0)                             # one value per time point
 
-# Permutation null for this participant (maximum over time)
+# Permutation null for this participant (maximum over time); 50 permutations keep the example
+# quick, use 1000 or more for a final test
 rng = np.random.default_rng(0)
 null_max = [cross_val_multiscore(SlidingEstimator(clf, scoring="roc_auc"), X, rng.permutation(y), cv=cv)
-            .mean(axis=0).max() for _ in range(200)]
+            .mean(axis=0).max() for _ in range(50)]
 threshold = np.percentile(null_max, 95)
 
 # Activation patterns (Haufe et al., 2014) from a decoder fitted on all trials
@@ -264,7 +273,7 @@ from mne.decoding import LinearModel, get_coef
 model = make_pipeline(StandardScaler(), LinearModel(LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto")))
 sl = SlidingEstimator(model).fit(X, y)
 patterns = get_coef(sl, "patterns_", inverse_transform=True)   # channels x times
-mne.EvokedArray(patterns, epochs.info, tmin=epochs.tmin).plot_topomap(times=[0.1, 0.16, 0.25])
+mne.EvokedArray(patterns, epochs.copy().pick("eeg").info, tmin=epochs.tmin).plot_topomap(times=[0.1, 0.16, 0.25])
 ```
 
 </CodeToggle>
