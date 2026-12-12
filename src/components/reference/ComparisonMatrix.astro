@@ -361,12 +361,37 @@ const stages = STAGES.filter((s) => rows.some((r) => r.stage === s));
       max-height: none;
       border: 0;
     }
+    /* The header row becomes a row of sort buttons above the cards. */
+    .cm thead,
+    .cm thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+    }
     .cm thead {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
+      margin: 0 0 0.6rem;
+    }
+    .cm thead tr {
+      border: 0;
+      margin: 0;
+      padding: 0;
+    }
+    .cm thead tr::before {
+      content: 'Sort by';
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .cm th {
+      position: static;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .cm th:last-child {
+      display: none;
+    }
+    .cm th > button {
+      padding: 0.25rem 0.45rem;
     }
     .cm table,
     .cm tbody,

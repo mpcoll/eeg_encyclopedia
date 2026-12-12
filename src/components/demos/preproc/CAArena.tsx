@@ -77,43 +77,45 @@ export default function CAArena() {
         <p className="demo-readout">Simulating and cleaning (ICA takes a few seconds)…</p>
       ) : (
         <div style={{ opacity: busy ? 0.55 : 1 }} aria-busy={busy}>
-          <table className="demo-table">
-            <thead>
-              <tr>
-                <th>Strategy</th>
-                <th>Trials kept</th>
-                <th>ERP error Fp1 / Fz / Pz (µV)</th>
-                <th>N2 at Fp1 (µV)</th>
-                <th>Artifact left (µV)</th>
-                <th>Brain signal changed (µV)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>True brain signal</td>
-                <td>{sim.events.length}</td>
-                <td>0 / 0 / 0</td>
-                <td>{fmt(truthN2(sim, out.truthErp), 2)}</td>
-                <td>0</td>
-                <td>0</td>
-              </tr>
-              {STRATEGIES.map((s, i) => {
-                const m = out.metrics[i];
-                return (
-                  <tr key={s.id}>
-                    <td style={{ color: s.color, fontWeight: 600 }}>{s.label}</td>
-                    <td>{m.kept}</td>
-                    <td>
-                      {fmt(m.erpErr.Fp1, 2)} / {fmt(m.erpErr.Fz, 2)} / {fmt(m.erpErr.Pz, 2)}
-                    </td>
-                    <td>{fmt(m.n2, 2)}</td>
-                    <td>{fmt(m.residual, 2)}</td>
-                    <td>{fmt(m.distortion, 2)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="demo-table">
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th>Trials kept</th>
+                  <th>ERP error Fp1 / Fz / Pz (µV)</th>
+                  <th>N2 at Fp1 (µV)</th>
+                  <th>Artifact left (µV)</th>
+                  <th>Brain signal changed (µV)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>True brain signal</td>
+                  <td>{sim.events.length}</td>
+                  <td>0 / 0 / 0</td>
+                  <td>{fmt(truthN2(sim, out.truthErp), 2)}</td>
+                  <td>0</td>
+                  <td>0</td>
+                </tr>
+                {STRATEGIES.map((s, i) => {
+                  const m = out.metrics[i];
+                  return (
+                    <tr key={s.id}>
+                      <td style={{ color: s.color, fontWeight: 600 }}>{s.label}</td>
+                      <td>{m.kept}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {fmt(m.erpErr.Fp1, 2)} / {fmt(m.erpErr.Fz, 2)} / {fmt(m.erpErr.Pz, 2)}
+                      </td>
+                      <td>{fmt(m.n2, 2)}</td>
+                      <td>{fmt(m.residual, 2)}</td>
+                      <td>{fmt(m.distortion, 2)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <p className="demo-readout">
             ICA removed {out.exclude.length} component{out.exclude.length === 1 ? '' : 's'} · ASR calibrated on {out.asrSeconds} automatically chosen
             clean seconds · artifact left and brain signal changed: RMS of cleaned − true signal on samples with and without artifacts (rejection:

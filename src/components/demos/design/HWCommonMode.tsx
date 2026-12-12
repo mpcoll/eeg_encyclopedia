@@ -80,7 +80,8 @@ export default function HWCommonMode() {
     }
     return { t, y };
   }, [r.total]);
-  const yMax = Math.max(40, ...trace.y.map(Math.abs)) * 1.05;
+  // Whole µV: the simulated trace can differ in its last digits between the server render and the browser.
+  const yMax = Math.ceil(Math.max(40, ...trace.y.map(Math.abs)) * 1.05);
 
   return (
     <div>

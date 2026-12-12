@@ -79,8 +79,9 @@ export default function ASClassicGroups() {
       const delta = dExp * Math.sqrt(m / 2);
       return 1 - phi(tcm - delta) + phi(-tcm - delta);
     });
+    const powerAtN = 1 - phi(tc - dExp * Math.sqrt(n / 2)) + phi(-tc - dExp * Math.sqrt(n / 2));
     const mean = ds.reduce((a, v) => a + v, 0) / ds.length;
-    return { hx, hy, dCrit, dExp, sigPos, sigNeg, meanSig: sigPos + sigNeg ? sumSig / (sigPos + sigNeg) : NaN, ns, power, mean };
+    return { hx, hy, dCrit, dExp, sigPos, sigNeg, meanSig: sigPos + sigNeg ? sumSig / (sigPos + sigNeg) : NaN, ns, power, powerAtN, mean };
   }, [ready, n, d, rel, seed]);
 
   const controls = (
@@ -103,7 +104,7 @@ export default function ASClassicGroups() {
       {controls}
       <div className="demo-pair">
         <div>
-          <div className="demo-panel-title">Observed d in {N_STUDIES} simulated studies</div>
+          <div className="demo-panel-title">Observed d in {N_STUDIES} simulated studies (dashed: expected d)</div>
           <LinePlot
             x={res.hx}
             width={400}
@@ -117,11 +118,11 @@ export default function ASClassicGroups() {
               { x0: res.dCrit, x1: D_MAX, label: 'p < .05', color: 'var(--c-choose)' },
             ]}
             series={[{ y: res.hy, color: 'var(--accent)' }]}
-            vlines={[{ x: res.dExp, label: 'expected' }]}
+            vlines={[{ x: res.dExp }]}
           />
         </div>
         <div>
-          <div className="demo-panel-title">Power at this true effect and reliability</div>
+          <div className="demo-panel-title">Power at this true effect and reliability (dot: n = {n})</div>
           <LinePlot
             x={res.ns}
             width={400}
@@ -130,7 +131,8 @@ export default function ASClassicGroups() {
             xLabel="participants per group"
             yLabel="power (p < .05)"
             series={[{ y: res.power, color: 'var(--c-choose)' }]}
-            vlines={[{ x: n, label: `n = ${n}` }]}
+            vlines={[{ x: n }]}
+            dots={[{ x: n, y: res.powerAtN, color: 'var(--c-choose)' }]}
           />
         </div>
       </div>

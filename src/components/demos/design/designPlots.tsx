@@ -61,7 +61,13 @@ export function StepPlot(props: {
         <g key={`v${i}`}>
           <line x1={sx(v.x)} x2={sx(v.x)} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
           {v.label && (
-            <text x={sx(v.x) + 4} y={m.top + 10} className="tick">
+            // to the left of the line when it is near the right edge (about 7 units per character at 11 px)
+            <text
+              x={sx(v.x) + (sx(v.x) + 4 + v.label.length * 7.5 > W - 2 ? -4 : 4)}
+              y={m.top + 10}
+              textAnchor={sx(v.x) + 4 + v.label.length * 7.5 > W - 2 ? 'end' : 'start'}
+              className="tick"
+            >
               {v.label}
             </text>
           )}
@@ -149,7 +155,13 @@ export function Histogram(props: {
         <g key={`v${i}`}>
           <line x1={sx(v.x)} x2={sx(v.x)} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
           {v.label && (
-            <text x={sx(v.x) + 4} y={m.top + 10} className="tick">
+            // to the left of the line when it is near the right edge (about 7 units per character at 11 px)
+            <text
+              x={sx(v.x) + (sx(v.x) + 4 + v.label.length * 7.5 > W - 2 ? -4 : 4)}
+              y={m.top + 10}
+              textAnchor={sx(v.x) + 4 + v.label.length * 7.5 > W - 2 ? 'end' : 'start'}
+              className="tick"
+            >
               {v.label}
             </text>
           )}

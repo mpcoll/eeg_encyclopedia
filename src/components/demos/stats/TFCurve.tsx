@@ -40,6 +40,12 @@ export interface CurveResult {
   peak: number;
 }
 
+/** Power of ten to divide an axis by so that its ticks have at most four digits (0 below 10⁴). */
+function axisExp(maxAbs: number): number {
+  return maxAbs >= 1e4 ? Math.floor(Math.log10(maxAbs)) : 0;
+}
+const unitSuffix = (e: number) => (e ? ` (×10${String(e).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)])})` : '');
+
 /** TFCE (and, for comparison, a cluster-mass test at p < .05) along time at one channel. */
 export function curveTest(d: StDiff, channel: string, E: number, H: number, step: number, nPerm = N_PERM, seed = 1): CurveResult {
   const c = d.channels.indexOf(channel);
@@ -101,6 +107,12 @@ export default function TFCurve() {
     return { i, ...prof };
   }, [res, data, probeMs, E, H, step]);
 
+  // TFCE scores grow fast with H and E (up to ~10⁸): plot them in units of a power of ten so the axis
+  // ticks stay short.
+  const scoreExp = res ? axisExp(Math.max(res.crit, ...Array.from(res.score, Math.abs))) : 0;
+  const contrib = probe ? probe.contribution.map((v) => v / Math.max(step, 1e-9)) : [];
+  const contribExp = axisExp(Math.max(0, ...contrib));
+
   const sigRuns = res ? runs(Array.from(res.p, (v) => v < 0.05)) : [];
   const cluRuns = res ? runs(res.clusterSig) : [];
   const fmtRun = (r: [number, number]) => `${Math.round(res!.times[r[0]])}–${Math.round(res!.times[r[1]])} ms`;
@@ -129,12 +141,12 @@ export default function TFCurve() {
           <LinePlot
             x={res.times}
             series={[
-              { y: Array.from(res.score), label: 'TFCE', color: 'var(--accent)' },
-              { y: res.times.map(() => res.crit), dashed: true, color: 'var(--c-pitfall)' },
-              { y: res.times.map(() => -res.crit), dashed: true, color: 'var(--c-pitfall)' },
+              { y: Array.from(res.score, (v) => v / 10 ** scoreExp), label: 'TFCE', color: 'var(--accent)' },
+              { y: res.times.map(() => res.crit / 10 ** scoreExp), dashed: true, color: 'var(--c-pitfall)' },
+              { y: res.times.map(() => -res.crit / 10 ** scoreExp), dashed: true, color: 'var(--c-pitfall)' },
             ]}
             xLabel="Time (ms)"
-            yLabel="TFCE score"
+            yLabel={`TFCE score${unitSuffix(scoreExp)}`}
             height={190}
             title="TFCE score; dashed: 95th percentile of the maximum under sign flips"
             spans={sigRuns.map((r) => ({ x0: res.times[r[0]], x1: res.times[r[1]], color: 'var(--accent)' }))}
@@ -152,9 +164,9 @@ export default function TFCurve() {
           </div>
           <LinePlot
             x={probe.h}
-            series={[{ y: probe.contribution.map((v) => v / Math.max(step, 1e-9)), label: 'contribution per unit h', color: 'var(--accent)' }]}
+            series={[{ y: contrib.map((v) => v / 10 ** contribExp), label: 'contribution per unit h', color: 'var(--accent)' }]}
             xLabel="Threshold h (t units)"
-            yLabel="e(h)^E · h^H"
+            yLabel={`e(h)^E · h^H${unitSuffix(contribExp)}`}
             height={170}
             title={`How the score at ${Math.round(res.times[probe.i])} ms is built (t = ${res.t[probe.i].toFixed(2)}, score ${Math.abs(res.score[probe.i]).toFixed(0)})`}
             xDomain={[0, Math.max(1, Math.abs(res.t[probe.i]) * 1.05)]}

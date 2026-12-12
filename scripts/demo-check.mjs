@@ -77,9 +77,22 @@ function layoutProblems(index) {
     const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     return w > 2 && h > 2 ? w * h : 0;
   };
-  for (let i = 0; i < atoms.length; i++) {
-    for (let j = i + 1; j < atoms.length; j++) {
-      const a = atoms[i], b = atoms[j];
+  // What is on screen of each box: scrolling boxes inside the demo hide what is scrolled away.
+  const shown = (a) => {
+    let { left, top, right, bottom } = a.rect;
+    for (let p = a.el.parentElement; p && p !== demo; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const r = p.getBoundingClientRect();
+      left = Math.max(left, r.left); top = Math.max(top, r.top);
+      right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
+    }
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
+  const onScreen = atoms.map((a) => ({ ...a, rect: shown(a) })).filter((a) => a.rect.width > 1 && a.rect.height > 1);
+  for (let i = 0; i < onScreen.length; i++) {
+    for (let j = i + 1; j < onScreen.length; j++) {
+      const a = onScreen[i], b = onScreen[j];
       if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       const o = inter(a.rect, b.rect);
       if (o > 0.2 * Math.min(area(a.rect), area(b.rect))) problems.push({ kind: 'overlap', what: `${a.what} × ${b.what}` });

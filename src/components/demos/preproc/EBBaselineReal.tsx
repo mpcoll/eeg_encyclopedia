@@ -107,6 +107,16 @@ export default function EBBaselineReal() {
   const ch = avg.meta.measurement.channel;
   const n = res.effect.n;
   const isAuthors = b[0] === authors![0] && b[1] === authors![1];
+  // The span labels sit side by side at the top of the plot (LinePlot's 640-unit drawing, ~570 for the
+  // data, ~6.5 units per character): 'baseline' is left out when it would run into 'measured' or past
+  // the plot's ends.
+  const msPerUnit = (tMs[tMs.length - 1] - tMs[0]) / 570;
+  const half = (chars: number) => chars * 3.3 * msPerUnit;
+  const cBase = (b[0] + b[1]) / 2;
+  const baseLabel =
+    Math.abs(cBase - (win[0] + win[1]) / 2) > half(8) + half(8) + 8 * msPerUnit &&
+    cBase - half(8) >= tMs[0] &&
+    cBase + half(8) <= tMs[tMs.length - 1];
   return (
     <div>
       {controls}
@@ -118,7 +128,7 @@ export default function EBBaselineReal() {
         yLabel="µV"
         vlines={[{ x: 0 }]}
         spans={[
-          { x0: b[0], x1: b[1], label: 'baseline', color: 'var(--text-muted)' },
+          { x0: b[0], x1: b[1], label: baseLabel ? 'baseline' : undefined, color: 'var(--text-muted)' },
           { x0: win[0], x1: win[1], label: 'measured', color: 'var(--accent)' },
         ]}
         series={[

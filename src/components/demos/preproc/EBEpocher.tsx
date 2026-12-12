@@ -148,10 +148,11 @@ export default function EBEpocher() {
         xLabel="Time from the stimulus (ms)"
         yLabel="µV"
         vlines={[{ x: 0 }]}
+        // A span cut short by the epoch's ends keeps its label only while there is room for it.
         spans={[
           ...(useBase ? [{ x0: (ep.b[0] ?? ep.times[0]) * 1000, x1: 0, label: 'baseline', color: 'var(--text-muted)' }] : []),
-          { x0: P3_WIN[0] * 1000, x1: P3_WIN[1] * 1000, label: '300–600', color: 'var(--c-decide)' },
-        ]}
+          { x0: P3_WIN[0] * 1000, x1: Math.min(P3_WIN[1], tmax) * 1000, label: '300–600', color: 'var(--c-decide)' },
+        ].map((sp) => ({ ...sp, label: sp.x1 - sp.x0 >= 120 ? sp.label : undefined }))}
         series={[
           { y: Array.from(ep.ra), color: 'var(--c-pitfall)' },
           { y: Array.from(ep.fa), color: 'var(--accent)' },

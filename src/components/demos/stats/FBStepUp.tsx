@@ -134,11 +134,17 @@ export default function FBStepUp() {
           const color = pt.isTrue ? COL_TRUE : pt.declared ? COL_FALSE : COL_NULL;
           return <circle key={r} cx={sx(r + 1)} cy={sy(pt.p)} r={rad} fill={pt.declared ? color : 'var(--bg-elev)'} stroke={color} strokeWidth={1.2} />;
         })}
-        {R > 0 && (
-          <text x={sx(R + 0.5) + 4} y={mg.top + 11} className="tick">
-            {R} declared
-          </text>
-        )}
+        {R > 0 &&
+          (() => {
+            // Right of the shaded ranks, or inside them when it would run past the plot's edge.
+            const x = sx(R + 0.5);
+            const inside = x + 4 + `${R} declared`.length * 6.2 > W - mg.right;
+            return (
+              <text x={inside ? x - 4 : x + 4} y={mg.top + 11} className="tick" textAnchor={inside ? 'end' : 'start'}>
+                {R} declared
+              </text>
+            );
+          })()}
         <text x={(mg.left + W - mg.right) / 2} y={H - 6} className="label" textAnchor="middle">
           Rank of the p-value (smallest first)
         </text>

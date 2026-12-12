@@ -177,7 +177,9 @@ export default function AGGallery() {
   }
   const vmax = Math.max(...vals.map(Math.abs)) || 1;
   const peakEl = vals.reduce((bi, v, i) => (Math.abs(v) > Math.abs(vals[bi]) ? i : bi), 0);
-  const mapValues = interpolate(W, vals);
+  // A failing electrode swings by hundreds of mV: map it in mV so the colour bar reads ±100, not ±100000.
+  const toMv = unit === 'µV' && vmax >= 1000;
+  const mapValues = interpolate(W, toMv ? vals.map((v) => v / 1000) : vals);
 
   // Trace spacing: a bit more than the typical channel's 2nd–98th percentile range.
   const ranges = show
@@ -213,8 +215,8 @@ export default function AGGallery() {
       <div className="demo-pair">
         <HeadMap
           values={mapValues}
-          vmax={vmax}
-          unit={unit}
+          vmax={toMv ? vmax / 1000 : vmax}
+          unit={toMv ? 'mV' : unit}
           title={mapTitle}
           electrodes={art.meta.channels.slice(0, 30).map((c, i) => ({ name: mneName(c), u: art.meta.u[i] as Vec3, highlight: c === ch }))}
         />

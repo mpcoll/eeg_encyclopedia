@@ -52,46 +52,48 @@ export default function ACClassicGratton() {
         <p className="demo-readout">Simulating…</p>
       ) : (
         <>
-          <table className="demo-table">
-            <thead>
-              <tr>
-                <th>Method</th>
-                <th>Fz factor (blink / saccade)</th>
-                <th>Pz factor (blink / saccade)</th>
-                <th>ERP error at Fz</th>
-                <th>at Pz</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>True (simulation)</td>
-                <td>
-                  {fmt(PATTERNS.blink[iFz], 2)} / {fmt(PATTERNS.vsac[iFz], 2)}
-                </td>
-                <td>
-                  {fmt(PATTERNS.blink[iPz], 2)} / {fmt(PATTERNS.vsac[iPz], 2)}
-                </td>
-                <td>—</td>
-                <td>—</td>
-              </tr>
-              <tr>
-                <td>Uncorrected</td>
-                <td>—</td>
-                <td>—</td>
-                <td>{fmt(rawErr, 2)} µV</td>
-                <td>{fmt(rms(res.raw[iPz].map((v, j) => v - res.truthErp[iPz][j])), 2)} µV</td>
-              </tr>
-              {res.fits.map((f) => (
-                <tr key={f.method}>
-                  <td>{LABELS[f.method]}</td>
-                  <td>{f.method === 'separate' ? `${fmt(f.bBlink[iFz], 2)} / ${fmt(f.bSacc[iFz], 2)}` : fmt(f.bBlink[iFz], 2)}</td>
-                  <td>{f.method === 'separate' ? `${fmt(f.bBlink[iPz], 2)} / ${fmt(f.bSacc[iPz], 2)}` : fmt(f.bBlink[iPz], 2)}</td>
-                  <td>{fmt(f.erpErr.Fz, 2)} µV</td>
-                  <td>{fmt(f.erpErr.Pz, 2)} µV</td>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="demo-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Fz factor (blink / saccade)</th>
+                  <th>Pz factor (blink / saccade)</th>
+                  <th>ERP error at Fz</th>
+                  <th>at Pz</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>True (simulation)</td>
+                  <td>
+                    {fmt(PATTERNS.blink[iFz], 2)} / {fmt(PATTERNS.vsac[iFz], 2)}
+                  </td>
+                  <td>
+                    {fmt(PATTERNS.blink[iPz], 2)} / {fmt(PATTERNS.vsac[iPz], 2)}
+                  </td>
+                  <td>—</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td>Uncorrected</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>{fmt(rawErr, 2)} µV</td>
+                  <td>{fmt(rms(res.raw[iPz].map((v, j) => v - res.truthErp[iPz][j])), 2)} µV</td>
+                </tr>
+                {res.fits.map((f) => (
+                  <tr key={f.method}>
+                    <td>{LABELS[f.method]}</td>
+                    <td>{f.method === 'separate' ? `${fmt(f.bBlink[iFz], 2)} / ${fmt(f.bSacc[iFz], 2)}` : fmt(f.bBlink[iFz], 2)}</td>
+                    <td>{f.method === 'separate' ? `${fmt(f.bBlink[iPz], 2)} / ${fmt(f.bSacc[iPz], 2)}` : fmt(f.bBlink[iPz], 2)}</td>
+                    <td>{fmt(f.erpErr.Fz, 2)} µV</td>
+                    <td>{fmt(f.erpErr.Pz, 2)} µV</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="demo-readout">
             {res.sim.events.length} trials · {fmt((100 * res.nBlinkSamples) / (res.sim.events.length * res.truthErp[0].length), 2)}% of trial samples
             classed as blink (VEOG above 80 µV, ±250 ms) · ERP error = RMS difference from the true ERP, −200 to 800 ms

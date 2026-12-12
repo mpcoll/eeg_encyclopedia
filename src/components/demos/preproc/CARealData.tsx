@@ -122,39 +122,41 @@ export default function CARealData() {
         !err && <p className="demo-readout">Loading and cleaning the recording…</p>
       ) : (
         <>
-          <table className="demo-table">
-            <thead>
-              <tr>
-                <th>Strategy</th>
-                <th>Rare / frequent kept</th>
-                <th>P3 at Pz (µV)</th>
-                <th>SME, rare (µV)</th>
-                <th>r(FP1, VEOG)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {STRATEGIES.map((s, i) => {
-                const r = rows[i];
-                return (
-                  <tr key={s.id}>
-                    <td style={{ color: s.color, fontWeight: 600 }}>{s.label}</td>
-                    {r ? (
-                      <>
-                        <td>
-                          {r.nRare} / {r.nFreq}
-                        </td>
-                        <td>{fmt(r.p3, 2)}</td>
-                        <td>{fmt(r.smeRare, 2)}</td>
-                        <td>{fmt(r.r, 2)}</td>
-                      </>
-                    ) : (
-                      <td colSpan={4}>computing…</td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="demo-table">
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th>Rare / frequent kept</th>
+                  <th>P3 at Pz (µV)</th>
+                  <th>SME, rare (µV)</th>
+                  <th>r(FP1, VEOG)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STRATEGIES.map((s, i) => {
+                  const r = rows[i];
+                  return (
+                    <tr key={s.id}>
+                      <td style={{ color: s.color, fontWeight: 600 }}>{s.label}</td>
+                      {r ? (
+                        <>
+                          <td>
+                            {r.nRare} / {r.nFreq}
+                          </td>
+                          <td>{fmt(r.p3, 2)}</td>
+                          <td>{fmt(r.smeRare, 2)}</td>
+                          <td>{fmt(r.r, 2)}</td>
+                        </>
+                      ) : (
+                        <td colSpan={4}>computing…</td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <p className="demo-readout">
             Of 17 rare and 64 frequent trials · P3 = mean 300–600 ms, rare − frequent · SME = SD of the rare single-trial scores / √N · r = correlation of
             FP1 with the bipolar VEOG over the kept epochs · ICA removed component{base.ica.exclude.length === 1 ? '' : 's'} {base.ica.exclude.join(', ')} of{' '}

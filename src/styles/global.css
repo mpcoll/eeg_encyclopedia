@@ -334,12 +334,16 @@ a.card:hover {
   padding: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);
 }
 .brainview-hint { font-size: 0.75rem; color: var(--text-muted); margin: 0.15rem 0 0; }
-.brainview-cbar { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.35rem auto 0; max-width: 340px; font-size: 0.75rem; color: var(--text-muted); }
-.brainview-cbar-label { white-space: nowrap; padding-top: 0.05rem; }
-.brainview-cbar-body { flex: 1; min-width: 0; padding: 0 1.2rem 0 0.4rem; }
+/* A long label wraps onto its own row above the bar instead of squeezing it. */
+.brainview-cbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.2rem 0.6rem; margin: 0.35rem auto 0; max-width: 340px; font-size: 0.75rem; color: var(--text-muted); }
+.brainview-cbar-label { flex: 0 1 auto; padding-top: 0.05rem; }
+.brainview-cbar-body { flex: 1 1 8rem; min-width: 0; }
 .brainview-cbar-bar { height: 9px; border-radius: 2px; border: 1px solid var(--border); }
 .brainview-cbar-ticks { position: relative; height: 1.1rem; font-family: var(--font-mono); }
 .brainview-cbar-ticks span { position: absolute; top: 0.1rem; transform: translateX(-50%); white-space: nowrap; }
+/* The end ticks stay inside the bar. */
+.brainview-cbar-ticks span:first-child { transform: none; }
+.brainview-cbar-ticks span:last-child { transform: translateX(-100%); }
 .demo-panel-title { font-size: 0.9rem; font-weight: 700; margin: 0 0 0.2rem; }
 .demo-note { font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0; }
 .demo-controls {

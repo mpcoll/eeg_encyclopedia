@@ -73,6 +73,9 @@ export default function TTPhotodiode() {
     return { t, y, det };
   }, [sim, trial, fs]);
 
+  // LinePlot writes each line's label to its right: 'trigger' (at 0) is left out when the light comes too
+  // soon after it for both to fit (the 160 ms window spans ~330 drawing units; 'trigger' needs ~52).
+  const triggerLabel = sim.delays[trial] * (330 / 160) > 54 ? 'trigger' : undefined;
   const tr = meanSd(sim.delays);
   const ms = sim.ok.length > 1 ? meanSd(sim.ok) : { mean: NaN, sd: NaN };
   const maxErr = sim.err.length ? Math.max(...sim.err.map(Math.abs)) : NaN;
@@ -120,7 +123,7 @@ export default function TTPhotodiode() {
             xLabel="Time from the trigger (ms)"
             yLabel="light (white = 1)"
             yDomain={[-0.1, 1.15]}
-            vlines={[{ x: 0, label: 'trigger' }, { x: sim.delays[trial], label: 'light', color: 'var(--c-decide)' }]}
+            vlines={[{ x: 0, label: triggerLabel }, { x: sim.delays[trial], label: 'light', color: 'var(--c-decide)' }]}
             dots={zoom.det.map((d) => ({ ...d, color: 'var(--c-pitfall)' }))}
             series={[
               { y: zoom.y, color: 'var(--accent)' },
@@ -131,6 +134,7 @@ export default function TTPhotodiode() {
             <span style={{ ['--sw' as string]: 'var(--accent)' }}>photodiode</span>
             <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>threshold (dashed)</span>
             <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>detected onsets (dots)</span>
+            {!triggerLabel && <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>trigger (dotted line at 0)</span>}
           </div>
         </div>
         <div>

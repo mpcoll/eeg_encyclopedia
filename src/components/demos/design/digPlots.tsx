@@ -16,9 +16,11 @@ export interface Mark {
 
 const S = 150; // px per unit
 
-function MarkEl({ x, y, m, ax, ay }: { x: number; y: number; m: Mark; ax?: number; ay?: number }) {
+function MarkEl({ x, y, m, ax, ay, right }: { x: number; y: number; m: Mark; ax?: number; ay?: number; right: number }) {
   const c = m.color ?? 'var(--text-muted)';
   const r = m.r ?? 3;
+  // Labels go to the right of the point, or to its left near the right edge of the view (about 6 units per character).
+  const flip = m.label !== undefined && x + r + 2 + m.label.length * 6.5 > right;
   return (
     <g>
       {ax !== undefined && ay !== undefined && Math.hypot(ax - x, ay - y) > 0.5 && <Arrow x={x} y={y} ax={ax} ay={ay} c={c} />}
@@ -28,7 +30,7 @@ function MarkEl({ x, y, m, ax, ay }: { x: number; y: number; m: Mark; ax?: numbe
         <circle cx={x} cy={y} r={r} fill={m.hollow ? 'none' : c} stroke={c} strokeWidth={m.hollow ? 1.3 : 0} />
       )}
       {m.label && (
-        <text x={x + r + 2} y={y - r - 1} fontSize={10} fill="var(--text)">
+        <text x={flip ? x - r - 2 : x + r + 2} y={y - r - 1} fontSize={10} fill="var(--text)" textAnchor={flip ? 'end' : 'start'}>
           {m.label}
         </text>
       )}
@@ -75,7 +77,7 @@ export function TopView({ head, marks, ariaLabel }: { head: LoadedHead; marks: M
       {marks.map((m, i) => {
         const [x, y] = xy(m.p);
         const a = m.q ? xy(m.q) : undefined;
-        return <MarkEl key={i} x={x} y={y} m={m} ax={a?.[0]} ay={a?.[1]} />;
+        return <MarkEl key={i} x={x} y={y} m={m} ax={a?.[0]} ay={a?.[1]} right={S + 10} />;
       })}
     </svg>
   );
@@ -119,7 +121,7 @@ export function SideView({ head, marks, ariaLabel }: { head: LoadedHead; marks: 
       {marks.map((m, i) => {
         const [x, y] = xy(m.p);
         const a = m.q ? xy(m.q) : undefined;
-        return <MarkEl key={i} x={x} y={y} m={{ ...m, r: (m.r ?? 3) * 0.9 }} ax={a?.[0]} ay={a?.[1]} />;
+        return <MarkEl key={i} x={x} y={y} m={{ ...m, r: (m.r ?? 3) * 0.9 }} ax={a?.[0]} ay={a?.[1]} right={R} />;
       })}
     </svg>
   );

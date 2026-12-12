@@ -3,6 +3,7 @@
  * Keep demos visually consistent by building them from these pieces.
  */
 import { useId } from 'react';
+import { useWidth, wrapWords } from './plotFit';
 
 /* ---------- Slider ---------- */
 export function Slider(props: {
@@ -51,6 +52,26 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return ticks;
 }
 
+/**
+ * Where to put the labels of vertical markers: on the right of the line, or on its left near the right
+ * edge, each in the first row (from the top) where it does not run into a label already placed.
+ * Widths are estimated for the 11 px tick font.
+ */
+export function markerLayout<T extends { x: number; label?: string }>(markers: T[], sx: (v: number) => number, left: number, right: number) {
+  const rows: [number, number][][] = [];
+  return markers.map((d) => {
+    const x = sx(d.x);
+    const w = (d.label?.length ?? 0) * 6.2 + 4;
+    const end = x + 4 + w > right;
+    const a = end ? Math.max(left, x - 4 - w) : x + 4;
+    const b = a + w;
+    let row = rows.findIndex((r) => r.every(([a0, b0]) => b < a0 - 4 || a > b0 + 4));
+    if (row < 0) row = rows.push([]) - 1;
+    if (d.label) rows[row].push([a, b]);
+    return { d, x, row, end };
+  });
+}
+
 /** Ticks for a logarithmic axis: 1, 2 and 5 times powers of ten inside [min, max] (min > 0). */
 export function logTicks(min: number, max: number): number[] {
   const ticks: number[] = [];
@@ -60,6 +81,13 @@ export function logTicks(min: number, max: number): number[] {
       if (v >= min * (1 - 1e-9) && v <= max * (1 + 1e-9)) ticks.push(v);
     }
   return ticks;
+}
+
+/** Log-axis ticks that fit `px` units: 1, 2 and 5 per decade when there is room, else powers of ten only. */
+function thinLogTicks(ticks: number[], px: number): number[] {
+  if (ticks.length <= px / 42) return ticks;
+  const decades = ticks.filter((v) => Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9);
+  return decades.length >= 2 ? decades : ticks;
 }
 
 /* ---------- Line plot ---------- */
@@ -103,9 +131,13 @@ export function LinePlot(props: {
 }) {
   const { x, xLabel, yLabel, height = 240, spans, vlines, dots, title, width = 640, xLog = false } = props;
   const series = xLog ? props.series.map((s) => ({ ...s, y: s.y.map((v, j) => (x[j] > 0 ? v : NaN)) })) : props.series;
-  const W = width;
-  const H = height;
-  const m = { top: title ? 24 : 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
+  // Drawn at the width it is shown at when that is narrower (a phone), so that its text keeps its size;
+  // never wider than asked, so desktop layouts are unchanged.
+  const [ref, W] = useWidth<SVGSVGElement>(Math.min(260, width), width, width);
+  const titleLines = title ? wrapWords(title, Math.max(20, Math.floor((W - 40) / 6.8))) : [];
+  const extra = Math.max(0, titleLines.length - 1) * 14;
+  const H = height + extra;
+  const m = { top: title ? 24 + extra : 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
   const xDomain = props.xDomain ?? (xLog ? [x.find((v) => v > 0) ?? 1, x[x.length - 1]] : [x[0], x[x.length - 1]]);
   const allY = series.flatMap((s) => s.y).filter(Number.isFinite);
   const yDomain = props.yDomain ?? [Math.min(...allY), Math.max(...allY)];
@@ -115,12 +147,15 @@ export function LinePlot(props: {
   const syRaw = linearScale(yDomain, [H - m.bottom, m.top]);
   // Clamp so out-of-range values don't draw outside the plot.
   const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v)));
-  const xt = xLog ? logTicks(xDomain[0], xDomain[1]) : niceTicks(xDomain[0], xDomain[1], 6);
+  const plotW = W - m.left - m.right;
+  const xt = xLog ? thinLogTicks(logTicks(xDomain[0], xDomain[1]), plotW) : niceTicks(xDomain[0], xDomain[1], Math.max(3, Math.min(6, Math.round(plotW / 60))));
   const yt = niceTicks(yDomain[0], yDomain[1], 4);
 
   return (
-    <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? (yLabel && xLabel ? `${yLabel} vs ${xLabel}` : 'plot')}>
-      {title && <text x={m.left} y={15} className="label" style={{ fontWeight: 600, fill: 'var(--text)' }}>{title}</text>}
+    <svg ref={ref} className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? (yLabel && xLabel ? `${yLabel} vs ${xLabel}` : 'plot')}>
+      {titleLines.map((line, i) => (
+        <text key={`t${i}`} x={m.left} y={15 + i * 14} className="label" style={{ fontWeight: 600, fill: 'var(--text)' }}>{line}</text>
+      ))}
       {spans?.map((s, i) => (
         <g key={`s${i}`}>
           <rect x={sx(s.x0)} y={m.top} width={Math.max(0, sx(s.x1) - sx(s.x0))} height={H - m.top - m.bottom} fill={s.color ?? 'var(--accent)'} opacity={0.12} />
@@ -147,12 +182,17 @@ export function LinePlot(props: {
           d={linePath(x, s.y, sx, sy)}
         />
       ))}
-      {vlines?.map((v, i) => (
-        <g key={`v${i}`}>
-          <line x1={sx(v.x)} x2={sx(v.x)} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
-          {v.label && <text x={sx(v.x) + 4} y={m.top + 10} className="tick">{v.label}</text>}
-        </g>
-      ))}
+      {vlines &&
+        markerLayout(vlines, sx, m.left, W - m.right).map(({ d: v, x, row, end }, i) => (
+          <g key={`v${i}`}>
+            <line x1={x} x2={x} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
+            {v.label && (
+              <text x={end ? x - 4 : x + 4} y={m.top + 10 + row * 12} className="tick" textAnchor={end ? 'end' : 'start'}>
+                {v.label}
+              </text>
+            )}
+          </g>
+        ))}
       {dots?.map((d, i) => (
         <circle key={`d${i}`} cx={sx(d.x)} cy={sy(d.y)} r={4} fill={d.color ?? 'var(--c-pitfall)'} stroke="var(--bg-elev)" strokeWidth={1.5} />
       ))}

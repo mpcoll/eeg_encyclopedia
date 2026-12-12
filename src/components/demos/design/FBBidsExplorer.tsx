@@ -153,9 +153,17 @@ export default function FBBidsExplorer() {
       {cur.binary ? (
         <p className="demo-readout">Binary data (the samples, 33 channels × 386 047 samples as 32-bit floats): not shown.</p>
       ) : (
-        <pre style={ST.pre} tabIndex={0} aria-label={`Contents of ${cur.path}`}>
-          {cur.text}
-          {cur.more_lines ? `\n… ${cur.more_lines} more lines` : ''}
+        // Tables keep one row per line and scroll sideways; JSON and text files wrap their long lines so
+        // they read on a phone. The <code> lets the box scroll its contents rather than the page.
+        <pre
+          style={{ ...ST.pre, whiteSpace: cur.path.endsWith('.tsv') ? 'pre' : 'pre-wrap', overflowWrap: 'anywhere' }}
+          tabIndex={0}
+          aria-label={`Contents of ${cur.path}`}
+        >
+          <code style={{ fontSize: 'inherit' }}>
+            {cur.text}
+            {cur.more_lines ? `\n… ${cur.more_lines} more lines` : ''}
+          </code>
         </pre>
       )}
       <p className="demo-note">

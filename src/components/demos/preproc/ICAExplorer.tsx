@@ -163,7 +163,7 @@ function Stacked(props: { traces: Trace[]; t0: number; sfreq: number; spacing: n
       {ticks.map((t) => (
         <g key={t}>
           <line x1={L + t * sfreq * px} x2={L + t * sfreq * px} y1={8} y2={H - 22} stroke="var(--border)" strokeDasharray="2 4" />
-          <text x={L + t * sfreq * px} y={H - 8} className="tick" textAnchor="middle">{t0 + t}{t === WIN ? ' s' : ''}</text>
+          <text x={L + t * sfreq * px} y={H - 8} className="tick" textAnchor={t === WIN ? 'end' : 'middle'}>{t0 + t}{t === WIN ? ' s' : ''}</text>
         </g>
       ))}
       {traces.map((tr, i) => (

@@ -132,27 +132,29 @@ export default function ACRegression() {
           />
           <div>
             <div>
-              <table className="demo-table">
-                <thead>
-                  <tr>
-                    <th>Channel</th>
-                    <th>VEOG factor</th>
-                    {withHeog && <th>HEOG factor</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {TABLE.map((ch) => {
-                    const c = data.channels.indexOf(ch);
-                    return (
-                      <tr key={ch}>
-                        <td>{ch}</td>
-                        <td>{fmt(res.coef[c][0], 2)}</td>
-                        {withHeog && <td>{fmt(res.coef[c][1], 2)}</td>}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div style={{ overflowX: 'auto' }}>
+                <table className="demo-table">
+                  <thead>
+                    <tr>
+                      <th>Channel</th>
+                      <th>VEOG factor</th>
+                      {withHeog && <th>HEOG factor</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {TABLE.map((ch) => {
+                      const c = data.channels.indexOf(ch);
+                      return (
+                        <tr key={ch}>
+                          <td>{ch}</td>
+                          <td>{fmt(res.coef[c][0], 2)}</td>
+                          {withHeog && <td>{fmt(res.coef[c][1], 2)}</td>}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
               <p className="demo-readout">
                 Blink-locked peak at FP1 ({data.blinks.length} blinks): <b>{fmt(res.peakBefore, 3)} µV</b> before, <b>{fmt(res.peakAfter, 2)} µV</b> after ·
                 correlation of FP1 with the bipolar VEOG: <b>{res.rBefore.toFixed(2)}</b> before, <b>{Math.abs(res.rAfter) < 0.005 ? '0.00' : res.rAfter.toFixed(2)}</b> after

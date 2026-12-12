@@ -17,6 +17,7 @@ import {
   type CloudKind,
 } from "../../../lib/dsp/rank";
 import { Slider } from "../ui";
+import { useWidth } from '../plotFit';
 import CodeBlock from "../CodeBlock";
 import { rankCode } from "./code/referencing";
 import {
@@ -137,22 +138,6 @@ function WrapSeg<T extends string>(props: {
       </div>
     </div>
   );
-}
-
-/** Width of a container, for plots whose text should keep its size on phones. */
-function useWidth(min: number, max: number, init: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(init);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() =>
-      setW(Math.max(min, Math.min(max, Math.floor(el.clientWidth)))),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [min, max]);
-  return [ref, w] as const;
 }
 
 /* ---------------- 3D cloud ---------------- */
@@ -360,6 +345,27 @@ function SvPlot(props: {
   const bw = pw / k;
   const ticks = [0, -4, -8, -12, -16];
   const tolY = y(tolRel);
+  // The "tolerance" label goes just above its line at the right, unless a bar's value label is there:
+  // then above it between the first two bars, or below it (about 6 units per character).
+  const valueBoxes = labels
+    ? rel.map((v, i) => {
+        const half = (sci(v).length * 6.2) / 2 + 2;
+        const cx = m.left + i * bw + bw / 2;
+        return [cx - half, y(v) - 15, cx + half, y(v) - 1];
+      })
+    : [];
+  const tolW = 52;
+  const tolSpots: { x: number; y: number; anchor: "end" | "middle" }[] = [
+    { x: W - m.right - 2, y: tolY - 4, anchor: "end" },
+    { x: m.left + bw, y: tolY - 4, anchor: "middle" },
+    { x: W - m.right - 2, y: tolY + 12, anchor: "end" },
+  ];
+  const hits = (p: (typeof tolSpots)[number]) => {
+    const x0 = p.anchor === "end" ? p.x - tolW : p.x - tolW / 2;
+    return valueBoxes.some(([a, b, c, d]) => x0 < c && x0 + tolW > a && p.y - 10 < d && p.y + 2 > b);
+  };
+  const tolAt =
+    tolSpots.find((p) => !hits(p) && p.y + 2 < m.top + ph + 12 && p.y - 10 > 0) ?? tolSpots[0];
   return (
     <svg
       className="demo-plot"
@@ -444,9 +450,9 @@ function SvPlot(props: {
       />
       <text
         className="tick"
-        x={W - m.right - 2}
-        y={tolY - 4}
-        textAnchor="end"
+        x={tolAt.x}
+        y={tolAt.y}
+        textAnchor={tolAt.anchor}
         style={{
           fill: "var(--c-pitfall)",
           paintOrder: "stroke",

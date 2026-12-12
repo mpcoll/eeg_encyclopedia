@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadErpcoreAverages, type ErpcoreAverages } from '../../../lib/data/erpcore';
 import { colormaps } from '../../../lib/dsp/colormaps';
-import { linearScale, niceTicks } from '../ui';
+import { linearScale, markerLayout, niceTicks } from '../ui';
 
 export type StatsParadigm = 'n400' | 'p3';
 
@@ -276,25 +276,16 @@ export function NullHistogram(props: {
       <text x={12} y={m.top + ph / 2} className="label" textAnchor="middle" transform={`rotate(-90 12 ${m.top + ph / 2})`}>
         {props.yLabel ?? 'permutations'}
       </text>
-      {(props.markers ?? []).map((d, i) => {
-        const x = Math.min(sx(d.x), m.left + pw - 1);
-        return (
-          <g key={i}>
-            <line x1={x} x2={x} y1={m.top} y2={m.top + ph} stroke={d.color ?? 'var(--accent)'} strokeWidth={2} />
-            {d.label && (
-              <text
-                x={x > m.left + pw * 0.7 ? x - 4 : x + 4}
-                y={m.top + 11 + (i % 3) * 13}
-                className="tick"
-                textAnchor={x > m.left + pw * 0.7 ? 'end' : 'start'}
-                style={{ fill: d.color ?? 'var(--accent)' }}
-              >
-                {d.label}
-              </text>
-            )}
-          </g>
-        );
-      })}
+      {markerLayout(props.markers ?? [], (v) => Math.min(sx(v), m.left + pw - 1), m.left, m.left + pw).map(({ d, x, row, end }, i) => (
+        <g key={i}>
+          <line x1={x} x2={x} y1={m.top} y2={m.top + ph} stroke={d.color ?? 'var(--accent)'} strokeWidth={2} />
+          {d.label && (
+            <text x={end ? x - 4 : x + 4} y={m.top + 11 + row * 13} className="tick" textAnchor={end ? 'end' : 'start'} style={{ fill: d.color ?? 'var(--accent)' }}>
+              {d.label}
+            </text>
+          )}
+        </g>
+      ))}
     </svg>
   );
 }

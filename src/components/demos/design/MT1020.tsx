@@ -175,9 +175,17 @@ export default function MT1020() {
               return (
                 <g key={t}>
                   <rect x={x - 3.5} y={y - 3.5} width={7} height={7} fill="var(--c-decide)" />
-                  <text x={x + (t === 'left ear' ? -8 : 8)} y={y + (t === 'nasion' ? -6 : t === 'inion' ? 14 : 4)} className="tick" textAnchor={t === 'left ear' ? 'end' : 'start'}>
-                    {t}
-                  </text>
+                  {t.endsWith('ear') ? (
+                    // The ears sit at the edge of the view: their names go above them on two lines, inwards.
+                    <text x={x} y={y - 22} className="tick" textAnchor={t === 'left ear' ? 'start' : 'end'}>
+                      <tspan x={x + (t === 'left ear' ? -4 : 4)}>{t.split(' ')[0]}</tspan>
+                      <tspan x={x + (t === 'left ear' ? -4 : 4)} dy={12}>ear</tspan>
+                    </text>
+                  ) : (
+                    <text x={x + 8} y={y + (t === 'nasion' ? -6 : 14)} className="tick">
+                      {t}
+                    </text>
+                  )}
                 </g>
               );
             })}

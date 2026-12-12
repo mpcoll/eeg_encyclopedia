@@ -96,7 +96,12 @@ export default function FBQuantize() {
   const orig = Array.from(x, (v) => v - mean);
   const dec = Array.from(qq.decoded, (v) => v - mean);
   const err = dec.map((v, k) => v - orig[k]);
-  const em = Math.max(1e-6, ...err.map(Math.abs)) * 1.15;
+  // Errors of a few nV (BDF, per-channel ranges) are plotted in nV, so the ticks read 0.5, 1 rather than 0.0005.
+  const em0 = Math.max(1e-3, ...err.map(Math.abs)) * 1.15;
+  const inNv = em0 < 0.05;
+  const errUnit = inNv ? 'nV' : 'µV';
+  const em = inNv ? em0 * 1000 : em0;
+  const errShown = inNv ? err.map((v) => v * 1000) : err;
   const errDomain: [number, number] = [-em, em];
   const totalClipped = res.q.reduce((a, b) => a + b.nClipped, 0);
   let worst = 0;
@@ -121,12 +126,12 @@ export default function FBQuantize() {
         yLabel="µV"
         height={220}
       />
-      <div className="demo-panel-title">Error: read back − original (µV)</div>
+      <div className="demo-panel-title">Error: read back − original ({errUnit})</div>
       <LinePlot
         x={t}
-        series={[{ y: err, label: 'error', color: 'var(--c-pitfall)' }]}
+        series={[{ y: errShown, label: 'error', color: 'var(--c-pitfall)' }]}
         xLabel="Time (s)"
-        yLabel="µV"
+        yLabel={errUnit}
         height={170}
         yDomain={errDomain}
       />
