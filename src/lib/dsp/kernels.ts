@@ -105,7 +105,10 @@ export interface HilbertDesign {
  */
 export function hilbertDesign(sfreq: number, freq: number, bandwidth: number): HilbertDesign {
   // A lower edge below 1 Hz would need a very long filter: use a low-pass instead (as the MNE code does).
-  const lo = freq - bandwidth / 2;
+  // Snapped to 1e-9 Hz: log-spaced grids give e.g. 3 Hz as 2.9999999999999996 in one JavaScript
+  // engine and 3.0000000000000004 in another, which put the lower edge of a 4 Hz band on either side
+  // of the 1 Hz rule below (server and browser then drew different kernels).
+  const lo = Math.round((freq - bandwidth / 2) * 1e9) / 1e9;
   const lFreq = lo < 1 ? 0 : lo;
   const hFreq = Math.min(sfreq / 2 - 1, freq + bandwidth / 2);
   const t = Math.max(1, bandwidth / 2);
