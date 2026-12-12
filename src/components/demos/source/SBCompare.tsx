@@ -89,7 +89,9 @@ export default function SBCompare() {
             }
             return { idx: best, dist: bd };
           });
-          return { rms, rms4: ico3ToIco4(mesh, rms), active, X, explained, note, ms, peak, near };
+          // Kept with the simulation and scenario it belongs to: while the next estimate is computed, the
+          // demo shows this one, and must not pair it with a new simulation that has more sources.
+          return { rms, rms4: ico3ToIco4(mesh, rms), active, X, explained, note, ms, peak, near, sim, scenario };
         }
       : null,
     [model, setup, sim, method, alpha, gi],
@@ -168,12 +170,12 @@ export default function SBCompare() {
               </span>
             ) : (
               <span>
-                <b>{est.active.length}</b> active source{est.active.length === 1 ? '' : 's'} of 1284 (true: {sim.truth.sources.length})
+                <b>{est.active.length}</b> active source{est.active.length === 1 ? '' : 's'} of 1284 (true: {est.sim.truth.sources.length})
               </span>
             )}
-            {sim.truth.centres.map((c, i) => (
+            {est.sim.truth.centres.map((c, i) => (
               <span key={c}>
-                {scenario === 'patch' ? 'patch centre' : `source ${i + 1}`} ({vertexPlace(model.mesh, model.mesh.ico3[c])}): {method === 'dspm' ? 'peak' : 'nearest estimate'} <b>{Number.isFinite(est.near[i].dist) ? `${fmt(100 * est.near[i].dist, 2)} cm` : '—'}</b> away
+                {est.scenario === 'patch' ? 'patch centre' : `source ${i + 1}`} ({vertexPlace(model.mesh, model.mesh.ico3[c])}): {method === 'dspm' ? 'peak' : 'nearest estimate'} <b>{Number.isFinite(est.near[i].dist) ? `${fmt(100 * est.near[i].dist, 2)} cm` : '—'}</b> away
               </span>
             ))}
             {est.explained !== null && (
@@ -185,12 +187,12 @@ export default function SBCompare() {
           {method !== 'dspm' && est.active.length > 0 && (
             <LinePlot
               x={SB_TIMES_MS}
-              series={sim.truth.centres.flatMap((_c, i) => {
+              series={est.sim.truth.centres.flatMap((_c, i) => {
                 const near = est.near[i];
                 const k = est.active.indexOf(near.idx);
-                const trueTc = scenario === 'patch' ? sim.truth.sources.reduce((acc, s) => acc.map((v, t) => v + s.tc[t] * sim.scale), new Float64Array(SB_TIMES_MS.length)) : sim.truth.sources[i].tc.map((v) => v * sim.scale);
-                const out = [{ y: Array.from(trueTc), color: i ? 'var(--fig-pos)' : 'var(--fig-accent)', dashed: true, label: scenario === 'patch' ? 'true (sum over the patch)' : `true ${i + 1}` }];
-                if (k >= 0) out.push({ y: Array.from(est.X[k]), color: i ? 'var(--fig-pos)' : 'var(--fig-accent)', dashed: false, label: `estimate nearest ${scenario === 'patch' ? 'the patch' : i + 1}` });
+                const trueTc = est.scenario === 'patch' ? est.sim.truth.sources.reduce((acc, s) => acc.map((v, t) => v + s.tc[t] * est.sim.scale), new Float64Array(SB_TIMES_MS.length)) : est.sim.truth.sources[i].tc.map((v) => v * est.sim.scale);
+                const out = [{ y: Array.from(trueTc), color: i ? 'var(--fig-pos)' : 'var(--fig-accent)', dashed: true, label: est.scenario === 'patch' ? 'true (sum over the patch)' : `true ${i + 1}` }];
+                if (k >= 0) out.push({ y: Array.from(est.X[k]), color: i ? 'var(--fig-pos)' : 'var(--fig-accent)', dashed: false, label: `estimate nearest ${est.scenario === 'patch' ? 'the patch' : i + 1}` });
                 return out;
               })}
               xLabel="Time (ms)"

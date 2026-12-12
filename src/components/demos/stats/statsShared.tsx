@@ -3,7 +3,7 @@
  * cluster-permutation): ERP CORE condition differences as rows for massUnivariate.ts, a
  * channels × time raster, and a histogram of a permutation distribution.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { loadErpcoreAverages, type ErpcoreAverages } from '../../../lib/data/erpcore';
 import { colormaps } from '../../../lib/dsp/colormaps';
 import { linearScale, markerLayout, niceTicks } from '../ui';
@@ -17,17 +17,18 @@ export const PARADIGM_INFO: Record<StatsParadigm, { label: string; contrast: str
 
 const cache = new Map<StatsParadigm, Promise<ErpcoreAverages>>();
 export function useErpcore(paradigm: StatsParadigm): ErpcoreAverages | null {
-  const [avg, setAvg] = useState<ErpcoreAverages | null>(null);
+  // Kept with its paradigm: for one render after a switch the old data are still held, and pairing them
+  // with the new paradigm would, e.g., ask its code for participants it does not have.
+  const [loaded, setLoaded] = useState<{ paradigm: StatsParadigm; avg: ErpcoreAverages } | null>(null);
   useEffect(() => {
     let alive = true;
-    setAvg(null);
     if (!cache.has(paradigm)) cache.set(paradigm, loadErpcoreAverages(paradigm));
-    cache.get(paradigm)!.then((a) => alive && setAvg(a));
+    cache.get(paradigm)!.then((a) => alive && setLoaded({ paradigm, avg: a }));
     return () => {
       alive = false;
     };
   }, [paradigm]);
-  return avg;
+  return loaded?.paradigm === paradigm ? loaded.avg : null;
 }
 
 /**
@@ -159,7 +160,7 @@ export function StatRaster(props: {
   const tTicks = niceTicks(t0 * 1000, t1 * 1000, 6).filter((v) => v >= t0 * 1000 - 1e-6 && v <= t1 * 1000 + 1e-6);
   const cb = linearScale([-vmax, vmax], [m.top + ph, m.top]);
   const cmap = colormaps.rdbu;
-  const gid = useMemo(() => `sr-${Math.random().toString(36).slice(2)}`, []);
+  const gid = `sr-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const step = nCh > 16 ? 2 : 1;
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? 'Channels by time map'}>

@@ -343,8 +343,10 @@ def main():
         return sum(r["kind"] == kind and r["run"] == run for r in results)
 
     summary = (
-        f"Run: {count('panel', True)} demo panels and {count('page', True)} pages of code blocks. "
-        f"Checked without running: {count('panel', False)} panels and {count('page', False)} pages. "
+        f"Run: {count('panel', True)} demo panels, {count('variant', True)} variants under other settings "
+        f"and {count('page', True)} pages of code blocks. "
+        f"Checked without running: {count('panel', False)} panels, {count('variant', False)} variants "
+        f"and {count('page', False)} pages. "
         f"Failed: {len(failed)}"
     )
     print(summary)
