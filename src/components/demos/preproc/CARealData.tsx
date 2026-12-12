@@ -7,109 +7,70 @@
  * with FP1.
  */
 import { useEffect, useState } from 'react';
-import { asrCalibrate, asrProcess, corr, eogRegressionApply, eogRegressionFit, peakToPeak } from '../../../lib/dsp/artifactCorrection';
+import { useWorkerCall } from '../../../lib/worker/useWorker';
 import CodeBlock from '../CodeBlock';
 import { LinePlot, Slider, fmt } from '../ui';
-import { applyRealIca, loadReal, loadRealIca, lowpass, meanTrials, REAL_TMIN, realEpochs, sme, windowMeans, type RealData, type RealIca } from './acReal';
+import { REAL_TMIN } from './acReal';
 import { Legend } from './acTraces';
 import { STRATEGIES } from './caStrategies';
-import { cleanCalibration } from './caStrategies';
+import { KS, type CaRealRequest, type Row } from './caRealCompute';
 import { realCompareCode } from './code/artifactCorrection';
-
-const KS = [5, 10, 20, 30];
-
-interface Row {
-  nRare: number;
-  nFreq: number;
-  p3: number;
-  smeRare: number;
-  r: number;
-  fp: number[];
-  pz: number[];
-}
-
-function score(data: RealData, X: Float64Array[], keep: boolean[]): Row {
-  const sf = data.sfreq;
-  const ep = realEpochs([...X, data.veog], data.stim.map((s) => s.sample), sf);
-  const iPz = data.channels.indexOf('Pz');
-  const iFp = data.channels.indexOf('FP1');
-  const rare = data.stim.map((s, i) => keep[i] && s.type === 'rare');
-  const freq = data.stim.map((s, i) => keep[i] && s.type === 'frequent');
-  const pz = windowMeans(ep, iPz, sf);
-  const r = sme(pz.filter((_, i) => rare[i]));
-  const f = sme(pz.filter((_, i) => freq[i]));
-  const a: number[] = [];
-  const b: number[] = [];
-  ep.forEach((tr, i) => {
-    if (!keep[i]) return;
-    a.push(...tr[iFp]);
-    b.push(...tr[X.length]);
-  });
-  return {
-    nRare: r.n,
-    nFreq: f.n,
-    p3: r.mean - f.mean,
-    smeRare: r.sme,
-    r: corr(a, b),
-    fp: Array.from(lowpass(meanTrials(ep, iFp, rare), sf)),
-    pz: Array.from(lowpass(meanTrials(ep, iPz, rare), sf)),
-  };
-}
 
 export default function CARealData() {
   const [ready, setReady] = useState(false);
-  const [base, setBase] = useState<{ data: RealData; ica: RealIca; ptp: number[]; fixed: Record<string, Row> } | null>(null);
+  const [base, setBase] = useState<{ sfreq: number; ica: { exclude: number[]; n_components: number }; fixed: Record<string, Row> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [rejectUv, setRejectUv] = useState(100);
   const [kIdx, setKIdx] = useState(2);
   const [asrRows, setAsrRows] = useState<(Row & { seconds: number; fraction: number } | null)[]>(() => KS.map(() => null));
+  const [reject, setReject] = useState<{ uv: number; row: Row } | null>(null);
   useEffect(() => setReady(true), []);
+  // Loading and cleaning the recording takes seconds per strategy on a phone: all of it runs in a
+  // Web Worker (caRealCompute.ts), which keeps the data between requests.
+  const call = useWorkerCall<CaRealRequest, unknown>(() => new Worker(new URL('./caReal.worker.ts', import.meta.url), { type: 'module' }));
 
   useEffect(() => {
     if (!ready) return;
-    Promise.all([loadReal(), loadRealIca()])
-      .then(([data, ica]) => {
-        const all = data.stim.map(() => true);
-        const ep = realEpochs([...data.eeg, data.veog, data.heog], data.stim.map((s) => s.sample), data.sfreq);
-        const ptp = ep.map((tr) => Math.max(...tr.map((x) => peakToPeak(x))));
-        const eog = [data.veog, data.heog];
-        const regd = eogRegressionApply(eogRegressionFit([{ eeg: data.eeg, eog }]), data.eeg, eog);
-        const icad = applyRealIca(ica, data.eeg, ica.exclude);
-        setBase({ data, ica, ptp, fixed: { none: score(data, data.eeg, all), regress: score(data, regd, all), ica: score(data, icad, all) } });
-      })
+    call({ kind: 'base' })
+      .then((b) => setBase(b as NonNullable<typeof base>))
       .catch((e) => setErr(String(e)));
-  }, [ready]);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!base) return;
+    let alive = true;
+    call({ kind: 'reject', uv: rejectUv }).then((row) => alive && setReject({ uv: rejectUv, row: row as Row }));
+    return () => {
+      alive = false;
+    };
+  }, [base, rejectUv]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ASR: the selected cutoff first, the others in the background
   useEffect(() => {
     if (!base) return;
     let alive = true;
-    const { data } = base;
-    const cal = cleanCalibration(data.eeg, data.sfreq);
     const order = [kIdx, ...KS.map((_, i) => i).filter((i) => i !== kIdx)];
     const rows = asrRows.slice();
-    const step = (j: number) => {
-      if (!alive || j >= order.length) return;
-      const i = order[j];
-      if (!rows[i]) {
-        const out = asrProcess(data.eeg, data.sfreq, asrCalibrate(cal.data, data.sfreq, KS[i]));
-        rows[i] = { ...score(data, out.Y, data.stim.map(() => true)), seconds: cal.seconds, fraction: out.fractionModified };
-        setAsrRows(rows.slice());
+    (async () => {
+      for (const i of order) {
+        if (!alive) return;
+        if (rows[i]) continue;
+        rows[i] = (await call({ kind: 'asr', i })) as Row & { seconds: number; fraction: number };
+        if (alive) setAsrRows(rows.slice());
       }
-      setTimeout(() => step(j + 1), 0);
-    };
-    const id = setTimeout(() => step(0), 30);
+    })();
     return () => {
       alive = false;
-      clearTimeout(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, kIdx]);
 
-  const rejectRow = base ? score(base.data, base.data.eeg, base.ptp.map((v) => v <= rejectUv)) : null;
+  // While a new threshold is computed, the previous row stays (dimmed).
+  const rejectRow = reject?.row ?? null;
+  const rejectStale = !!reject && reject.uv !== rejectUv;
   const asr = asrRows[kIdx];
   const rows: (Row | null)[] = base ? [base.fixed.none, rejectRow, base.fixed.regress, base.fixed.ica, asr] : [];
-  const times = base ? rows[0]!.fp.map((_, j) => 1000 * (REAL_TMIN + j / base.data.sfreq)) : [];
+  const times = base ? rows[0]!.fp.map((_, j) => 1000 * (REAL_TMIN + j / base.sfreq)) : [];
 
   return (
     <div>
@@ -137,7 +98,7 @@ export default function CARealData() {
                 {STRATEGIES.map((s, i) => {
                   const r = rows[i];
                   return (
-                    <tr key={s.id}>
+                    <tr key={s.id} style={i === 1 && rejectStale ? { opacity: 0.6 } : undefined} aria-busy={i === 1 && rejectStale}>
                       <td style={{ color: s.color, fontWeight: 600 }}>{s.label}</td>
                       {r ? (
                         <>

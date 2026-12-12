@@ -45,3 +45,39 @@ export function useWorkerResult<Q, R>(make: () => Worker, request: Q | null): { 
 
   return { result: state.result, busy: key !== null && state.key !== key && !state.error, error: state.error };
 }
+
+/**
+ * In the demo: a function that sends a request to the demo's worker and resolves with its answer,
+ * for demos that make several kinds of request (null during the server render). The worker is made
+ * on first use and lives as long as the demo; requests are answered in order.
+ */
+export function useWorkerCall<Q, R>(make: () => Worker): (request: Q) => Promise<R> {
+  const ref = useRef<{ worker: Worker; next: number; pending: Map<number, [(r: R) => void, (e: Error) => void]> } | null>(null);
+  useEffect(
+    () => () => {
+      ref.current?.worker.terminate(); // pending requests are dropped (never settle)
+      ref.current = null;
+    },
+    [],
+  );
+  return useRef((request: Q) => {
+    if (!ref.current) {
+      const worker = make();
+      const pending = new Map<number, [(r: R) => void, (e: Error) => void]>();
+      worker.onmessage = (e: MessageEvent<{ id: number; result?: R; error?: string }>) => {
+        const p = pending.get(e.data.id);
+        pending.delete(e.data.id);
+        if (!p) return;
+        if (e.data.error !== undefined) p[1](new Error(e.data.error));
+        else p[0](e.data.result as R);
+      };
+      ref.current = { worker, next: 0, pending };
+    }
+    const c = ref.current;
+    const id = ++c.next;
+    return new Promise<R>((resolve, reject) => {
+      c.pending.set(id, [resolve, reject]);
+      c.worker.postMessage({ id, request });
+    });
+  }).current;
+}
