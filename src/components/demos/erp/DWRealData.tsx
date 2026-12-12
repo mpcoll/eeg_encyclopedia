@@ -30,15 +30,18 @@ function parents(avg: ErpcoreAverages, p: DWParadigm, s: number): [Float64Array,
 export default function DWRealData() {
   const [paradigm, setParadigm] = useState<DWParadigm>('N2pc');
   const [who, setWho] = useState(0); // 0 = grand average, otherwise index + 1
-  const [avg, setAvg] = useState<ErpcoreAverages | null>(null);
+  // Kept with the paradigm it belongs to: for one render after a switch the old averages are still
+  // held, and pairing them with the new paradigm would ask for participants it does not have.
+  const [loaded, setLoaded] = useState<{ paradigm: DWParadigm; avg: ErpcoreAverages } | null>(null);
+  const avg = loaded?.paradigm === paradigm ? loaded.avg : null;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    setAvg(null);
+    setLoaded(null);
     setError(null);
     loadErpcoreAverages(SPEC[paradigm].key)
-      .then((a) => alive && setAvg(a))
+      .then((a) => alive && setLoaded({ paradigm, avg: a }))
       .catch((e) => alive && setError(String(e.message ?? e)));
     return () => {
       alive = false;

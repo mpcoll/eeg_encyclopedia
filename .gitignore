@@ -12,3 +12,6 @@ public/data/eegbci_rest.*
 code-check/
 code-report*.json
 a11y-report.json
+demo-report*.json
+demo-report*.json.partial.jsonl
+demo-shots/

@@ -10,6 +10,7 @@
     "check": "astro check",
     "test": "vitest run",
     "check:a11y": "node scripts/a11y.mjs",
+    "check:demos": "node scripts/demo-check.mjs",
     "check:code": "node scripts/extract-code.mjs --out code-check && python data/scripts/run_code.py code-check"
   },
   "dependencies": {

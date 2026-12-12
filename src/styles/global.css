@@ -385,8 +385,12 @@ a.card:hover {
   color: var(--text-muted);
 }
 .demo-readout b { color: var(--text); font-family: var(--font-mono); font-weight: 500; }
+/* Wraps onto more rows on narrow screens; the dividers are shadows so that wrapped rows stay a grid
+   (the shadows that fall outside the control's edge are hidden by its overflow). */
 .demo-seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
@@ -399,8 +403,13 @@ a.card:hover {
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
+  /* A button keeps its label on one line and moves to the next row instead of squeezing;
+     only a label longer than the whole row wraps inside it. */
+  flex: 0 0 auto;
+  max-width: 100%;
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
 }
-.demo-seg button + button { border-left: 1px solid var(--border); }
+figure.demo select { max-width: 100%; }
 .demo-seg button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .demo-check { font-size: 0.85rem; display: inline-flex; gap: 0.35rem; align-items: center; margin-right: 1rem; }
 .demo-sub { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin: 0.6rem 0 0.1rem; }

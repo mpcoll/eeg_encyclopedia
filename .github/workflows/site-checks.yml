@@ -4,6 +4,8 @@ name: Site checks
 #  - code: runs the Python a reader can copy (demo code panels at their default settings and the code
 #    blocks in the pages) against the pinned MNE, and against the latest MNE as an early warning.
 #  - a11y: axe accessibility rules on every page, light and dark.
+#  - demos: every demo on a phone, after moving each slider to its ends and pressing its buttons, and on
+#    a desktop: overlapping or cut-off controls and chart labels, overflow, errors, NaN.
 on:
   schedule:
     - cron: '17 4 * * 1'  # Mondays, 04:17 UTC
@@ -125,3 +127,29 @@ jobs:
         with:
           name: a11y-report
           path: a11y-report.json
+
+  demos:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - name: Every demo on a phone (with interactions) and on a desktop
+        run: node scripts/demo-check.mjs --out demo-report.json --shots demo-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-report
+          path: |
+            demo-report.json
+            demo-shots
