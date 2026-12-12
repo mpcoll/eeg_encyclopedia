@@ -107,6 +107,27 @@ async function measure(browser, base, path) {
     if (!r || r.url.startsWith('data:')) return;
     files.push([Date.now() - t0, kindOf(r.url, r.type), e.encodedDataLength, r.url.replace(base, '')]);
   });
+  // Requests made by Web Workers do not reach the page's CDP session; Playwright reports them with
+  // the page's own. Those beyond the ones CDP saw (per URL) are the workers'.
+  const pwFiles = [];
+  page.on('requestfinished', async (r) => {
+    const url = r.url();
+    if (url.startsWith('data:')) return;
+    const t = Date.now() - t0;
+    const sz = await r.sizes().catch(() => null);
+    if (sz) pwFiles.push([t, kindOf(url, r.resourceType() === 'script' ? 'Script' : ''), sz.responseBodySize + sz.responseHeadersSize, url.replace(base, '')]);
+  });
+  const allFiles = () => {
+    const seen = new Map();
+    for (const f of files) seen.set(f[3], (seen.get(f[3]) ?? 0) + 1);
+    const extra = [];
+    for (const f of pwFiles) {
+      const n = seen.get(f[3]) ?? 0;
+      if (n > 0) seen.set(f[3], n - 1);
+      else extra.push(f);
+    }
+    return [...files, ...extra];
+  };
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await cdp.send('Network.emulateNetworkConditions', NETWORK);
@@ -131,14 +152,15 @@ async function measure(browser, base, path) {
         await page.waitForTimeout(600); // let effects and chunked work that follow finish
         const end = await page.evaluate(() => performance.now());
         const tasks = (await page.evaluate(() => window.__longTasks)).filter(([s]) => s >= start && s < end);
-        const bytes = files.filter(([t]) => t >= start && t < end).reduce((s, f) => s + f[2], 0);
+        const fs = allFiles();
+        const bytes = fs.filter(([t]) => t >= start && t < end).reduce((s, f) => s + f[2], 0);
         demos.push({
           name: islands[i],
           tbt: Math.round(blocking(tasks)),
           longest: Math.round(Math.max(0, ...tasks.map(([, d]) => d))),
           ms: Math.round(end - start - 600),
           bytes,
-          data: [...new Set(files.filter(([t, k]) => k === 'data' && t >= start && t < end).map((f) => f[3]))],
+          data: [...new Set(fs.filter(([t, k]) => k === 'data' && t >= start && t < end).map((f) => f[3]))],
           ...(ok ? {} : { timedOut: true }),
         });
       }
@@ -157,10 +179,11 @@ async function measure(browser, base, path) {
     const until = ready ?? Infinity;
     const load = tasks.filter(([s]) => s < loadEnd);
     const hyd = tasks.filter(([s]) => s >= loadEnd && s < until);
+    const fs = allFiles();
     const bytes = { js: 0, data: 0, other: 0 };
-    for (const [, k, b] of files) bytes[k] += b;
+    for (const [, k, b] of fs) bytes[k] += b;
     const dataFiles = {};
-    for (const [, k, b, u] of files) if (k === 'data') dataFiles[u] = (dataFiles[u] ?? 0) + b;
+    for (const [, k, b, u] of fs) if (k === 'data') dataFiles[u] = (dataFiles[u] ?? 0) + b;
     return {
       page: path,
       bytes: { ...bytes, total: bytes.js + bytes.data + bytes.other },
