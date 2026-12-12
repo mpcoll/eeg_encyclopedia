@@ -5,7 +5,7 @@
  * stimulus-locked activity does not bias it; (C) as B, with separate factors for blinks and for
  * eye movements. Only VEOG is used (vertical artifacts); simulated data from acSim.ts.
  */
-import { AC_CHANNELS, average, epochs, rms, type Sim } from './acSim';
+import { AC_CHANNELS, DEFAULT_SIM, average, epochs, rms, simulate, type Sim } from './acSim';
 
 export type GrattonMethod = 'raw' | 'erpRemoved' | 'separate';
 export const GRATTON_CHANNELS = ['Fp1', 'Fz', 'Cz', 'Pz'];
@@ -114,3 +114,19 @@ export function grattonFits(sim: Sim): { fits: GrattonFit[]; truthErp: Float64Ar
     nBlinkSamples,
   };
 }
+
+export interface GrattonDemoRequest {
+  leak: number;
+  blinkRate: number;
+  stimBlinks: number;
+  saccadeRate: number;
+}
+
+/** What ACClassicGratton shows (run in acGratton.worker.ts: the simulation takes seconds on a phone). */
+export function grattonDemo(q: GrattonDemoRequest) {
+  const sim = simulate({ ...DEFAULT_SIM, ...q, muscleRate: 0 });
+  const g = grattonFits(sim);
+  const raw = average(epochs(sim.eeg, sim.events));
+  return { nEvents: sim.events.length, sfreq: sim.sfreq, ...g, raw };
+}
+export type GrattonDemo = ReturnType<typeof grattonDemo>;

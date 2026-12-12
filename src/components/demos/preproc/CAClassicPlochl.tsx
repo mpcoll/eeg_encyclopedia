@@ -4,29 +4,14 @@
  * the VEOG. Regression fits one factor per channel and EOG channel, so it over-corrects one and
  * under-corrects the other; ICA can give each source its own component.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { eogRegressionApply, eogRegressionFit, icaRemove } from '../../../lib/dsp/artifactCorrection';
+import { useEffect, useState } from 'react';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
 import CodeBlock from '../CodeBlock';
 import { LinePlot, Segmented, Slider, fmt } from '../ui';
-import { AC_CHANNELS, DEFAULT_SIM, PATTERNS, simulate } from './acSim';
+import { PATTERNS } from './acSim';
 import { Legend } from './acTraces';
-import { fitIca, type IcaResult } from './caStrategies';
+import type { PlochlReg as Reg, PlochlRequest, PlochlResult } from './caPlochl';
 import { plochlCode } from './code/artifactCorrection';
-import { rng } from '../../../lib/dsp/random';
-
-type Reg = 'veog' | 'both';
-
-/** Signed share of an artifact left at one channel: sum(d·a) / sum(a²) over samples with |a| > 5 µV. */
-function shareLeft(d: Float64Array, a: ArrayLike<number>): number {
-  let num = 0;
-  let den = 0;
-  for (let t = 0; t < d.length; t++)
-    if (Math.abs(a[t]) > 5) {
-      num += d[t] * a[t];
-      den += a[t] * a[t];
-    }
-  return den ? num / den : NaN;
-}
 
 export default function CAClassicPlochl() {
   const [ready, setReady] = useState(false);
@@ -35,70 +20,13 @@ export default function CAClassicPlochl() {
   const [reg, setReg] = useState<Reg>('veog');
   const [chName, setChName] = useState<'Fz' | 'Cz'>('Fz');
   const [icaThresh, setIcaThresh] = useState(0.2);
-  const [fit, setFit] = useState<{ sim: NonNullable<typeof sim>; ica: IcaResult } | null>(null);
   useEffect(() => setReady(true), []);
 
-  const sim = useMemo(
-    () => (ready ? simulate({ ...DEFAULT_SIM, blinkRate, saccadeRate, stimBlinks: 0, muscleRate: 0, leak: 0 }) : null),
-    [ready, blinkRate, saccadeRate],
-  );
-
-  // ICA (about 2 s) is refitted only when the data change
-  useEffect(() => {
-    if (!sim) return;
-    const id = setTimeout(() => setFit({ sim, ica: fitIca(sim, 0.5, 1) }), 30);
-    return () => clearTimeout(id);
-  }, [sim]);
-
-  function compute(s: NonNullable<typeof sim>, icaFit: IcaResult, r: Reg, ch: string, thr: number) {
-    const eog = r === 'veog' ? [s.eog[0]] : s.eog;
-    const coef = eogRegressionFit([{ eeg: s.eeg, eog }]);
-    const regd = eogRegressionApply(coef, s.eeg, eog);
-    const exclude = icaFit.rV.map((_, k) => k).filter((k) => icaFit.rV[k] > thr || icaFit.rH[k] > thr);
-    const icad = icaRemove(icaFit.ica, s.eeg, exclude);
-    const c = AC_CHANNELS.indexOf(ch);
-    const diff = (y: Float64Array) => {
-      const d = Float64Array.from(y, (v, t) => v - s.truth[c][t]);
-      let m = 0;
-      let k = 0;
-      for (let t = 0; t < d.length; t++)
-        if (!s.artifactMask[t]) {
-          m += d[t];
-          k++;
-        }
-      m /= k || 1;
-      return d.map((v) => v - m);
-    };
-    const aBlink = Float64Array.from(s.artifacts.blink, (v) => PATTERNS.blink[c] * v);
-    const aSacc = Float64Array.from(s.artifacts.vsac, (v) => PATTERNS.vsac[c] * v);
-    const dReg = diff(regd[c]);
-    const dIca = diff(icad[c]);
-    // scatter: samples dominated by one source
-    const rand = rng(7);
-    const blinkDots: { x: number; y: number }[] = [];
-    const saccDots: { x: number; y: number }[] = [];
-    for (let t = 0; t < s.n; t++) {
-      const b = s.artifacts.blink[t];
-      const v = s.artifacts.vsac[t];
-      const y = s.eeg[c][t] - s.truth[c][t];
-      if (Math.abs(b) > 20 && Math.abs(v) < 1 && rand() < 0.05) blinkDots.push({ x: s.eog[0][t], y });
-      else if (Math.abs(v) > 20 && Math.abs(b) < 1 && rand() < 0.5) saccDots.push({ x: s.eog[0][t], y });
-    }
-    return {
-      coef: coef[c][0],
-      exclude,
-      reg: { blink: shareLeft(dReg, aBlink), sacc: shareLeft(dReg, aSacc) },
-      ica: { blink: shareLeft(dIca, aBlink), sacc: shareLeft(dIca, aSacc) },
-      blinkDots: blinkDots.slice(0, 250),
-      saccDots: saccDots.slice(0, 250),
-      c,
-    };
-  }
-
-  const res = useMemo(
-    () => (fit && fit.sim === sim ? compute(fit.sim, fit.ica, reg, chName, icaThresh) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fit, sim, reg, chName, icaThresh],
+  // The simulation and ICA (refitted only when the data change) take seconds on a phone: computed in
+  // a Web Worker (caPlochl.ts); the previous result stays (dimmed) while new settings are computed.
+  const { result: res, busy } = useWorkerResult<PlochlRequest, PlochlResult>(
+    () => new Worker(new URL('./caPlochl.worker.ts', import.meta.url), { type: 'module' }),
+    ready ? { blinkRate, saccadeRate, reg, chName, icaThresh } : null,
   );
 
   const xs = [-80, 200];
@@ -132,13 +60,13 @@ export default function CAClassicPlochl() {
       {!res ? (
         <p className="demo-readout">Simulating and fitting ICA…</p>
       ) : (
-        <>
+        <div style={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
           <LinePlot
             x={xs}
             height={260}
-            title={`Artifact at ${chName} against VEOG`}
+            title={`Artifact at ${res.q.chName} against VEOG`}
             xLabel="VEOG (µV)"
-            yLabel={`Artifact at ${chName} (µV)`}
+            yLabel={`Artifact at ${res.q.chName} (µV)`}
             series={[
               { y: xs.map((x) => PATTERNS.blink[res.c] * x), label: 'True blink factor', color: 'var(--accent)', dashed: true },
               { y: xs.map((x) => PATTERNS.vsac[res.c] * x), label: 'True saccade factor', color: 'var(--c-choose)', dashed: true },
@@ -159,14 +87,14 @@ export default function CAClassicPlochl() {
           <table className="demo-table">
             <thead>
               <tr>
-                <th>Share of the artifact left at {chName}</th>
+                <th>Share of the artifact left at {res.q.chName}</th>
                 <th>Blinks</th>
                 <th>Vertical saccades</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Regression ({reg === 'veog' ? 'VEOG' : 'VEOG + HEOG'})</td>
+                <td>Regression ({res.q.reg === 'veog' ? 'VEOG' : 'VEOG + HEOG'})</td>
                 <td>{pct(res.reg.blink)}</td>
                 <td>{pct(res.reg.sacc)}</td>
               </tr>
@@ -178,7 +106,7 @@ export default function CAClassicPlochl() {
             </tbody>
           </table>
           <p className="demo-readout">0% = removed exactly; +100% = untouched; negative = over-corrected (the opposite of the artifact subtracted).</p>
-        </>
+        </div>
       )}
       <CodeBlock
         code={plochlCode({ blinkRate, saccadeRate, stimBlinks: 0, muscleRate: 0, leak: 0, withHeog: reg === 'both', icaThresh })}

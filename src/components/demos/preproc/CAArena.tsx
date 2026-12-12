@@ -3,24 +3,16 @@
  * regression, ICA and ASR. Because the true brain signal is known, every strategy can be scored on
  * trials kept, ERP error, artifact left and brain signal changed.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
 import CodeBlock from '../CodeBlock';
 import { LinePlot, Segmented, Slider, fmt } from '../ui';
-import { AC_CHANNELS, AC_TMIN, DEFAULT_SIM, simulate, type Sim } from './acSim';
+import { AC_CHANNELS, AC_TMIN } from './acSim';
 import { Legend } from './acTraces';
-import { STRATEGIES, fitIca, metrics, runStrategies, truthN2, type IcaResult, type Metrics, type StrategyOutput } from './caStrategies';
+import { CA_ARENA_KS as KS, STRATEGIES, type CaArenaRequest, type CaArenaResult } from './caStrategies';
 import { arenaCode } from './code/artifactCorrection';
 
-const KS = [3, 5, 10, 20];
 type Ch = 'Fp1' | 'Fz' | 'Pz';
-
-interface Out {
-  outputs: StrategyOutput[];
-  metrics: Metrics[];
-  truthErp: Float64Array[];
-  exclude: number[];
-  asrSeconds: number;
-}
 
 export default function CAArena() {
   const [ready, setReady] = useState(false);
@@ -32,35 +24,17 @@ export default function CAArena() {
   const [kIdx, setKIdx] = useState(1);
   const [seed, setSeed] = useState(1);
   const [ch, setCh] = useState<Ch>('Fp1');
-  const [ica, setIca] = useState<{ sim: Sim; fit: IcaResult } | null>(null);
-  const [out, setOut] = useState<Out | null>(null);
-  const [busy, setBusy] = useState(true);
   useEffect(() => setReady(true), []);
 
-  const sim = useMemo(() => (ready ? simulate({ ...DEFAULT_SIM, seed, leak, blinkRate, muscleRate }) : null), [ready, seed, leak, blinkRate, muscleRate]);
-
-  // ICA is the slow step (about 2 s): refit only when the data change
-  useEffect(() => {
-    if (!sim) return;
-    setBusy(true);
-    const id = setTimeout(() => setIca({ sim, fit: fitIca(sim, 0.5, 1) }), 30);
-    return () => clearTimeout(id);
-  }, [sim]);
-
-  useEffect(() => {
-    if (!sim || !ica || ica.sim !== sim) return;
-    setBusy(true);
-    const id = setTimeout(() => {
-      const exclude = ica.fit.rV.map((_, k) => k).filter((k) => ica.fit.rV[k] > icaThresh || ica.fit.rH[k] > icaThresh);
-      const r = runStrategies(sim, { ...ica.fit, exclude }, { rejectUv, icaThresh, asrCutoff: KS[kIdx] });
-      setOut({ ...r, metrics: r.outputs.map((o) => metrics(sim, o, r.truthErp)), exclude });
-      setBusy(false);
-    }, 30);
-    return () => clearTimeout(id);
-  }, [sim, ica, rejectUv, icaThresh, kIdx]);
+  // The simulation, ICA (refitted only when the data change) and the four strategies take seconds on
+  // a phone: computed in a Web Worker (caStrategies.ts); the previous result stays (dimmed) meanwhile.
+  const { result: out, busy } = useWorkerResult<CaArenaRequest, CaArenaResult>(
+    () => new Worker(new URL('./caArena.worker.ts', import.meta.url), { type: 'module' }),
+    ready ? { seed, leak, blinkRate, muscleRate, rejectUv, icaThresh, kIdx } : null,
+  );
 
   const c = AC_CHANNELS.indexOf(ch);
-  const times = out && sim ? Array.from(out.truthErp[0], (_, j) => 1000 * (AC_TMIN + j / sim.sfreq)) : [];
+  const times = out ? Array.from(out.truthErp[0], (_, j) => 1000 * (AC_TMIN + j / out.sfreq)) : [];
 
   return (
     <div>
@@ -73,7 +47,7 @@ export default function CAArena() {
         <Slider label="ASR cutoff k" value={kIdx} min={0} max={KS.length - 1} step={1} format={(i) => String(KS[i])} onChange={setKIdx} />
         <Slider label="Random seed" value={seed} min={1} max={10} step={1} onChange={setSeed} />
       </div>
-      {!out || !sim ? (
+      {!out ? (
         <p className="demo-readout">Simulating and cleaning (ICA takes a few seconds)…</p>
       ) : (
         <div style={{ opacity: busy ? 0.55 : 1 }} aria-busy={busy}>
@@ -92,9 +66,9 @@ export default function CAArena() {
               <tbody>
                 <tr>
                   <td>True brain signal</td>
-                  <td>{sim.events.length}</td>
+                  <td>{out.nEvents}</td>
                   <td>0 / 0 / 0</td>
-                  <td>{fmt(truthN2(sim, out.truthErp), 2)}</td>
+                  <td>{fmt(out.truthN2, 2)}</td>
                   <td>0</td>
                   <td>0</td>
                 </tr>
@@ -138,7 +112,7 @@ export default function CAArena() {
             xLabel="Time (ms)"
             yLabel="µV"
             series={[
-              ...STRATEGIES.map((s, i) => ({ y: Array.from(out.outputs[i].erp[c]), label: s.label, color: s.color })),
+              ...STRATEGIES.map((s, i) => ({ y: Array.from(out.erps[i][c]), label: s.label, color: s.color })),
               { y: Array.from(out.truthErp[c]), label: 'True ERP', color: 'var(--text)', dashed: true },
             ]}
           />

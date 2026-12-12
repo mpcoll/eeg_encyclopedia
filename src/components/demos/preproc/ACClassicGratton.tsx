@@ -4,11 +4,12 @@
  * trial, and (C) as B with separate factors for blinks and for eye movements. The simulation knows
  * the true factors (blinks fall off faster from the eyes than vertical saccades) and the true ERP.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
 import CodeBlock from '../CodeBlock';
 import { LinePlot, Slider, fmt } from '../ui';
-import { AC_CHANNELS, AC_TMIN, DEFAULT_SIM, PATTERNS, average, epochs, rms, simulate } from './acSim';
-import { grattonFits } from './acGratton';
+import { AC_CHANNELS, AC_TMIN, PATTERNS, rms } from './acSim';
+import type { GrattonDemo, GrattonDemoRequest } from './acGratton';
 import { Legend } from './acTraces';
 import { grattonCode } from './code/artifactCorrection';
 
@@ -27,17 +28,16 @@ export default function ACClassicGratton() {
   const [saccadeRate, setSaccadeRate] = useState(6);
   useEffect(() => setReady(true), []);
 
-  const res = useMemo(() => {
-    if (!ready) return null;
-    const sim = simulate({ ...DEFAULT_SIM, leak, blinkRate, stimBlinks, saccadeRate, muscleRate: 0 });
-    const g = grattonFits(sim);
-    const raw = average(epochs(sim.eeg, sim.events));
-    return { sim, ...g, raw };
-  }, [ready, leak, blinkRate, stimBlinks, saccadeRate]);
+  // The 120 s simulation and the three fits take seconds on a phone: computed in a Web Worker; the
+  // previous result stays (dimmed) while new settings are computed.
+  const { result: res, busy } = useWorkerResult<GrattonDemoRequest, GrattonDemo>(
+    () => new Worker(new URL('./acGratton.worker.ts', import.meta.url), { type: 'module' }),
+    ready ? { leak, blinkRate, stimBlinks, saccadeRate } : null,
+  );
 
   const iFz = AC_CHANNELS.indexOf('Fz');
   const iPz = AC_CHANNELS.indexOf('Pz');
-  const times = res ? Array.from(res.truthErp[0], (_, j) => 1000 * (AC_TMIN + j / res.sim.sfreq)) : [];
+  const times = res ? Array.from(res.truthErp[0], (_, j) => 1000 * (AC_TMIN + j / res.sfreq)) : [];
   const rawErr = res ? rms(res.raw[iFz].map((v, j) => v - res.truthErp[iFz][j])) : 0;
 
   return (
@@ -51,7 +51,7 @@ export default function ACClassicGratton() {
       {!res ? (
         <p className="demo-readout">Simulating…</p>
       ) : (
-        <>
+        <div style={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
           <div style={{ overflowX: 'auto' }}>
             <table className="demo-table">
               <thead>
@@ -95,7 +95,7 @@ export default function ACClassicGratton() {
             </table>
           </div>
           <p className="demo-readout">
-            {res.sim.events.length} trials · {fmt((100 * res.nBlinkSamples) / (res.sim.events.length * res.truthErp[0].length), 2)}% of trial samples
+            {res.nEvents} trials · {fmt((100 * res.nBlinkSamples) / (res.nEvents * res.truthErp[0].length), 2)}% of trial samples
             classed as blink (VEOG above 80 µV, ±250 ms) · ERP error = RMS difference from the true ERP, −200 to 800 ms
           </p>
           <LinePlot
@@ -117,7 +117,7 @@ export default function ACClassicGratton() {
               { label: 'True ERP', color: 'var(--text)', dashed: true },
             ]}
           />
-        </>
+        </div>
       )}
       <CodeBlock
         code={grattonCode({ leak, blinkRate, stimBlinks, saccadeRate, muscleRate: 0 })}

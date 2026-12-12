@@ -17,7 +17,7 @@ import {
   type IcaFit,
 } from '../../../lib/dsp/artifactCorrection';
 import { rng } from '../../../lib/dsp/random';
-import { AC_CHANNELS, AC_TMIN, average, epochs, rms, type Sim } from './acSim';
+import { AC_CHANNELS, AC_TMIN, DEFAULT_SIM, average, epochs, rms, simulate, type Sim } from './acSim';
 
 export type StrategyId = 'none' | 'reject' | 'regress' | 'ica' | 'asr';
 export const STRATEGIES: { id: StrategyId; label: string; color: string }[] = [
@@ -177,3 +177,42 @@ export function truthN2(sim: Sim, truthErp: Float64Array[]): number {
   for (let j = j0; j <= j1; j++) s += truthErp[iFz][j];
   return s / (j1 - j0 + 1);
 }
+
+/* ---------- CAArena, in a Web Worker (caArena.worker.ts) ---------- */
+
+export const CA_ARENA_KS = [3, 5, 10, 20];
+
+export interface CaArenaRequest {
+  seed: number;
+  leak: number;
+  blinkRate: number;
+  muscleRate: number;
+  rejectUv: number;
+  icaThresh: number;
+  kIdx: number;
+}
+
+let arenaFit: { key: string; sim: Sim; fit: IcaResult } | null = null;
+
+/** CAArena's simulation and the four strategies' scores. ICA (the slow step) is refitted only when the data change. */
+export function caArena(q: CaArenaRequest) {
+  const key = JSON.stringify([q.seed, q.leak, q.blinkRate, q.muscleRate]);
+  if (arenaFit?.key !== key) {
+    const sim = simulate({ ...DEFAULT_SIM, seed: q.seed, leak: q.leak, blinkRate: q.blinkRate, muscleRate: q.muscleRate });
+    arenaFit = { key, sim, fit: fitIca(sim, 0.5, 1) };
+  }
+  const { sim, fit } = arenaFit;
+  const exclude = fit.rV.map((_, k) => k).filter((k) => fit.rV[k] > q.icaThresh || fit.rH[k] > q.icaThresh);
+  const r = runStrategies(sim, { ...fit, exclude }, { rejectUv: q.rejectUv, icaThresh: q.icaThresh, asrCutoff: CA_ARENA_KS[q.kIdx] });
+  return {
+    nEvents: sim.events.length,
+    sfreq: sim.sfreq,
+    truthN2: truthN2(sim, r.truthErp),
+    metrics: r.outputs.map((o) => metrics(sim, o, r.truthErp)),
+    erps: r.outputs.map((o) => o.erp),
+    truthErp: r.truthErp,
+    exclude,
+    asrSeconds: r.asrSeconds,
+  };
+}
+export type CaArenaResult = ReturnType<typeof caArena>;
