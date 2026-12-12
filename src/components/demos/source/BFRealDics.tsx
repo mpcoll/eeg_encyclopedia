@@ -4,14 +4,15 @@
  * left or right fist, against rest. Cross-spectral matrices are precomputed; filters are computed
  * here (common filter from the mean of the two CSDs, unit-noise-gain, 5% regularization).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import BrainView from '../../source/BrainView';
 import CodeBlock from '../CodeBlock';
 import { Segmented, Slider, fmt } from '../ui';
 import { labelVertices, vertexPlace } from '../../../lib/data/sourceModel';
 import { loadEegbciCsd, type CsdBand, type CsdTask, type EegbciCsd } from '../../../lib/data/eegbciCsd';
-import { dicsContrast } from '../../../lib/dsp/beamformer';
-import { useDeferred, useModel } from './bfShared';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
+import { useModel } from './bfShared';
+import type { BfRealDicsRequest, BfRealDicsResult } from './bfRealDics';
 import { realDicsCode } from './code/beamformers';
 
 type Hand = 'left' | 'right';
@@ -29,41 +30,27 @@ export default function BFRealDics() {
   const [task, setTask] = useState<CsdTask>('execution');
   const [hand, setHand] = useState<Hand>('right');
   const [band, setBand] = useState<CsdBand>('alpha');
-  const cache = useRef(new Map<string, Float64Array>());
 
   const okModel = model && csd && model.lf.channels.length === csd.meta.channels.length ? model : null;
-  const { value: map, busy } = useDeferred(
-    okModel && csd
-      ? () => {
-          const subjects = subject ? [subject] : csd.meta.subjects;
-          const acc = new Float64Array(okModel.gain.nSrc);
-          for (const s of subjects) {
-            const key = `${s}/${task}/${hand}/${band}`;
-            let lr = cache.current.get(key);
-            if (!lr) {
-              lr = dicsContrast(okModel.gain, csd.get(s, task, hand, band), csd.get(s, task, 'rest', band), { reg: 0.05 }).logRatio;
-              cache.current.set(key, lr);
-            }
-            for (let j = 0; j < acc.length; j++) acc[j] += lr[j] / subjects.length;
-          }
-          const pct = new Float32Array(acc.length);
-          let k = 0;
-          for (let j = 0; j < acc.length; j++) {
-            pct[j] = 100 * (Math.pow(10, acc[j]) - 1);
-            if (pct[j] < pct[k]) k = j;
-          }
-          const mean = (vs: number[]) => vs.reduce((s, v) => s + pct[v], 0) / vs.length;
-          const m = okModel.mesh;
-          return {
-            pct,
-            k,
-            preL: mean(labelVertices(m, 'precentral', 'lh')),
-            preR: mean(labelVertices(m, 'precentral', 'rh')),
-          };
-        }
-      : null,
-    [okModel, csd, subject, task, hand, band],
+  // The DICS filters of ten participants take seconds on a phone: computed in a Web Worker
+  // (bfRealDics.ts), which loads the cross-spectra and the leadfield itself (sent once the page has
+  // them, so the browser's cache usually serves them).
+  const work = useWorkerResult<BfRealDicsRequest, BfRealDicsResult>(
+    () => new Worker(new URL('./bfRealDics.worker.ts', import.meta.url), { type: 'module' }),
+    okModel ? { subject, task, hand, band } : null,
   );
+  const busy = work.busy;
+  const map = useMemo(() => {
+    const r = work.result;
+    if (!r || !okModel) return null;
+    const mean = (vs: number[]) => vs.reduce((s, v) => s + r.pct[v], 0) / vs.length;
+    const m = okModel.mesh;
+    return {
+      ...r,
+      preL: mean(labelVertices(m, 'precentral', 'lh')),
+      preR: mean(labelVertices(m, 'precentral', 'rh')),
+    };
+  }, [work.result, okModel]);
 
   const lim = useMemo(() => {
     if (!map) return 30;
@@ -109,7 +96,7 @@ export default function BFRealDics() {
     </>
   );
   const code = <CodeBlock title="DICS contrast of fist movement against rest, with MNE-Python" code={realDicsCode(subject, task, hand, band)} />;
-  if (err || error) return <p className="demo-readout">Could not load the demo data: {err ?? error}</p>;
+  if (err || error || work.error) return <p className="demo-readout">Could not load the demo data: {err ?? error ?? work.error}</p>;
   const contra = hand === 'right' ? 'left' : 'right';
   return (
     <div>
