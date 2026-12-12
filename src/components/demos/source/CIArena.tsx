@@ -9,26 +9,14 @@ import BrainView, { type BrainHighlight, type BrainMarker, type ViewName } from 
 import { Checkbox } from '../ui';
 import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
-import { loadLeadfieldFixed, pickMontage, vertexNeighbors } from '../../../lib/data/sourceModel';
-import { makeLcmv } from '../../../lib/dsp/inverse';
-import { mxne } from '../../../lib/dsp/sparse';
-import {
-  ARENA_MXNE_ALPHA,
-  ARENA_METHODS,
-  makeScenarios,
-  runArena,
-  vertexAreas,
-  SCENARIO_LABEL,
-  type ArenaData,
-  type ArenaMethod,
-  type ArenaResult,
-  type Scenario,
-  type ScenarioId,
-} from '../../../lib/dsp/inverseCompare';
-import { afterPaint, linearInverse, loadModel, mm, type Model } from './resShared';
+import { loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
+import { ARENA_MXNE_ALPHA, ARENA_METHODS, SCENARIO_LABEL, type ArenaData, type ArenaMethod, type ScenarioId } from '../../../lib/dsp/inverseCompare';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
+import { mm } from './resShared';
+import type { CiArenaRequest, CiArenaResult } from './ciArenaCompute';
 import { arenaCode } from './code/compareInverse';
 
-export const ARENA_RHO = 0.98;
+export { ARENA_RHO } from './ciArenaCompute';
 
 const VIEWS: Record<ScenarioId, ViewName[]> = {
   focal: ['lateral-left', 'dorsal'],
@@ -51,56 +39,28 @@ const METHOD_LABEL: Record<ArenaMethod, string> = {
 type SnrKey = '10' | '3' | '1';
 
 export default function CIArena() {
-  const [model, setModel] = useState<Model | null>(null);
-  const [scenarios, setScenarios] = useState<Record<ScenarioId, Scenario> | null>(null);
-  const [extra, setExtra] = useState<{ areas: Float64Array; nb: number[][] } | null>(null);
+  const [mesh, setMesh] = useState<SourceMesh | null>(null);
   const [sid, setSid] = useState<ScenarioId>('correlated');
   const [snr, setSnr] = useState<SnrKey>('3');
   const [data, setData] = useState<ArenaData>('recording');
   const [seed, setSeed] = useState(1);
   const [method, setMethod] = useState<ArenaMethod>('LCMV');
   const [inflated, setInflated] = useState(false);
-  const [results, setResults] = useState<ArenaResult[] | null>(null);
-  const [busy, setBusy] = useState(true);
 
   useEffect(() => {
-    Promise.all([loadModel('64'), loadLeadfieldFixed()]).then(([m, lf0]) => {
-      const sc = makeScenarios(m.mesh, pickMontage(lf0, 'all'));
-      sc.correlated.rho = ARENA_RHO;
-      setScenarios(sc);
-      setExtra({ areas: vertexAreas(m.mesh), nb: vertexNeighbors(m.mesh) });
-      setModel(m);
-    });
+    loadSourceMesh().then(setMesh);
   }, []);
+  const model = mesh ? { mesh } : null;
 
-  useEffect(() => {
-    if (!model || !scenarios || !extra) return;
-    setBusy(true);
-    return afterPaint(() => {
-      const mn = {
-        MNE: linearInverse(model, 'MNE'),
-        dSPM: linearInverse(model, 'dSPM'),
-        sLORETA: linearInverse(model, 'sLORETA'),
-        eLORETA: linearInverse(model, 'eLORETA'),
-      };
-      const r = runArena(
-        model.lf,
-        model.noiseCov,
-        mn,
-        scenarios[sid],
-        Number(snr),
-        data,
-        seed,
-        model.mesh,
-        extra.areas,
-        extra.nb,
-        (g, Cd, Cn) => makeLcmv(g, Cd, Cn),
-        (g, Cn, d) => mxne(g, Cn, d, { alpha: ARENA_MXNE_ALPHA }),
-      );
-      setResults(r);
-      setBusy(false);
-    });
-  }, [model, scenarios, extra, sid, snr, data, seed]);
+  // The model and six inverse methods take many seconds on a phone: computed in a Web Worker
+  // (ciArenaCompute.ts); the previous results stay (dimmed) while new settings are computed.
+  const work = useWorkerResult<CiArenaRequest, CiArenaResult>(
+    () => new Worker(new URL('./ciArena.worker.ts', import.meta.url), { type: 'module' }),
+    { sid, snr: Number(snr), data, seed },
+  );
+  const scenarios = work.result?.scenarios ?? null;
+  const results = work.result?.results ?? null;
+  const busy = !work.result || work.busy;
 
   const sc = scenarios?.[sid] ?? null;
   const shown = results?.find((r) => r.method === method) ?? null;
