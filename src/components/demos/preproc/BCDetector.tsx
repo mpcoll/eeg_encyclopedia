@@ -33,7 +33,7 @@ export default function BCDetector() {
   // Filtering 150 s of 30 channels and the metrics take seconds on a phone: they run in a Web Worker
   // (bcCompute.ts), which keeps the data and intermediate results. While new settings are computed,
   // the previous results stay (dimmed).
-  const call = useWorkerCall<BcRequest, unknown>(() => new Worker(new URL('./bc.worker.ts', import.meta.url), { type: 'module' }));
+  const call = useWorkerCall<BcRequest, unknown>(() => new Worker(new URL('./bc.worker.ts', import.meta.url), { type: 'module' }), 'bc');
   const mKey = `${who}/${ref}/${corrThr}`;
   const [met, setMet] = useState<{ key: string; who: Who; ref: RefMode; v: DetMetrics } | null>(null);
   useEffect(() => {

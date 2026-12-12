@@ -26,6 +26,7 @@ export default function BCClassicPREP() {
   const { result: res, busy, error } = useWorkerResult<BcRequest, PrepResult>(
     () => new Worker(new URL('./bc.worker.ts', import.meta.url), { type: 'module' }),
     ready ? { kind: 'prep', extra, amp, which } : null,
+    'bc', // one worker for the page's four demos: the data and filtered copies are loaded once
   );
 
   const controls = (

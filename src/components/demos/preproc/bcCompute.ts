@@ -2,8 +2,8 @@
  * The computations of the bad-channels page's real-data demos (BCDetector, BCClassicPREP,
  * BCInterpolation, BCBridging) on 150 s of raw ERP CORE data: filtering, PREP-style metrics, the
  * robust reference, spline interpolation of every channel, electrical distances. Each takes seconds
- * on a phone, so they run in a Web Worker (bc.worker.ts), which loads the data and keeps the
- * intermediate results between requests. The code is the one the demos ran before, moved here.
+ * on a phone, so they run in a Web Worker (bc.worker.ts), shared by the four demos, which loads the
+ * data and keeps the intermediate results between requests. The code is the one the demos ran before, moved here.
  */
 import { loadErpcoreRaw, type ErpcoreRaw } from '../../../lib/data/erpcoreRaw';
 import { bandpass, bridgedPairs, corr, edLocalMinimum, electricalDistance } from '../../../lib/dsp/badChannels';
@@ -90,11 +90,9 @@ function lineRms(x: Float64Array, fs: number): number {
 }
 
 async function prep(extra: PrepExtra, amp: number, which: PrepWhich) {
-  const raw: ErpcoreRaw = await loadErpcoreRaw('badchan');
-  const base = cached('prep', () => {
-    const s = scalpOf(raw);
-    return { s, ...prepFilter(s) };
-  });
+  // The same filtered recording as BCDetector's (one worker serves the page's demos).
+  const base = await detBase('badchan');
+  const raw: ErpcoreRaw = base.raw;
   const { s } = base;
   let { hp, lp } = base;
   if (extra !== 'none') {

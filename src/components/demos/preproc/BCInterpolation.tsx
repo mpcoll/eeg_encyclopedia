@@ -24,6 +24,7 @@ export default function BCInterpolation() {
   const { result: out, busy, error } = useWorkerResult<BcRequest, InterpOut>(
     () => new Worker(new URL('./bc.worker.ts', import.meta.url), { type: 'module' }),
     ready ? { kind: 'interp', k, target, win: WIN } : null,
+    'bc', // one worker for the page's four demos: the data and filtered copies are loaded once
   );
   const base = out ? { s: out } : null;
 
