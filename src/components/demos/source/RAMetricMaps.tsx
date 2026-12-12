@@ -7,9 +7,11 @@ import { useEffect, useMemo, useState } from 'react';
 import BrainView from '../../source/BrainView';
 import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
-import { MONTAGE_LABELS, type MontageName } from '../../../lib/data/sourceModel';
-import { quantile, resolutionMaps, type ResolutionMaps } from '../../../lib/dsp/inverseCompare';
-import { afterPaint, LIN_SHORT, linearInverse, loadModel, type LinMethod, type Model } from './resShared';
+import { loadSourceMesh, MONTAGE_LABELS, type MontageName, type SourceMesh } from '../../../lib/data/sourceModel';
+import { quantile } from '../../../lib/dsp/inverseCompare';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
+import { LIN_SHORT, type LinMethod } from './resShared';
+import type { MapsResult, RaRequest } from './raCompute';
 import { metricMapsCode } from './code/resolution';
 
 const METHODS: LinMethod[] = ['MNE0', 'MNE', 'dSPM', 'sLORETA', 'eLORETA', 'LCMV'];
@@ -17,42 +19,26 @@ const MONTAGES: MontageName[] = ['19', '32', '64', 'all'];
 type Metric = 'ple' | 'sd' | 'oa';
 const METRIC_LABEL: Record<Metric, string> = { ple: 'Peak localization error', sd: 'Spatial dispersion', oa: 'Overall amplitude' };
 
-const cache = new Map<string, ResolutionMaps>();
-
 export default function RAMetricMaps() {
   const [montage, setMontage] = useState<MontageName>('64');
-  const [model, setModel] = useState<Model | null>(null);
   const [method, setMethod] = useState<LinMethod>('dSPM');
   const [kind, setKind] = useState<'psf' | 'ctf'>('psf');
   const [metric, setMetric] = useState<Metric>('ple');
-  const [maps, setMaps] = useState<ResolutionMaps | null>(null);
-  const [busy, setBusy] = useState(true);
-
+  const [mesh, setMesh] = useState<SourceMesh | null>(null);
   useEffect(() => {
-    let live = true;
-    loadModel(montage).then((m) => live && setModel(m));
-    return () => {
-      live = false;
-    };
-  }, [montage]);
+    loadSourceMesh().then(setMesh);
+  }, []);
+  const model = mesh ? { mesh } : null;
 
-  useEffect(() => {
-    if (!model) return;
-    const key = `${model.lf.nChan}|${method}|${kind}`;
-    const hit = cache.get(key);
-    if (hit) {
-      setMaps(hit);
-      setBusy(false);
-      return;
-    }
-    setBusy(true);
-    return afterPaint(() => {
-      const r = resolutionMaps(linearInverse(model, method), model.gain, model.mesh.pos, model.mesh.ico3, kind);
-      cache.set(key, r);
-      setMaps(r);
-      setBusy(false);
-    });
-  }, [model, method, kind]);
+  // 1284 PSFs or CTFs over 5124 sources take seconds on a phone (more on a slow one): computed in a
+  // Web Worker shared with RAClassicHauk (raCompute.ts), which caches the maps.
+  const work = useWorkerResult<RaRequest, MapsResult>(
+    () => new Worker(new URL('./ra.worker.ts', import.meta.url), { type: 'module' }),
+    { kind: 'maps', montage, method, fn: kind },
+    'ra',
+  );
+  const maps = work.result?.maps ?? null;
+  const busy = !work.result || work.busy;
 
   const values = useMemo(() => {
     if (!maps) return null;
