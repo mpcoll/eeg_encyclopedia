@@ -3,14 +3,11 @@
  * spectra (Welch) and each participant's change in alpha power. Real data: resting-state runs of the
  * PhysioNet EEG Motor Movement/Imagery dataset, 20 participants. Not Berger's recordings.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { welch } from "../../../lib/dsp/spectrum";
 import { bandMeanHalfOpen } from "../../../lib/dsp/psExtras";
-import {
-  loadEegbciRest,
-  type EegbciRestData,
-  type RestCondition,
-} from "../../../lib/data/eegbciRest";
+import { type RestCondition } from "../../../lib/data/eegbciRest";
+import { useEegbciRest } from "../../../lib/data/useEegbciRest";
 import { LinePlot, Segmented, Slider, fmt } from "../ui";
 import CodeBlock from "../CodeBlock";
 import { bergerCode } from "./code/powerSpectra";
@@ -20,17 +17,19 @@ const TRACE: [number, number] = [10, 14]; // s shown of the raw recordings
 const CONDS: RestCondition[] = ["closed", "open"];
 
 export default function PSClassicBerger() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState(1);
   const [channel, setChannel] = useState("O1");
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  // Only the files of the electrodes shown are fetched: O1 and O2 for the spectra, and the chosen
+  // electrode for the raw traces (while another loads, the last one stays, dimmed).
+  const occ = useEegbciRest(["O1", "O2"]);
+  const raw = useEegbciRest([channel]);
+  const error = occ.error ?? raw.error;
+  const shownCh = raw.channels?.[0] ?? channel;
 
   // Group spectra and alpha ratios (mean of O1 and O2), computed once.
   const group = useMemo(() => {
+    const data = occ.data;
     if (!data) return null;
     const sfreq = data.meta.sfreq;
     const n = Math.round(2 * sfreq);
@@ -67,23 +66,24 @@ export default function PSClassicBerger() {
       median,
       nUp: ratios.filter((r) => r > 1).length,
     };
-  }, [data]);
+  }, [occ.data]);
 
   const trace = useMemo(() => {
+    const data = raw.data;
     if (!data) return null;
     const sfreq = data.meta.sfreq;
     const i0 = Math.round(TRACE[0] * sfreq);
     const i1 = Math.round(TRACE[1] * sfreq);
     const t = Array.from({ length: i1 - i0 }, (_, i) => TRACE[0] + i / sfreq);
     const get = (c: RestCondition) =>
-      Array.from(data.data[c][subject - 1][channel].slice(i0, i1));
+      Array.from(data.data[c][subject - 1][shownCh].slice(i0, i1));
     const closed = get("closed");
     const open = get("open");
     const lim =
       Math.ceil(Math.max(...closed.map(Math.abs), ...open.map(Math.abs)) / 10) *
       10;
     return { t, closed, open, lim };
-  }, [data, subject, channel]);
+  }, [raw.data, subject, shownCh]);
 
   const code = <CodeBlock code={bergerCode({ subject, channel })} />;
   if (error)
@@ -122,26 +122,28 @@ export default function PSClassicBerger() {
           }))}
         />
       </div>
-      <div className="demo-panel-title">
-        Four seconds of raw EEG at {channel}, participant {subject}
+      <div style={{ opacity: raw.busy ? 0.6 : 1, transition: "opacity 0.15s" }} aria-busy={raw.busy}>
+        <div className="demo-panel-title">
+          Four seconds of raw EEG at {shownCh}, participant {subject}
+        </div>
+        <LinePlot
+          x={trace.t}
+          height={120}
+          yLabel="µV"
+          yDomain={[-trace.lim, trace.lim]}
+          series={[{ y: trace.closed, color: C }]}
+          title="Eyes closed"
+        />
+        <LinePlot
+          x={trace.t}
+          height={140}
+          xLabel="Time (s)"
+          yLabel="µV"
+          yDomain={[-trace.lim, trace.lim]}
+          series={[{ y: trace.open, color: O }]}
+          title="Eyes open"
+        />
       </div>
-      <LinePlot
-        x={trace.t}
-        height={120}
-        yLabel="µV"
-        yDomain={[-trace.lim, trace.lim]}
-        series={[{ y: trace.closed, color: C }]}
-        title="Eyes closed"
-      />
-      <LinePlot
-        x={trace.t}
-        height={140}
-        xLabel="Time (s)"
-        yLabel="µV"
-        yDomain={[-trace.lim, trace.lim]}
-        series={[{ y: trace.open, color: O }]}
-        title="Eyes open"
-      />
       <div className="demo-pair">
         <div>
           <div className="demo-panel-title">

@@ -4,9 +4,10 @@
  * and its harmonics k/T. Real data: resting-state runs of the PhysioNet EEG Motor Movement/Imagery
  * dataset (not Dietsch's recordings).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ampPhase } from '../../../lib/dsp/fourier';
-import { loadEegbciRest, type EegbciRestData, type RestCondition } from '../../../lib/data/eegbciRest';
+import { type RestCondition } from '../../../lib/data/eegbciRest';
+import { useEegbciRest } from '../../../lib/data/useEegbciRest';
 import { LinePlot, Segmented, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { Stems } from './fourierPlots';
@@ -18,17 +19,13 @@ const KSHOW = 11; // Dietsch reported up to the 11th harmonic in pathological re
 const CONTEXT = 4; // s of the recording shown around the stretch
 
 export default function FourierClassicDietsch() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState(1);
   const [cond, setCond] = useState<RestCondition>('closed');
   const [start, setStart] = useState(10);
   const [lenIdx, setLenIdx] = useState(1);
   const [nHarm, setNHarm] = useState(7);
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  const { data, error } = useEegbciRest([CHANNEL]); // only this electrode's file is fetched
 
   const T = LENGTHS[lenIdx];
   const res = useMemo(() => {

@@ -1,7 +1,7 @@
 """Reference values for src/lib/dsp/complexity.ts, computed with antropy and numpy.
 
 Inputs are reproducible in the browser: 4096 samples of the EEGBCI resting
-recording stored in public/data/eegbci_rest.{json,bin} (participant 1, O1,
+recording stored in public/data/eegbci_rest.json and eegbci_rest_O1.bin (participant 1, O1,
 eyes open, from 10 s, unfiltered) and white noise drawn with the browser's
 PRNG (mulberry32 + Box-Muller, ported below). The EEG segment is also written
 to the fixture (int16 values and their scale), so that the tests do not need
@@ -98,10 +98,9 @@ def measures(x):
 
 def main():
     meta = json.loads((ROOT / "public/data/eegbci_rest.json").read_text())
-    ints = np.fromfile(ROOT / "public/data/eegbci_rest.bin", dtype="<i2")
-    n_ch, n_t = len(meta["channels"]), meta["n_times"]
+    ints = np.fromfile(ROOT / "public/data/eegbci_rest_O1.bin", dtype="<i2")  # [condition][subject][time]
     ch = meta["channels"].index("O1")
-    off = ((0 * len(meta["subjects"]) + 0) * n_ch + ch) * n_t  # open, participant 1
+    off = (0 * len(meta["subjects"]) + 0) * meta["n_times"]  # open, participant 1
     scale = meta["scale_uv"]["open"][0][ch]
     seg = ints[off + 1600 : off + 1600 + 4096]
     eeg = seg.astype(float) * scale

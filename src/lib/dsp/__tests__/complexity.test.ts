@@ -15,7 +15,7 @@ import { gaussian, rng } from '../random';
 
 // Inputs reproduced exactly as in data/scripts/make_complexity_fixtures.py. The EEG segment
 // (EEGBCI resting data, participant 1, O1, eyes open, samples 1600–5695) is stored in the fixture
-// as int16 values and their scale, as in public/data/eegbci_rest.bin, which is generated in CI.
+// as int16 values and their scale, as in public/data/eegbci_rest_O1.bin, which is generated in CI.
 const eeg = Float64Array.from(ref.eeg_input.ints, (v) => v * ref.eeg_input.scale_uv);
 const g = gaussian(rng(1));
 const white = Float64Array.from({ length: 2000 }, () => g());

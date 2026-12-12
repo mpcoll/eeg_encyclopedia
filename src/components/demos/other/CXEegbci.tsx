@@ -3,8 +3,7 @@
  * next to phase-randomised surrogates with the same power spectra.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { loadEegbciRest, type EegbciRestData } from '../../../lib/data/eegbciRest';
-import { lzComplexity, multiscaleEntropy, permutationEntropy, phaseRandomize, sampleEntropy } from '../../../lib/dsp/complexity';
+import { useEegbciRest } from '../../../lib/data/useEegbciRest';
 import { firFilter, mneFir } from '../../../lib/dsp/filterDesign';
 import { welch } from '../../../lib/dsp/spectrum';
 import CodeBlock from '../CodeBlock';
@@ -13,26 +12,17 @@ import { LinePlot, Segmented, niceTicks } from '../ui';
 const fmt = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 import { cxEegbciCode } from './code/complexity';
 import Legend from './Legend';
+import { CX_SCALES, type CxJob, type CxRec } from './cxMeasures';
 
 const SF = 160;
 const START = 1600;
 const N = 4096;
-const SCALES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const SCALES = CX_SCALES;
 const CHANNELS = ['F3', 'F4', 'Cz', 'Pz', 'O1', 'O2'];
 
-interface Rec {
-  sampen: number;
-  pe: number;
-  lzc: number;
-  mse: number[];
-}
 interface Result {
-  data: Rec;
-  surr: Rec;
-}
-
-function measures(x: Float64Array): Rec {
-  return { sampen: sampleEntropy(x), pe: permutationEntropy(x, 3, 1), lzc: lzComplexity(x), mse: multiscaleEntropy(x, SCALES) };
+  data: CxRec;
+  surr: CxRec;
 }
 
 type Key = 'sampen' | 'pe' | 'lzc';
@@ -99,16 +89,14 @@ function PairedPanel(props: { title: string; open: number[]; closed: number[]; s
 }
 
 export default function CXEegbci() {
-  const [d, setD] = useState<EegbciRestData | null>(null);
-  const [err, setErr] = useState('');
-  const [ch, setCh] = useState('O1');
+  const [chosen, setCh] = useState('O1');
   const [res, setRes] = useState<Record<string, Record<'open' | 'closed', Result[]>>>({});
 
-  useEffect(() => {
-    loadEegbciRest()
-      .then(setD)
-      .catch((e) => setErr(String(e)));
-  }, []);
+  // Only the chosen electrode's file is fetched; while another loads, the last one stays (dimmed).
+  const rest = useEegbciRest([chosen]);
+  const d = rest.data;
+  const err = rest.error ?? '';
+  const ch = rest.channels?.[0] ?? chosen;
 
   const h = useMemo(() => mneFir({ sfreq: SF, lFreq: 1, hFreq: 40 }).h, []);
 
@@ -123,29 +111,23 @@ export default function CXEegbci() {
 
   useEffect(() => {
     if (!segs || res[ch]?.closed.length === segs.closed.length) return;
-    let cancelled = false;
     const acc: Record<'open' | 'closed', Result[]> = { open: [], closed: [] };
-    const jobs: { cond: 'open' | 'closed'; i: number }[] = [];
+    const jobs: CxJob[] = [];
     segs.open.forEach((_, i) => {
-      jobs.push({ cond: 'open', i });
-      jobs.push({ cond: 'closed', i });
+      jobs.push({ cond: 'open', i, x: segs.open[i], seed: 1000 + 2 * i });
+      jobs.push({ cond: 'closed', i, x: segs.closed[i], seed: 1000 + 2 * i + 1 });
     });
+    // Seconds of computation per recording on a phone: done in a Web Worker, one recording at a time.
+    const worker = new Worker(new URL('./cxEegbci.worker.ts', import.meta.url), { type: 'module' });
     let j = 0;
-    const step = () => {
-      if (cancelled) return;
-      const { cond, i } = jobs[j];
-      const x = segs[cond][i];
-      const s = phaseRandomize(x, 1000 + 2 * i + (cond === 'open' ? 0 : 1));
-      acc[cond][i] = { data: measures(x), surr: measures(s) };
+    worker.onmessage = (e: MessageEvent<{ cond: 'open' | 'closed'; i: number; result: Result }>) => {
+      acc[e.data.cond][e.data.i] = e.data.result;
       j++;
       if (j % 4 === 0 || j === jobs.length) setRes((r) => ({ ...r, [ch]: { open: [...acc.open], closed: [...acc.closed] } }));
-      if (j < jobs.length) setTimeout(step, 0);
+      if (j === jobs.length) worker.terminate();
     };
-    const t = setTimeout(step, 50);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
+    worker.postMessage({ jobs });
+    return () => worker.terminate();
   }, [segs, ch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spec = useMemo(() => {
@@ -181,89 +163,91 @@ export default function CXEegbci() {
   return (
     <div>
       <div className="demo-controls">
-        <Segmented label="Channel" options={CHANNELS.map((c) => ({ value: c, label: c }))} value={ch} onChange={setCh} />
+        <Segmented label="Channel" options={CHANNELS.map((c) => ({ value: c, label: c }))} value={chosen} onChange={setCh} />
       </div>
-      <div className="demo-row">
-        <LinePlot
-          title={`Mean spectrum at ${ch}, 20 participants`}
-          x={spec.open.freqs}
-          series={[
-            { y: spec.open.db, color: 'var(--accent)', label: 'eyes open' },
-            { y: spec.closed.db, color: 'var(--c-pitfall)', label: 'eyes closed' },
-          ]}
-          xLabel="Frequency (Hz)"
-          yLabel="Power (dB re 1 µV²/Hz)"
-          height={230}
-          width={420}
-        />
-        {complete ? (
+      <div style={{ opacity: rest.busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={rest.busy}>
+        <div className="demo-row">
           <LinePlot
-            title="Multiscale entropy (mean of 20)"
-            x={SCALES}
+            title={`Mean spectrum at ${ch}, 20 participants`}
+            x={spec.open.freqs}
             series={[
-              { y: mseMean('open', 'data'), color: 'var(--accent)', label: 'open' },
-              { y: mseMean('closed', 'data'), color: 'var(--c-pitfall)', label: 'closed' },
-              { y: mseMean('open', 'surr'), color: 'var(--accent)', dashed: true, label: 'open, surrogates' },
-              { y: mseMean('closed', 'surr'), color: 'var(--c-pitfall)', dashed: true, label: 'closed, surrogates' },
+              { y: spec.open.db, color: 'var(--accent)', label: 'eyes open' },
+              { y: spec.closed.db, color: 'var(--c-pitfall)', label: 'eyes closed' },
             ]}
-            xLabel="Scale (samples averaged)"
-            yLabel="Sample entropy"
+            xLabel="Frequency (Hz)"
+            yLabel="Power (dB re 1 µV²/Hz)"
             height={230}
             width={420}
           />
-        ) : (
-          <p className="demo-note">
-            Computing… {nDone} of {2 * segs.open.length} recordings (each: three measures and multiscale entropy, for the data and a surrogate)
-          </p>
-        )}
-      </div>
-      <Legend
-        items={[
-          { label: 'eyes open', color: 'var(--accent)' },
-          { label: 'eyes closed', color: 'var(--c-pitfall)' },
-          { label: 'surrogates (MSE)', color: 'var(--text-muted)', dashed: true },
-        ]}
-      />
-      {complete && (
-        <>
-          <div className="demo-row">
-            {MEAS.map((mm) => (
-              <PairedPanel
-                key={mm.key}
-                title={mm.label}
-                open={pick('open', 'data', mm.key)}
-                closed={pick('closed', 'data', mm.key)}
-                sOpen={pick('open', 'surr', mm.key)}
-                sClosed={pick('closed', 'surr', mm.key)}
-              />
-            ))}
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="demo-table">
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left' }}>Closed − open (mean of 20)</th>
-                  {MEAS.map((mm) => (
-                    <th key={mm.key}>{mm.label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(['data', 'surr'] as const).map((w) => (
-                  <tr key={w}>
-                    <td>{w === 'data' ? 'Data' : 'Phase-randomized surrogates'}</td>
+          {complete ? (
+            <LinePlot
+              title="Multiscale entropy (mean of 20)"
+              x={SCALES}
+              series={[
+                { y: mseMean('open', 'data'), color: 'var(--accent)', label: 'open' },
+                { y: mseMean('closed', 'data'), color: 'var(--c-pitfall)', label: 'closed' },
+                { y: mseMean('open', 'surr'), color: 'var(--accent)', dashed: true, label: 'open, surrogates' },
+                { y: mseMean('closed', 'surr'), color: 'var(--c-pitfall)', dashed: true, label: 'closed, surrogates' },
+              ]}
+              xLabel="Scale (samples averaged)"
+              yLabel="Sample entropy"
+              height={230}
+              width={420}
+            />
+          ) : (
+            <p className="demo-note">
+              Computing… {nDone} of {2 * segs.open.length} recordings (each: three measures and multiscale entropy, for the data and a surrogate)
+            </p>
+          )}
+        </div>
+        <Legend
+          items={[
+            { label: 'eyes open', color: 'var(--accent)' },
+            { label: 'eyes closed', color: 'var(--c-pitfall)' },
+            { label: 'surrogates (MSE)', color: 'var(--text-muted)', dashed: true },
+          ]}
+        />
+        {complete && (
+          <>
+            <div className="demo-row">
+              {MEAS.map((mm) => (
+                <PairedPanel
+                  key={mm.key}
+                  title={mm.label}
+                  open={pick('open', 'data', mm.key)}
+                  closed={pick('closed', 'data', mm.key)}
+                  sOpen={pick('open', 'surr', mm.key)}
+                  sClosed={pick('closed', 'surr', mm.key)}
+                />
+              ))}
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="demo-table">
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left' }}>Closed − open (mean of 20)</th>
                     {MEAS.map((mm) => (
-                      <td key={mm.key} style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                        {fmt(mean(pick('closed', w, mm.key)) - mean(pick('open', w, mm.key)), 3)} ({nDown(w, mm.key)}/20 lower)
-                      </td>
+                      <th key={mm.key}>{mm.label}</th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+                </thead>
+                <tbody>
+                  {(['data', 'surr'] as const).map((w) => (
+                    <tr key={w}>
+                      <td>{w === 'data' ? 'Data' : 'Phase-randomized surrogates'}</td>
+                      {MEAS.map((mm) => (
+                        <td key={mm.key} style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
+                          {fmt(mean(pick('closed', w, mm.key)) - mean(pick('open', w, mm.key)), 3)} ({nDown(w, mm.key)}/20 lower)
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
       <CodeBlock code={cxEegbciCode({ channel: ch })} title="Python (MNE + antropy): the same recordings and measures" note="The browser starts from the stored copy of each recording (average reference, 0.5 Hz high-pass, 16-bit), then applies MNE’s default 1–40 Hz FIR filter; values agree with antropy to rounding." />
     </div>
   );

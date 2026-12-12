@@ -3,10 +3,11 @@
  * 20 participants, eyes open/closed): Welch spectrum, aperiodic fit, Gaussian peaks and residual, with
  * the main specparam settings. The fit is a port of specparam 2.0 (src/lib/dsp/specparam.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { welch } from '../../../lib/dsp/spectrum';
 import { specparam, type AperiodicMode } from '../../../lib/dsp/specparam';
-import { loadEegbciRest, type EegbciRestData, type RestCondition } from '../../../lib/data/eegbciRest';
+import { type RestCondition } from '../../../lib/data/eegbciRest';
+import { useEegbciRest } from '../../../lib/data/useEegbciRest';
 import { Checkbox, LinePlot, Segmented, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { explorerCode } from './code/aperiodic';
@@ -20,8 +21,6 @@ const WIDTHS: [number, number][] = [
 const MAX_PEAKS = [1, 2, 3, 4, 6, 8, Infinity];
 
 export default function APFitExplorer() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState(1);
   const [channel, setChannel] = useState('O1');
   const [cond, setCond] = useState<RestCondition>('closed');
@@ -34,18 +33,20 @@ export default function APFitExplorer() {
   const [mode, setMode] = useState<AperiodicMode>('fixed');
   const [logLog, setLogLog] = useState(false);
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  // Only the chosen electrode's file is fetched; while another loads, the last one stays (dimmed).
+  const rest = useEegbciRest([channel]);
+  const data = rest.data;
+  const error = rest.error;
+  const shownCh = rest.channels?.[0] ?? channel;
 
   // Welch spectrum of the chosen recording: 2 s Hann segments, 50% overlap (0.5 Hz bins)
   const psd = useMemo(() => {
     if (!data) return null;
     const sfreq = data.meta.sfreq;
     const n = 2 * sfreq;
-    const r = welch(data.data[cond][subject - 1][channel], sfreq, { nFft: n, nPerSeg: n, nOverlap: n / 2, window: 'hann', fmin: 0.5, fmax: 79.5 });
+    const r = welch(data.data[cond][subject - 1][shownCh], sfreq, { nFft: n, nPerSeg: n, nOverlap: n / 2, window: 'hann', fmin: 0.5, fmax: 79.5 });
     return { freqs: Array.from(r.freqs), log: Array.from(r.psd, (v) => Math.log10(v)) };
-  }, [data, cond, subject, channel]);
+  }, [data, cond, subject, shownCh]);
 
   const widths = WIDTHS[widthIdx];
   const maxN = MAX_PEAKS[maxIdx];
@@ -117,90 +118,92 @@ export default function APFitExplorer() {
   return (
     <div>
       {controls}
-      <div className="demo-panel-title">
-        {channel}, participant {subject}, eyes {cond}: Welch spectrum and specparam model ({fmin}–{fmax} Hz)
-      </div>
-      <LinePlot
-        x={psd.freqs}
-        xLog={logLog}
-        xDomain={[xMin, 80]}
-        height={280}
-        xLabel="Frequency (Hz)"
-        yLabel="log10 µV²/Hz"
-        spans={[{ x0: fmin, x1: fmax, color: 'var(--text-muted)' }]}
-        series={[
-          { y: psd.log, color: D },
-          { y: full(fit.model), color: M },
-          { y: full(fit.apFit), color: A, dashed: true },
-        ]}
-        dots={fit.peaks.map((p) => {
-          const j = fit.freqs.reduce((b, f, i) => (Math.abs(f - p.cf) < Math.abs(fit.freqs[b] - p.cf) ? i : b), 0);
-          return { x: p.cf, y: fit.model[j], color: M };
-        })}
-      />
-      <div className="demo-legend">
-        <span style={{ ['--sw' as string]: D }}>data (whole spectrum; shaded: fit range)</span>
-        <span style={{ ['--sw' as string]: M }}>full model (dots: peak centres)</span>
-        <span style={{ ['--sw' as string]: A }}>aperiodic fit (dashed)</span>
-      </div>
-      <div className="demo-panel-title">Flattened spectrum (data minus aperiodic fit), fitted peaks and residual</div>
-      <LinePlot
-        x={fit.freqs}
-        xLog={logLog}
-        xDomain={[logLog ? fit.freqs[0] : fmin, fmax]}
-        height={170}
-        xLabel="Frequency (Hz)"
-        yLabel="log10"
-        series={[
-          { y: fit.flat, color: D },
-          { y: flatModel, color: M },
-          { y: resid, color: A, dashed: true },
-        ]}
-      />
-      <div className="demo-legend">
-        <span style={{ ['--sw' as string]: D }}>flattened data</span>
-        <span style={{ ['--sw' as string]: M }}>Gaussian peaks</span>
-        <span style={{ ['--sw' as string]: A }}>residual (data − model, dashed)</span>
-      </div>
-      <div className="demo-readout">
-        <span>
-          offset <b>{ap.offset.toFixed(2)}</b>
-          {mode === 'knee' && (
-            <>
-              , knee <b>{fmt(ap.knee, 2)}</b> (bend near <b>{ap.knee > 0 ? fmt(ap.knee ** (1 / ap.exponent), 2) : '0'}</b> Hz)
-            </>
-          )}
-          , exponent <b>{ap.exponent.toFixed(2)}</b>
-        </span>
-        <span>
-          R² <b>{fit.rSquared.toFixed(3)}</b>, mean absolute error <b>{fit.error.toFixed(3)}</b>
-        </span>
-        <span>
-          peaks <b>{fit.peaks.length}</b>
-        </span>
-      </div>
-      {fit.peaks.length > 0 && (
-        <table className="demo-table">
-          <thead>
-            <tr>
-              <th>Peak</th>
-              <th>Centre (CF, Hz)</th>
-              <th>Height above 1/f (PW, log10)</th>
-              <th>Bandwidth (BW, Hz)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fit.peaks.map((p, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
-                <td>{p.cf.toFixed(2)}</td>
-                <td>{p.pw.toFixed(2)}</td>
-                <td>{p.bw.toFixed(2)}</td>
+      <div style={{ opacity: rest.busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={rest.busy}>
+        <div className="demo-panel-title">
+          {shownCh}, participant {subject}, eyes {cond}: Welch spectrum and specparam model ({fmin}–{fmax} Hz)
+        </div>
+        <LinePlot
+          x={psd.freqs}
+          xLog={logLog}
+          xDomain={[xMin, 80]}
+          height={280}
+          xLabel="Frequency (Hz)"
+          yLabel="log10 µV²/Hz"
+          spans={[{ x0: fmin, x1: fmax, color: 'var(--text-muted)' }]}
+          series={[
+            { y: psd.log, color: D },
+            { y: full(fit.model), color: M },
+            { y: full(fit.apFit), color: A, dashed: true },
+          ]}
+          dots={fit.peaks.map((p) => {
+            const j = fit.freqs.reduce((b, f, i) => (Math.abs(f - p.cf) < Math.abs(fit.freqs[b] - p.cf) ? i : b), 0);
+            return { x: p.cf, y: fit.model[j], color: M };
+          })}
+        />
+        <div className="demo-legend">
+          <span style={{ ['--sw' as string]: D }}>data (whole spectrum; shaded: fit range)</span>
+          <span style={{ ['--sw' as string]: M }}>full model (dots: peak centres)</span>
+          <span style={{ ['--sw' as string]: A }}>aperiodic fit (dashed)</span>
+        </div>
+        <div className="demo-panel-title">Flattened spectrum (data minus aperiodic fit), fitted peaks and residual</div>
+        <LinePlot
+          x={fit.freqs}
+          xLog={logLog}
+          xDomain={[logLog ? fit.freqs[0] : fmin, fmax]}
+          height={170}
+          xLabel="Frequency (Hz)"
+          yLabel="log10"
+          series={[
+            { y: fit.flat, color: D },
+            { y: flatModel, color: M },
+            { y: resid, color: A, dashed: true },
+          ]}
+        />
+        <div className="demo-legend">
+          <span style={{ ['--sw' as string]: D }}>flattened data</span>
+          <span style={{ ['--sw' as string]: M }}>Gaussian peaks</span>
+          <span style={{ ['--sw' as string]: A }}>residual (data − model, dashed)</span>
+        </div>
+        <div className="demo-readout">
+          <span>
+            offset <b>{ap.offset.toFixed(2)}</b>
+            {mode === 'knee' && (
+              <>
+                , knee <b>{fmt(ap.knee, 2)}</b> (bend near <b>{ap.knee > 0 ? fmt(ap.knee ** (1 / ap.exponent), 2) : '0'}</b> Hz)
+              </>
+            )}
+            , exponent <b>{ap.exponent.toFixed(2)}</b>
+          </span>
+          <span>
+            R² <b>{fit.rSquared.toFixed(3)}</b>, mean absolute error <b>{fit.error.toFixed(3)}</b>
+          </span>
+          <span>
+            peaks <b>{fit.peaks.length}</b>
+          </span>
+        </div>
+        {fit.peaks.length > 0 && (
+          <table className="demo-table">
+            <thead>
+              <tr>
+                <th>Peak</th>
+                <th>Centre (CF, Hz)</th>
+                <th>Height above 1/f (PW, log10)</th>
+                <th>Bandwidth (BW, Hz)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {fit.peaks.map((p, i) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>{p.cf.toFixed(2)}</td>
+                  <td>{p.pw.toFixed(2)}</td>
+                  <td>{p.bw.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
       {code}
     </div>
   );

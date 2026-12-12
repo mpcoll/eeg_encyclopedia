@@ -21,16 +21,16 @@ from specparam import SpectralModel
 
 OUT = Path("src/lib/dsp/__tests__/fixtures/specparam_ref.json")
 meta = json.loads(Path("public/data/eegbci_rest.json").read_text())
-ints = np.fromfile("public/data/eegbci_rest.bin", dtype="<i2")
-n_s, n_c, n_t = len(meta["subjects"]), len(meta["channels"]), meta["n_times"]
-ints = ints.reshape(len(meta["conditions"]), n_s, n_c, n_t)
+n_s, n_t = len(meta["subjects"]), meta["n_times"]
 sfreq = meta["sfreq"]
 
 
 def recording(cond, subject_index, ch):
+    # One file per channel, [condition][subject][time] (data/scripts/make_eegbci_rest_data.py).
+    ints = np.fromfile(f"public/data/eegbci_rest_{ch}.bin", dtype="<i2").reshape(len(meta["conditions"]), n_s, n_t)
     c = meta["conditions"].index(cond)
     k = meta["channels"].index(ch)
-    return ints[c, subject_index, k].astype(float) * meta["scale_uv"][cond][subject_index][k]
+    return ints[c, subject_index].astype(float) * meta["scale_uv"][cond][subject_index][k]
 
 
 cases = []

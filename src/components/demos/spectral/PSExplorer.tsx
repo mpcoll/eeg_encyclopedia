@@ -2,18 +2,15 @@
  * Power spectrum explorer on real resting-state EEG (eyes open and closed, PhysioNet EEG Motor
  * Movement/Imagery dataset, 20 participants): periodogram, Welch or multitaper, with their settings.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   multitaper,
   periodogram,
   welch,
   type PSD,
 } from "../../../lib/dsp/spectrum";
-import {
-  loadEegbciRest,
-  type EegbciRestData,
-  type RestCondition,
-} from "../../../lib/data/eegbciRest";
+import { type RestCondition } from "../../../lib/data/eegbciRest";
+import { useEegbciRest } from "../../../lib/data/useEegbciRest";
 import { bandMeanHalfOpen, bandSum } from "../../../lib/dsp/psExtras";
 import { Checkbox, LinePlot, Segmented, Slider, fmt } from "../ui";
 import CodeBlock from "../CodeBlock";
@@ -31,8 +28,6 @@ const TOTAL: [number, number] = [1, 40]; // 1 to 40 Hz inclusive, for relative p
 type Who = "all" | "one";
 
 export default function PSExplorer() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<PSMethod>("welch");
   const [who, setWho] = useState<Who>("all");
   const [subject, setSubject] = useState(1);
@@ -47,9 +42,11 @@ export default function PSExplorer() {
   const [xLog, setXLog] = useState(false);
   const [fmax, setFmax] = useState(45);
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  // Only the chosen electrode's file is fetched; while another loads, the last one stays (dimmed).
+  const rest = useEegbciRest([channel]);
+  const data = rest.data;
+  const error = rest.error;
+  const shownCh = rest.channels?.[0] ?? channel;
 
   const segSec = SEGMENTS[segIdx];
   const bandwidth = BANDWIDTHS[bwIdx];
@@ -110,7 +107,7 @@ export default function PSExplorer() {
       let freqs: Float64Array | null = null;
       let acc: Float64Array | null = null;
       for (const s of idx) {
-        const r = spec(data.data[cond][s][channel]);
+        const r = spec(data.data[cond][s][shownCh]);
         freqs = r.freqs;
         if (!acc) acc = new Float64Array(r.psd.length);
         for (let k = 0; k < acc.length; k++) acc[k] += r.psd[k] / idx.length;
@@ -135,7 +132,7 @@ export default function PSExplorer() {
     method,
     effWho,
     subject,
-    channel,
+    shownCh,
     segSec,
     overlap,
     win,
@@ -344,69 +341,71 @@ export default function PSExplorer() {
   return (
     <div>
       {controls}
-      <div className="demo-panel-title">
-        Power spectral density at {channel},{" "}
-        {res.nRec === 1
-          ? `participant ${subject}`
-          : `average of ${res.nRec} participants`}
+      <div style={{ opacity: rest.busy ? 0.6 : 1, transition: "opacity 0.15s" }} aria-busy={rest.busy}>
+        <div className="demo-panel-title">
+          Power spectral density at {shownCh},{" "}
+          {res.nRec === 1
+            ? `participant ${subject}`
+            : `average of ${res.nRec} participants`}
+        </div>
+        <LinePlot
+          x={res.freqs}
+          xLog={xLog}
+          xDomain={[xLog ? 1 : 0, fmax]}
+          height={300}
+          xLabel="Frequency (Hz)"
+          yLabel={scale === "db" ? "dB re 1 µV²/Hz" : "µV²/Hz"}
+          spans={[
+            {
+              x0: ALPHA[0],
+              x1: ALPHA[1],
+              label: "alpha",
+              color: "var(--text-muted)",
+            },
+          ]}
+          yDomain={yDomain}
+          series={[
+            { y: yOpen, color: O },
+            { y: yClosed, color: C },
+          ]}
+        />
+        <div className="demo-legend">
+          <span style={{ ["--sw" as string]: O }}>eyes open</span>
+          <span style={{ ["--sw" as string]: C }}>eyes closed</span>
+        </div>
+        <div className="demo-readout">
+          <span>
+            bins every <b>{fmt(res.binHz, 2)}</b> Hz
+          </span>
+          <span>
+            resolution about <b>{fmt(res.resHz, 2)}</b> Hz
+          </span>
+          <span>
+            {method === "multitaper"
+              ? "tapers averaged"
+              : "segments averaged per recording"}{" "}
+            <b>{res.nAvg}</b>
+          </span>
+        </div>
+        <div className="demo-readout">
+          <span>
+            alpha (8 to &lt;13 Hz): open <b>{fmt(res.alphaOpen, 2)}</b>, closed{" "}
+            <b>{fmt(res.alphaClosed, 2)}</b> µV²/Hz, ratio{" "}
+            <b>{fmt(res.alphaClosed / res.alphaOpen, 2)}</b>
+          </span>
+          <span>
+            relative alpha (share of 1–40 Hz): open{" "}
+            <b>{Math.round(100 * res.relOpen)}%</b>, closed{" "}
+            <b>{Math.round(100 * res.relClosed)}%</b>
+          </span>
+        </div>
+        {method === "multitaper" && (
+          <p className="demo-note">
+            Multitaper is shown for one participant at a time: averaging many
+            tapered spectra of 40 recordings is slow in a browser.
+          </p>
+        )}
       </div>
-      <LinePlot
-        x={res.freqs}
-        xLog={xLog}
-        xDomain={[xLog ? 1 : 0, fmax]}
-        height={300}
-        xLabel="Frequency (Hz)"
-        yLabel={scale === "db" ? "dB re 1 µV²/Hz" : "µV²/Hz"}
-        spans={[
-          {
-            x0: ALPHA[0],
-            x1: ALPHA[1],
-            label: "alpha",
-            color: "var(--text-muted)",
-          },
-        ]}
-        yDomain={yDomain}
-        series={[
-          { y: yOpen, color: O },
-          { y: yClosed, color: C },
-        ]}
-      />
-      <div className="demo-legend">
-        <span style={{ ["--sw" as string]: O }}>eyes open</span>
-        <span style={{ ["--sw" as string]: C }}>eyes closed</span>
-      </div>
-      <div className="demo-readout">
-        <span>
-          bins every <b>{fmt(res.binHz, 2)}</b> Hz
-        </span>
-        <span>
-          resolution about <b>{fmt(res.resHz, 2)}</b> Hz
-        </span>
-        <span>
-          {method === "multitaper"
-            ? "tapers averaged"
-            : "segments averaged per recording"}{" "}
-          <b>{res.nAvg}</b>
-        </span>
-      </div>
-      <div className="demo-readout">
-        <span>
-          alpha (8 to &lt;13 Hz): open <b>{fmt(res.alphaOpen, 2)}</b>, closed{" "}
-          <b>{fmt(res.alphaClosed, 2)}</b> µV²/Hz, ratio{" "}
-          <b>{fmt(res.alphaClosed / res.alphaOpen, 2)}</b>
-        </span>
-        <span>
-          relative alpha (share of 1–40 Hz): open{" "}
-          <b>{Math.round(100 * res.relOpen)}%</b>, closed{" "}
-          <b>{Math.round(100 * res.relClosed)}%</b>
-        </span>
-      </div>
-      {method === "multitaper" && (
-        <p className="demo-note">
-          Multitaper is shown for one participant at a time: averaging many
-          tapered spectra of 40 recordings is slow in a browser.
-        </p>
-      )}
       {code}
     </div>
   );

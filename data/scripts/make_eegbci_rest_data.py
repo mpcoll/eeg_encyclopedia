@@ -1,8 +1,9 @@
 """Resting-state demo files from the PhysioNet EEG Motor Movement/Imagery dataset.
 
 Downloads (via MNE) the two one-minute baseline runs of each participant, eyes open (run 1)
-and eyes closed (run 2), and writes continuous data for eight electrodes as a compact binary
-file for the browser demos on the spectral-analysis pages.
+and eyes closed (run 2), and writes continuous data for eight electrodes as compact binary
+files, one per electrode, for the browser demos on the spectral-analysis pages (a demo that shows
+one electrode downloads only that electrode's file).
 
 Run from the repository root (needs access to physionet.org; ~50 MB download the first time,
 cached by MNE afterwards):
@@ -10,8 +11,8 @@ cached by MNE afterwards):
     python data/scripts/make_eegbci_rest_data.py --out public/data
 
 Outputs:
-    public/data/eegbci_rest.json   metadata (sampling rate, channels, per-recording scaling)
-    public/data/eegbci_rest.bin    int16 samples, layout [condition][subject][channel][time]
+    public/data/eegbci_rest.json         metadata (sampling rate, channels, per-recording scaling)
+    public/data/eegbci_rest_<ch>.bin     int16 samples of electrode <ch>, layout [condition][subject][time]
 
 Dataset: Schalk et al. (2004), doi:10.1109/TBME.2004.827072; Goldberger et al. (2000),
 doi:10.1161/01.CIR.101.23.e215. Data are available under the Open Data Commons
@@ -73,18 +74,26 @@ def main():
         "sfreq": float(sfreq),
         "n_times": int(round(DURATION * sfreq)),
         "scale_uv": scales,  # [condition][subject][channel]: multiply int16 values by this to get µV
-        "layout": "int16 little-endian, [condition][subject][channel][time], conditions in the order listed",
+        "layout": "one file per channel, eegbci_rest_<channel>.bin: int16 little-endian, [condition][subject][time], conditions in the order listed",
         "preprocessing": f"average reference (64 electrodes); {L_FREQ} Hz high-pass (FIR); no notch filter",
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    with open(args.out / "eegbci_rest.bin", "wb") as f:
-        for cond in meta["conditions"]:
-            for block in ints[cond]:
-                f.write(block.tobytes())
+    for c, ch in enumerate(CHANNELS):
+        with open(args.out / f"eegbci_rest_{ch}.bin", "wb") as f:
+            for cond in meta["conditions"]:
+                for block in ints[cond]:
+                    f.write(block[c].tobytes())
     (args.out / "eegbci_rest.json").write_text(json.dumps(meta, indent=2))
-    size = (args.out / "eegbci_rest.bin").stat().st_size / 1e6
-    print(f"Wrote {args.out}/eegbci_rest.bin ({size:.2f} MB)")
+    size = sum((args.out / f"eegbci_rest_{ch}.bin").stat().st_size for ch in CHANNELS) / 1e6
+    print(f"Wrote {args.out}/eegbci_rest_<channel>.bin, {len(CHANNELS)} files ({size:.2f} MB)")
     sanity_check(meta, ints)
+
+
+def read_channel(folder, channel):
+    """int16 samples of one channel as written by main(): array [condition][subject][time]."""
+    meta = json.loads((Path(folder) / "eegbci_rest.json").read_text())
+    ints = np.fromfile(Path(folder) / f"eegbci_rest_{channel}.bin", dtype="<i2")
+    return ints.reshape(len(meta["conditions"]), len(meta["subjects"]), meta["n_times"])
 
 
 def sanity_check(meta, ints):

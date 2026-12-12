@@ -2,9 +2,10 @@
  * Group spectra in absolute frequency vs aligned to each participant's individual alpha frequency
  * (real resting-state EEG, mean of O1 and O2, 20 participants), with fixed or IAF-anchored bands.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { welch } from '../../../lib/dsp/spectrum';
-import { loadEegbciRest, type EegbciRestData, type RestCondition } from '../../../lib/data/eegbciRest';
+import { type RestCondition } from '../../../lib/data/eegbciRest';
+import { useEegbciRest } from '../../../lib/data/useEegbciRest';
 import { LinePlot, Segmented, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { IAF_BANDS, estimateIaf, interp } from './baDsp';
@@ -27,15 +28,11 @@ function width3dB(x: number[], y: number[], win: [number, number]): { peak: numb
 }
 
 export default function BAAlignedSpectra() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [cond, setCond] = useState<RestCondition>('closed');
   const [axis, setAxis] = useState<Axis>('absolute');
   const [estimator, setEstimator] = useState<Estimator>('paf');
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  const { data, error } = useEegbciRest(['O1', 'O2']); // only these electrodes' files are fetched
 
   const spectra = useMemo(() => {
     if (!data) return null;

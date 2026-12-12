@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { welch, type PSD } from '../../../lib/dsp/spectrum';
 import { multitaperWithTapers } from '../../../lib/dsp/arProcess';
 import { cachedTapers } from '../../../lib/dsp/estimatorMC';
-import { loadEegbciRest, type EegbciRestData, type RestCondition } from '../../../lib/data/eegbciRest';
+import { type RestCondition } from '../../../lib/data/eegbciRest';
+import { useEegbciRest } from '../../../lib/data/useEegbciRest';
 import { Checkbox, LinePlot, Segmented, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { realDataCode, type CSWindow } from './code/compareSpectral';
@@ -45,8 +46,6 @@ function alphaPeak(e: PSD) {
 }
 
 export default function CSRealData() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState(1);
   const [channel, setChannel] = useState('O1');
   const [cond, setCond] = useState<RestCondition>('closed');
@@ -57,15 +56,17 @@ export default function CSRealData() {
   const [show, setShow] = useState<Record<Key, boolean>>({ pg: true, wMean: true, wMedian: false, mt: true });
   const [mt, setMt] = useState<{ key: string; est: Est } | null>(null);
 
-  useEffect(() => {
-    loadEegbciRest().then(setData, (e: Error) => setError(e.message));
-  }, []);
+  // Only the chosen electrode's file is fetched; while another loads, the last one stays (dimmed).
+  const rest = useEegbciRest([channel]);
+  const data = rest.data;
+  const error = rest.error;
+  const shownCh = rest.channels?.[0] ?? channel;
 
   const seconds = DURATIONS[durIdx];
   const bandwidth = BWS[bwIdx];
   const sfreq = data?.meta.sfreq ?? 160;
 
-  const x = useMemo(() => (data ? data.data[cond][subject - 1][channel].subarray(0, Math.round(seconds * data.meta.sfreq)) : null), [data, cond, subject, channel, seconds]);
+  const x = useMemo(() => (data ? data.data[cond][subject - 1][shownCh].subarray(0, Math.round(seconds * data.meta.sfreq)) : null), [data, cond, subject, shownCh, seconds]);
 
   const fast = useMemo(() => {
     if (!x) return null;
@@ -85,7 +86,7 @@ export default function CSRealData() {
   }, [x, sfreq, pgWin]);
 
   // Multitaper on long data takes up to a second here: compute it after the other estimates are drawn.
-  const mtKey = `${subject}/${channel}/${cond}/${seconds}/${bandwidth}`;
+  const mtKey = `${subject}/${shownCh}/${cond}/${seconds}/${bandwidth}`;
   useEffect(() => {
     if (!x) return;
     const id = setTimeout(() => {
@@ -160,50 +161,52 @@ export default function CSRealData() {
           <Checkbox label="Log frequency" checked={xLog} onChange={setXLog} />
         </div>
       </div>
-      <LinePlot x={grid} height={300} xLog={xLog} yDomain={yDomain} xLabel="Frequency (Hz)" yLabel="dB re 1 µV²/Hz" series={series} />
-      <p className="demo-note">
-        {(Object.keys(NAMES) as Key[]).map((k) => (
-          <span key={k} style={{ color: k === 'pg' ? 'var(--text-muted)' : COLORS[k], marginRight: '1rem', fontWeight: 600 }}>
-            — {NAMES[k]}
-          </span>
-        ))}
-        Welch: 2 s Hann segments, 50% overlap.
-      </p>
-      <div style={{ overflowX: 'auto' }}>
-        <table className="demo-table">
-          <thead>
-            <tr>
-              <th>Estimator</th>
-              <th>Averages</th>
-              <th>Resolution</th>
-              <th>Alpha peak (7–14 Hz)</th>
-              <th>Alpha power (8 to &lt;13 Hz)</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(Object.keys(NAMES) as Key[]).map((k) => {
-              const e = ests[k];
-              if (!e) return (
-                <tr key={k}>
-                  <td>{NAMES[k]}</td>
-                  <td colSpan={5}>computing…</td>
-                </tr>
-              );
-              const a = alphaPeak(e.psd);
-              return (
-                <tr key={k}>
-                  <td>{NAMES[k]}</td>
-                  <td>{e.k} {k === 'mt' ? 'tapers' : e.k > 1 ? 'segments' : 'segment'}</td>
-                  <td>{fmt(e.resHz, 2)} Hz</td>
-                  <td>{a.f.toFixed(2)} Hz</td>
-                  <td>{a.db.toFixed(1)} dB</td>
-                  <td>{e.ms < 1 ? '< 1' : Math.round(e.ms)} ms</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div style={{ opacity: rest.busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={rest.busy}>
+        <LinePlot x={grid} height={300} xLog={xLog} yDomain={yDomain} xLabel="Frequency (Hz)" yLabel="dB re 1 µV²/Hz" series={series} />
+        <p className="demo-note">
+          {(Object.keys(NAMES) as Key[]).map((k) => (
+            <span key={k} style={{ color: k === 'pg' ? 'var(--text-muted)' : COLORS[k], marginRight: '1rem', fontWeight: 600 }}>
+              — {NAMES[k]}
+            </span>
+          ))}
+          Welch: 2 s Hann segments, 50% overlap.
+        </p>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="demo-table">
+            <thead>
+              <tr>
+                <th>Estimator</th>
+                <th>Averages</th>
+                <th>Resolution</th>
+                <th>Alpha peak (7–14 Hz)</th>
+                <th>Alpha power (8 to &lt;13 Hz)</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(NAMES) as Key[]).map((k) => {
+                const e = ests[k];
+                if (!e) return (
+                  <tr key={k}>
+                    <td>{NAMES[k]}</td>
+                    <td colSpan={5}>computing…</td>
+                  </tr>
+                );
+                const a = alphaPeak(e.psd);
+                return (
+                  <tr key={k}>
+                    <td>{NAMES[k]}</td>
+                    <td>{e.k} {k === 'mt' ? 'tapers' : e.k > 1 ? 'segments' : 'segment'}</td>
+                    <td>{fmt(e.resHz, 2)} Hz</td>
+                    <td>{a.f.toFixed(2)} Hz</td>
+                    <td>{a.db.toFixed(1)} dB</td>
+                    <td>{e.ms < 1 ? '< 1' : Math.round(e.ms)} ms</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
       <p className="demo-note">
         Resolution: equivalent noise bandwidth (periodogram and Welch) or full bandwidth (multitaper). Alpha power: mean density in dB re 1 µV²/Hz. Time: in this
