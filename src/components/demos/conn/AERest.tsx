@@ -2,9 +2,10 @@
  * Envelope correlation in real resting EEG (EEGBCI, 20 participants, 8 electrodes, 60 s): plain
  * vs orthogonalized, as a matrix and against the distance between electrodes.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { loadEegbciRest, type EegbciRestData, type RestCondition } from '../../../lib/data/eegbciRest';
-import { aecMatrix, bandAnalytic } from '../../../lib/dsp/envelope';
+import { useState } from 'react';
+import type { RestCondition } from '../../../lib/data/eegbciRest';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
+import { AE_BANDS, type AEBand, type AERestResult } from './aeRestCompute';
 import { colorAt, colormaps } from '../../../lib/dsp/colormaps';
 import { Segmented, fmt, linearScale, niceTicks } from '../ui';
 import CodeBlock from '../CodeBlock';
@@ -22,52 +23,11 @@ const DIST = [
   [18.5, 18.7, 17.1, 16.4, 14.1, 8.5, 5.9, 0.0],
 ];
 
-export type AEBand = 'theta' | 'alpha' | 'beta';
-export const AE_BANDS: Record<AEBand, [number, number]> = { theta: [4, 8], alpha: [8, 13], beta: [13, 30] };
 const BAND_OPTIONS: { value: AEBand; label: string }[] = [
   { value: 'theta', label: 'Theta 4–8 Hz' },
   { value: 'alpha', label: 'Alpha 8–13 Hz' },
   { value: 'beta', label: 'Beta 13–30 Hz' },
 ];
-
-interface Result {
-  plain: Float64Array;
-  orth: Float64Array;
-  /** Mean AEC between different electrodes of two different participants: no coupling possible. */
-  chancePlain: number;
-  chanceOrth: number;
-}
-
-function compute(d: EegbciRestData, cond: RestCondition, band: AEBand): Result {
-  const ch = d.meta.channels;
-  const n = ch.length;
-  const plain = new Float64Array(n * n);
-  const orth = new Float64Array(n * n);
-  const subs = d.data[cond];
-  const S = subs.length;
-  const sigs = subs.map((rec) => ch.map((c) => bandAnalytic(rec[c], d.meta.sfreq, AE_BANDS[band][0], AE_BANDS[band][1])));
-  let chancePlain = 0;
-  let chanceOrth = 0;
-  sigs.forEach((sig, s) => {
-    const p = aecMatrix(sig);
-    const o = aecMatrix(sig, { orthogonalize: 'pairwise' });
-    for (let k = 0; k < n * n; k++) {
-      plain[k] += p[k] / S;
-      orth[k] += o[k] / S;
-    }
-    // Chance: electrode i of this participant with electrode j (j != i) of the next participant.
-    const pair = [...sig, ...sigs[(s + 1) % S]];
-    const pp = aecMatrix(pair);
-    const po = aecMatrix(pair, { orthogonalize: 'pairwise' });
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++)
-        if (i !== j) {
-          chancePlain += pp[i * 2 * n + n + j] / (S * n * (n - 1));
-          chanceOrth += po[i * 2 * n + n + j] / (S * n * (n - 1));
-        }
-  });
-  return { plain, orth, chancePlain, chanceOrth };
-}
 
 function MatrixPlot(props: { M: Float64Array; labels: string[]; title: string }) {
   const { M, labels } = props;
@@ -147,18 +107,18 @@ function DistancePlot(props: { plain: Float64Array; orth: Float64Array; n: numbe
 }
 
 export default function AERest() {
-  const [data, setData] = useState<EegbciRestData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [cond, setCond] = useState<RestCondition>('closed');
   const [band, setBand] = useState<AEBand>('alpha');
   const [measure, setMeasure] = useState<'plain' | 'orth'>('plain');
-  useEffect(() => {
-    loadEegbciRest().then(setData).catch((e) => setError(String(e.message ?? e)));
-  }, []);
-  const res = useMemo(() => (data ? compute(data, cond, band) : null), [data, cond, band]);
+  // Loading the recordings and the 20 participants' matrices take seconds on a phone: both are done
+  // in a Web Worker. While new settings are computed, the previous matrices stay (dimmed).
+  const { result: res, busy, error } = useWorkerResult<{ cond: RestCondition; band: AEBand }, AERestResult & { channels: string[] }>(
+    () => new Worker(new URL('./aeRest.worker.ts', import.meta.url), { type: 'module' }),
+    { cond, band },
+  );
   if (error) return <p className="demo-readout">Could not load the data: {error}</p>;
-  if (!data || !res) return <p className="demo-readout">Loading 20 resting recordings…</p>;
-  const ch = data.meta.channels;
+  if (!res) return <p className="demo-readout">Loading 20 resting recordings…</p>;
+  const ch = res.channels;
   const n = ch.length;
   const near: number[][] = [];
   const far: number[][] = [];
@@ -170,7 +130,7 @@ export default function AERest() {
   const mean = (M: Float64Array, pairs: number[][]) => pairs.reduce((s, [i, j]) => s + M[i * n + j], 0) / pairs.length;
   return (
     <div>
-      <div className="demo-row">
+      <div className="demo-row" style={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
         <div>
           <div className="demo-panel-title">{measure === 'plain' ? 'Plain' : 'Orthogonalized'} AEC, mean of 20 participants</div>
           <MatrixPlot M={measure === 'plain' ? res.plain : res.orth} labels={ch} title="Envelope correlation matrix" />
@@ -190,7 +150,7 @@ export default function AERest() {
         <Segmented label="Band" options={BAND_OPTIONS} value={band} onChange={setBand} />
         <Segmented label="Matrix" options={[{ value: 'plain', label: 'Plain' }, { value: 'orth', label: 'Orthogonalized' }]} value={measure} onChange={setMeasure} />
       </div>
-      <div className="demo-readout">
+      <div className="demo-readout" style={{ opacity: busy ? 0.6 : 1 }}>
         <span>neighbours (&lt; 8 cm, {near.length} pairs): plain <b>{fmt(mean(res.plain, near), 2)}</b>, orthogonalized <b>{fmt(mean(res.orth, near), 2)}</b></span>
         <span>far apart (&gt; 15 cm, {far.length} pairs): plain <b>{fmt(mean(res.plain, far), 2)}</b>, orthogonalized <b>{fmt(mean(res.orth, far), 2)}</b></span>
         <span>chance (electrodes of two different people): plain <b>{fmt(res.chancePlain, 2)}</b>, orthogonalized <b>{fmt(res.chanceOrth, 2)}</b></span>

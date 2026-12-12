@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Segmented } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { CONN_LABELS, type ConnMethod } from '../../../lib/dsp/connectivity';
-import { groupMean, loadRestConn, REST, type RestConn } from './connRest';
+import { groupMean, REST, type RestConn } from './connRest';
+import { loadRestConnInWorker } from './connRestClient';
 import { restDataCode } from './code/coherence';
 
 type View = 'closed' | 'open' | 'diff';
@@ -32,7 +33,7 @@ export default function CORestData(props: { methods?: ConnMethod[]; defaultMetho
   const [sel, setSel] = useState<number>(-1);
 
   useEffect(() => {
-    loadRestConn().then(setData).catch((e) => setError(String(e)));
+    loadRestConnInWorker().then(setData).catch((e) => setError(String(e)));
   }, []);
 
   const stats = useMemo(() => {

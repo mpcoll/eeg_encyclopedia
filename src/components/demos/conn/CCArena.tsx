@@ -3,10 +3,10 @@
  * Cells: mean value over 20 simulated recordings, shaded by how often the measure exceeds the 95th
  * percentile of the no-coupling scenario (the null) at the same number of epochs.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Segmented, Slider, fmt } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { MEASURES, SCENARIOS, allMeasures, p95, simulateRecording, type MeasureId, type ScenarioId } from './ccSim';
+import { MEASURES, SCENARIOS, p95, type MeasureId, type ScenarioId } from './ccSim';
 import { arenaCode } from './code/compareConnectivity';
 
 export const CC_REPS = 20;
@@ -18,30 +18,20 @@ export default function CCArena() {
   const [coupling, setCoupling] = useState(0.3);
   const [lagMs, setLagMs] = useState(25);
   const [vals, setVals] = useState<Partial<Record<ScenarioId, Record<MeasureId, number[]>>>>({});
-  const job = useRef(0);
 
   useEffect(() => {
-    const id = ++job.current;
     setVals({});
-    const u = { mix, coupling, lagMs };
-    let si = 0;
     const acc: Partial<Record<ScenarioId, Record<MeasureId, number[]>>> = {};
-    const step = () => {
-      if (job.current !== id || si >= SCENARIOS.length) return;
-      const sc = SCENARIOS[si];
-      const out = {} as Record<MeasureId, number[]>;
-      for (const m of MEASURES) out[m.id] = [];
-      for (let k = 0; k < CC_REPS; k++) {
-        const r = allMeasures(simulateRecording(sc.params(u), Number(nE), 1000 * (k + 1)));
-        for (const m of MEASURES) out[m.id].push(r[m.id]);
-      }
-      acc[sc.id] = out;
+    // Seconds of computation per scenario on a phone: done in a Web Worker (ccArena.worker.ts), which
+    // posts each scenario's values as they are ready; a new setting replaces the worker.
+    const worker = new Worker(new URL('./ccArena.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<{ id: ScenarioId; out: Record<MeasureId, number[]> }>) => {
+      acc[e.data.id] = e.data.out;
       setVals({ ...acc });
-      si++;
-      setTimeout(step, 0);
+      if (Object.keys(acc).length === SCENARIOS.length) worker.terminate();
     };
-    const t = setTimeout(step, 30);
-    return () => clearTimeout(t);
+    worker.postMessage({ u: { mix, coupling, lagMs }, nEpochs: Number(nE), reps: CC_REPS });
+    return () => worker.terminate();
   }, [nE, mix, coupling, lagMs]);
 
   const thr = useMemo(() => {
