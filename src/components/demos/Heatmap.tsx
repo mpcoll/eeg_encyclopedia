@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useMemo, useState } from 'react';
 import { colormaps, type ColormapName } from '../../lib/dsp/colormaps';
-import { linearScale, niceTicks } from './ui';
+import { linearScale, niceTicks, px } from './ui';
 
 export interface Rect {
   t0: number;
@@ -97,7 +97,8 @@ export default function Heatmap(props: HeatmapProps) {
     setHref(canvas.toDataURL());
   }, [data, nT, nF, colormap, vmin, vmax]);
 
-  const sx = linearScale([tmin, tmax], [m.left, m.left + plotW]);
+  const sxR = linearScale([tmin, tmax], [m.left, m.left + plotW]);
+  const sx = (v: number) => px(sxR(v));
   const isLog = nF > 2 && Math.abs(freqs[2] / freqs[1] - freqs[1] / freqs[0]) < 1e-6;
   const fToY = (f: number) => {
     const a = isLog
@@ -105,7 +106,7 @@ export default function Heatmap(props: HeatmapProps) {
       : (f - freqs[0]) / (freqs[nF - 1] - freqs[0]);
     // Row centres span half a row inside the image on each side.
     const rowH = plotH / nF;
-    return m.top + plotH - rowH / 2 - a * (plotH - rowH);
+    return px(m.top + plotH - rowH / 2 - a * (plotH - rowH));
   };
   const fTicks = isLog
     ? [1, 2, 4, 6, 8, 10, 15, 20, 30, 40, 60, 80, 100, 150].filter((f) => f >= freqs[0] - 1e-9 && f <= freqs[nF - 1] + 1e-9)
@@ -113,7 +114,8 @@ export default function Heatmap(props: HeatmapProps) {
   const tTicks = niceTicks(tmin, tmax, 7);
 
   const cbTicks = niceTicks(vmin, vmax, 4);
-  const cbY = linearScale([vmin, vmax], [m.top + plotH, m.top]);
+  const cbYR = linearScale([vmin, vmax], [m.top + plotH, m.top]);
+  const cbY = (v: number) => px(cbYR(v));
   const gradId = `cb-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cmap = colormaps[colormap];
   const stops = Array.from({ length: 11 }, (_, i) => {

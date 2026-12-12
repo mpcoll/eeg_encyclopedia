@@ -1,4 +1,5 @@
 import { useId, type ReactElement } from 'react';
+import { px } from '../ui';
 
 /** Small directed graph for the directed-connectivity demos: nodes on a triangle (or a line),
  *  one curved arrow per ordered pair, width growing with the value, faint below the chance level. */
@@ -42,7 +43,7 @@ export default function DCGraph({ names, values, chance, title, max = 0.5, truth
       const ex = x2 - ux * (R + 6) + ox;
       const ey = y2 - uy * (R + 6) + oy;
       const sig = v > chance;
-      const w = sig ? 1.5 + 7 * Math.min(1, Math.sqrt(Math.max(0, v) / max)) : 1;
+      const w = sig ? px(1.5 + 7 * Math.min(1, Math.sqrt(Math.max(0, v) / max))) : 1;
       const isTrue = truth.some(([tt, ss]) => tt === t && ss === s);
       const mx = (sx + ex) / 2 + ox * 1.6;
       const my = (sy + ey) / 2 + oy * 1.6;
