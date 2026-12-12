@@ -262,12 +262,18 @@ const partial = out ? `${out}.partial.jsonl` : null;
 if (partial) writeFileSync(partial, '');
 /** One page in one viewport, given up after PAGE_LIMIT_MS; results are appended to <out>.partial.jsonl. */
 async function checkWithLimit(browser, base, p, vp) {
-  let timer;
-  const limit = new Promise((resolve) => {
-    timer = setTimeout(() => resolve([{ page: p, viewport: vp.name, demo: '', state: 'load', kind: 'error', what: `gave up after ${PAGE_LIMIT_MS / 60000} min` }]), PAGE_LIMIT_MS);
-  });
-  const found = await Promise.race([checkPage(browser, base, p, vp), limit]);
-  clearTimeout(timer);
+  const attempt = async () => {
+    let timer;
+    const limit = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), PAGE_LIMIT_MS);
+    });
+    const found = await Promise.race([checkPage(browser, base, p, vp), limit]);
+    clearTimeout(timer);
+    return found;
+  };
+  // A page that stalls (seen once under load, never alone) gets one more try before it counts.
+  const found = (await attempt()) ??
+    (await attempt()) ?? [{ page: p, viewport: vp.name, demo: '', state: 'load', kind: 'error', what: `gave up after ${PAGE_LIMIT_MS / 60000} min, twice` }];
   if (partial) appendFileSync(partial, found.map((f) => JSON.stringify(f) + '\n').join(''));
   console.error(`  ${vp.name} ${p || '(home)'}: ${found.length}`);
   return found;

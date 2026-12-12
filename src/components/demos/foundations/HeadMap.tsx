@@ -132,7 +132,8 @@ export default function HeadMap(props: {
           <text key={t} x={cbX + 16} y={y + 4} className="tick">{t}</text>
         );
       })}
-      <text x={cbX + 6} y={cbTop - 8} className="tick" textAnchor="middle">{unit}</text>
+      {/* Centred over the bar, or moved left as far as a long unit needs to stay inside the drawing. */}
+      <text x={Math.min(cbX + 6, W - 4 - (unit.length * 6.2) / 2)} y={cbTop - 8} className="tick" textAnchor="middle">{unit}</text>
       <text x={cx} y={H - 4} className="tick" textAnchor="middle">seen from above · front at the top</text>
     </svg>
   );
