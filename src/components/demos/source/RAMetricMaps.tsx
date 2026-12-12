@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import BrainView from '../../source/BrainView';
 import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
-import { loadSourceMesh, MONTAGE_LABELS, type MontageName, type SourceMesh } from '../../../lib/data/sourceModel';
+import { loadLeadfieldFixed, loadSourceMesh, MONTAGE_LABELS, type MontageName, type SourceMesh } from '../../../lib/data/sourceModel';
 import { quantile } from '../../../lib/dsp/inverseCompare';
 import { useWorkerResult } from '../../../lib/worker/useWorker';
 import { LIN_SHORT, type LinMethod } from './resShared';
@@ -28,13 +28,19 @@ export default function RAMetricMaps() {
   useEffect(() => {
     loadSourceMesh().then(setMesh);
   }, []);
+  // The worker loads the leadfield too: ask it only once the page has it (another demo on the page
+  // loads it), so that the browser's cache can serve the worker's copy.
+  const [lfReady, setLfReady] = useState(false);
+  useEffect(() => {
+    loadLeadfieldFixed().then(() => setLfReady(true), () => setLfReady(true));
+  }, []);
   const model = mesh ? { mesh } : null;
 
   // 1284 PSFs or CTFs over 5124 sources take seconds on a phone (more on a slow one): computed in a
   // Web Worker shared with RAClassicHauk (raCompute.ts), which caches the maps.
   const work = useWorkerResult<RaRequest, MapsResult>(
     () => new Worker(new URL('./ra.worker.ts', import.meta.url), { type: 'module' }),
-    { kind: 'maps', montage, method, fn: kind },
+    lfReady ? { kind: 'maps', montage, method, fn: kind } : null,
     'ra',
   );
   const maps = work.result?.maps ?? null;

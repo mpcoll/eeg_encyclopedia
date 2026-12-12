@@ -9,7 +9,7 @@ import BrainView, { type BrainMarker } from '../../source/BrainView';
 import { Checkbox } from '../ui';
 import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
-import { loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
+import { loadLeadfieldFixed, loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
 import { EXAMPLE_LABEL } from '../../../lib/dsp/inverseCompare';
 import { useWorkerResult } from '../../../lib/worker/useWorker';
 import { mm } from './resShared';
@@ -23,11 +23,17 @@ export default function RAClassicHauk() {
   useEffect(() => {
     loadSourceMesh().then(setMesh);
   }, []);
+  // The worker loads the leadfield too: ask it only once the page has it (another demo on the page
+  // loads it), so that the browser's cache can serve the worker's copy.
+  const [lfReady, setLfReady] = useState(false);
+  useEffect(() => {
+    loadLeadfieldFixed().then(() => setLfReady(true), () => setLfReady(true));
+  }, []);
   // The model and the PSFs take seconds on a phone: computed in a Web Worker shared with RAMetricMaps
   // (raCompute.ts). While another source is computed, the previous one stays.
   const { result, busy } = useWorkerResult<RaRequest, HaukResult>(
     () => new Worker(new URL('./ra.worker.ts', import.meta.url), { type: 'module' }),
-    { kind: 'hauk', src },
+    lfReady ? { kind: 'hauk', src } : null,
     'ra',
   );
   const model = mesh ? { mesh } : null;

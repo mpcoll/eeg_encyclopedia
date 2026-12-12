@@ -9,7 +9,7 @@ import BrainView, { type BrainHighlight, type BrainMarker, type ViewName } from 
 import { Checkbox } from '../ui';
 import { WrapSeg } from './resSeg';
 import CodeBlock from '../CodeBlock';
-import { loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
+import { loadLeadfieldFixed, loadSourceMesh, type SourceMesh } from '../../../lib/data/sourceModel';
 import { ARENA_MXNE_ALPHA, ARENA_METHODS, SCENARIO_LABEL, type ArenaData, type ArenaMethod, type ScenarioId } from '../../../lib/dsp/inverseCompare';
 import { useWorkerResult } from '../../../lib/worker/useWorker';
 import { mm } from './resShared';
@@ -50,13 +50,19 @@ export default function CIArena() {
   useEffect(() => {
     loadSourceMesh().then(setMesh);
   }, []);
+  // The worker loads the leadfield too: ask it only once the page has it (another demo on the page
+  // loads it), so that the browser's cache can serve the worker's copy.
+  const [lfReady, setLfReady] = useState(false);
+  useEffect(() => {
+    loadLeadfieldFixed().then(() => setLfReady(true), () => setLfReady(true));
+  }, []);
   const model = mesh ? { mesh } : null;
 
   // The model and six inverse methods take many seconds on a phone: computed in a Web Worker
   // (ciArenaCompute.ts); the previous results stay (dimmed) while new settings are computed.
   const work = useWorkerResult<CiArenaRequest, CiArenaResult>(
     () => new Worker(new URL('./ciArena.worker.ts', import.meta.url), { type: 'module' }),
-    { sid, snr: Number(snr), data, seed },
+    lfReady ? { sid, snr: Number(snr), data, seed } : null,
   );
   const scenarios = work.result?.scenarios ?? null;
   const results = work.result?.results ?? null;
