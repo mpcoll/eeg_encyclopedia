@@ -136,8 +136,13 @@ export function LinePlot(props: {
   const [ref, W] = useWidth<SVGSVGElement>(Math.min(260, width), width, width);
   const titleLines = title ? wrapWords(title, Math.max(20, Math.floor((W - 40) / 6.8))) : [];
   const extra = Math.max(0, titleLines.length - 1) * 14;
-  const H = height + extra;
-  const m = { top: title ? 24 + extra : 12, right: 14, bottom: xLabel ? 42 : 26, left: yLabel ? 56 : 40 };
+  // Axis labels longer than the plot wrap onto a second line (12 px text, ~6.6 units a character).
+  const xLabelLines = xLabel ? wrapWords(xLabel, Math.max(16, Math.floor((W - 70) / 6.6))) : [];
+  const xExtra = Math.max(0, xLabelLines.length - 1) * 14;
+  const H = height + extra + xExtra;
+  const yLabelLines = yLabel ? wrapWords(yLabel, Math.max(12, Math.floor((H - 16) / 6.6))) : [];
+  const yExtra = Math.max(0, yLabelLines.length - 1) * 14;
+  const m = { top: title ? 24 + extra : 12, right: 14, bottom: xLabel ? 42 + xExtra : 26, left: yLabel ? 56 + yExtra : 40 };
   const xDomain = props.xDomain ?? (xLog ? [x.find((v) => v > 0) ?? 1, x[x.length - 1]] : [x[0], x[x.length - 1]]);
   const allY = series.flatMap((s) => s.y).filter(Number.isFinite);
   const yDomain = props.yDomain ?? [Math.min(...allY), Math.max(...allY)];
@@ -148,6 +153,7 @@ export function LinePlot(props: {
   // Clamp so out-of-range values don't draw outside the plot.
   const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v)));
   const plotW = W - m.left - m.right;
+  const spanRows = spans?.some((s) => s.label) ? 1 : 0; // vertical-line labels go below span labels
   const xt = xLog ? thinLogTicks(logTicks(xDomain[0], xDomain[1]), plotW) : niceTicks(xDomain[0], xDomain[1], Math.max(3, Math.min(6, Math.round(plotW / 60))));
   const yt = niceTicks(yDomain[0], yDomain[1], 4);
 
@@ -159,7 +165,11 @@ export function LinePlot(props: {
       {spans?.map((s, i) => (
         <g key={`s${i}`}>
           <rect x={sx(s.x0)} y={m.top} width={Math.max(0, sx(s.x1) - sx(s.x0))} height={H - m.top - m.bottom} fill={s.color ?? 'var(--accent)'} opacity={0.12} />
-          {s.label && <text x={(sx(s.x0) + sx(s.x1)) / 2} y={m.top + 12} className="tick" textAnchor="middle">{s.label}</text>}
+          {s.label && (() => {
+            const half = (s.label.length * 6.2) / 2;
+            const cx = Math.max(m.left + half, Math.min(W - m.right - half, (sx(s.x0) + sx(s.x1)) / 2));
+            return <text x={cx} y={m.top + 12} className="tick" textAnchor="middle">{s.label}</text>;
+          })()}
         </g>
       ))}
       {yt.map((v) => (
@@ -187,7 +197,7 @@ export function LinePlot(props: {
           <g key={`v${i}`}>
             <line x1={x} x2={x} y1={m.top} y2={H - m.bottom} stroke={v.color ?? 'var(--text-muted)'} strokeDasharray="3 3" />
             {v.label && (
-              <text x={end ? x - 4 : x + 4} y={m.top + 10 + row * 12} className="tick" textAnchor={end ? 'end' : 'start'}>
+              <text x={end ? x - 4 : x + 4} y={m.top + 10 + (row + spanRows) * 12} className="tick" textAnchor={end ? 'end' : 'start'}>
                 {v.label}
               </text>
             )}
@@ -196,10 +206,12 @@ export function LinePlot(props: {
       {dots?.map((d, i) => (
         <circle key={`d${i}`} cx={sx(d.x)} cy={sy(d.y)} r={4} fill={d.color ?? 'var(--c-pitfall)'} stroke="var(--bg-elev)" strokeWidth={1.5} />
       ))}
-      {xLabel && <text x={(m.left + W - m.right) / 2} y={H - 6} className="label" textAnchor="middle">{xLabel}</text>}
-      {yLabel && (
-        <text transform={`translate(14 ${(m.top + H - m.bottom) / 2}) rotate(-90)`} className="label" textAnchor="middle">{yLabel}</text>
-      )}
+      {xLabelLines.map((line, i) => (
+        <text key={`xl${i}`} x={(m.left + W - m.right) / 2} y={H - 6 - (xLabelLines.length - 1 - i) * 14} className="label" textAnchor="middle">{line}</text>
+      ))}
+      {yLabelLines.map((line, i) => (
+        <text key={`yl${i}`} transform={`translate(${14 + i * 14} ${(m.top + H - m.bottom) / 2}) rotate(-90)`} className="label" textAnchor="middle">{line}</text>
+      ))}
     </svg>
   );
 }

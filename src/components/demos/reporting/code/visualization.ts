@@ -5,7 +5,7 @@
 import { erpcoreLoader } from '../../erp/code/erpcore';
 import { fsaverageForwardPy, pyList } from '../../source/code/sourceModel';
 import { N170_CHANNELS, N170_SUBJECTS } from '../../source/code/sourceAnalysisPy';
-import { EEGBCI_SCRIPT, EEGBCI_SOURCE } from '../../tf/code/morlet';
+import { EEGBCI_DEMO_EPOCHS } from '../../tf/code/exampleData';
 
 const num = (v: number, d = 3) => {
   const s = v.toFixed(d).replace(/\.?0+$/, '');
@@ -160,11 +160,12 @@ export function tfMaskCode(p: { unit: 'db' | 'percent' | 'zscore'; display: stri
   const style = p.display === 'mask' ? 'mask_style="mask", mask_alpha=0.25' : p.display === 'outline' ? 'mask_style="contour"' : '';
   const alpha = p.thresh === '05' ? '0.05' : p.thresh === '001' ? '0.001' : '0.05 / p.size   # Bonferroni over the pixels shown';
   const pick = p.nTrials === 'all' ? '' : `[:${p.nTrials}]`;
-  return `import numpy as np
+  return `import mne
+import numpy as np
 from scipy import stats
 
-# epochs: PhysioNet EEG Motor Movement/Imagery Dataset (${EEGBCI_SOURCE}), loaded with
-# mne.datasets.eegbci and epoched around the cues (tmin=-2.5, tmax=7.0) as in ${EEGBCI_SCRIPT}
+${EEGBCI_DEMO_EPOCHS}
+
 freqs = np.geomspace(4, 35, 24)
 n_cycles = np.maximum(3, freqs / 2)
 power = epochs["right"]${pick}.compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks="C3",

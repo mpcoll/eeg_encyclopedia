@@ -51,6 +51,14 @@ export async function hydrate(page) {
   await page.waitForLoadState('networkidle');
   // Demos dim themselves and set aria-busy while they compute: wait for them to finish.
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 30000 }).catch(() => {});
+  // Demos that fetch data show "Loading …" until it arrives (and only then their code panel).
+  await page
+    .waitForFunction(
+      () => ![...document.querySelectorAll('figure.demo .demo-readout, figure.demo p')].some((el) => /^Loading\b/.test(el.textContent?.trim() ?? '')),
+      null,
+      { timeout: 60000 },
+    )
+    .catch(() => {});
   await page.waitForTimeout(800);
 }
 

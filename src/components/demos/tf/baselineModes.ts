@@ -1,5 +1,6 @@
 /** Display modes for baseline-normalization demos, with the matching MNE-Python code. */
 import type { BaselineMode } from '../../../lib/dsp/baseline';
+import { EEGBCI_DEMO_EPOCHS } from './code/exampleData';
 
 export type DisplayMode = 'raw' | 'ratio' | 'db' | 'percent' | 'zscore';
 
@@ -57,8 +58,8 @@ export function baselineCode(mode: DisplayMode, win: [number, number], pick: str
   const head = `import numpy as np
 import mne
 
-# epochs: PhysioNet EEG Motor Movement/Imagery Dataset (https://physionet.org/content/eegmmidb/1.0.0/),
-# loaded with mne.datasets.eegbci and epoched around the cues (tmin=-2.5, tmax=7.0)
+${EEGBCI_DEMO_EPOCHS}
+
 freqs = np.geomspace(4, 35, 28)
 n_cycles = np.geomspace(3, 10, len(freqs))
 power = epochs["right"].compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks="${pick}", average=True)

@@ -2,20 +2,15 @@
  * MNE-Python code for the demos on the tf-introduction, evoked-induced and itc pages, built from
  * each demo's current controls. Simulated demos get the same analysis applied to the reader's own
  * epochs, after example data that make the snippet run (EEGBCI, see exampleData.ts); real-data demos
- * assume the EEGBCI epochs built by data/scripts/make_eegbci_data.py.
+ * first rebuild the demo's own EEGBCI epochs (EEGBCI_DEMO_EPOCHS).
  */
-import { eegbciEpochs } from './exampleData';
+import { eegbciEpochs, EEGBCI_DEMO_EPOCHS } from './exampleData';
 
 /** Number formatting for Python literals: always a float, trailing zeros removed. */
 const num = (v: number, d = 3) => {
   const s = v.toFixed(d).replace(/\.?0+$/, '');
   return s.includes('.') ? s : `${s}.0`;
 };
-
-const EEGBCI_COMMENT = `# epochs: PhysioNet EEG Motor Movement/Imagery Dataset (https://physionet.org/content/eegmmidb/1.0.0/),
-# loaded with mne.datasets.eegbci; built as in data/scripts/make_eegbci_data.py: participants 1-10,
-# runs 3, 7 and 11, average reference, 1-35 Hz, decimated to 80 Hz, event_id={"left": 2, "right": 3},
-# tmin=-2.5, tmax=7.0, picks=["C3", "C4"], all participants pooled with mne.concatenate_epochs`;
 
 /** WhyTFDemo: one trial, the ERP, the spectrum of the whole epoch and the time-frequency map. */
 export function whyTFCode(p: { nTrials: number }): string {
@@ -81,7 +76,7 @@ export function classicERDCode(p: { cond: 'left' | 'right'; chan: 'C3' | 'C4' })
   return `import numpy as np
 import mne
 
-${EEGBCI_COMMENT}
+${EEGBCI_DEMO_EPOCHS}
 ep = epochs["${p.cond}"].copy().pick("${p.chan}")
 erp = ep.average()  # top panel: the ERP
 
@@ -192,7 +187,7 @@ ppc.plot(picks="${p.chan}", tmin=-0.6, tmax=1.6, vlim=(-0.04, 0.04), cmap="RdBu_
   return `import numpy as np
 import mne
 
-${EEGBCI_COMMENT}
+${EEGBCI_DEMO_EPOCHS}
 ${subset}
 n = len(ep)
 
@@ -228,7 +223,7 @@ export function phaseIntroCode(p: { source: 'sim' | 'real'; freq: number; nCycle
   const head =
     p.source === 'real'
       ? `
-${EEGBCI_COMMENT}
+${EEGBCI_DEMO_EPOCHS}
 epochs = epochs["right"]
 pick = "C3"`
       : `${eegbciEpochs()}

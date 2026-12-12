@@ -3,16 +3,13 @@
  * settings. Every snippet was run with the MNE version in src/data/versions.ts.
  */
 import type { CyclesSpec } from '../../../../lib/dsp/morlet';
-import { eegbciEpochs } from './exampleData';
+import { EEGBCI_DEMO_EPOCHS, eegbciEpochs } from './exampleData';
 
 /** Python float literal: up to `d` decimals, always with a decimal point. */
 const num = (v: number, d = 2) => {
   const s = v.toFixed(d).replace(/\.?0+$/, '');
   return s.includes('.') ? s : `${s}.0`;
 };
-
-export const EEGBCI_SOURCE = 'https://physionet.org/content/eegmmidb/1.0.0/';
-export const EEGBCI_SCRIPT = 'https://github.com/mpcoll/eeg_encyclopedia/blob/main/data/scripts/make_eegbci_data.py';
 
 /** n_cycles expression for a CyclesSpec; `freqsAreLog` says whether `freqs` is np.geomspace. */
 function cyclesExpr(spec: CyclesSpec, freqsAreLog: boolean): { expr: string; comment: string } {
@@ -200,11 +197,11 @@ amplitude = np.sqrt(power)
 /** RealDataTFR: total power in dB on the EEGBCI motor data, with band time courses. */
 export function realDataTFRCode(cond: 'right' | 'left', chan: 'C3' | 'C4', spec: CyclesSpec): string {
   const cyc = cyclesExpr(spec, true);
-  return `import numpy as np
+  return `import mne
+import numpy as np
 
-# epochs: PhysioNet EEG Motor Movement/Imagery Dataset (${EEGBCI_SOURCE}),
-# loaded with mne.datasets.eegbci and epoched around the cues (event_id left/right, tmin=-2.5,
-# tmax=7.0) as in ${EEGBCI_SCRIPT}
+${EEGBCI_DEMO_EPOCHS}
+
 freqs = np.geomspace(4, 35, 28)
 n_cycles = ${cyc.expr}  # ${cyc.comment}
 power = epochs["${cond}"].compute_tfr("morlet", freqs=freqs, n_cycles=n_cycles, picks="${chan}", average=True)
