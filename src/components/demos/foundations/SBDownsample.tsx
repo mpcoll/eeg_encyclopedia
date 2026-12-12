@@ -121,7 +121,7 @@ export default function SBDownsample() {
   };
   const betaDiff = band(ds) - band(orig);
   const vlines = [
-    { x: nyq, color: 'var(--text-muted)' },
+    ...(nyq < XMAX ? [{ x: nyq, color: 'var(--text-muted)' }] : []),
     ...(method === 'none'
       ? [...new Set(aliases.map((a) => a.at))]
           .filter((at) => at > 0.5 && at < nyq - 0.5)
@@ -144,7 +144,7 @@ export default function SBDownsample() {
           { y: ds, color: method === 'none' ? 'var(--c-pitfall)' : 'var(--accent)', label: 'Downsampled' },
         ]}
         vlines={vlines}
-        spans={[{ x0: nyq, x1: XMAX, color: 'var(--text-muted)', label: 'above the new Nyquist frequency' }]}
+        spans={nyq < XMAX ? [{ x0: nyq, x1: XMAX, color: 'var(--text-muted)', label: 'above the new Nyquist frequency' }] : []}
       />
       <div className="demo-readout">
         <span>

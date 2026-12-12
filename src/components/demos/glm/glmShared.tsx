@@ -47,11 +47,19 @@ export function DesignImage(props: { X: ArrayLike<number>; n: number; p: number;
     for (let i = 0; i < n; i++) for (let j = 0; j < p; j++) s[j] = Math.max(s[j], Math.abs(X[i * p + j]));
     return s;
   }, [X, n, p]);
-  const W = 260;
-  const top = 70;
+  // Column names drawn at 55° above the matrix. The unit of RT is dropped from interaction names; the
+  // top margin and the width grow so that the longest name (about 5.5 units per character) fits.
+  const labels = names.map((nm) => (nm.includes('×') ? nm.replace(/ \(per [^)]*\)/, '') : nm)).map((nm) => (nm.length > 22 ? `${nm.slice(0, 21)}…` : nm));
+  const COS = Math.cos((55 * Math.PI) / 180);
+  const SIN = Math.sin((55 * Math.PI) / 180);
+  const textLen = (t: string) => t.length * 5.5;
   const left = 34;
-  const cw = (W - left - 6) / p;
-  const rh = (height - top - 6) / rows;
+  const mw = 220; // matrix width
+  const cw = mw / p;
+  const top = Math.max(70, Math.ceil(Math.max(...labels.map(textLen)) * SIN + 10));
+  const H = height + top - 70;
+  const W = Math.max(260, ...labels.map((t, j) => Math.ceil(left + (j + 0.5) * cw + 4 + textLen(t) * COS + 4)));
+  const rh = (H - top - 6) / rows;
   const cells: ReactNode[] = [];
   for (let r = 0; r < rows; r++) {
     const i = Math.floor((r * n) / rows);
@@ -63,15 +71,15 @@ export function DesignImage(props: { X: ArrayLike<number>; n: number; p: number;
     }
   }
   return (
-    <svg className="demo-plot" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={`Design matrix: ${n} ${rowLabel} by ${p} predictors`} style={{ maxWidth: 320 }}>
-      <rect x={left} y={top} width={W - left - 6} height={height - top - 6} fill="var(--bg-elev, #fff)" stroke="var(--border)" />
+    <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Design matrix: ${n} ${rowLabel} by ${p} predictors`} style={{ maxWidth: 320 }}>
+      <rect x={left} y={top} width={mw} height={H - top - 6} fill="var(--bg-elev, #fff)" stroke="var(--border)" />
       {cells}
-      {names.map((nm, j) => (
-        <text key={nm} transform={`translate(${left + (j + 0.5) * cw + 4} ${top - 4}) rotate(-50)`} className="tick" textAnchor="start" style={{ fontSize: 10 }}>
-          {nm.length > 22 ? `${nm.slice(0, 21)}…` : nm}
+      {labels.map((nm, j) => (
+        <text key={names[j]} transform={`translate(${left + (j + 0.5) * cw + 4} ${top - 4}) rotate(-55)`} className="tick" textAnchor="start" style={{ fontSize: 10 }}>
+          {nm}
         </text>
       ))}
-      <text transform={`translate(14 ${(top + height) / 2}) rotate(-90)`} className="label" textAnchor="middle">
+      <text transform={`translate(14 ${(top + H) / 2}) rotate(-90)`} className="label" textAnchor="middle">
         {n} {rowLabel}
       </text>
     </svg>

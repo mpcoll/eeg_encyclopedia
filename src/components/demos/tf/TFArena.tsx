@@ -226,7 +226,7 @@ export default function TFArena() {
         })}
         note={
           isReal
-            ? 'Run on the real data, this reproduces the map above (MNE scales Morlet and multitaper power differently, which the baseline removes). The filter-Hilbert code filters the continuous recording rather than each epoch, so values near the epoch edges differ slightly.'
+            ? 'The code runs on participant 1, so its map is noisier than the one above, which pools the epochs of 10 participants; the method’s smoothing is the same (MNE scales Morlet and multitaper power differently, which the baseline removes). The filter-Hilbert code filters the continuous recording rather than each epoch, so values near the epoch edges differ slightly.'
             : 'The testbed maps are shown relative to each frequency’s median; with real epochs you would normalize to a pre-stimulus baseline, as the code does.'
         }
       />

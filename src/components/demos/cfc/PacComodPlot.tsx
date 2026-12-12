@@ -3,7 +3,7 @@
  * data[i][j] = value at ampFreqs[i], phaseFreqs[j]. NaN cells (not computed, or an amplitude band
  * too wide for that phase frequency) are left blank.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { colormaps } from '../../../lib/dsp/colormaps';
 import { linearScale, niceTicks } from '../ui';
 
@@ -80,7 +80,8 @@ export default function PacComodPlot(props: {
   const yTicks = niceTicks(ampFreqs[0], ampFreqs[nA - 1], 5);
   const cbY = linearScale([vmin, vmax], [m.top + plotH, m.top]);
   const cbTicks = niceTicks(vmin, vmax, 4);
-  const gradId = useMemo(() => `pcb-${Math.random().toString(36).slice(2)}`, []);
+  // useId: the same on the server and the client, so the ids survive hydration.
+  const gradId = `pcb-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const clipId = `${gradId}-clip`;
   const cmap = colormaps.viridis;
   const stops = Array.from({ length: 11 }, (_, i) => {

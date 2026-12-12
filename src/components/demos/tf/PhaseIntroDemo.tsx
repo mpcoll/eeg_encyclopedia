@@ -197,7 +197,7 @@ export default function PhaseIntroDemo() {
   const ampMax = Math.max(...res.raw.map(Math.abs), ...res.env) * 1.05;
   const S = 240;
   const c0 = S / 2;
-  const R = S / 2 - 22;
+  const R = S / 2 - 32; // room for the 180° label on the left
   const fLabel = `${fmt(freq, 1)} Hz`;
   return (
     <div>
@@ -259,10 +259,10 @@ export default function PhaseIntroDemo() {
             ))}
             <circle cx={c0 + R * Math.cos(res.selPhase)} cy={c0 - R * Math.sin(res.selPhase)} r={5} fill={A} />
             <line x1={c0} y1={c0} x2={c0 + R * res.st.itc * Math.cos(res.st.angle)} y2={c0 - R * res.st.itc * Math.sin(res.st.angle)} stroke="var(--text)" strokeWidth={3} />
-            <text x={c0 + R + 3} y={c0 + 4} className="tick">0°</text>
-            <text x={c0 - 12} y={c0 - R - 6} className="tick">90°</text>
-            <text x={c0 - R - 24} y={c0 + 4} className="tick">180°</text>
-            <text x={c0 - 16} y={c0 + R + 16} className="tick">−90°</text>
+            <text x={c0 + R + 4} y={c0 + 4} className="tick">0°</text>
+            <text x={c0} y={c0 - R - 7} className="tick" textAnchor="middle">90°</text>
+            <text x={c0 - R - 4} y={c0 + 4} className="tick" textAnchor="end">180°</text>
+            <text x={c0} y={c0 + R + 16} className="tick" textAnchor="middle">−90°</text>
           </svg>
         </div>
       </div>

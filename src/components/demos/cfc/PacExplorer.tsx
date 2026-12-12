@@ -28,6 +28,9 @@ const EDGE = 512;
 const PF = Array.from({ length: 13 }, (_, i) => 2 + i);
 const AF = Array.from({ length: 13 }, (_, i) => 30 + 10 * i);
 
+/** Three significant digits; very small values in exponent form so the table fits a phone. */
+const compact = (v: number) => (v !== 0 && Math.abs(v) < 1e-3 ? v.toExponential(2) : v.toPrecision(3));
+
 export default function PacExplorer() {
   const [coupling, setCoupling] = useState(0.5);
   const [shape, setShape] = useState<'mono' | 'bi'>('mono');
@@ -159,7 +162,7 @@ export default function PacExplorer() {
           {res.stats.map((s) => (
             <tr key={s.e}>
               <td>{PAC_LABELS[s.e]}</td>
-              <td style={{ fontFamily: 'var(--font-mono)', textAlign: 'right' }}>{s.value.toPrecision(3)}</td>
+              <td style={{ fontFamily: 'var(--font-mono)', textAlign: 'right' }}>{compact(s.value)}</td>
               <td style={{ fontFamily: 'var(--font-mono)', textAlign: 'right' }}>{s.z.toFixed(1)}</td>
               <td style={{ fontFamily: 'var(--font-mono)', textAlign: 'right', color: s.p < 0.05 ? 'var(--accent)' : undefined }}>{s.p.toFixed(3)}</td>
             </tr>

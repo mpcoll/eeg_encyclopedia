@@ -98,34 +98,29 @@ export default function BAClassicBands() {
       <table className="demo-table">
         <thead>
           <tr>
-            <th>Bands</th>
-            <th>A: θ</th>
-            <th>A: α</th>
-            <th>A: θ/α</th>
-            <th>B: θ</th>
-            <th>B: α</th>
-            <th>B: θ/α</th>
+            <th>Band power</th>
+            <th>Fixed, COBIDAS (θ 4 to &lt;8, α 8 to &lt;13 Hz)</th>
+            <th>Anchored (θ IAF−6 to −4, α IAF−4 to +2)</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>Fixed, COBIDAS (θ 4 to &lt;8, α 8 to &lt;13 Hz)</td>
-            {cell(A.fixed.theta)}
-            {cell(A.fixed.alpha)}
-            {cell(A.fixed.theta / A.fixed.alpha)}
-            {cell(B.fixed.theta)}
-            {cell(B.fixed.alpha)}
-            {cell(B.fixed.theta / B.fixed.alpha)}
-          </tr>
-          <tr>
-            <td>Anchored (θ IAF−6 to −4, α IAF−4 to +2)</td>
-            {cell(A.indiv.theta)}
-            {cell(A.indiv.alpha)}
-            {cell(A.indiv.theta / A.indiv.alpha)}
-            {cell(B.indiv.theta)}
-            {cell(B.indiv.alpha)}
-            {cell(B.indiv.theta / B.indiv.alpha)}
-          </tr>
+          {([A, B] as const).flatMap((w) => [
+            <tr key={`${w.name}-theta`}>
+              <th scope="row">{w.name}: θ</th>
+              {cell(w.fixed.theta)}
+              {cell(w.indiv.theta)}
+            </tr>,
+            <tr key={`${w.name}-alpha`}>
+              <th scope="row">{w.name}: α</th>
+              {cell(w.fixed.alpha)}
+              {cell(w.indiv.alpha)}
+            </tr>,
+            <tr key={`${w.name}-ratio`}>
+              <th scope="row">{w.name}: θ/α</th>
+              {cell(w.fixed.theta / w.fixed.alpha)}
+              {cell(w.indiv.theta / w.indiv.alpha)}
+            </tr>,
+          ])}
         </tbody>
       </table>
       <p className="demo-note">Band power in µV² (density summed over the band). Neither simulated participant has any theta rhythm.</p>

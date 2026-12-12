@@ -57,6 +57,20 @@ export function BandPlot(props: {
   const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syR(v)));
   const xt = niceTicks(x[0], x[x.length - 1], 6);
   const yt = niceTicks(yd[0], yd[1], 4);
+  // Vertical-line labels: right of the line, or left of it near the right edge; a label that would
+  // touch one already placed goes one row lower.
+  const placed: { x0: number; x1: number; row: number }[] = [];
+  const vlabels = (props.vlines ?? []).map((v) => {
+    if (!v.label) return null;
+    const w = v.label.length * 6.2;
+    const lx = sx(v.x);
+    const end = lx + 4 + w > W - 2;
+    const x0 = end ? lx - 4 - w : lx + 4;
+    let row = 0;
+    while (placed.some((p) => p.row === row && x0 < p.x1 + 3 && x0 + w > p.x0 - 3)) row++;
+    placed.push({ x0, x1: x0 + w, row });
+    return { x: end ? lx - 4 : lx + 4, y: m.top + 10 + row * 12, anchor: end ? ('end' as const) : ('start' as const) };
+  });
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={props.label ?? `${yLabel ?? ''} vs ${xLabel ?? ''}`}>
       {props.spans?.map((s, i) => (
@@ -92,8 +106,8 @@ export function BandPlot(props: {
       {props.vlines?.map((v, i) => (
         <g key={`v${i}`}>
           <line x1={sx(v.x)} x2={sx(v.x)} y1={m.top} y2={H - m.bottom} stroke="var(--text-muted)" strokeDasharray="3 3" />
-          {v.label && (
-            <text x={sx(v.x) + 4} y={m.top + 10} className="tick">
+          {vlabels[i] && (
+            <text x={vlabels[i]!.x} y={vlabels[i]!.y} className="tick" textAnchor={vlabels[i]!.anchor}>
               {v.label}
             </text>
           )}

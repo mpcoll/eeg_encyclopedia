@@ -107,9 +107,10 @@ export default function EMExplorer() {
   const { x, m, mt } = res;
   const A = 'var(--accent)';
   const meanLine = EM_MS.map((ms) => (ms >= win[0] && ms <= win[1] ? m.mean : NaN));
-  const vl: { x: number; label: string; color: string }[] = [];
-  if (Number.isFinite(m.fal)) vl.push({ x: m.fal * 1000, label: 'FAL', color: 'var(--c-decide)' });
-  if (Number.isFinite(m.fpl)) vl.push({ x: m.fpl * 1000, label: 'onset', color: 'var(--c-math)' });
+  // The window, FAL and onset are named in the legend: labels drawn at the top of the plot collide.
+  const vl: { x: number; color: string }[] = [];
+  if (Number.isFinite(m.fal)) vl.push({ x: m.fal * 1000, color: 'var(--c-decide)' });
+  if (Number.isFinite(m.fpl)) vl.push({ x: m.fpl * 1000, color: 'var(--c-math)' });
   const dots = [{ x: m.peak.latency * 1000, y: m.peak.amplitude, color: 'var(--c-pitfall)' }];
   if (m.local && m.local.index !== m.peak.index) dots.push({ x: m.local.latency * 1000, y: m.local.amplitude, color: 'var(--c-choose)' });
   const ms = (v: number) => (Number.isFinite(v) ? `${Math.round(v * 1000)} ms` : 'none');
@@ -133,11 +134,11 @@ export default function EMExplorer() {
       {controls}
       <LinePlot
         x={EM_MS}
-        xLabel="Time (ms)"
+        xLabel="Time (ms); shaded: measurement window"
         yLabel="µV"
         yDomain={[-9, 13]}
         height={260}
-        spans={[{ x0: win[0], x1: win[1], label: 'window' }]}
+        spans={[{ x0: win[0], x1: win[1] }]}
         vlines={vl}
         dots={dots}
         series={[
@@ -151,6 +152,8 @@ export default function EMExplorer() {
         <span style={{ ['--sw' as string]: 'var(--text-muted)' }}>noise-free waveform</span>
         <span style={{ ['--sw' as string]: 'var(--c-choose)' }}>mean amplitude</span>
         <span style={{ ['--sw' as string]: 'var(--c-pitfall)' }}>peak (dot)</span>
+        <span style={{ ['--sw' as string]: 'var(--c-decide)' }}>{pct}% area latency (FAL)</span>
+        <span style={{ ['--sw' as string]: 'var(--c-math)' }}>{pct}% peak latency (onset)</span>
       </div>
       <table className="demo-table">
         <thead>

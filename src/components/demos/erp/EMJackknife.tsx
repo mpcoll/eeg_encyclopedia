@@ -13,6 +13,15 @@ import { EM_MS } from './emSim';
 import { N_EXP, T0, T1, analyse, experiment, jackknifeRun, measureFn, type Measure, type Params } from './emJackknife';
 import { jackknifeCode } from './code/erpMeasurement';
 
+/** Latency markers of A and B; when they are within 40 ms one label, right of both lines, names both. */
+function latencyLines(la: number, lb: number) {
+  const close = Number.isFinite(la) && Number.isFinite(lb) && Math.abs(lb - la) < 0.04;
+  const lines: { x: number; label?: string; color: string }[] = [];
+  if (Number.isFinite(la)) lines.push({ x: la * 1000, label: close ? (la >= lb ? 'A, B' : undefined) : 'A', color: 'var(--accent)' });
+  if (Number.isFinite(lb)) lines.push({ x: lb * 1000, label: close ? (lb > la ? 'A, B' : undefined) : 'B', color: 'var(--c-pitfall)' });
+  return lines;
+}
+
 export default function EMJackknife() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -110,10 +119,7 @@ export default function EMJackknife() {
             yLabel="µV"
             yDomain={[-6, 10]}
             spans={[{ x0: T0 * 1000, x1: T1 * 1000 }]}
-            vlines={[
-              ...(Number.isFinite(one.la) ? [{ x: one.la * 1000, label: 'A', color: 'var(--accent)' }] : []),
-              ...(Number.isFinite(one.lb) ? [{ x: one.lb * 1000, label: 'B', color: 'var(--c-pitfall)' }] : []),
-            ]}
+            vlines={latencyLines(one.la, one.lb)}
             series={[
               { y: Array.from(one.ga), color: 'var(--accent)' },
               { y: Array.from(one.gb), color: 'var(--c-pitfall)' },

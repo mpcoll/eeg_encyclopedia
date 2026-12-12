@@ -101,6 +101,10 @@ export default function NOSynchrony() {
   const syncTrace = sig ? sig.t.map((ti) => ampSync * Math.sin(2 * Math.PI * 10 * ti)) : [];
   const sum = asyncTrace.map((v, i) => v + syncTrace[i]);
   const lim = Math.max(1, ...sum.map(Math.abs)) * 1.1;
+  // Plot in thousands or millions of single-source amplitudes, so the tick labels stay short.
+  const yScale = lim >= 1e6 ? 1e6 : lim >= 1e4 ? 1e3 : 1;
+  const scaled = (y: number[]) => (yScale === 1 ? y : y.map((v) => v / yScale));
+  const yLabel = yScale === 1 ? 'Amplitude (one source = 1)' : `Amplitude (× ${yScale === 1e6 ? '1 million' : '1000'})`;
   const cross = p > 0 && p < 100 ? (1 - p / 100) / (p / 100) ** 2 : NaN;
 
   return (
@@ -118,12 +122,12 @@ export default function NOSynchrony() {
               width={400}
               height={260}
               xLabel="Time (s)"
-              yLabel="Amplitude (one source = 1)"
-              yDomain={[-lim, lim]}
+              yLabel={yLabel}
+              yDomain={[-lim / yScale, lim / yScale]}
               series={[
-                { y: asyncTrace, color: 'var(--c-pitfall)', label: 'out of phase' },
-                { y: syncTrace, color: 'var(--accent)', label: 'in phase' },
-                { y: sum, color: 'var(--text)', label: 'sum' },
+                { y: scaled(asyncTrace), color: 'var(--c-pitfall)', label: 'out of phase' },
+                { y: scaled(syncTrace), color: 'var(--accent)', label: 'in phase' },
+                { y: scaled(sum), color: 'var(--text)', label: 'sum' },
               ]}
             />
             <p className="demo-note">
