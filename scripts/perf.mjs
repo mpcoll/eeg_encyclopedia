@@ -58,7 +58,7 @@ function pending(index) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const t = n.textContent.trim();
       // "Loading …", or a progress message such as "Computing… 3 of 40" or "Simulating…".
-      if ((/^Loading\b/.test(t) || /^(Computing|Simulating|Fitting|Decoding|Running|Estimating)\b.*…/.test(t)) && !n.parentElement?.closest('.code-panel'))
+      if ((/^Loading\b/.test(t) || /^(Computing|Simulating|Fitting|Decoding|Running|Estimating)\b.*…/i.test(t)) && !n.parentElement?.closest('.code-panel'))
         return /^Loading/.test(t) ? 'loading' : 'computing';
     }
   }
