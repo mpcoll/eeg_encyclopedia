@@ -3,49 +3,29 @@
  * the original signal (as in the paper) or recomputed at each scale.
  */
 import { useEffect, useState } from 'react';
-import { coarseGrain, colouredNoise, sampleEntropy, std } from '../../../lib/dsp/complexity';
+import type { CxCostaCurves as Curves } from './cxCosta.worker';
 import CodeBlock from '../CodeBlock';
 import { LinePlot, Segmented } from '../ui';
 import { cxCostaCode } from './code/complexity';
 import Legend from './Legend';
 
-const N = 16384;
 const SCALES = Array.from({ length: 20 }, (_, i) => i + 1);
 type Mode = 'fixed' | 'rescaled';
-interface Curves {
-  white: Record<Mode, number[]>;
-  pink: Record<Mode, number[]>;
-}
 
 export default function CXCosta() {
   const [mode, setMode] = useState<Mode>('fixed');
   const [curves, setCurves] = useState<Curves | null>(null);
   const [progress, setProgress] = useState(0);
 
+  // Sample entropy at 20 scales takes tens of seconds on a phone: computed in a Web Worker
+  // (cxCosta.worker.ts), which reports its progress.
   useEffect(() => {
-    let cancelled = false;
-    const sig = { white: colouredNoise(N, 160, { exponent: 0 }, 11), pink: colouredNoise(N, 160, { exponent: 1 }, 12) };
-    const out: Curves = { white: { fixed: [], rescaled: [] }, pink: { fixed: [], rescaled: [] } };
-    const jobs: { s: 'white' | 'pink'; tau: number }[] = [];
-    SCALES.forEach((tau) => (['white', 'pink'] as const).forEach((s) => jobs.push({ s, tau })));
-    let j = 0;
-    const step = () => {
-      if (cancelled) return;
-      const { s, tau } = jobs[j];
-      const x = sig[s];
-      const y = coarseGrain(x, tau);
-      out[s].fixed.push(sampleEntropy(y, 2, 0.15 * std(x)));
-      out[s].rescaled.push(sampleEntropy(y, 2, 0.15 * std(y)));
-      j++;
-      setProgress(j / jobs.length);
-      if (j < jobs.length) setTimeout(step, 0);
-      else setCurves(out);
+    const w = new Worker(new URL('./cxCosta.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<{ progress?: number; curves?: Curves }>) => {
+      if (e.data.progress !== undefined) setProgress(e.data.progress);
+      if (e.data.curves) setCurves(e.data.curves);
     };
-    const t = setTimeout(step, 100);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
+    return () => w.terminate();
   }, []);
 
   return (
