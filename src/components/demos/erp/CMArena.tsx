@@ -6,24 +6,15 @@
  * number of trials.
  */
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { gaussian, rng } from '../../../lib/dsp/random';
 import { Checkbox, LinePlot, Segmented, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
-import { CMP_TIMES, expectedAverage, simulateAverage, type CmpSimParams } from './cmpSim';
-import { MEASURES, finite, mean, sd, type MeasureId } from './cmpMeasures';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
+import { CMP_TIMES, type CmpSimParams } from './cmpSim';
+import { MEASURES } from './cmpMeasures';
+import { CMP_WINDOWS, NS, R, type CmArenaResult, type CmpWinKey, type Row } from './cmArenaCompute';
 import { arenaCode } from './code/compareErp';
 
-const NS = [5, 10, 20, 40, 80, 160];
-const R = 300;
-const R_CURVE = 400;
-export const CMP_WINDOWS = {
-  narrow: { t0: 0.35, t1: 0.45, label: '350–450 ms' },
-  std: { t0: 0.3, t1: 0.6, label: '300–600 ms' },
-  wide: { t0: 0.2, t1: 0.8, label: '200–800 ms' },
-} as const;
-export type CmpWinKey = keyof typeof CMP_WINDOWS;
-const AMP: MeasureId[] = ['peak', 'mean', 'area', 'adaptive'];
-const LAT: MeasureId[] = ['peakLat', 'fpl', 'fal', 'centroid'];
+export { CMP_WINDOWS, type CmpWinKey } from './cmArenaCompute';
 const CURVE_COLORS: Record<string, string> = {
   peak: 'var(--c-pitfall)',
   mean: 'var(--accent)',
@@ -32,24 +23,6 @@ const CURVE_COLORS: Record<string, string> = {
 };
 const sgn1 = (v: number) => `${v >= -0.05 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
 const TIMES_MS = Array.from(CMP_TIMES, (t) => 1000 * t);
-
-interface Row {
-  id: MeasureId;
-  nf: number;
-  bias: number;
-  sd: number;
-  sens: number;
-  undefinedPct: number;
-}
-
-/** Noise-free score, and its change for a 1 µV larger (amplitude) or 1 ms later (latency) component. */
-function noiseFree(id: MeasureId, p: CmpSimParams, w: { t0: number; t1: number }) {
-  const m = MEASURES[id];
-  const nf = m.f(expectedAverage(p), CMP_TIMES, w);
-  // amplitude: +1 µV; latency: +20 ms = 5 samples (a 1 ms shift is below the 4 ms sample spacing of the peak), per ms
-  const moved = m.kind === 'amplitude' ? expectedAverage({ ...p, amp: p.amp + 1 }) : expectedAverage(p, 0.02);
-  return { nf, sens: (m.f(moved, CMP_TIMES, w) - nf) / (m.kind === 'amplitude' ? 1 : 20) };
-}
 
 export default function CMArena() {
   const [ready, setReady] = useState(false);
@@ -69,40 +42,12 @@ export default function CMArena() {
   );
   const sim = useDeferredValue(useMemo(() => ({ params, win, seed }), [params, win, seed]));
 
-  const result = useMemo(() => {
-    if (!ready) return null;
-    const { params: p, win: wk, seed: s } = sim;
-    const w = CMP_WINDOWS[wk];
-    const randn = gaussian(rng(1000 * s + 17));
-    const ids = [...AMP, ...LAT];
-    const vals: Record<string, number[]> = Object.fromEntries(ids.map((id) => [id, []]));
-    const examples: Float64Array[] = [];
-    for (let r = 0; r < R; r++) {
-      const y = simulateAverage(p, randn);
-      if (r < 3) examples.push(y);
-      for (const id of ids) vals[id].push(MEASURES[id].f(y, CMP_TIMES, w));
-    }
-    const rows: Row[] = ids.map((id) => {
-      const { nf, sens } = noiseFree(id, p, w);
-      const v = finite(vals[id]);
-      return { id, nf, bias: mean(v) - nf, sd: sd(v), sens, undefinedPct: (100 * (R - v.length)) / R };
-    });
-    // Bias of the amplitude measures against the number of trials, in µV of the true P3
-    const curves = AMP.map((id) => ({ id, ys: [] as number[] }));
-    for (const n of NS) {
-      const q = { ...p, nTrials: n };
-      const ref = AMP.map((id) => noiseFree(id, q, w));
-      // the same random numbers for every N, so that the curves are smooth in N
-      const rn = gaussian(rng(1000 * s + 31));
-      const v: number[][] = AMP.map(() => []);
-      for (let r = 0; r < R_CURVE; r++) {
-        const y = simulateAverage(q, rn);
-        AMP.forEach((id, j) => v[j].push(MEASURES[id].f(y, CMP_TIMES, w)));
-      }
-      AMP.forEach((_, j) => curves[j].ys.push((mean(finite(v[j])) - ref[j].nf) / ref[j].sens));
-    }
-    return { rows, examples, expected: expectedAverage(p), w, curves };
-  }, [ready, sim]);
+  // 300 simulated averages per measure and 400 per point of the bias curves: seconds on a phone, so
+  // computed in a Web Worker; while new settings are computed, the previous result stays (dimmed).
+  const { result, busy } = useWorkerResult<{ params: CmpSimParams; win: CmpWinKey; seed: number }, CmArenaResult>(
+    () => new Worker(new URL('./cmArena.worker.ts', import.meta.url), { type: 'module' }),
+    ready ? sim : null,
+  );
 
   const row = (r: Row) => {
     const m = MEASURES[r.id];
@@ -150,7 +95,7 @@ export default function CMArena() {
       </div>
 
       {result ? (
-        <>
+        <div style={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
           <LinePlot
             x={TIMES_MS}
             height={230}
@@ -213,7 +158,7 @@ export default function CMArena() {
               </span>
             ))}
           </div>
-        </>
+        </div>
       ) : (
         <p className="demo-note">Computing…</p>
       )}

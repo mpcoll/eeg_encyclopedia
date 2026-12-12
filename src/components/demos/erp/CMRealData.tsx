@@ -6,20 +6,14 @@
  * plot gives the SME-implied reliability against the number of rare trials.
  */
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { loadErpcoreTrials, type ErpcoreTrials } from '../../../lib/data/erpcore';
+import { useWorkerResult } from '../../../lib/worker/useWorker';
 import { Checkbox, LinePlot, Slider } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { pearson } from './cmpMeasures';
-import { analyzeReal, realKind, reliabilityCurve, REAL_LABELS, REAL_MEASURES, REAL_WIN, type RealMeasureId, type RealSubject } from './cmpReal';
+import { realKind, REAL_LABELS, REAL_MEASURES, REAL_WIN, type RealMeasureId } from './cmpReal';
+import { CURVE_NS, NS, N_BOOT, N_BOOT_CURVE, N_SHUFFLES, N_SPLITS, type CmRealOut } from './cmRealCompute';
 import { realCode } from './code/compareErp';
 
-/** Rare trials per participant; the last step (Infinity) uses every accepted trial. 26 is the smallest count any participant has. */
-const NS = [6, 8, 12, 16, 20, 26, Infinity];
-const CURVE_NS = [6, 8, 12, 16, 20, 26];
-const N_BOOT = 100;
-const N_SPLITS = 50;
-const N_SHUFFLES = 20;
-const N_BOOT_CURVE = 50;
 const COLORS: Record<RealMeasureId, string> = {
   mean: 'var(--accent)',
   peak: 'var(--c-pitfall)',
@@ -28,55 +22,26 @@ const COLORS: Record<RealMeasureId, string> = {
   fal: 'var(--text)',
 };
 
-interface Loaded {
-  times: Float64Array;
-  timesMs: number[];
-  sfreq: number;
-  subjects: RealSubject[];
-  ids: number[];
-}
-
-function prepare(d: ErpcoreTrials): Loaded {
-  return {
-    times: d.times,
-    timesMs: Array.from(d.times, (t) => 1000 * t),
-    sfreq: d.meta.sfreq,
-    subjects: d.subjects.map((s) => ({
-      rare: s.trials.rare.filter((_, i) => !s.flagged.rare[i]),
-      frequent: s.trials.frequent.filter((_, i) => !s.flagged.frequent[i]),
-    })),
-    ids: d.subjects.map((s) => s.subject),
-  };
-}
-
 export default function CMRealData() {
   const [ready, setReady] = useState(false);
-  const [data, setData] = useState<Loaded | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [nIdx, setNIdx] = useState(NS.length - 1);
   const [lowpass, setLowpass] = useState(false);
   const [seed, setSeed] = useState(1);
   useEffect(() => setReady(true), []);
-  useEffect(() => {
-    if (!ready) return;
-    let alive = true;
-    loadErpcoreTrials('p3')
-      .then((d) => alive && setData(prepare(d)))
-      .catch((e) => alive && setError(String(e?.message ?? e)));
-    return () => {
-      alive = false;
-    };
-  }, [ready]);
 
   const nRare = NS[nIdx];
   const opts = useDeferredValue(useMemo(() => ({ nRare, lowpass, seed }), [nRare, lowpass, seed]));
-  const result = useMemo(
-    () => (data ? analyzeReal(data.subjects, data.times, data.sfreq, { ...opts, nBoot: N_BOOT, nSplits: N_SPLITS, nShuffles: N_SHUFFLES }) : null),
-    [data, opts],
+  // Loading the trials and the bootstrap, split-half and shuffle analyses take seconds on a phone:
+  // done in a Web Worker. While new settings are computed, the previous result stays (dimmed).
+  const out = useWorkerResult<{ nRare: number; lowpass: boolean; seed: number }, CmRealOut>(
+    () => new Worker(new URL('./cmReal.worker.ts', import.meta.url), { type: 'module' }),
+    ready ? opts : null,
   );
-  // Fixed: unfiltered averages, first random subsample
-  const curve = useMemo(() => (data ? reliabilityCurve(data.subjects, data.times, data.sfreq, CURVE_NS, false, 1, N_BOOT_CURVE) : null), [data]);
-  const stale = opts.nRare !== nRare || opts.lowpass !== lowpass || opts.seed !== seed;
+  const error = out.error;
+  const result = out.result?.result ?? null;
+  const curve = out.result?.curve ?? null;
+  const data = out.result;
+  const stale = out.busy || opts.nRare !== nRare || opts.lowpass !== lowpass || opts.seed !== seed;
 
   const controls = (
     <div className="demo-controls">
