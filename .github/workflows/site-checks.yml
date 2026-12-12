@@ -95,7 +95,8 @@ jobs:
       - run: mkdir -p "$MNE_DATA"
       - run: pip install -r data/requirements.txt -r data/requirements-code.txt
       - if: matrix.mne == 'latest'
-        run: pip install --upgrade mne
+        # The newest MNE, and the newest specparam (pinned to a 2.0 release candidate until 2.0 is out)
+        run: pip install --upgrade mne && pip install --upgrade --pre specparam
       - name: Run it
         run: python data/scripts/run_code.py code-check --report code-report-${{ matrix.mne }}.json
       - uses: actions/upload-artifact@v4

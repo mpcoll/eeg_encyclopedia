@@ -2,7 +2,7 @@
  * Plots shared by the RSA demos: an RDM drawn as a matrix (cells for a few conditions, an image for
  * many) and a line plot with shaded bands (standard error, noise ceiling).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { linearScale, niceTicks, seriesColors } from '../ui';
 import { viridis } from '../../../lib/dsp/colormaps';
 
@@ -76,7 +76,7 @@ export function RdmMatrix(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asImage, n, values, vmin, vmax]);
 
-  const gradId = useMemo(() => `rdm-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `rdm-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cbY = linearScale([vmin, vmax], [m.top + plot, m.top]);
   const cbTicks = niceTicks(vmin, vmax, 4).filter((v) => v >= vmin - 1e-12 && v <= vmax + 1e-12);
   const stops = Array.from({ length: 11 }, (_, i) => ({ off: i / 10, c: rgb(vmin + (i / 10) * (vmax - vmin), vmin, vmax) }));

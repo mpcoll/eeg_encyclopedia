@@ -4,7 +4,7 @@
  * least Gaussian, which are the sources' scalp patterns. With two Gaussian sources ICA has nothing
  * to go on.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { LinePlot, Segmented, Slider, fmt, linearScale, niceTicks } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { correlation, fastica, kurtosis, matMul, pca } from '../../../lib/dsp/ica';
@@ -61,7 +61,7 @@ function Scatter(props: {
   const xt = niceTicks(-mx, mx, 4);
   const yt = niceTicks(-my, my, 4);
   const step = Math.max(1, Math.floor(x.length / 900));
-  const clipId = useMemo(() => `ic-${Math.random().toString(36).slice(2)}`, []);
+  const clipId = `ic-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel} vs ${xLabel}`}>
       <defs>

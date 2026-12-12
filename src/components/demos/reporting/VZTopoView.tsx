@@ -2,7 +2,7 @@
  * A topographic map drawn from a vzTopo grid: bitmap, head outline, electrodes, optional contour
  * lines and a colour bar. Shared by the visualization page's demos.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { niceTicks } from '../ui';
 import { contourSegments, type TopoLayout } from './vzTopo';
 
@@ -63,7 +63,7 @@ export default function VZTopoView(props: {
   const R = layout.head * s;
   const px = size / (n - 1);
   const segs = useMemo(() => (contours ?? []).flatMap((lv) => contourSegments(grid, n, lv).map((g) => ({ g, neg: lv < 0, zero: Math.abs(lv) < 1e-12 }))), [contours, grid, n]);
-  const gradId = useMemo(() => `vzt-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `vzt-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const clipId = `${gradId}-c`;
   const stops = Array.from({ length: 17 }, (_, i) => {
     const k = Math.round((i / 16) * 255);

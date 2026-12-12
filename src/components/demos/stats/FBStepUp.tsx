@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { errorRates, experiment, harmonic, outcome, PROCEDURES, rankThreshold, type Procedure } from '../../../lib/dsp/fdrToy';
 import CodeBlock from '../CodeBlock';
-import { Segmented, Slider } from '../ui';
+import { Segmented, Slider, px } from '../ui';
 import { fbStepUpCode } from './code/statsPy';
 import { useDebounced } from './statsShared';
 
@@ -56,10 +56,10 @@ export default function FBStepUp() {
   const W = 640;
   const H = 300;
   const mg = { top: 14, right: 16, bottom: 42, left: 52 };
-  const sx = (r: number) => mg.left + ((r - 0.5) / m) * (W - mg.left - mg.right);
+  const sx = (r: number) => px(mg.left + ((r - 0.5) / m) * (W - mg.left - mg.right));
   const sy = (p: number) => {
     const e = Math.max(LOG_MIN, Math.log10(Math.max(p, 1e-300)));
-    return mg.top + (e / LOG_MIN) * (H - mg.top - mg.bottom);
+    return px(mg.top + (e / LOG_MIN) * (H - mg.top - mg.bottom));
   };
   const ranks = Array.from({ length: m }, (_, i) => i + 1);
   const path = (q: Procedure) => ranks.map((r, i) => `${i ? 'L' : 'M'}${sx(r - (i === 0 ? 0.5 : 0)).toFixed(1)},${sy(rankThreshold(q, r, m, ALPHA)).toFixed(1)}`).join('') + `L${sx(m + 0.5).toFixed(1)},${sy(rankThreshold(q, m, m, ALPHA)).toFixed(1)}`;

@@ -3,7 +3,7 @@
  * centred on the vertex; front at the top, right on the right). The head outline is drawn at 90° from
  * the vertex; the map extends to MAX_ANGLE so that low electrodes (TP9/TP10, Iz) are included.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { colormaps } from '../../../lib/dsp/colormaps';
 import { niceTicks } from '../ui';
 import type { Vec3 } from '../../../lib/dsp/sphereEEG';
@@ -74,7 +74,6 @@ export default function HeadMap(props: {
     setHref(canvas.toDataURL());
   }, [values, vmax]);
 
-  const W = 360;
   const H = title ? 300 : 280;
   const top = title ? 22 : 4;
   const R = 130;
@@ -85,16 +84,20 @@ export default function HeadMap(props: {
     const [px, py] = project(u);
     return [cx + px * R, cy - py * R];
   };
-  const gradId = useMemo(() => `hm-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `hm-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cmap = colormaps.rdbu;
   const stops = Array.from({ length: 11 }, (_, i) => {
     const k = Math.round((i / 10) * 255);
     return { off: i / 10, c: `rgb(${cmap[k * 3]},${cmap[k * 3 + 1]},${cmap[k * 3 + 2]})` };
   });
-  const cbX = W - 52;
+  const ticks = niceTicks(-vmax, vmax, 6);
+  // The colour bar sits right of the head, as far right as its longest tick label allows; very long
+  // labels widen the drawing rather than run off it.
+  const labelW = Math.max(...ticks.map((t) => String(t).length)) * 6.6;
+  const W = Math.max(360, cx + R + 30 + labelW);
+  const cbX = Math.max(cx + R + 8, W - 20 - labelW);
   const cbTop = cy - R * 0.85;
   const cbH = R * 1.7;
-  const ticks = niceTicks(-vmax, vmax, 6);
 
   return (
     <svg className="demo-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title ?? 'Scalp map'}>

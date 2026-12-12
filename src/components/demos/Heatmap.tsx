@@ -3,7 +3,7 @@
  * Rows are frequencies (bottom = lowest); the y axis is log-scaled when the
  * frequencies are log-spaced (rows are drawn evenly by index either way).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { colormaps, type ColormapName } from '../../lib/dsp/colormaps';
 import { linearScale, niceTicks } from './ui';
 
@@ -114,7 +114,7 @@ export default function Heatmap(props: HeatmapProps) {
 
   const cbTicks = niceTicks(vmin, vmax, 4);
   const cbY = linearScale([vmin, vmax], [m.top + plotH, m.top]);
-  const gradId = useMemo(() => `cb-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `cb-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cmap = colormaps[colormap];
   const stops = Array.from({ length: 11 }, (_, i) => {
     const k = Math.round((i / 10) * 255);

@@ -2,7 +2,7 @@
  * Shared plots for the decoding and temporal-generalization pages: a decoding time-course plot
  * (thin per-participant lines, a band, significance bars) and a train × test generalization matrix.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { colormaps } from '../../../lib/dsp/colormaps';
 import { linearScale, niceTicks } from '../ui';
 
@@ -204,7 +204,7 @@ export function TGMatrix(props: {
     return d;
   }, [mask, T, cell, m.left, m.top]);
 
-  const gradId = useMemo(() => `tg-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `tg-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cm = colormaps.rdbu;
   const stops = Array.from({ length: 11 }, (_, i) => {
     const k = Math.round((i / 10) * 255);

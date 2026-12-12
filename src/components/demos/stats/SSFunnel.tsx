@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { rng } from '../../../lib/dsp/random';
 import { criticalD, designErrors, eggerIntercept, fixedEffectMean, seD, simulateLiterature } from '../../../lib/dsp/smallStudies';
-import { Checkbox, LinePlot, Slider } from '../ui';
+import { Checkbox, LinePlot, Slider, px } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { funnelCode } from './code/smallStudies';
 
@@ -36,9 +36,9 @@ export default function SSFunnel() {
   const H = 300;
   const m = { l: 56, r: 14, t: 10, b: 40 };
   const xd: [number, number] = [-1.6, 2.4];
-  const sx = (v: number) => m.l + ((Math.max(xd[0], Math.min(xd[1], v)) - xd[0]) / (xd[1] - xd[0])) * (W - m.l - m.r);
+  const sx = (v: number) => px(m.l + ((Math.max(xd[0], Math.min(xd[1], v)) - xd[0]) / (xd[1] - xd[0])) * (W - m.l - m.r));
   const ly = (n: number) => (Math.log(n) - Math.log(N_MIN)) / (Math.log(N_MAX) - Math.log(N_MIN));
-  const sy = (n: number) => H - m.b - ly(n) * (H - m.t - m.b);
+  const sy = (n: number) => px(H - m.b - ly(n) * (H - m.t - m.b));
   const bound = (sign: number) => CURVE_N.map((n, i) => `${i ? 'L' : 'M'}${sx(sign * criticalD(n)).toFixed(1)},${sy(n).toFixed(1)}`).join('');
   const xt = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2];
   const yt = [5, 10, 20, 50, 100, 200];

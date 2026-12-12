@@ -4,7 +4,7 @@
  * canvas image (ERP image, matrices).
  */
 import { useEffect, useRef } from 'react';
-import { linearScale, niceTicks } from '../ui';
+import { linearScale, niceTicks, px } from '../ui';
 
 function path(x: ArrayLike<number>, y: ArrayLike<number>, sx: (v: number) => number, sy: (v: number) => number) {
   let d = '';
@@ -52,9 +52,10 @@ export function BandPlot(props: {
   for (const b of props.bands ?? []) for (let i = 0; i < b.lo.length; i++) all.push(b.lo[i], b.hi[i]);
   const fin = all.filter(Number.isFinite);
   const yd = props.yDomain ?? [Math.min(...fin), Math.max(...fin)];
-  const sx = linearScale([x[0], x[x.length - 1]], [m.left, W - m.right]);
+  const sxR = linearScale([x[0], x[x.length - 1]], [m.left, W - m.right]);
+  const sx = (v: number) => px(sxR(v));
   const syR = linearScale(yd, [H - m.bottom, m.top]);
-  const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syR(v)));
+  const sy = (v: number) => px(Math.max(m.top - 2, Math.min(H - m.bottom + 2, syR(v))));
   const xt = niceTicks(x[0], x[x.length - 1], 6);
   const yt = niceTicks(yd[0], yd[1], 4);
   // Vertical-line labels: right of the line, or left of it near the right edge; a label that would

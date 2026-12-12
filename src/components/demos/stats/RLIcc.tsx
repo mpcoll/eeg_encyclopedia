@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { gaussian, rng } from '../../../lib/dsp/random';
 import { icc, pearson } from '../../../lib/dsp/reliability';
-import { Slider } from '../ui';
+import { Slider, px } from '../ui';
 import CodeBlock from '../CodeBlock';
 import { iccCode } from './code/reliability';
 
@@ -40,8 +40,8 @@ export default function RLIcc() {
   const lo = Math.floor(Math.min(...all)) - 0.5;
   const hi = Math.ceil(Math.max(...all)) + 0.5;
   const size = Math.min(W - m.l - m.r, H - m.t - m.b);
-  const sx = (v: number) => m.l + ((v - lo) / (hi - lo)) * size;
-  const sy = (v: number) => m.t + size - ((v - lo) / (hi - lo)) * size;
+  const sx = (v: number) => px(m.l + ((v - lo) / (hi - lo)) * size);
+  const sy = (v: number) => px(m.t + size - ((v - lo) / (hi - lo)) * size);
   const ticks: number[] = [];
   for (let v = Math.ceil(lo); v <= hi; v++) ticks.push(v);
   const popRel = 1 / (1 + errSd * errSd);

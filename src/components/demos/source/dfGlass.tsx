@@ -4,7 +4,7 @@
  * goodness-of-fit volume (10 mm grid), dipoles as arrows and true sources as rings. SVG with the
  * silhouette rendered once into bitmap masks, so the colours follow the theme (--fig-* tokens).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { SourceMesh } from '../../../lib/data/sourceModel';
 import type { VolumeLeadfield } from '../../../lib/data/sourceVolume';
 import { viridis } from '../../../lib/dsp/colormaps';
@@ -125,7 +125,7 @@ export interface GlassBrainProps {
 export default function GlassBrain(props: GlassBrainProps) {
   const { mesh } = props;
   const [masks, setMasks] = useState<Masks | null>(null);
-  const uid = useMemo(() => `gb${Math.random().toString(36).slice(2, 8)}`, []);
+  const uid = `gb${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   useEffect(() => {
     if (mesh) setMasks(makeMasks(mesh));
   }, [mesh]);

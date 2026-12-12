@@ -3,7 +3,7 @@
  * embedded bitmap, a diverging or sequential colour map and an optional mask: cells outside it are
  * faded, and the mask's outline is drawn. Optional outline boxes mark a planted (true) effect.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { colormaps, type ColormapName } from '../../../lib/dsp/colormaps';
 import { linearScale, niceTicks } from '../ui';
 
@@ -100,7 +100,7 @@ export default function TFChanTime(props: ChanTimeProps) {
   const tTicks = niceTicks(times[0], times[nT - 1], 6);
   const cbTicks = niceTicks(vmin, vmax, 6);
   const cbY = linearScale([vmin, vmax], [m.top + plotH, m.top]);
-  const gradId = useMemo(() => `ct-${Math.random().toString(36).slice(2)}`, []);
+  const gradId = `ct-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const cmap = colormaps[colormap];
   const stops = Array.from({ length: 11 }, (_, i) => {
     const k = Math.round((i / 10) * 255);

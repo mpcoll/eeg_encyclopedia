@@ -33,6 +33,12 @@ export function Slider(props: {
 }
 
 /* ---------- Scales & ticks ---------- */
+/**
+ * A screen coordinate rounded to 0.01: server and browser can differ in the last digits of the same
+ * computation, which React reports as a hydration mismatch; for pixel positions only.
+ */
+export const px = (v: number) => Math.round(v * 100) / 100;
+
 export function linearScale(domain: [number, number], range: [number, number]) {
   const [d0, d1] = domain;
   const [r0, r1] = range;
@@ -148,10 +154,10 @@ export function LinePlot(props: {
   const yDomain = props.yDomain ?? [Math.min(...allY), Math.max(...allY)];
   const sxLin = linearScale(xLog ? [Math.log10(xDomain[0]), Math.log10(xDomain[1])] : xDomain, [m.left, W - m.right]);
   const sx0 = xLog ? (v: number) => sxLin(Math.log10(Math.max(v, 1e-12))) : sxLin;
-  const sx = (v: number) => Math.max(m.left, Math.min(W - m.right, sx0(v)));
+  const sx = (v: number) => px(Math.max(m.left, Math.min(W - m.right, sx0(v))));
   const syRaw = linearScale(yDomain, [H - m.bottom, m.top]);
   // Clamp so out-of-range values don't draw outside the plot.
-  const sy = (v: number) => Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v)));
+  const sy = (v: number) => px(Math.max(m.top - 2, Math.min(H - m.bottom + 2, syRaw(v))));
   const plotW = W - m.left - m.right;
   const spanRows = spans?.some((s) => s.label) ? 1 : 0; // vertical-line labels go below span labels
   const xt = xLog ? thinLogTicks(logTicks(xDomain[0], xDomain[1]), plotW) : niceTicks(xDomain[0], xDomain[1], Math.max(3, Math.min(6, Math.round(plotW / 60))));
