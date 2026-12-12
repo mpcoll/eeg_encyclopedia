@@ -36,9 +36,9 @@ filters = mne.beamformer.make_lcmv(info, fwd, data_cov, reg=0.05, noise_cov=nois
 R = mne.beamformer.make_lcmv_resolution_matrix(filters, fwd, info)`;
   const base = method.replace('0', '');
   const noDepth = method === 'MNE0' || method === 'dSPM0' || method === 'sLORETA0';
-  const d = base === 'eLORETA' ? 'None  # eLORETA has its own weights' : noDepth ? 'None' : 'depth';
+  const d = base === 'eLORETA' || noDepth ? 'None' : 'depth';
   return `inv = mne.minimum_norm.make_inverse_operator(info, fwd, noise_cov, loose=0.0, fixed=True,
-                                             depth=${d}, rank=rank)
+                                             depth=${d}, rank=rank)${base === 'eLORETA' ? '  # eLORETA has its own weights' : ''}
 R = mne.minimum_norm.make_inverse_resolution_matrix(fwd, inv, method="${base}", lambda2=lambda2)`;
 }
 

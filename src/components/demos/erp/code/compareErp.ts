@@ -67,7 +67,8 @@ def scores(evoked, tmin, tmax):
     sel = np.flatnonzero((t >= tmin - 1e-9) & (t <= tmax + 1e-9))
     i0, i1 = sel[0], sel[-1]
     yw, tw = y[sel], t[sel]
-    _, lat, amp = evoked.get_peak(tmin=tmin, tmax=tmax, mode="pos", return_amplitude=True)
+    # strict=False: a noisy average can be negative throughout the window; its maximum is still the peak
+    _, lat, amp = evoked.get_peak(tmin=tmin, tmax=tmax, mode="pos", return_amplitude=True, strict=False)
     ipk = int(np.argmin(np.abs(t - lat)))
     amp *= 1e6
 

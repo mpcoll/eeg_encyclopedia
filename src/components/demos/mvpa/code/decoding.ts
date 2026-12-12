@@ -13,8 +13,10 @@ export type ScoringKey = 'roc_auc' | 'accuracy';
 export const CLF_PY: Record<ClfKey, string> = {
   lda: 'make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))',
   lda0: 'make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage=None))',
-  logreg: 'make_pipeline(StandardScaler(), LogisticRegression(alpha=1.0))  # alpha = 1/C (scikit-learn >= 1.10)',
+  logreg: 'make_pipeline(StandardScaler(), LogisticRegression(alpha=1.0))',
 };
+/** A comment for the end of the line that builds the classifier (not inside an expression). */
+const clfNote = (k: ClfKey) => (k === 'logreg' ? '  # alpha = 1/C (scikit-learn >= 1.10)' : '');
 
 const IMPORTS = `
 import scipy.stats
@@ -121,7 +123,7 @@ export function liveCode(o: { subject: number; clf: ClfKey; cv: CvKey; scoring: 
 
 SUBJECT = ${o.subject}
 X, y, times = decoding_data("N170", SUBJECT)  # trials x 28 channels x 36 samples; y: 1 = faces, 0 = cars
-CLF = ${CLF_PY[o.clf]}
+CLF = ${CLF_PY[o.clf]}${clfNote(o.clf)}
 ${folds}
 
 
@@ -185,7 +187,7 @@ t = np.argmin(np.abs(times - ${o.timeMs / 1000}))
 Xt = X[:, :, t]  # trials x channels at ${Math.round(o.timeMs)} ms
 
 # A decoder fitted on all trials (no test here: we only look at what it uses)
-clf = ${CLF_PY[o.clf]}.fit(Xt, y)
+clf = ${CLF_PY[o.clf]}.fit(Xt, y)${clfNote(o.clf)}
 w = clf[-1].coef_.ravel() / clf[0].scale_  # weights on the uV data
 pattern = np.cov(Xt.T, bias=True) @ w / (w @ np.cov(Xt.T, bias=True) @ w)  # Haufe et al. (2014), uV
 erp_diff = Xt[y == 1].mean(axis=0) - Xt[y == 0].mean(axis=0)  # faces - cars, uV
