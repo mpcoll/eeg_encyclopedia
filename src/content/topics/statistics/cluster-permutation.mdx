@@ -15,9 +15,10 @@ into clusters, each cluster is scored by its mass (the sum of its t-values), and
 compared with the largest masses obtained after permuting the condition labels. Because real effects are
 spread over neighbouring samples and channels, this is far more sensitive than point-wise corrections to
 broad effects, while still controlling the familywise error rate <Cite id="maris2007" />. The price is in
-what it can claim. A significant cluster means the conditions differ somewhere in the data; it does not mean
-that every point of the cluster differs, and it does not establish when the effect starts or ends, or where it
-is <Cite id="sassenhagen2019" />. The threshold is a free parameter that changes the clusters you find.
+what it can claim. A significant cluster is evidence against the global null hypothesis, that the conditions do
+not differ anywhere in the channels and times tested. The cluster's location and extent describe the data; they
+are not tested. It does not mean that every point of the cluster differs, and it does not establish when the
+effect starts or ends, or where it is <Cite id="sassenhagen2019" />. The threshold is a free parameter that changes the clusters you find.
 </TLDR>
 
 ## Why clusters
@@ -94,9 +95,10 @@ and the familywise error rate is controlled at the level of clusters, not of the
   starts at 180 ms. Points at its edges join because they exceed an uncorrected threshold and touch the core;
   some may be noise, and real effect may lie beyond the edges below threshold. Claims about latency (‘the
   effect started earlier in group A’) need a test of latency.
-- **The cluster’s channels are not tested either.** A cluster spanning 20 electrodes says the effect is
-  somewhere in that set, not that it is present at each, nor that it is absent elsewhere; volume conduction
-  alone spreads one source over most of the scalp.
+- **The cluster’s channels are not tested either.** A significant cluster spanning 20 electrodes rejects the
+  null hypothesis of no difference anywhere in the channels and times tested. Which 20 electrodes it spans
+  describes the data: it does not show that the effect is present at each, confined to them, or absent
+  elsewhere, and volume conduction alone spreads one source over most of the scalp.
 - **Extent is not effect size.** The cluster grows with the number of participants, the smoothness of the data
   (filters spread effects in time) and the threshold; its size or mass is not a measure of how large the effect
   is.

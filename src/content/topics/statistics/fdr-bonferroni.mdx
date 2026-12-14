@@ -87,7 +87,7 @@ orders of magnitude stricter than a single a priori test.
 | maxT | FWER, strong | exchangeability under the null (sign flips: symmetric differences) | the same, with more power |
 | BH | FDR | independence or positive dependence | about 5% of the declared points are expected to be false |
 | BY | FDR | none | the same, under any dependence |
-| cluster test | FWER of clusters, weak for points | exchangeability | there is an effect somewhere in this cluster ([cluster-based permutation](../cluster-permutation/)) |
+| cluster test | FWER of clusters, weak for points | exchangeability | the conditions differ somewhere in the data tested; the cluster's location and extent are descriptive ([cluster-based permutation](../cluster-permutation/)) |
 
 <Choosing>
 - **Assumes:** a valid test at each point (paired or one-sample t-tests here). maxT also needs exchangeability:

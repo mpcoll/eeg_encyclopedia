@@ -148,7 +148,7 @@ print(f"maximum-statistic threshold {max_thresh:.3f}")`
 
 # Combrisson & Jerbi (2015): accuracy that pure guessing exceeds with p = .05 on n trials
 from scipy.stats import binom
-print("binomial chance level", binom.ppf(0.95, len(y), 0.5) / len(y))`
+print("binomial p < .05 threshold", binom.ppf(0.95, len(y), 0.5) / len(y))`
       : ''
   }
 `;

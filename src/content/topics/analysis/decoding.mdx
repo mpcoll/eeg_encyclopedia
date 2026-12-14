@@ -91,7 +91,7 @@ $$
 
 the probability that a random class-1 trial outscores a random class-0 trial (Mann–Whitney $U / n_1 n_0$).
 
-**Binomial chance level.** For accuracy on $n$ independent test trials and $c$ balanced classes, the
+**Binomial significance threshold.** For accuracy on $n$ independent test trials and $c$ balanced classes, the
 score that random guessing exceeds with probability $\alpha$ is $F^{-1}(1 - \alpha;\, n, 1/c) / n$,
 with $F$ the binomial distribution function <Cite id="combrisson2015" />. For $n = 150$ and $\alpha = .05$ it is 0.57.
 
@@ -108,10 +108,11 @@ shrinkage, $A$ is proportional to $\mu_1 - \mu_0$, the ERP difference.
 
 ## Is it above chance?
 
-**In one participant.** 0.5 (or 50%) is the <Term id="chance-level">chance level</Term> only for infinitely many trials. With finite
-samples a classifier that learns nothing scatters around it: on pure Gaussian noise, two-class decoding
-with small samples can reach 70% accuracy or more <Cite id="combrisson2015" />. Compare the observed score
-with a binomial threshold (accuracy only, and it assumes independent test trials) or, better, with a
+**In one participant.** For two balanced classes, 0.5 (or 50%) is the <Term id="chance-level">chance level</Term>:
+the expected score of random guessing, whatever the number of trials. What the number of trials changes
+is how far observed scores scatter around it, and so the score needed to show that decoding is above
+chance: on pure Gaussian noise, two-class decoding with small samples can reach 70% accuracy or more
+<Cite id="combrisson2015" />. Compare the observed score with a binomial threshold (accuracy only, and it assumes independent test trials) or, better, with a
 **permutation null**: shuffle the labels, rerun the whole pipeline, cross-validation included, and see how
 often shuffled data do as well. Taking each shuffle's maximum over time points gives one threshold that
 corrects for testing every time point, as in the demo above.
@@ -132,8 +133,8 @@ describe; at the least, show every participant's curve, as in the demo below.
 Two things are worth noticing. The **N170 cluster starts at 81 ms**, before the N170 itself: faces and
 cars also differ in low-level properties that the visual P1 is sensitive to, and decoding has no way to
 know which differences you care about. And the cluster's edges are themselves uncertain: a cluster test
-controls the error rate for the claim that there is an effect somewhere in the cluster, not for its
-onset or offset <Cite id="sassenhagen2019" />. Resampling, low-pass and high-pass filters can also move
+controls the error rate for the claim that decoding exceeds chance somewhere in the time range tested,
+not for the cluster's onset or offset <Cite id="sassenhagen2019" />. Resampling, low-pass and high-pass filters can also move
 information earlier in time (see Pitfalls).
 
 ## Weights are not patterns
@@ -220,8 +221,9 @@ categories.
   starts at 81 ms <Cite id="sassenhagen2019" />.
 - **Accuracy with unbalanced classes.** With four frequent trials for every rare one, a classifier that
   always says "frequent" scores 80%. Use AUC or balanced accuracy, or balance the classes.
-- **Treating 50% as chance in small samples.** With few trials chance scores scatter widely
-  <Cite id="combrisson2015" />; use permutations.
+- **Treating any score above 50% as above chance.** 50% is the expected chance score, but with few
+  trials chance scores scatter widely around it <Cite id="combrisson2015" />; test against a binomial
+  threshold or, better, a permutation null.
 - **Comparing scores across pipelines.** <Term id="pseudo-trials">Pseudo-trial</Term> size, the number of trials, the number of channels
   and the classifier all change the score. A higher AUC on averages is not more information.
 - **Plotting weights as brain maps.** Transform them into patterns first <Cite id="haufe2014" />.
@@ -294,8 +296,9 @@ and that the score be reported with its chance level <Cite id="pernet2020" />.
 > with shrinkage LDA (Ledoit–Wolf; scikit-learn 1.10, MNE-Python 1.13) after z-scoring each channel within
 > the training folds, using stratified 5-fold cross-validation and ROC AUC as the score. Group-level
 > decoding was tested against 0.5 with a one-sided cluster-based permutation test over time (cluster-forming
-> threshold p < .05, 1000 permutations); decoding was above chance from 81 to 601 ms (p < .001), peaking at
-> 141 ms (mean AUC = 0.74)."*
+> threshold p < .05, 1000 permutations). One cluster was significant (p < .001); it extended from 81 to
+> 601 ms, and the group AUC peaked at 141 ms (mean AUC = 0.74). Because cluster tests do not establish
+> the latency of an effect (Sassenhagen & Draschkow, 2019), this extent is descriptive."*
 </Reporting>
 
 ## Key references

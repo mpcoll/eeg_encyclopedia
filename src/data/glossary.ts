@@ -842,7 +842,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   },
   'chance-level': {
     term: 'Chance level (decoding)',
-    definition: 'The score of a classifier that has learned nothing: 50% accuracy or 0.5 AUC for two balanced classes in the limit of infinite trials. With few trials, chance scores scatter widely around it, so a single participant’s 60% can be noise (Combrisson & Jerbi, 2015); test against a permutation null instead.',
+    definition: 'The expected score of random guessing: 50% accuracy or 0.5 AUC for two balanced classes, whatever the number of trials. The number of trials changes how widely chance scores scatter around it, and so the score needed to show above-chance decoding: with few trials a single participant’s 60% can be noise (Combrisson & Jerbi, 2015). Test against a binomial threshold or a permutation null, not against 50%.',
     see: 'analysis/decoding',
   },
   'temporal-generalization': {
