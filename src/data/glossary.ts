@@ -93,7 +93,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   },
   'zero-phase-filter': {
     term: 'Zero-phase filter',
-    definition: 'A filter that delays no frequency, so peaks keep their latencies. It is non-causal: each output sample depends on later input too, so filtered activity can start before it does in the data. MNE’s default FIR filters are zero-phase; IIR filters are made zero-phase by filtering forwards and then backwards.',
+    definition: 'A filter that delays no frequency. It can still change a component’s shape, amplitude and peak latency by removing part of its frequency content. It is non-causal: each output sample depends on later input too, so filtered activity can start before it does in the data. MNE’s default FIR filters are zero-phase; IIR filters are made zero-phase by filtering forwards and then backwards.',
     see: 'preprocessing/filtering',
   },
   'causal-filter': {

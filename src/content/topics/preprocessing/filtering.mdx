@@ -95,8 +95,11 @@ delayed by different amounts. To remove that delay, MNE applies it **forwards an
 
 ## Zero-phase and causal filters
 
-A <Term id="zero-phase-filter">zero-phase filter</Term> moves no peak in time: MNE's default FIR filters
-are symmetric, and their delay is removed. But a symmetric impulse response reaches into the past and
+A <Term id="zero-phase-filter">zero-phase filter</Term> delays no frequency: MNE's default FIR filters
+are symmetric, and their delay is removed. That does not mean peaks stay where they were. A filter that
+removes part of a component's frequency content changes its shape and amplitude, and where components
+overlap, the maximum of their sum can move: in the real-data demo below, a 2 Hz zero-phase high-pass
+moves the P3 peak from 586 to 402 ms. A symmetric impulse response reaches into the past and
 the future, so each filtered sample depends on later samples too. Such a filter is **non-causal**:
 filtered activity can begin before the real activity does, and a slow component can leak into the
 baseline and the early time range. A <Term id="causal-filter">causal filter</Term> uses only present and
@@ -104,8 +107,10 @@ past samples, so nothing appears before it happened; the price is a delay. In MN
 turns the FIR filter into a minimum-phase filter (the shortest delay a causal filter with that gain can
 have), and `phase="forward"` applies an IIR filter once.
 
-Which to use depends on the question. Peak latencies and component shapes are preserved by zero-phase
-filters. **Onset** latencies are not: non-causal filters can make effects appear to start earlier
+Which to use depends on the question. Zero-phase filtering introduces no phase delay, but it can still
+alter component shapes, amplitudes and measured peak latencies by changing their frequency content; a
+gentle filter (0.1 Hz high-pass, 30–40 Hz low-pass) changes them little. **Onset** latencies are more at
+risk: non-causal filters can make effects appear to start earlier
 <Cite id="vanrullen2011" />, and Rousselet showed that causal high-pass filters avoid this
 <Cite id="rousselet2012" />. Widmann and Schröger pointed out that causal filters delay and distort the
 signal in turn, and recommended them only for onset latencies and where causality is needed

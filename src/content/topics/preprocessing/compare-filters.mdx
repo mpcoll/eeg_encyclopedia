@@ -10,7 +10,8 @@ import DecisionGuide from '../../../components/demos/DecisionGuide.tsx';
 The **cutoff** matters more than the design. A high-pass at 0.1 Hz or lower leaves an ERP almost
 untouched, whatever the design; at 1 Hz, every design shrinks the P3 and distorts the waveform, only in
 different places. **Zero-phase** filters (MNE's default FIR, or a Butterworth applied forwards and
-backwards) keep peak latencies but spread activity to earlier times, into the baseline and earlier
+backwards) delay nothing, though they still reshape a component whose frequencies they remove, and its
+peak can move with it; they also spread activity to earlier times, into the baseline and earlier
 components. **Causal** filters put nothing before it happens, which makes them the tool for **onsets**,
 but they delay and reshape what comes after. Low-pass filters at 30–40 Hz change ERP amplitudes and
 onsets by little; at 10 Hz they do. And the **same number** means different filters in different
