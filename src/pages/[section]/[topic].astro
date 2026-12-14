@@ -22,6 +22,19 @@ const { prev, next } = getPrevNext(topic.id);
 const title = entry?.data.title ?? topic.title;
 const status = entry ? entry.data.status : 'planned';
 const siblings = topic.group.topics.filter((t) => t.slug !== topic.slug);
+
+// Links under the TL;DR to the practical sections this page has (read by TLDR.astro).
+const body = entry?.body ?? '';
+const codeHeading = rendered?.headings.find((h) => h.depth === 2 && /\bcode\b/i.test(h.text));
+const guideHeading = rendered?.headings.find((h) => h.depth === 2 && /^decision guide$/i.test(h.text));
+Astro.locals.practical = [
+  guideHeading && { label: 'Decision guide', href: `#${guideHeading.slug}` },
+  body.includes('<Choosing') && { label: 'When to use it', href: '#choosing' },
+  body.includes('<Decisions') && { label: 'Decisions', href: '#decisions' },
+  body.includes('<Pitfalls') && { label: 'Pitfalls', href: '#pitfalls' },
+  codeHeading && body.includes('<CodeToggle') && { label: 'Code', href: `#${codeHeading.slug}` },
+  body.includes('<Reporting') && { label: 'How to report it', href: '#reporting' },
+].filter((x): x is { label: string; href: string } => !!x);
 ---
 
 <DocLayout

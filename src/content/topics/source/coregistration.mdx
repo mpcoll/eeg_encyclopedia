@@ -24,7 +24,7 @@ digitize when you can, and always look at the result.
 
 ## Why the positions matter
 
-The [leadfield](../source-space/) holds, for every source, the potential it produces at every electrode.
+The [leadfield](../leadfield/) holds, for every source, the potential it produces at every electrode.
 It is computed for a head model *and* a set of electrode positions. If the electrodes were really
 somewhere else, every column of the leadfield is wrong, and the inverse method looks for the sources
 that would explain the data at the wrong places. Because scalp potentials vary smoothly (the skull
@@ -34,7 +34,7 @@ the whole map at once.
 
 The positions enter in two places. The forward model needs them on the scalp of the head model, and
 the head model has to be aligned with the brain it contains. With an individual MRI both are done by
-coregistration. With a template brain (here, [fsaverage](../source-space/)) and template positions there
+coregistration. With a template brain (here, [fsaverage](../template-anatomy/)) and template positions there
 is nothing to align, but the positions are a guess.
 
 ## Where the positions come from
@@ -98,7 +98,7 @@ to the participant’s head (MNE’s coregistration offers uniform or three-axis
 template to the digitized head shape: in simulations, warped template models with accurately measured
 positions came closest to individual models <Cite id="akalinacar2013" />. Which template to use, and
 when fsaverage is a poor stand-in (infants, children, lesions, atrophy), is discussed in
-[Head models: choosing a template](../head-models/#choosing-a-template-is-fsaverage-a-good-default).
+[Individual or template anatomy](../template-anatomy/).
 
 ## What a misplaced cap does
 
@@ -166,7 +166,7 @@ weighting 0.8 (limit 10).
 
 ## A classic result
 
-<ClassicResult cite="wang2001" title="Random electrode errors matter less than noise">
+<ClassicResult cite="wang2001" title="Random electrode errors matter less than noise" finding="Wang and Gotman found that random 5 mm electrode errors moved fitted dipoles by about 5 mm without noise and 2 mm with normal noise, negligible compared with errors caused by noise.">
 #### The study
 Khosla and colleagues had digitized the 31 electrodes of 10–20 caps on ten participants and found them, on
 average, about 4° from their standard positions on a spherical model, which moved dipoles fitted to

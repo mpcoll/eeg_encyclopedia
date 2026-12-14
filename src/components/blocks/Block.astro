@@ -4,11 +4,13 @@ interface Props {
   variant: 'tldr' | 'choose' | 'decide' | 'pitfall' | 'report';
   title: string;
   icon?: string;
+  /** Anchor for the practical-guide links under the TL;DR. */
+  id?: string;
 }
-const { variant, title, icon } = Astro.props;
+const { variant, title, icon, id } = Astro.props;
 ---
 
-<section class={`block block-${variant}`}>
+<section class={`block block-${variant}`} id={id}>
   <div class="block-title">
     {icon && <span class="block-icon" aria-hidden="true" data-pagefind-ignore>{icon}</span>}
     {title}

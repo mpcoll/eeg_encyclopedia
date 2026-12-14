@@ -227,9 +227,11 @@ export const sections: Section[] = [
       {
         title: 'Forward modeling',
         topics: [
-          { slug: 'head-models', title: 'Head models', summary: 'Spherical, BEM and FEM models; tissue conductivities; individual vs template anatomy.', kind: 'method' },
+          { slug: 'head-models', title: 'Head models', summary: 'Spherical, BEM and FEM models and tissue conductivities.', kind: 'method' },
+          { slug: 'template-anatomy', title: 'Individual or template anatomy', summary: 'fsaverage and other templates: when a template is a sound default and when an MRI or an age-matched template is needed.', kind: 'method' },
           { slug: 'coregistration', title: 'Electrode positions and coregistration', summary: 'Digitized vs template positions and coregistration errors.', kind: 'method' },
-          { slug: 'source-space', title: 'Source space and leadfield', summary: 'Surface vs volume source spaces, orientation constraints and the gain matrix.', kind: 'method' },
+          { slug: 'source-space', title: 'Source space', summary: 'Surface vs volume source spaces, spacing and orientation constraints.', kind: 'method' },
+          { slug: 'leadfield', title: 'The leadfield', summary: 'The gain matrix: one scalp map per source, its rank, depth bias and cancellation.', kind: 'method' },
           { slug: 'noise-covariance', title: 'Noise covariance', summary: 'Estimating and regularizing the noise covariance.', kind: 'method' },
         ],
       },

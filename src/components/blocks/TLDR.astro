@@ -1,4 +1,33 @@
 ---
+/** The page summary. On topic pages it ends with links to the page's practical sections
+ *  (choosing, decisions, pitfalls, code, reporting), so a reader can skip the explanation. */
 import Block from './Block.astro';
+const links = Astro.locals.practical ?? [];
 ---
-<Block variant="tldr" title="TL;DR" icon="◆"><slot /></Block>
+<Block variant="tldr" title="TL;DR" icon="◆">
+  <slot />
+  {
+    links.length > 0 && (
+      <nav class="tldr-practical" aria-label="Practical guide on this page" data-pagefind-ignore="all">
+        <span class="tldr-practical-label">In practice:</span>
+        {links.map((l, i) => (
+          <>
+            {i > 0 && <span aria-hidden="true"> · </span>}
+            <a href={l.href}>{l.label}</a>
+          </>
+        ))}
+      </nav>
+    )
+  }
+</Block>
+
+<style>
+  .tldr-practical {
+    margin: 0.6rem 0 0.4rem;
+    font-size: 0.9rem;
+  }
+  .tldr-practical-label {
+    font-weight: 600;
+    margin-right: 0.3rem;
+  }
+</style>

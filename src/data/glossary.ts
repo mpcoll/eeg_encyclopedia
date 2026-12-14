@@ -165,7 +165,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   leadfield: {
     term: 'Leadfield (gain matrix)',
     definition: 'The forward model: how a unit source at each brain location projects to each electrode.',
-    see: 'source/source-space',
+    see: 'source/leadfield',
   },
   'inverse-problem': {
     term: 'Inverse problem',
@@ -272,7 +272,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   'forward-model': {
     term: 'Forward model',
     definition: 'The computation of the scalp potentials produced by a known source, from a head model, a source space and the electrode positions. Its result for every source is the leadfield.',
-    see: 'source/head-models',
+    see: 'source/leadfield',
   },
   'head-model': {
     term: 'Head model (volume conductor)',
@@ -297,7 +297,7 @@ export const glossary: Record<string, GlossaryEntry> = {
   fsaverage: {
     term: 'fsaverage',
     definition: 'FreeSurfer’s template brain, an average of 40 cortical surfaces aligned on their folding patterns, used as a common space for group analyses and, without an individual MRI, as a template anatomy for source modelling.',
-    see: 'source/source-space',
+    see: 'source/template-anatomy',
   },
   coregistration: {
     term: 'Coregistration',

@@ -28,7 +28,7 @@ partner location (nulling and multi-source beamformers), which costs extra noise
 The [minimum-norm family](../minimum-norm/) builds one linear operator from the leadfield and the noise
 covariance, without looking at the data it will be applied to. A beamformer is also linear, but its
 weights depend on the data. For a location with leadfield column $\mathbf{g}$ (the scalp map of a unit
-source there, see [Source space and leadfield](../source-space/)), it looks for the weights
+source there, see [The leadfield](../leadfield/)), it looks for the weights
 $\mathbf{w}$ that
 
 - pass a source at that location with gain one: $\mathbf{w}^\top \mathbf{g} = 1$, and
@@ -265,7 +265,7 @@ the ratio.
 
 ## A classic result
 
-<ClassicResult cite="vanveen1997" title="LCMV spatial filtering and the neural activity index">
+<ClassicResult cite="vanveen1997" title="LCMV spatial filtering and the neural activity index" finding="Van Veen and colleagues introduced a spatial filter that minimizes output power while passing activity from one location, and a neural activity index that locates sources without assuming their number.">
 #### The study
 Van Veen, van Drongelen, Yuchtman and Suzuki described a spatial filtering method for localizing brain
 electrical activity from surface recordings: a weighted sum of the recorded channels, with weights chosen

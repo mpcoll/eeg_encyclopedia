@@ -16,12 +16,9 @@ and spread of every scalp map. Realistic models built from an MRI with the
 <Term id="fem">finite element method</Term> adds CSF, grey and white matter and anisotropy; spheres
 are fast but wrong near the base of the skull. A wrong skull conductivity moves fitted dipoles by
 centimetres, systematically towards or away from the scalp, while the fit still looks excellent. In
-MNE, a three-layer BEM at ico4 (5,120 triangles per surface) is the standard; a coarser mesh weakens
-the leadfield by about 5%, mostly near the skull. FreeSurfer’s fsaverage, which MNE ships with a
-ready-made BEM, is a sound default for adults without an MRI, interpreted at the scale of lobes, and the
-wrong choice for infants, children, lesions and clinical work. Use an individual MRI if you can, a
-realistic template that suits the participant if you cannot, state the conductivities, and check the
-coregistration.
+MNE, a three-layer BEM at ico4 (5,120 triangles per surface) is the standard. Use an individual MRI if
+you can, a realistic template that suits the participant if you cannot, state the conductivities, and
+check the coregistration.
 </TLDR>
 
 ## What the head model has to capture
@@ -111,7 +108,7 @@ tissue, and for EEG both skull and white-matter anisotropy affect the forward so
 Building a BEM in MNE-Python is three steps: surfaces (`make_watershed_bem` or `make_flash_bem`), a
 model (`make_bem_model`, which decimates the surfaces and attaches conductivities) and a solution
 (`make_bem_solution`, the matrix inversion that every forward model then reuses; see
-[Source space: how MNE computes it](../source-space/#how-mne-computes-it)). Each step has options.
+[The leadfield: how MNE computes it](../leadfield/#how-mne-computes-it)). Each step has options.
 
 <Figure title="The fsaverage head model in 3D" src="/images/source/align_head_model.webp" alt="Three views (left, front, top) of the fsaverage head model: a faint outer scalp surface, a translucent yellow outer-skull surface and an orange-red inner-skull surface nested inside it, with 30 dark blue electrode spheres on the scalp and three fiducial markers at the nasion (green) and the left (red) and right (blue) preauricular points." maxWidth="1000px" credit="Rendered with mne.viz.plot_alignment (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_source_3d_figures.py.">
   <Fragment slot="caption">`mne.viz.plot_alignment` with `trans="fsaverage"` and `surfaces=dict(head=0.2, outer_skull=0.3, inner_skull=0.75)` (the numbers are opacities): the scalp (faint outer shell), the outer skull (yellow) and the inner skull (red, seen through the other two), with the 30 ERP CORE electrodes at MNE’s template 10-05 positions (dark blue) and the fiducials: nasion (green) and left and right preauricular points (red and blue), diamonds for the MRI’s and spheres for the montage’s. The scalp-to-skull layer is thin; the electrodes sit on the scalp because the template positions were made for this head.</Fragment>
@@ -190,13 +187,13 @@ used for source estimation like any other.
 ## Individual or template anatomy, and coregistration
 
 A BEM needs the inner skull, outer skull and scalp surfaces of the participant, from a T1-weighted MRI
-(T2 or CT images delineate the skull better). Without an MRI, a template head such as fsaverage or an
-MNI-based model stands in, ideally scaled or warped to the participant’s head shape. A standardized
-three-layer BEM from the averaged MNI brain performed significantly better than spherical shells,
-especially in basal areas and the temporal lobe, and comparably to individual BEMs on epileptic spike
-data <Cite id="fuchs2002" />. For MEG, individually defined inner skull and scalp surfaces made BEM
-clearly better than spheres, whereas an individual cortical mesh was not detectably better than a
-canonical one warped to the participant <Cite id="henson2009" />.
+(T2 or CT images delineate the skull better). Without an MRI, a template head such as
+<Term id="fsaverage">fsaverage</Term> stands in, ideally scaled or warped to the participant’s head
+shape. A standardized three-layer BEM from the averaged MNI brain performed significantly better than
+spherical shells, especially in basal areas and the temporal lobe, and comparably to individual BEMs on
+epileptic spike data <Cite id="fuchs2002" />. What fsaverage is, when it is a sound default and when it
+is not (infants, children, atypical anatomy, clinical work) is covered in
+[Individual or template anatomy](../template-anatomy/).
 
 The model is only as good as the alignment of the electrodes with it. <Term id="coregistration">Coregistration</Term>
 matches digitized fiducials (nasion, preauricular points) and head-shape points to the MRI; without
@@ -204,88 +201,9 @@ digitization, standard positions are placed on the template (see [Electrode posi
 electrode montage by only 5° backwards produced mean errors of 6.6 mm (up to 12.0 mm) for upper frontal
 sources <Cite id="akalinacar2013" />.
 
-## Choosing a template: is fsaverage a good default?
-
-Without an MRI of the participant, some template has to stand in, and in MNE-Python the default is
-<Term id="fsaverage">fsaverage</Term>, the template used throughout this site.
-
-**What it is.** fsaverage is FreeSurfer’s average brain: the cortical surfaces of 40 participants (the
-‘Buckner 40’ set) aligned on the sphere by their folding patterns and averaged
-<Cite id="fischl1999" />, built in 2007 according to the log that ships with it, with each hemisphere
-resampled to an icosahedron of order 7 (163,842 vertices). Its volume is in MNI305 space (its
-Talairach transform is the identity), and MNE treats fsaverage’s MRI coordinates and MNI coordinates
-as the same frame. MNI305 is not MNI152, the space of most fMRI templates, so the coordinates of a
-peak are not directly comparable with an ICBM152 atlas.
-
-**What MNE ships.** `mne.datasets.fetch_fsaverage()` downloads the FreeSurfer surfaces and
-parcellations plus everything a forward model needs: a scalp surface, fiducials and the head-to-MRI
-transform (so that `trans="fsaverage"` works), one- and three-layer BEMs at ico4 with the three-layer
-solution precomputed (0.3/0.006/0.3 S/m), an ico5 cortical source space and a 5 mm volume source space.
-MNE’s standard 10-05 montage (`colin27_1005`, formerly `standard_1005`) is defined in fsaverage’s MRI
-coordinates, so template electrode positions land on the template scalp without any coregistration.
-That is the whole pipeline of the demos on these pages, and it takes a few lines.
-
-**When it is reasonable.** For adults without an MRI, a realistic template is clearly better than a
-sphere and often close to an individual model. A standardized three-layer BEM from the MNI average head
-localized epileptic spikes better than spheres, especially in basal and temporal areas, and comparably
-to individual BEMs <Cite id="fuchs2002" />. In simulations on 305 participants, average head models,
-in particular an average of individual leadfields, beat both a randomly chosen individual model and
-the usual MNI average; the main source of error was the imperfect correspondence between different
-people’s cortices, and the leadfields of such approximate models should allow free orientations rather
-than normals <Cite id="valdeshernandez2009" />. In MEG, beamformer estimates of regional power,
-connectivity and network measures from a template MRI were largely consistent with those from each
-participant’s own MRI <Cite id="douw2018" />. And in simulations, a warped MNI template moved upper
-frontal sources by 5.1 mm on average, less than a sphere (7.7 mm) or a wrong skull conductivity
-(10.6 mm) <Cite id="akalinacar2013" />. A template is therefore a reasonable default for group-level
-statements at the scale of lobes and large gyri, with loose or free orientations
-(see [Source space](../source-space/#orientation-fixed-loose-or-free)).
-
-**When it is not.**
-
-- *Infants and young children.* Their heads are smaller and rounder, their skulls thinner and not yet
-  fused, and their brains differently proportioned: an adult template puts sources outside a baby’s
-  head. <Cite id="oreilly2021" narrative /> built 13 infant templates from 0 to 24 months, with
-  FreeSurfer-style surfaces and BEM meshes, from the Neurodevelopmental MRI Database
-  <Cite id="richards2016" />, and MNE fetches them with `fetch_infant_template` from `mne.datasets`
-  (ages from 2 weeks to 2 years). For older children, use an age-appropriate template from the same
-  database (2 weeks to 89 years) or a pediatric atlas <Cite id="fonov2011" />. Skull conductivity is
-  also higher in children, so the adult ratio of 50 overstates how much their skull attenuates.
-- *Atypical anatomy.* Lesions, resections, hydrocephalus, enlarged ventricles and marked atrophy change
-  exactly the shapes a head model is about; a template cannot represent them.
-- *Clinical localization.* Presurgical work needs the patient’s MRI (and often FEM).
-- *Precision claims.* High-density recordings (128 or 256 channels) can resolve more than a template’s
-  anatomy can support. Statements about a particular sulcus, Brodmann area or small region need the
-  participant’s own cortex.
-
-**Alternatives.**
-
-- *The participant’s MRI,* processed with FreeSurfer and the watershed BEM: the reference standard.
-- *fsaverage scaled to the participant.* With digitized fiducials and head-shape points, MNE’s
-  coregistration (`mne coreg`, or `mne.coreg.Coregistration` in a script) fits a uniform or three-axis
-  scaling, and `mne.scale_mri` writes a scaled copy of fsaverage, surfaces, BEM and source space
-  included. Scaling fixes size, not shape. The warped templates in the simulations above were closest to
-  individual models <Cite id="akalinacar2013" />.
-- *ICBM152.* The MNI’s nonlinear average of 152 adults, the space of most fMRI results; Brainstorm’s
-  default anatomy is a FreeSurfer reconstruction of its 2009c version.
-- *Colin27.* One person scanned 27 times and averaged <Cite id="holmes1998" />: very sharp images and
-  well-defined folds, but one individual’s anatomy, with no averaging over people.
-- *Age-specific templates* (Richards’ database, the infant templates) for children, infants and older
-  adults <Cite id="richards2016" /> <Cite id="oreilly2021" />.
-
-| Situation | Anatomy | Notes |
-|---|---|---|
-| Adult, own MRI available | The participant’s FreeSurfer surfaces and watershed BEM | The only option for sublobar claims; the skull conductivity is still a guess. |
-| Adult, no MRI, digitized head shape | fsaverage scaled to the head shape (`mne coreg`, `scale_mri`) | Fixes head size and electrode-to-scalp fit; folds remain the template’s. |
-| Adult, no MRI, standard cap positions | fsaverage with `trans="fsaverage"` and the standard montage | Loose or free orientations; interpret at lobe scale; state the limitation. |
-| Older adults with atrophy | Own MRI, or an age-matched template | A template does not model the widened CSF space between an atrophied brain and the skull. |
-| Children (about 2 to 18 years) | Own MRI, or an age-appropriate template (Richards’ database, pediatric MNI atlases) | Conductivities differ from adults’; say which values were used. |
-| Infants (0 to 2 years) | `fetch_infant_template` at the nearest age <Cite id="oreilly2021" /> | Never an adult template; skull conductivity in infants is poorly known. |
-| Lesions, resections, skull defects, clinical work | Own MRI, FEM if the skull has holes | A template or three-layer BEM misrepresents exactly the region of interest. |
-| 128 or more channels aiming at fine localization | Own MRI and digitized positions | With a template, the anatomy, not the channel count, limits the precision. |
-
 ## A classic result
 
-<ClassicResult cite="akalinacar2013" title="A wrong skull conductivity moves every source">
+<ClassicResult cite="akalinacar2013" title="A wrong skull conductivity moves every source" finding="Akalin Acar and Makeig found that assuming the classic 80:1 brain-to-skull conductivity ratio instead of 25:1 gave dipole localization errors of up to 31 mm, possibly outweighing the choice of head model.">
 #### The study
 <Cite id="akalinacar2013" narrative /> quantified how errors in the forward model translate into errors
 of equivalent-dipole localization. They built detailed head models of four participants from MRI
@@ -346,7 +264,7 @@ recommend including CSF and distinguishing grey from white matter where FEM is a
 | Decision | Recommended default | Trade-off |
 |---|---|---|
 | **Model** | Three-layer BEM (brain, skull, scalp) | Spheres are fast but err at the base of the brain; FEM is more accurate but needs segmentation and time. |
-| **Anatomy** | The participant’s MRI; else a template warped or scaled to the digitized head shape (fsaverage for adults, age-matched templates for children and infants) | A template’s skull thickness and brain shape are not the participant’s; errors are largest where the shapes differ. See the template table above. |
+| **Anatomy** | The participant’s MRI; else a template warped or scaled to the digitized head shape (fsaverage for adults, age-matched templates for children and infants) | A template’s skull thickness and brain shape are not the participant’s; errors are largest where the shapes differ. See [Individual or template anatomy](../template-anatomy/). |
 | **Layers** | Three for EEG (brain, skull, scalp); one is enough for MEG only | MNE refuses EEG on a single layer; more compartments need FEM. |
 | **Conductivities** | Brain 0.3 to 0.33, scalp 0.3 to 0.43 S/m; skull 0.006 to 0.02 S/m (brain-to-skull ratio 15 to 50), stated explicitly | MNE’s BEM default (0.3/0.006/0.3) is a ratio of 50; older software used 80. No single value is right for everyone. |
 | **BEM mesh density** | ico 4 (5,120 triangles per surface) | ico 3 weakens the leadfield by about 5% (most near the inner skull); ico 5 needs a 30,726 × 30,726 matrix (7.6 GB). |
@@ -371,10 +289,6 @@ recommend including CSF and distinguishing grey from white matter where FEM is a
 - **Ignoring the skull in special populations.** Infants and children have thinner, more conductive
   skulls; craniotomy defects and implants create low-resistance paths that a three-layer BEM cannot
   represent.
-- **An adult template for infants or children.** fsaverage is an adult brain; for children under two use
-  `fetch_infant_template` at the right age, and for older children an age-appropriate template.
-- **Treating fsaverage coordinates as MNI152.** fsaverage is in MNI305 space; peak coordinates need a
-  transform before comparison with ICBM152-based atlases and fMRI results.
 - **Ignoring BEM warnings.** A surface that is not completely inside the next one, or a mesh made
   coarser until it ‘works’, gives a leadfield that is wrong near the problem area; inspect the surfaces
   with `plot_bem`.
@@ -423,12 +337,7 @@ src = mne.setup_source_space(subject, spacing="oct6", subjects_dir=subjects_dir,
 fwd = mne.make_forward_solution(raw.info, trans=trans, src=src, bem=bem, eeg=True, meg=False)
 print(fwd)
 
-# Without an MRI: the fsaverage template, with its BEM solution, scaled or not to the participant
-fs_dir = mne.datasets.fetch_fsaverage()  # surfaces, BEMs, trans, source spaces
-bem_fs = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"
-# mne.scale_mri("fsaverage", "sub01_scaled", scale=[1.02, 0.98, 1.0], subjects_dir=fs_dir.parent)  # after mne coreg
-# Infants (2 weeks to 2 years): age-matched templates (O'Reilly et al., 2021)
-infant = mne.datasets.fetch_infant_template("6mo", subjects_dir=fs_dir.parent)
+# Without an MRI: fsaverage and age-matched templates, see the template-anatomy page
 ```
 
 </CodeToggle>
@@ -463,31 +372,24 @@ from defaced or skull-stripped MRIs, which matters for data sharing <Cite id="pe
 ## Key references
 
 <References
-  ids={['akalinacar2013', 'vorwerk2014', 'mccann2019', 'hallez2007', 'hamalainen1989', 'gramfort2010', 'cuffin1996', 'fuchs2002', 'wolters2006', 'henson2009', 'rush1968', 'oostendorp2000', 'lai2005', 'goncalves2003', 'segonne2004', 'fischl1999', 'valdeshernandez2009', 'douw2018', 'oreilly2021', 'richards2016', 'fonov2011', 'holmes1998', 'mosher1999', 'pernet2020']}
+  ids={['mosher1999', 'fischl1999', 'hamalainen1989', 'pernet2020', 'akalinacar2013', 'vorwerk2014', 'mccann2019', 'hallez2007', 'gramfort2010', 'cuffin1996', 'fuchs2002', 'wolters2006', 'rush1968', 'oostendorp2000', 'lai2005', 'goncalves2003', 'segonne2004']}
   notes={{
+    mosher1999: 'The leadfield as a linear forward model: dipoles, orientations and the gain matrix for EEG and MEG.',
+    fischl1999: 'Surface-based intersubject averaging: how fsaverage is made, and the template used on these pages.',
+    hamalainen1989: 'The boundary element model behind MNE’s forward solution, including the isolated problem approach for the poorly conducting skull.',
+    pernet2020: 'COBIDAS MEEG: what to report about source modelling.',
     akalinacar2013: 'How errors in head model, skull conductivity, coregistration and electrode count move dipole fits (the classic result).',
     vorwerk2014: 'Which tissue compartments matter most: CSF and grey/white matter first, anisotropy and skull layers less.',
     mccann2019: 'Meta-analysis of tissue conductivities with recommended default values.',
     hallez2007: 'Review of the forward problem: spheres, BEM, FEM and finite differences.',
-    hamalainen1989: 'The realistic boundary element model of the head used by MNE.',
     gramfort2010: 'OpenMEEG, the symmetric boundary element method.',
     cuffin1996: 'Realistically shaped models localize implanted sources better than spheres.',
     fuchs2002: 'A standardized BEM from the MNI average head: better than spheres, comparable to individual models.',
     wolters2006: 'Effects of skull and white-matter anisotropy on EEG and MEG forward solutions.',
-    henson2009: 'Bayesian comparison of head models and individual vs canonical meshes (MEG).',
     rush1968: 'The classic estimate of a brain-to-skull conductivity ratio near 80.',
     oostendorp2000: 'Fresh skull measurements suggesting a ratio near 15.',
     lai2005: 'In vivo estimate of the ratio, 25 ± 7, from simultaneous scalp and intracranial recordings.',
     goncalves2003: 'In vivo brain-to-skull resistivity ratios of 20 to 50: the basis of MNE’s default of 50.',
     segonne2004: 'The watershed skull-stripping algorithm behind make_watershed_bem.',
-    fischl1999: 'Surface-based intersubject averaging: how fsaverage is made.',
-    valdeshernandez2009: 'Average head models (and average leadfields) as the best approximation without an MRI.',
-    douw2018: 'MEG connectivity and network measures with a template versus each participant’s MRI.',
-    oreilly2021: 'Thirteen infant templates (0–24 months) with surfaces and BEMs, available in MNE.',
-    richards2016: 'The Neurodevelopmental MRI Database: age-specific average MRIs from 2 weeks to 89 years.',
-    fonov2011: 'Unbiased age-appropriate MNI atlases for children and adolescents.',
-    holmes1998: 'Colin27: one brain scanned 27 times and averaged.',
-    mosher1999: 'Forward solutions for EEG and MEG in spheres and realistic heads.',
-    pernet2020: 'COBIDAS MEEG: what to report about the forward model.',
   }}
 />

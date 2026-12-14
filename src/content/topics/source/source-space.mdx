@@ -1,145 +1,27 @@
 ---
-description: Where an inverse method is allowed to put sources (a surface or volume source space, with fixed, loose or free orientations) and how the leadfield, the gain matrix, links every one of them to the electrodes. With interactive demos on a template brain of single leadfield columns, orientation, depth bias and signal cancellation.
+description: Where an inverse method is allowed to put sources, a surface or volume source space with fixed, loose or free orientations, and how finely to sample it. With interactive demos on a template brain of source spacing, what density does to an estimate, and orientation.
 status: review
 ---
-import SSLeadfieldExplorer from '../../../components/demos/source/SSLeadfieldExplorer.tsx';
 import SSOrientation from '../../../components/demos/source/SSOrientation.tsx';
-import SSDepthBias from '../../../components/demos/source/SSDepthBias.tsx';
-import SSCancellation from '../../../components/demos/source/SSCancellation.tsx';
 import SSSourceSpaces from '../../../components/figures/source/SSSourceSpaces.astro';
-import SSForwardPipeline from '../../../components/figures/source/SSForwardPipeline.astro';
 import SSSpacingViewer from '../../../components/demos/source/SSSpacingViewer.tsx';
 import SSSpacingEffect from '../../../components/demos/source/SSSpacingEffect.tsx';
 
 <TLDR>
-Before any inverse method can run, two things are fixed: the <Term id="source-space">source space</Term>,
-the set of places (and orientations) where sources are allowed, and the
-<Term id="leadfield">leadfield</Term>, the scalp map that a unit source at each of those places would
-produce. The usual choice for EEG is a few thousand points on the cortical surface with dipoles
-perpendicular to it (<Term id="fixed-orientation">fixed orientation</Term>); a volume grid with three
-orientations per point is needed for deep or non-cortical structures. The leadfield is not uniform:
-sources far from the electrodes have columns several times weaker than superficial ones, and sources
-whose maps are opposite cancel when active together, even within one small patch of folded cortex.
-Both facts shape every source estimate. MNE computes the leadfield from four pieces (source space, BEM
-solution, coregistration, electrode positions); its rank never exceeds the number of electrodes minus
-one, so a denser source space (MNE’s default oct6 has 8,196 sources, about 4.5 mm apart) removes the
-quantization of a coarse grid but describes the same blur more finely rather than sharpening it.
-Choose the source space for the question, keep the leadfield referenced like the data, and report the
-spacing, the orientation constraint and the anatomy used.
+The <Term id="source-space">source space</Term> is the set of places, and orientations, where an inverse
+method may put sources. For EEG the usual choice is a few thousand points on the cortical surface (MNE’s
+default oct6 has 8,196, about 4.5 mm apart) with dipoles perpendicular to it
+(<Term id="fixed-orientation">fixed orientation</Term>) or allowed to tilt a little (loose); a volume
+grid with three orientations per point is needed for deep or non-cortical structures. A denser source
+space removes the quantization of a coarse grid but does not sharpen the estimate. Report the anatomy,
+the spacing and the orientation constraint.
 </TLDR>
 
-## The leadfield: one scalp map per source
-
-A source analysis has three ingredients: a <Term id="head-model">head model</Term> (the shapes and
-conductivities of scalp, skull and brain, covered in [Head models](../head-models/)), the electrode
-positions, and a source space. The <Term id="forward-model">forward model</Term> combines them into
-the leadfield, or gain matrix, $\mathbf{G}$: one row per electrode and one column per source. Each
-column is the scalp map of a unit dipole at one source; each row is the sensitivity of one electrode to
-every source <Cite id="mosher1999" /> <Cite id="baillet2001" />. Because the potentials of
-simultaneous sources add, the data are a weighted sum of columns, $\mathbf{v} = \mathbf{G}\mathbf{q}$,
-plus noise, and every linear inverse method is built from $\mathbf{G}$ alone (with the noise and the
-prior).
-
-The leadfield is computed once per participant, montage and head model, and it is large: 64
-electrodes and 5,124 cortical sources give 327,936 numbers (three times as many with free
-orientations). Here it is in µV per nA·m: a value of 0.3 means that a 10 nA·m dipole, roughly
-0.2 cm² of active cortex <Cite id="murakami2015" />, gives 3 µV at that electrode. It must be
-**referenced like the data**: a column of potentials relative to infinity becomes average-referenced
-by subtracting its mean over electrodes, and an average-referenced recording needs that leadfield.
-
-<Demo title="One column of the leadfield" why="Each leadfield column is one source’s scalp map; its shape and strength depend on the source’s orientation and depth, which every inverse method must undo." task="Switch ‘Example source’ from ‘Gyral crown’ to ‘Sulcal wall’ and ‘Deep (medial temporal)’ and compare the maps; then change ‘Number of electrodes’." dataset="fsaverage" caption="Template anatomy, not an individual: FreeSurfer’s fsaverage with MNE’s three-layer BEM (brain, skull, scalp at 0.3, 0.006 and 0.3 S/m), an ico-4 cortical source space (5,124 sources with orientations fixed normal to the cortex) and 64 electrodes at standard 10-10 positions, average reference. At the default, a source on the crown of a gyrus in the left pars triangularis (vertex 1635), 14° from radial and 24 mm from the nearest electrode: a 10 nA·m dipole gives a single focal peak of 3.19 µV at AF7, and the norm of its column is 1.72 times that of the median source. Choose the sulcal wall (left inferior parietal, 86° from radial): the map has a positive and a negative pole (−1.71 µV at P7), with a column only 1.02 times the median. The deep medial temporal source (left parahippocampal, 62 mm from the nearest electrode) reaches 0.763 µV at Iz, 0.496 times the median. With 19 electrodes the deep source is 0.481 times the median (0.424 µV at O2) and the gyral source 1.92 times: a sparse cap misses peaks that fall between its electrodes. Click anywhere on the cortex to see that source’s column.">
-  <SSLeadfieldExplorer client:visible />
-</Demo>
-
-<TheMath>
-With $M$ electrodes and $N$ source locations, the free-orientation leadfield has three columns per
-location, one per Cartesian direction: $\mathbf{L}_j \in \mathbb{R}^{M\times 3}$. A dipole of moment
-$\mathbf{q}_j$ gives the potentials $\mathbf{L}_j\mathbf{q}_j$, and a fixed orientation along the unit
-normal $\mathbf{n}_j$ collapses the three columns into one:
-
-$$
-\mathbf{g}_j = \mathbf{L}_j\,\mathbf{n}_j, \qquad
-\mathbf{G} = [\mathbf{g}_1, \dots, \mathbf{g}_N] \in \mathbb{R}^{M\times N}, \qquad
-\mathbf{v}(t) = \mathbf{G}\,\mathbf{q}(t) + \mathbf{n}(t).
-$$
-
-Any orientation $\mathbf{o}$ gives $\mathbf{L}_j\mathbf{o}$, a weighted sum of the three columns. Average
-referencing multiplies the data and the leadfield by the same centring matrix,
-$\mathbf{H} = \mathbf{I} - \tfrac{1}{M}\mathbf{1}\mathbf{1}^\top$, so $\mathbf{H}\mathbf{v} =
-(\mathbf{H}\mathbf{G})\mathbf{q} + \mathbf{H}\mathbf{n}$; $\mathbf{H}$ has rank $M-1$, which is why
-average-referenced data lose one dimension. The column norm $\lVert\mathbf{g}_j\rVert$ measures how
-strongly source $j$ reaches the electrodes; the depth weighting of minimum-norm methods divides by a
-power of it <Cite id="lin2006" />.
-</TheMath>
-
-### How MNE computes it
-
-A column of $\mathbf{G}$ is a physical quantity: the potential, at each electrode, of a current dipole
-of unit moment (1 A·m in MNE, 1 nA·m here) placed at one point of the source space and pointing in one
-direction, with the head conducting it from the cortex to the scalp. Computing it takes four inputs,
-each made by a different MNE function:
-
-<Figure title="From an MRI to a leadfield in MNE-Python" maxWidth="720px">
-  <SSForwardPipeline />
-  <Fragment slot="caption">Schematic. FreeSurfer reconstructs the cortical surfaces from a T1-weighted MRI <Cite id="dale1999" />; `setup_source_space` places the sources on the white-matter surface at the chosen spacing. The skull and scalp surfaces come from FreeSurfer’s watershed algorithm or from FLASH images, and `make_bem_model` and `make_bem_solution` turn them into a solved boundary element model (see [Head models](../head-models/#bem-options-in-mne)). The electrode positions are in the head coordinate frame defined by the fiducials; the coregistration (the `trans`) maps that frame onto the MRI (see [Electrode positions and coregistration](../coregistration/)). `make_forward_solution` combines the four. The BEM solution depends only on the head; the source space and the electrodes can change without recomputing it.</Fragment>
-</Figure>
-
-The **BEM solution** is the expensive, head-only part. MNE uses linear collocation: the potential is
-represented by its values at the vertices of the three BEM surfaces, and `make_bem_solution` inverts,
-once, the matrix that links the potential in an infinite medium to the potential on the surfaces once
-every conductivity jump is accounted for <Cite id="hamalainen1989" /> <Cite id="mosher1999" />. For
-fsaverage’s three surfaces of 2,562 vertices each, that matrix is 7,686 × 7,686. Because the skull
-conducts so much worse than the brain, the inner-skull potential would be swamped by numerical error;
-the *isolated problem* approach first solves for the brain as if the skull were an insulator and then
-adds the correction <Cite id="hamalainen1989" />. MNE applies it when the skull-to-brain conductivity
-ratio is 0.1 or less, which is always the case with realistic values (0.006/0.3 = 0.02).
-
-`make_forward_solution` then does the cheap part for every source: the dipole’s potential in an
-infinite medium at every BEM vertex, multiplied by the BEM solution, gives the potential on the scalp
-surface; each electrode is projected onto the nearest scalp triangle and its potential interpolated
-from that triangle’s three vertices. EEG needs all three layers because the scalp potential is shaped by
-the skull; MEG is nearly blind to the skull and needs only the inner skull. MNE refuses an EEG forward
-model on a single-layer BEM: “Cannot use a homogeneous (1-layer BEM) model for EEG forward
-calculations, consider using a 3-layer BEM instead”.
-
-### Shapes, units and the reference
-
-- **Free orientation** (what `make_forward_solution` returns): $M \times 3N$, three columns per source
-  in head coordinates (x, y, z). 64 electrodes and ico4 (5,124 sources) give 64 × 15,372.
-- **Surface-oriented**: `convert_forward_solution(fwd, surf_ori=True)` rotates each triplet into two
-  tangential directions and the cortical normal; `force_fixed=True` then keeps only the normal column,
-  $M \times N$. A **loose** orientation is not a different leadfield: it keeps the three columns and lets
-  the inverse prior give the tangential ones less variance (`loose=0.2`).
-- **Units**: MNE stores V per A·m. Multiplying by $10^{-3}$ gives µV per nA·m, the unit on this site.
-- **Reference**: the columns MNE computes are reference-free. With average-referenced data the
-  leadfield must be average-referenced too; MNE does this through the average-reference projector,
-  which `make_inverse_operator` requires for EEG (“EEG average reference (using a projector) is
-  mandatory for modeling”). Data recorded against another reference can be re-referenced to the average
-  without losing anything but the one dimension that no reference can recover.
-
-<Figure title="Four columns for one place" src="/images/source/leadfield_columns.webp" alt="Two rows of scalp maps, each with a small view of the cortex on the left. Top row, a source on a gyral crown with its normal arrow pointing out of the brain: the fixed-orientation map is a single positive peak over the left central scalp. Bottom row, a source on a sulcal wall 4.5 mm away with its normal pointing backward and down: the fixed map has a positive pole over the left posterior scalp and a weaker negative pole in front of it. In both rows the three free-orientation maps look the same: x a negative left and positive right split, y a negative back and positive front split, z a central positive peak." maxWidth="1000px" credit="Computed with mne.make_forward_solution and drawn with mne.viz.plot_topomap and pyvista (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
-  <Fragment slot="caption">The leadfield columns of two sources 4.5 mm apart in the left central region (fsaverage, ico4 source space, three-layer BEM, 64 electrodes at template positions, average reference, µV per nA·m): one on a gyral crown whose normal is 22° from radial, one on a sulcal wall whose normal is tangential (89°). The free leadfield holds three columns per source, the maps of unit dipoles along x, y and z of the head frame; for neighbouring sources they are almost identical. The fixed column is the combination of the three along the normal (black arrow), so the crown gives one peak and the wall two opposite poles, at the same strength here (peaks 0.14 µV per nA·m) because the two sources are equally far from the electrodes.</Fragment>
-</Figure>
-
-### Size and rank
-
-The leadfield grows in proportion to the number of sources, and so does the time to compute it: on this
-template with 64 electrodes, 2.2 s for oct4 (516 sources) and 24 s for ico5 (20,484) on four
-processors (the table below), with the BEM solution computed beforehand. A free-orientation leadfield in
-double precision is 64 × 3 × 8 bytes per source: 7.9 MB for ico4, 32 MB for ico5 and 503 MB for every
-vertex of the white surface (327,684 sources), four times as much with 256 electrodes.
-
-Its **rank** does not grow. An average-referenced leadfield has at most $M - 1$ independent rows: 63 for
-64 electrodes, whatever the spacing. On fsaverage the rank is exactly 63 for oct4, ico3, ico4, oct6 and
-ico5 alike, 99% of the leadfield’s energy lies in 21 or 22 dimensions and 99.9% in 41 to 43, and once
-divided by $\sqrt{N}$ the singular values of the ico4 and ico5 leadfields agree within 2%. More sources
-add columns that are combinations of the ones already there: the data cannot tell them apart, and the
-inverse method’s prior decides between them. This is why a denser source space describes the same blur
-more finely instead of sharpening it.
-
-<Figure title="The rank of the leadfield" src="/images/source/leadfield_rank.webp" alt="Two line plots of singular values on a logarithmic axis against their number. Left, 64 electrodes: four curves for oct4, ico4, oct6 and ico5 lie on top of each other, falling smoothly from about 0.2 to 0.001 over the first 63 values and then dropping by five orders of magnitude at the 64th; dotted lines mark 22 dimensions (99% of the energy) and 43 (99.9%). Right, oct6 with 19, 32 and 64 electrodes: each curve drops to numerical zero at its last value, 19, 32 or 64." maxWidth="1000px" credit="Computed with mne.make_forward_solution (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
-  <Fragment slot="caption">Singular values of the average-referenced, fixed-orientation leadfield (fsaverage, three-layer BEM, template electrode positions), divided by $\sqrt{N}$ so that source spaces of different size can be compared. Left: 64 electrodes with 516 (oct4) to 20,484 (ico5) sources. The 63 non-zero values follow the same curve whatever the spacing; the 64th is about $3 \times 10^{-8}$ of the largest, zero to the precision of the computation, because the average reference removes one dimension. 99% of the energy (the sum of squared singular values) lies in the first 21 (oct4, ico4) or 22 (oct6, ico5) dimensions and 99.9% in 41 to 43. Right: oct6 with 19, 32 and 64 electrodes has rank 18, 31 and 63: the rank follows the electrodes, not the sources.</Fragment>
-</Figure>
+A source analysis has three ingredients: a [head model](../head-models/), the electrode positions, and a
+source space, the points where current dipoles are allowed, each with one or three orientations. The
+forward model turns them into the [leadfield](../leadfield/), one scalp map per source, and an inverse
+method can only return combinations of those sources: activity outside the source space is explained by
+sources inside it.
 
 ## Surface or volume
 
@@ -208,8 +90,9 @@ and ventricles where no source can be.
 
 A denser grid does not sharpen the estimate: the spatial resolution of EEG is limited by the number of
 electrodes and the blurring of the skull, and the leadfield’s rank stays at the number of electrodes
-minus one. Density matters for modelling extended sources, whose cancellation depends on folds smaller
-than a coarse grid can represent (see the classic result below), for anatomical labels at the edges of
+minus one ([The leadfield: size and rank](../leadfield/#size-and-rank)). Density matters for modelling
+extended sources, whose cancellation depends on folds smaller than a coarse grid can represent (see the
+[cancellation result](../leadfield/#a-classic-result)), for anatomical labels at the edges of
 regions, and for the **quantization** error of a coarse grid: a source that falls between two grid
 points can at best be placed on one of them. <Cite id="henson2009" narrative /> compared forward models
 with Bayesian model evidence on MEG data: denser meshes with normal orientations were preferred with
@@ -228,13 +111,9 @@ A *mixed* source space combines a cortical surface with volumes for chosen subco
 
 The surface comes from the participant’s own MRI when one exists. Without it, a template such as
 <Term id="fsaverage">fsaverage</Term> <Cite id="fischl1999" /> stands in for every participant, as on
-this page. The template gets the broad layout of the brain right, but not an individual’s folds: a
-vertex labelled ‘left inferior parietal’ in the template <Cite id="desikan2006" /> sits on that
-participant’s cortex only approximately, and its normal can point in quite a different direction from
-the real cortex underneath. Template results should be read at the scale of lobes and large gyri.
-What fsaverage is, what MNE ships with it, and when another template (or none) is the better choice,
-for infants and children above all, is covered in
-[Head models: choosing a template](../head-models/#choosing-a-template-is-fsaverage-a-good-default).
+this page. The template gets the broad layout of the brain right, but not an individual’s folds, so its
+normals and labels are only approximately the participant’s; what that costs, and when another template
+(or none) is the better choice, is covered in [Individual or template anatomy](../template-anatomy/).
 
 ## Orientation: fixed, loose or free
 
@@ -257,80 +136,6 @@ the map completely, as the next demo shows.
 <Demo title="Same place, different orientation" why="A source’s orientation changes its scalp map as much as its position does, so fixing orientations to the cortical normal is a strong assumption." task="Lower ‘Tilt away from the cortical normal’ from 90° to 20° and watch the correlation with the fixed map rise; then turn ‘Direction of the tilt’." dataset="fsaverage" caption="Template anatomy (as above): free-orientation leadfield at the 1,284 ico-3 sources, 64 electrodes, average reference, 10 nA·m. Grey arrow: the cortical normal (what the fixed model assumes); orange: the dipole you set. At the default, a source in the left pars triangularis tilted 90° from the normal, i.e. lying in the plane of the cortex: its map correlates r = −0.408 with the fixed one and is 0.856 times as strong, a different map from the same place. Turn the direction of the tilt to 90°: r = −0.0645, 0.357 times as strong. Bring the tilt down to 20°: r = 0.951 (0.992 with the tilt direction at 90°), so a normal off by 20° hardly matters. At 45° (direction 0°), r = 0.64. Choose the sulcal wall (left inferior parietal) and tilt by 90°: there the normal is itself almost tangential, and a direction in the plane of the cortex gives a stronger map (1.21 times, r = 0.0768). Click anywhere to choose another source.">
   <SSOrientation client:visible />
 </Demo>
-
-## Not every source is equally visible
-
-The leadfield columns differ in strength, mostly because of the distance to the electrodes. The
-potential of a dipole falls with distance, so deep sources reach the scalp weakly, and their maps are
-broad and similar to each other <Cite id="nunez2006" />. Orientation matters too: radial sources on a
-gyral crown give one strong peak; tangential sources give two opposite poles, each weaker than the
-radial peak.
-
-<Demo title="Depth bias of the leadfield" why="Deep sources have leadfields several times weaker than superficial ones, which is why unweighted minimum-norm estimates pull activity towards the surface." task="Turn the brain to the medial and ventral views to find the weakest sources, then compare the scatter plot for each ‘Number of electrodes’." dataset="fsaverage" caption="Template anatomy (as above), the ico-4 source space with fixed orientations. Colour: the norm of each source’s leadfield column relative to the median source; dots on the right: the same ratio against the distance from the source to the nearest electrode. With 64 electrodes, eight sources in ten lie between 0.715 and 1.24 times the median, but the extremes are 0.246 (medial temporal cortex) and 1.72, a factor of 7, and the log of the norm correlates r = −0.583 with the distance to the nearest electrode. Look at the medial and ventral views: the parahippocampal, entorhinal and fusiform cortices are the weakest. Choose 19 electrodes: the range widens to 0.212–2.17 (a factor of 10), because a sparse cap is far from more of the cortex; with all 86 electrodes it narrows to 0.321–1.77 (r = −0.623).">
-  <SSDepthBias client:visible />
-</Demo>
-
-Distance explains most of the variation; orientation much less. Over the 5,124 sources with 64
-electrodes, the median column norm falls from 0.595 µV per nA·m for sources within 20 mm of an
-electrode to 0.351 for sources 60–100 mm away, while the log norm correlates only 0.15 with how radial
-the source is. Gyral sources (median 0.455) are only slightly stronger than sulcal ones (0.408). By
-region, precentral (0.469), lateral occipital (0.459) and superior parietal (0.454) cortex lead, and
-the parahippocampal (0.328), fusiform (0.320) and entorhinal (0.252) cortices trail.
-
-<Figure title="MNE’s sensitivity maps, fixed and free" src="/images/source/sensitivity_maps.webp" alt="Four views of the inflated left hemisphere of fsaverage coloured from dark purple (low) to pale yellow (high). Left column, fixed orientation: a patchy map whose colour changes from fold to fold, brightest on the lateral frontal and central cortex, darkest on the medial and inferior temporal surface. Right column, free orientation: a smooth map, bright over the lateral convexity and darker towards the medial and inferior surfaces." maxWidth="900px" credit="Computed with mne.sensitivity_map and rendered with mne.viz.Brain (MNE-Python 1.13) from FreeSurfer’s fsaverage (Fischl et al., 1999), FreeSurfer Software License; script: data/scripts/make_head_model_figures.py.">
-  <Fragment slot="caption">`mne.sensitivity_map(fwd, ch_type="eeg", mode="fixed")` and `mode="free"` for the forward model above (ico4, 64 electrodes, three-layer BEM), on the inflated left hemisphere. Each source’s value is the norm of its leadfield column (fixed) or of its three columns (free), divided by the largest; median 0.58 (5th–95th percentile 0.36–0.76) for fixed and 0.67 (0.55–0.84) for free. The free map changes smoothly, mostly with the distance to the electrodes; the fixed map adds the orientation of each source and becomes patchy from one fold to the next. Few sources fall below a third of the maximum: EEG sees the whole cortex, deep and medial sources more weakly.</Fragment>
-</Figure>
-
-Two consequences follow. An estimate that keeps the total source power small, the minimum-norm
-estimate, prefers strong columns and so places activity too superficially; depth weighting divides
-the columns by a power of their norm to compensate <Cite id="lin2006" /> (see
-[Minimum-norm family](../minimum-norm/)). And a weak response from a deep region is not evidence
-that the region is inactive: at the same strength, it simply reaches the electrodes less.
-
-## A classic result
-
-<ClassicResult cite="ahlfors2010" title="Simultaneous sources cancel at the scalp">
-#### The study
-<Cite id="ahlfors2010" narrative /> asked how much of the signal of many simultaneous sources survives
-at the scalp. They built a forward model with sources at the 300,000 vertices of one participant’s
-cortical surface (about 1 mm apart, oriented normal to it) and a BEM, for 60 EEG electrodes and two MEG
-sensor arrays. They defined a cancellation index,
-
-$$
-I_C = 1 - \frac{\lVert\sum_j q_j\,\mathbf{g}_j\rVert}{\sum_j \lvert q_j\rvert\,\lVert\mathbf{g}_j\rVert},
-$$
-
-the fraction of the signal lost compared with what the sources would produce if their maps simply
-added: 0 for no cancellation, 1 for complete cancellation. They computed it for $n$ dipoles scattered
-at random over the cortex with Gaussian amplitudes (1,000 random sets for each $n$), and for patches of
-uniform activity, every source within a radius along the cortex (Dijkstra distance) with the same
-polarity, at 200 random locations.
-
-#### What they found
-Cancellation was large even for a few sources: $I_C$ reached about 0.5 with five simultaneous dipoles,
-and about 0.99 with 10,000, in EEG and MEG alike. For patches, cancellation stayed small up to a radius
-of about 2 mm, rose quickly to 0.5 at 10 mm as the patches spread onto opposite walls of sulci and gyri,
-and then grew slowly, to about 0.8 for EEG (0.9 for MEG) at 50 mm <Cite id="ahlfors2010" />.
-
-<Demo title="Cancellation of simultaneous sources" why="Simultaneous sources with opposing orientations cancel at the scalp, so a large share of cortical activity never reaches the electrodes." task="Raise ‘Number of simultaneous dipoles’ and watch the cancellation index climb; then switch ‘Active sources’ to ‘One patch’ and widen it." dataset="fsaverage" caption="Template anatomy, not the original model: fsaverage ico-4 source space (5,124 sources, 5.5 mm apart, fixed orientations), three-layer BEM, 64 electrodes, average reference. At the default, five dipoles placed at random over both hemispheres with Gaussian amplitudes (s.d. 10 nA·m; only the left hemisphere is drawn): this set loses 64% of its signal (I_C = 0.64, the scalp map is 36% of the sum of the individual maps). The curve is the mean over 200 random sets: 0.475 for 5 dipoles, close to Ahlfors and colleagues’ 0.5 (red), 0.631 for 10, 0.839 for 50, 0.947 for 500 and 0.983 with all 5,124 sources active. Choose ‘One patch’: a patch of 10 mm radius on the wall of a sulcus in the left inferior parietal cortex (9 sources, 233 mm² of the template surface, 0.5 nA·m/mm²) has I_C = 0.292 and peaks at 13.3 µV; at 20 mm (42 sources, 1,099 mm²), I_C = 0.497 and 61 µV. Averaged over patches centred on each of the 1,284 ico-3 sources, I_C is 0.185 at 5 mm, 0.324 at 10 mm and 0.649 at 50 mm, below the published 0.5 and 0.8: a source space with 5.5 mm spacing misses the small folds that make the walls of a patch face each other. Click the cortex to move the patch.">
-  <SSCancellation client:visible />
-</Demo>
-
-#### Why it matters
-The scalp signal of distributed activity is much smaller than the sum of its parts, so the strength of
-an EEG response says little about how much cortex is active: a small synchronous patch on a gyral crown
-can produce more signal than widespread activity with mixed orientations. It also explains why EEG and
-fMRI can disagree, why large uniform patches look weaker per square centimetre than small ones, and
-why a source model’s resolution matters for extended sources: the coarse template above underestimates
-patch cancellation by about a third.
-
-#### Later developments
-Ahlfors and colleagues pointed out that the orientations within a patch can be built into inverse
-models, and that cancellation lowers the signal-to-noise ratio per active source element, so that
-some areas active in fMRI may be invisible to EEG <Cite id="ahlfors2010" />. The same leadfield reasoning underlies
-the [resolution analyses](../resolution-analysis/) of inverse methods: the point-spread function of an
-estimate is a combination of leadfield columns.
-</ClassicResult>
 
 ## Choosing a source space
 
@@ -359,7 +164,6 @@ estimate is a combination of leadfield columns.
 | **Volume grid spacing** | 5 mm for beamformers on deep structures; 7 to 10 mm for quick scans | A 5 mm grid has 14,629 points and three orientations each; a 10 mm grid misses small structures. |
 | **Orientation** | Loose (`loose=0.2`, MNE’s default), or fixed if the normals are accurate, with an individual MRI; loose (0.2 to 1) or free with a template | Fixed is the strongest constraint, and wrong if the normals are; free triples the unknowns and loses the sign. |
 | **Minimum distance to the skull** | Keep all sources (`mindist=0`) and check the forward model; if you exclude, report how many sources were dropped | Sources close to the inner skull can be numerically inaccurate with coarse BEM meshes; excluding them removes cortex. |
-| **Reference** | The same as the data; MNE applies the average reference to the leadfield through its projector | A leadfield relative to infinity applied to average-referenced data mislocates sources. |
 </Decisions>
 
 ## Common pitfalls
@@ -367,20 +171,9 @@ estimate is a combination of leadfield columns.
 <Pitfalls>
 - **Mistaking source density for resolution.** 20,000 sources do not give 3 mm resolution; the estimate
   is as blurred as the electrodes and the skull allow.
-- **A leadfield referenced differently from the data.** Re-reference the leadfield (or let MNE’s average
-  reference projector do it) whenever the data are re-referenced.
 - **Fixed orientations on someone else’s anatomy.** With a template or poor coregistration, the normals
   can be wrong by much more than 20°, and a fixed-orientation estimate then fits the data with the wrong
   sources. Use loose orientations.
-- **Reading template labels as individual anatomy.** A peak at a template vertex labelled ‘fusiform’ is
-  near the fusiform gyrus of an average brain, not necessarily of your participant.
-- **Comparing raw amplitudes across depths.** Deep sources have weaker columns, so equal current gives
-  unequal scalp signal and, without depth weighting or normalization, unequal estimates.
-- **Treating a weak or absent deep source as inactivity.** Medial temporal and ventral sources have
-  columns down to a quarter of the median (the entorhinal cortex averages 0.59 times it); noise and
-  cancellation hide much of what they do.
-- **Forgetting cancellation.** The amplitude of a scalp response does not measure how much cortex is
-  active; widespread activity with mixed orientations cancels.
 - **Comparing estimates across source spaces point by point.** Two spacings (or a template and an
   individual brain) have different points; morph to a common space before comparing, and compare
   summed or averaged regional values rather than single vertices.
@@ -397,7 +190,6 @@ estimate is a combination of leadfield columns.
 
 ```python
 import mne
-import numpy as np
 
 mne.set_log_level("error")
 fs_dir = mne.datasets.fetch_fsaverage()  # template; with an MRI, use the participant's FreeSurfer subject
@@ -416,33 +208,8 @@ for spacing in ["oct4", "ico3", "oct5", "ico4", "oct6", "ico5"]:
 vol = mne.setup_volume_source_space("fsaverage", pos=10.0, bem=bem, subjects_dir=subjects_dir)
 print(vol[0]["nuse"])  # 1821 points 10 mm apart
 
-# Forward model for the 64 electrodes used on this page, at standard positions
-ch_names = ["FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
-            "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "Fp1", "Fpz", "Fp2", "AF7", "AF3", "AFz",
-            "AF4", "AF8", "F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8", "FT7", "FT8", "T7", "T8",
-            "T9", "T10", "TP7", "TP8", "P7", "P5", "P3", "P1", "Pz", "P2", "P4", "P6", "P8", "PO7", "PO3",
-            "POz", "PO4", "PO8", "O1", "Oz", "O2", "Iz"]
-info = mne.create_info(ch_names, 1000.0, "eeg")
-info.set_montage(mne.channels.make_standard_montage("colin27_1005"))  # "standard_1005" before MNE 1.13
-src = mne.setup_source_space("fsaverage", spacing="ico4", subjects_dir=subjects_dir, add_dist=False)
-fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False, mindist=0.0)
-print(fwd["sol"]["data"].shape)  # (64, 15372): free orientation, x/y/z for each of 5124 sources
-
-# Fixed orientation (normal to the cortex) and an average-referenced gain matrix (µV per nA·m)
-fwd_fixed = mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True)
-G = fwd_fixed["sol"]["data"] * 1e-3
-G = G - G.mean(axis=0)  # average reference, like the data
-norms = np.linalg.norm(G, axis=0)
-print(f"median {np.median(norms):.3f}, max/min {norms.max() / norms.min():.1f}")  # median 0.424, max/min 7.0
-
-# Rank: at most n_channels - 1 after the average reference, whatever the number of sources
-s = np.linalg.svd(G, compute_uv=False)
-energy = np.cumsum(s ** 2) / np.sum(s ** 2)
-print(np.linalg.matrix_rank(G), np.searchsorted(energy, 0.99) + 1)  # 63, 21
-
-# Sensitivity map: the column norm of every source, relative to the largest
-smap = mne.sensitivity_map(fwd_fixed, ch_type="eeg", mode="fixed")
-smap.plot(subjects_dir=subjects_dir, hemi="lh", views=["lat", "med"], clim=dict(kind="percent", lims=[5, 50, 95]))
+# Orientation: the leadfield of these sources and how fixed, loose and free use it are on the leadfield page
+# (mne.make_forward_solution, then mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True) for fixed)
 ```
 
 </CodeToggle>
@@ -457,7 +224,7 @@ used (for example, the regularization parameter) must be reported along with the
 which version)”, and “information on reconstruction quality is also crucial” <Cite id="pernet2020" />.
 They add that source reconstruction from fewer than 128 channels “should be fully justified and
 interpreted with caution, given that the number of sensors impact localization accuracy”
-<Cite id="pernet2020" />. For the source space and leadfield, report:
+<Cite id="pernet2020" />. For the source space, report:
 
 - the anatomy (the participant’s MRI and the software that reconstructed the surfaces, or the template)
   and how electrodes were coregistered to it;
@@ -465,33 +232,25 @@ interpreted with caution, given that the number of sensors impact localization a
   excluded near the skull;
 - the orientation constraint (fixed, loose with its value, or free) and, for free orientations, how the
   three components were combined;
-- the electrode positions used (digitized or standard) and the reference applied to the leadfield.
 
 > *"Sources were modelled on FreeSurfer’s fsaverage template in the absence of individual
 > MRIs: an oct6 cortical source space (8,196 sources, about 4.5 mm apart, none excluded) with loose
 > orientation constraints (0.2), standard 10-10 electrode positions aligned to the template by its
-> fiducials, and a three-layer BEM (MNE-Python 1.13). The leadfield was average-referenced like the
-> data. Because the anatomy is not the participants’, we interpret source locations at the level of
-> lobes and major gyri."*
+> fiducials, and a three-layer BEM (MNE-Python 1.13). Because the anatomy is not the participants’, we
+> interpret source locations at the level of lobes and major gyri."*
 </Reporting>
 
 ## Key references
 
 <References
-  ids={['dale1993', 'ahlfors2010', 'mosher1999', 'baillet2001', 'lin2006', 'dale1999', 'fischl1999', 'desikan2006', 'henson2009', 'hamalainen1989', 'murakami2015', 'nunez2006', 'pernet2020']}
+  ids={['dale1993', 'baillet2001', 'lin2006', 'dale1999', 'fischl1999', 'henson2009', 'pernet2020']}
   notes={{
     dale1993: 'Sources constrained to the MRI cortical surface with normal orientations: the origin of surface source spaces.',
-    ahlfors2010: 'The cancellation index for scattered dipoles and cortical patches (the classic result).',
-    mosher1999: 'The leadfield as a linear forward model: dipoles, orientations and the gain matrix for EEG and MEG.',
     baillet2001: 'Tutorial review of source and head models.',
     lin2006: 'Loose orientation constraints and depth weighting for cortically constrained minimum norm.',
     dale1999: 'FreeSurfer’s reconstruction of the white and pial surfaces.',
-    fischl1999: 'The spherical coordinate system and the fsaverage template used on this page.',
-    desikan2006: 'The gyral atlas (aparc) used to name template locations.',
+    fischl1999: 'Surface-based intersubject averaging: how fsaverage is made, and the template used on these pages.',
     henson2009: 'Model evidence for mesh density, orientation constraints and template versus individual meshes (MEG).',
-    hamalainen1989: 'The boundary element model behind MNE’s forward solution, including the isolated problem approach for the poorly conducting skull.',
-    murakami2015: 'Dipole moment density of cortex: how much tissue a given dipole represents.',
-    nunez2006: 'Why distance and orientation set the strength of a source at the scalp.',
     pernet2020: 'COBIDAS MEEG: what to report about source modelling.',
   }}
 />

@@ -2,11 +2,12 @@
 /**
  * "Classic result": a landmark study that used the method, what it showed,
  * and why it matters for how the method is used today.
- *   <ClassicResult cite="tallonbaudry1996" title="Induced gamma to illusory contours"> … </ClassicResult>
+ *   <ClassicResult cite="tallonbaudry1996" title="Induced gamma to illusory contours" finding="One sentence."> … </ClassicResult>
+ * The title, citation and one-sentence finding stay visible; the discussion is behind "Read about the study".
  */
 import { getReference } from '../../data/references';
-interface Props { cite: string; title: string }
-const { cite, title } = Astro.props;
+interface Props { cite: string; title: string; finding?: string }
+const { cite, title, finding } = Astro.props;
 const r = getReference(cite);
 ---
 <section class="classic">
@@ -15,7 +16,14 @@ const r = getReference(cite);
     <span class="classic-title">{title}</span>
     <a class="classic-cite" href={`#ref-${cite}`}>{r.short} ({r.year}), <em>{r.source}</em></a>
   </div>
-  <div class="classic-body"><slot /></div>
+  {finding && <p class="classic-finding">{finding}</p>}
+  <details class="classic-more">
+    <summary class="code-toggle">
+      <span class="more-icon" aria-hidden="true" />
+      <span class="when-closed">Read about the study</span><span class="when-open">Hide the study</span>
+    </summary>
+    <div class="classic-body"><slot /></div>
+  </details>
 </section>
 
 <style>
@@ -48,6 +56,38 @@ const r = getReference(cite);
   .classic-cite {
     font-size: 0.85rem;
     color: var(--text-muted);
+  }
+  .classic-finding {
+    margin: 0.5rem 0 0.4rem;
+  }
+  .classic-more {
+    margin: 0.3rem 0 0.4rem;
+  }
+  summary {
+    list-style: none;
+    font-size: 0.9rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .more-icon {
+    display: inline-block;
+    width: 0.8em;
+  }
+  .more-icon::before {
+    content: '▸';
+  }
+  details[open] .more-icon::before {
+    content: '▾';
+  }
+  .when-open {
+    display: none;
+  }
+  details[open] .when-open {
+    display: inline;
+  }
+  details[open] .when-closed {
+    display: none;
   }
   .classic-body :global(h4) {
     font-size: 0.82rem;

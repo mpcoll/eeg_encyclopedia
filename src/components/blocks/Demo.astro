@@ -3,7 +3,8 @@
  *  dataset: id from src/data/datasets.ts, or several (e.g. ['erpcore', 'fsaverage']), for demos on
  *  real data (adds one linked source line per dataset).
  *  why: one sentence under the title giving the point of the demo, i.e. the insight a reader should leave with.
- *  task: one short instruction saying what to change first and what to watch. */
+ *  task: one short instruction saying what to change first and what to watch.
+ *  caption: the walkthrough with the demo's numbers; shown closed, behind "Show the numbers". */
 import { DATASETS, type DatasetId } from '../../data/datasets';
 import Cite from './Cite.astro';
 interface Props { title: string; why: string; task: string; caption?: string; dataset?: DatasetId | DatasetId[]; datasetLabel?: string }
@@ -20,7 +21,15 @@ const ds = dsList.length > 0;
   <div class="demo-body" data-pagefind-ignore="all"><slot /></div>
   {(caption || ds) && (
     <figcaption>
-      {caption}
+      {caption && (
+        <details class="demo-numbers">
+          <summary class="code-toggle">
+            <span class="numbers-icon" aria-hidden="true" />
+            <span class="when-closed">Show the numbers</span><span class="when-open">Hide the numbers</span>
+          </summary>
+          <div class="demo-caption">{caption}</div>
+        </details>
+      )}
       {dsList.map((d, i) => (
         <span class="demo-source">
           {d === DATASETS.fsaverage ? 'Template anatomy' : i === 0 ? datasetLabel : 'Data'}: <a href={d.url} target="_blank" rel="noopener">{d.name}</a> <Cite id={d.cite.join(',')} />.
@@ -85,6 +94,35 @@ const ds = dsList.length > 0;
   .demo-source {
     display: block;
     margin-top: 0.4rem;
+  }
+  summary {
+    list-style: none;
+    font-size: 0.85rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .numbers-icon {
+    display: inline-block;
+    width: 0.8em;
+  }
+  .numbers-icon::before {
+    content: '▸';
+  }
+  details[open] .numbers-icon::before {
+    content: '▾';
+  }
+  .when-open {
+    display: none;
+  }
+  details[open] .when-open {
+    display: inline;
+  }
+  details[open] .when-closed {
+    display: none;
+  }
+  .demo-caption {
+    margin-top: 0.35rem;
   }
   figcaption {
     padding: 0 1rem 0.9rem;

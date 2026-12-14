@@ -81,10 +81,6 @@ const wrapAttrs = toggle ? { class: 'refs-section', 'data-pagefind-ignore': 'all
     const a = (e.target as Element | null)?.closest?.('a[href*="#ref-"]') as HTMLAnchorElement | null;
     if (a && a.pathname === location.pathname) openRef(a.hash, false);
   });
-  // Print the lists whole.
-  addEventListener('beforeprint', () => {
-    for (const d of document.querySelectorAll<HTMLDetailsElement>('details.refs-section')) d.open = true;
-  });
 </script>
 
 <style>

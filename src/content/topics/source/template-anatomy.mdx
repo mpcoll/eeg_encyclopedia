@@ -1,0 +1,206 @@
+---
+description: Individual MRI or template brain for EEG source analysis. What FreeSurfer’s fsaverage is and what MNE ships with it, when a template is a sound default for adults, when it is not (infants, children, atypical anatomy, clinical work, fine localization), and the alternatives.
+status: review
+---
+
+<TLDR>
+Without an MRI of the participant, a template brain stands in for the anatomy of the head model and
+the source space. In MNE the default is FreeSurfer’s <Term id="fsaverage">fsaverage</Term>, an average
+of 40 adults in MNI305 space, shipped with a ready-made BEM, source spaces and a transform that lines up
+standard electrode positions. For adults it is clearly better than a sphere and often close to an
+individual model, read at the scale of lobes and large gyri with loose or free orientations. It is the
+wrong choice for infants, children, atypical anatomy, clinical localization and claims about small
+regions.
+</TLDR>
+
+## What the anatomy decides
+
+A BEM needs the inner skull, outer skull and scalp surfaces of the participant, from a T1-weighted MRI
+(T2 or CT images delineate the skull better). Without an MRI, a template head such as fsaverage or an
+MNI-based model stands in, ideally scaled or warped to the participant’s head shape. A standardized
+three-layer BEM from the averaged MNI brain performed significantly better than spherical shells,
+especially in basal areas and the temporal lobe, and comparably to individual BEMs on epileptic spike
+data <Cite id="fuchs2002" />. For MEG, individually defined inner skull and scalp surfaces made BEM
+clearly better than spheres, whereas an individual cortical mesh was not detectably better than a
+canonical one warped to the participant <Cite id="henson2009" />.
+
+A template gets the broad layout of the brain right, but not an individual’s folds: a vertex labelled
+‘left inferior parietal’ in the template <Cite id="desikan2006" /> sits on that participant’s cortex
+only approximately, and its normal can point in quite a different direction from the real cortex
+underneath (see [Source space: orientation](../source-space/#orientation-fixed-loose-or-free)). Template
+results should therefore be read at the scale of lobes and large gyri.
+
+## What fsaverage is
+
+fsaverage is FreeSurfer’s average brain: the cortical surfaces of 40 participants (the
+‘Buckner 40’ set) aligned on the sphere by their folding patterns and averaged
+<Cite id="fischl1999" />, built in 2007 according to the log that ships with it, with each hemisphere
+resampled to an icosahedron of order 7 (163,842 vertices). Its volume is in MNI305 space (its
+Talairach transform is the identity), and MNE treats fsaverage’s MRI coordinates and MNI coordinates
+as the same frame. MNI305 is not MNI152, the space of most fMRI templates, so the coordinates of a
+peak are not directly comparable with an ICBM152 atlas.
+
+## What MNE ships with it
+
+`mne.datasets.fetch_fsaverage()` downloads the FreeSurfer surfaces and
+parcellations plus everything a forward model needs: a scalp surface, fiducials and the head-to-MRI
+transform (so that `trans="fsaverage"` works), one- and three-layer BEMs at ico4 with the three-layer
+solution precomputed (0.3/0.006/0.3 S/m), an ico5 cortical source space and a 5 mm volume source space.
+MNE’s standard 10-05 montage (`colin27_1005`, formerly `standard_1005`) is defined in fsaverage’s MRI
+coordinates, so template electrode positions land on the template scalp without any coregistration.
+That is the whole pipeline of the demos on these pages, and it takes a few lines.
+
+## When a template is reasonable
+
+For adults without an MRI, a realistic template is clearly better than a
+sphere and often close to an individual model. A standardized three-layer BEM from the MNI average head
+localized epileptic spikes better than spheres, especially in basal and temporal areas, and comparably
+to individual BEMs <Cite id="fuchs2002" />. In simulations on 305 participants, average head models,
+in particular an average of individual leadfields, beat both a randomly chosen individual model and
+the usual MNI average; the main source of error was the imperfect correspondence between different
+people’s cortices, and the leadfields of such approximate models should allow free orientations rather
+than normals <Cite id="valdeshernandez2009" />. In MEG, beamformer estimates of regional power,
+connectivity and network measures from a template MRI were largely consistent with those from each
+participant’s own MRI <Cite id="douw2018" />. And in simulations, a warped MNI template moved upper
+frontal sources by 5.1 mm on average, less than a sphere (7.7 mm) or a wrong skull conductivity
+(10.6 mm) <Cite id="akalinacar2013" />. A template is therefore a reasonable default for group-level
+statements at the scale of lobes and large gyri, with loose or free orientations
+(see [Source space](../source-space/#orientation-fixed-loose-or-free)).
+
+## When it is not
+
+- *Infants and young children.* Their heads are smaller and rounder, their skulls thinner and not yet
+  fused, and their brains differently proportioned: an adult template puts sources outside a baby’s
+  head. <Cite id="oreilly2021" narrative /> built 13 infant templates from 0 to 24 months, with
+  FreeSurfer-style surfaces and BEM meshes, from the Neurodevelopmental MRI Database
+  <Cite id="richards2016" />, and MNE fetches them with `fetch_infant_template` from `mne.datasets`
+  (ages from 2 weeks to 2 years). For older children, use an age-appropriate template from the same
+  database (2 weeks to 89 years) or a pediatric atlas <Cite id="fonov2011" />. Skull conductivity is
+  also higher in children, so the adult ratio of 50 overstates how much their skull attenuates.
+- *Atypical anatomy.* Lesions, resections, hydrocephalus, enlarged ventricles and marked atrophy change
+  exactly the shapes a head model is about; a template cannot represent them.
+- *Clinical localization.* Presurgical work needs the patient’s MRI (and often FEM).
+- *Precision claims.* High-density recordings (128 or 256 channels) can resolve more than a template’s
+  anatomy can support. Statements about a particular sulcus, Brodmann area or small region need the
+  participant’s own cortex.
+
+## Alternatives
+
+- *The participant’s MRI,* processed with FreeSurfer and the watershed BEM: the reference standard.
+- *fsaverage scaled to the participant.* With digitized fiducials and head-shape points, MNE’s
+  coregistration (`mne coreg`, or `mne.coreg.Coregistration` in a script) fits a uniform or three-axis
+  scaling, and `mne.scale_mri` writes a scaled copy of fsaverage, surfaces, BEM and source space
+  included. Scaling fixes size, not shape. The warped templates in the simulations above were closest to
+  individual models <Cite id="akalinacar2013" />.
+- *ICBM152.* The MNI’s nonlinear average of 152 adults, the space of most fMRI results; Brainstorm’s
+  default anatomy is a FreeSurfer reconstruction of its 2009c version.
+- *Colin27.* One person scanned 27 times and averaged <Cite id="holmes1998" />: very sharp images and
+  well-defined folds, but one individual’s anatomy, with no averaging over people.
+- *Age-specific templates* (Richards’ database, the infant templates) for children, infants and older
+  adults <Cite id="richards2016" /> <Cite id="oreilly2021" />.
+
+## Which anatomy for whom
+
+| Situation | Anatomy | Notes |
+|---|---|---|
+| Adult, own MRI available | The participant’s FreeSurfer surfaces and watershed BEM | The only option for sublobar claims; the skull conductivity is still a guess. |
+| Adult, no MRI, digitized head shape | fsaverage scaled to the head shape (`mne coreg`, `scale_mri`) | Fixes head size and electrode-to-scalp fit; folds remain the template’s. |
+| Adult, no MRI, standard cap positions | fsaverage with `trans="fsaverage"` and the standard montage | Loose or free orientations; interpret at lobe scale; state the limitation. |
+| Older adults with atrophy | Own MRI, or an age-matched template | A template does not model the widened CSF space between an atrophied brain and the skull. |
+| Children (about 2 to 18 years) | Own MRI, or an age-appropriate template (Richards’ database, pediatric MNI atlases) | Conductivities differ from adults’; say which values were used. |
+| Infants (0 to 2 years) | `fetch_infant_template` at the nearest age <Cite id="oreilly2021" /> | Never an adult template; skull conductivity in infants is poorly known. |
+| Lesions, resections, skull defects, clinical work | Own MRI, FEM if the skull has holes | A template or three-layer BEM misrepresents exactly the region of interest. |
+| 128 or more channels aiming at fine localization | Own MRI and digitized positions | With a template, the anatomy, not the channel count, limits the precision. |
+
+## Decisions you'll make
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| **Anatomy** | The participant’s MRI; else a template that suits the participant (fsaverage for adults, age-matched templates for children and infants) | A template’s skull thickness, brain shape and folds are not the participant’s; errors are largest where the shapes differ. |
+| **Adapting the template** | fsaverage scaled to the digitized head shape (`mne coreg`, `mne.scale_mri`) when head-shape points exist | Scaling fixes size, not shape; the folds remain the template’s. |
+| **Orientation** | Loose (0.2 to 1) or free | Fixed normals on a template belong to someone else’s brain. |
+| **Scale of interpretation** | Lobes and large gyri | Claims about a sulcus, a Brodmann area or a small region need the participant’s own cortex. |
+| **Coordinates** | Report fsaverage coordinates as MNI305 | Peaks need a transform before comparison with ICBM152 (MNI152) atlases and fMRI results. |
+</Decisions>
+
+## Common pitfalls
+
+<Pitfalls>
+- **An adult template for infants or children.** fsaverage is an adult brain; for children under two use
+  `fetch_infant_template` at the right age, and for older children an age-appropriate template.
+- **Treating fsaverage coordinates as MNI152.** fsaverage is in MNI305 space; peak coordinates need a
+  transform before comparison with ICBM152-based atlases and fMRI results.
+- **Reading template labels as individual anatomy.** A peak at a template vertex labelled ‘fusiform’ is
+  near the fusiform gyrus of an average brain, not necessarily of your participant.
+- **Fixed orientations on a template.** The normals can be wrong by much more than 20°, and a
+  fixed-orientation estimate then fits the data with the wrong sources. Use loose orientations.
+- **A template for clinical or lesioned brains.** Lesions, resections and skull defects change exactly the
+  shapes a head model is about; use the patient’s MRI.
+</Pitfalls>
+
+## MNE-Python code
+
+<CodeToggle>
+
+```python
+import mne
+
+fs_dir = mne.datasets.fetch_fsaverage()  # surfaces, BEMs, trans, source spaces
+subjects_dir = fs_dir.parent
+bem = fs_dir / "bem" / "fsaverage-5120-5120-5120-bem-sol.fif"  # three layers, ico4, 0.3/0.006/0.3 S/m
+
+# Standard electrode positions are defined in fsaverage's MRI coordinates: no coregistration needed
+info = mne.create_info(["Fz", "Cz", "Pz", "Oz", "C3", "C4", "P7", "P8"], 1000.0, "eeg")
+info.set_montage(mne.channels.make_standard_montage("colin27_1005"))  # "standard_1005" before MNE 1.13
+src = mne.setup_source_space("fsaverage", spacing="oct6", subjects_dir=subjects_dir, add_dist=False)
+fwd = mne.make_forward_solution(info, trans="fsaverage", src=src, bem=bem, eeg=True, meg=False)
+print(fwd)
+
+# With digitized fiducials and head-shape points: scale fsaverage to the participant (after mne coreg)
+# mne.scale_mri("fsaverage", "sub01_scaled", scale=[1.02, 0.98, 1.0], subjects_dir=subjects_dir)
+
+# Infants (2 weeks to 2 years): age-matched templates (O'Reilly et al., 2021)
+infant = mne.datasets.fetch_infant_template("6mo", subjects_dir=subjects_dir)
+```
+
+</CodeToggle>
+
+## How to report it
+
+<Reporting>
+The COBIDAS MEEG recommendations define fiducials as markers that “facilitate the localization and
+co-registration of sensors with other spatial data (for example, the participant’s own anatomical MRI
+image, an anatomical MRI template or a spherical model)” <Cite id="pernet2020" />. Report:
+
+- the anatomy: the participant’s MRI (with its sequence and the software that reconstructed it), or the
+  template, its version and its coordinate space;
+- how a template was adapted (not at all, scaled to digitized head shapes, an age-matched template);
+- how electrode positions were obtained (digitized or standard) and aligned to the anatomy;
+- the scale at which source locations are interpreted, as a limitation when a template was used.
+
+> *"Sources were modelled on FreeSurfer’s fsaverage template (MNI305 space) in the absence of individual
+> MRIs, with standard 10-10 electrode positions aligned to the template by its fiducials (MNE-Python
+> 1.13). Because the anatomy is not the participants’, we interpret source locations at the level of
+> lobes and major gyri."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['fischl1999', 'desikan2006', 'henson2009', 'pernet2020', 'akalinacar2013', 'fuchs2002', 'valdeshernandez2009', 'douw2018', 'oreilly2021', 'richards2016', 'fonov2011', 'holmes1998']}
+  notes={{
+    fischl1999: 'Surface-based intersubject averaging: how fsaverage is made, and the template used on these pages.',
+    desikan2006: 'The gyral atlas (aparc) used to name template locations.',
+    henson2009: 'Model evidence for mesh density, orientation constraints and template versus individual meshes (MEG).',
+    pernet2020: 'COBIDAS MEEG: what to report about source modelling.',
+    akalinacar2013: 'How errors in head model, skull conductivity, coregistration and electrode count move dipole fits (the classic result).',
+    fuchs2002: 'A standardized BEM from the MNI average head: better than spheres, comparable to individual models.',
+    valdeshernandez2009: 'Average head models (and average leadfields) as the best approximation without an MRI.',
+    douw2018: 'MEG connectivity and network measures with a template versus each participant’s MRI.',
+    oreilly2021: 'Thirteen infant templates (0–24 months) with surfaces and BEMs, available in MNE.',
+    richards2016: 'The Neurodevelopmental MRI Database: age-specific average MRIs from 2 weeks to 89 years.',
+    fonov2011: 'Unbiased age-appropriate MNI atlases for children and adolescents.',
+    holmes1998: 'Colin27: one brain scanned 27 times and averaged.',
+  }}
+/>

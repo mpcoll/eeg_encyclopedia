@@ -1,4 +1,4 @@
-/** MNE-Python code for the demos of the "Source space and leadfield" page (checked with MNE 1.13). */
+/** MNE-Python code for the demos of the "Source space" and "The leadfield" pages (checked with MNE 1.13). */
 import type { MontageName } from '../../../../lib/data/sourceModel';
 import { fsaverageForwardPy } from './sourceModel';
 

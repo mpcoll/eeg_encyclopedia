@@ -43,6 +43,8 @@ export function launch() {
 
 /** Scroll through the page so that every client:visible island hydrates, then let it settle. */
 export async function hydrate(page) {
+  // Classic results are collapsed and some hold demos: open them so those demos load and are checked.
+  await page.evaluate(() => document.querySelectorAll('details.classic-more').forEach((d) => (d.open = true)));
   const h = await page.evaluate(() => document.body.scrollHeight);
   for (let y = 0; y < h; y += 700) {
     await page.evaluate((yy) => window.scrollTo(0, yy), y);

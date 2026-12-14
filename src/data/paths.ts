@@ -29,7 +29,7 @@ export const learningPaths: LearningPath[] = [
     id: 'source',
     title: 'Going to source space',
     description: 'Forward models, inverse methods, how they compare, and analysis in source space.',
-    topics: ['source/why-source', 'source/inverse-problem', 'source/head-models', 'source/source-space', 'source/minimum-norm', 'source/beamformers', 'source/compare-inverse', 'source/choosing-inverse', 'source/roi-extraction'],
+    topics: ['source/why-source', 'source/inverse-problem', 'source/head-models', 'source/source-space', 'source/leadfield', 'source/minimum-norm', 'source/beamformers', 'source/compare-inverse', 'source/choosing-inverse', 'source/roi-extraction'],
   },
   {
     id: 'choosing',

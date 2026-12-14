@@ -80,6 +80,10 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
         root.dataset.theme = next;
         localStorage.setItem('theme', next);
       });
+      // Print what is collapsed for reading on screen: references, demo numbers, classic results.
+      addEventListener('beforeprint', () => {
+        for (const d of document.querySelectorAll<HTMLDetailsElement>('details.refs-section, details.demo-numbers, details.classic-more')) d.open = true;
+      });
       const menuBtn = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
       menuBtn?.addEventListener('click', () => {
         const open = document.body.classList.toggle('nav-open');

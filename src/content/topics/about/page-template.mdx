@@ -14,6 +14,9 @@ authors: each block is shown live, and the MDX source is at
 Two or three sentences: what the method does, when you'd use it, and the one thing to remember.
 </TLDR>
 
+On topic pages the TL;DR ends with links to the page’s practical sections (decision guide, choosing,
+decisions, pitfalls, code, reporting), added automatically for the sections the page has.
+
 ```mdx
 <TLDR>Two or three sentences…</TLDR>
 ```
@@ -30,7 +33,8 @@ an <Term id="epoch">epoch</Term> or <Term id="itc">inter-trial phase coherence</
 ## 3. Interactive demo
 
 Demos are React components in `src/components/demos/`, imported in the MDX file and hydrated with
-`client:visible`, wrapped in a `<Demo>` frame.
+`client:visible`, wrapped in a `<Demo>` frame. Its title, `why` and `task` are always shown; the
+`caption`, the walkthrough with the demo’s numbers, is shown closed behind “Show the numbers”.
 
 <Demo title="A sine wave in noise" why="Every demo states its point here and suggests a first thing to try, so you know what to look for." task="Raise ‘Noise’ until the sine wave is hard to see, then change ‘Frequency’." caption="Drag the sliders. Demos are built from shared primitives (sliders, plots) in src/components/demos/ui.tsx.">
   <SineDemo client:visible />
@@ -93,9 +97,10 @@ $$
 
 A landmark or high-impact study that used the method: what was done, what was found, why it
 matters for how the method is used, and (where relevant) later critiques. Include a demo that
-simulates the reported pattern, clearly labelled as simulated.
+simulates the reported pattern, clearly labelled as simulated. The title, the citation and a
+one-sentence `finding` are shown; the rest is closed behind “Read about the study”.
 
-<ClassicResult cite="tallonbaudry1996" title="Short title of the finding">
+<ClassicResult cite="tallonbaudry1996" title="Short title of the finding" finding="One sentence stating what the study found, close to what the paper reports.">
 #### The study
 Design, participants and how the method was applied.
 
@@ -110,7 +115,7 @@ Replications, failures to replicate, or artifacts discovered later.
 </ClassicResult>
 
 ```mdx
-<ClassicResult cite="tallonbaudry1996" title="…">
+<ClassicResult cite="tallonbaudry1996" title="…" finding="One sentence: what they found.">
 #### The study
 …
 </ClassicResult>
