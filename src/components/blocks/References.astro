@@ -4,6 +4,8 @@
  *   <References ids={['cohen2019', 'bruns2004']} />
  * Optional annotations: <References ids={[...]} notes={{ cohen2019: 'Why read it.' }} />
  * With `all`, lists every entry of src/data/references.ts.
+ * The list is closed behind a "Show the N references" toggle (as the code sections are); a citation
+ * link to one of its entries opens it. `toggle={false}` shows it open, as the bibliography does.
  */
 import { references, getReference, type Reference } from '../../data/references';
 interface Props {
@@ -11,14 +13,27 @@ interface Props {
   notes?: Record<string, string>;
   all?: boolean;
   sort?: boolean;
+  toggle?: boolean;
 }
-const { ids = [], notes = {}, all = false, sort = true } = Astro.props;
+const { ids = [], notes = {}, all = false, sort = true, toggle = true } = Astro.props;
 /** Title followed by a period, unless it already ends with punctuation. */
 const t = (title: string) => (/[?.!]$/.test(title) ? title : `${title}.`);
 let list: [string, Reference][] = (all ? Object.keys(references) : ids).map((id) => [id, getReference(id)]);
+const count = `${list.length} ${list.length === 1 ? 'reference' : 'references'}`;
 if (sort) list = list.sort((a, b) => a[1].authors.localeCompare(b[1].authors) || a[1].year - b[1].year);
+const Wrap = toggle ? 'details' : Fragment;
+const wrapAttrs = toggle ? { class: 'refs-section', 'data-pagefind-ignore': 'all' } : {};
 ---
-<ol class="refs" data-pagefind-ignore="all">
+<Wrap {...wrapAttrs}>
+  {
+    toggle && (
+      <summary class="code-toggle">
+        <span class="refs-icon" aria-hidden="true" />
+        <span class="when-closed">Show the {count}</span><span class="when-open">Hide the {count}</span>
+      </summary>
+    )
+  }
+  <ol class="refs" data-pagefind-ignore={toggle ? undefined : 'all'}>
   {
     list.map(([id, r]) => (
       <li id={`ref-${id}`}>
@@ -47,8 +62,63 @@ if (sort) list = list.sort((a, b) => a[1].authors.localeCompare(b[1].authors) ||
     ))
   }
 </ol>
+</Wrap>
+
+<script>
+  // A citation links to #ref-<id>: open the closed list that holds it, then scroll to the entry.
+  // On click as well as on hashchange, because following the same link twice changes no hash.
+  function openRef(hash: string, scroll: boolean) {
+    if (!hash.startsWith('#ref-')) return;
+    const li = document.getElementById(decodeURIComponent(hash.slice(1)));
+    const box = li?.closest('details');
+    if (!li || !box || box.open) return;
+    box.open = true;
+    if (scroll) li.scrollIntoView();
+  }
+  openRef(location.hash, true);
+  addEventListener('hashchange', () => openRef(location.hash, true));
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element | null)?.closest?.('a[href*="#ref-"]') as HTMLAnchorElement | null;
+    if (a && a.pathname === location.pathname) openRef(a.hash, false);
+  });
+  // Print the lists whole.
+  addEventListener('beforeprint', () => {
+    for (const d of document.querySelectorAll<HTMLDetailsElement>('details.refs-section')) d.open = true;
+  });
+</script>
 
 <style>
+  .refs-section {
+    margin: 0.4rem 0 1.2rem;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .refs-icon::before {
+    content: '▸';
+  }
+  details[open] .refs-icon::before {
+    content: '▾';
+  }
+  .refs-icon {
+    display: inline-block;
+    width: 0.8em;
+  }
+  .when-open {
+    display: none;
+  }
+  details[open] .when-open {
+    display: inline;
+  }
+  details[open] .when-closed {
+    display: none;
+  }
+  details .refs {
+    margin-top: 0.8rem;
+  }
   .refs {
     list-style: none;
     padding: 0;

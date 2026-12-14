@@ -180,7 +180,8 @@ References live in `src/data/references.ts`, where every DOI is checked against 
 → <Cite id="cohen2019" />, or `<Cite id="cohen2019" narrative />` → <Cite id="cohen2019" narrative />,
 and list them with the block below. Every id the page links to must be in this list: ids cited in the
 text, in captions and in classic results, and the references a `dataset` prop adds to a demo's
-source line. A test (`src/lib/content/citations.test.ts`) fails the build if one is missing.
+source line. A test (`src/lib/content/citations.test.ts`) fails the build if one is missing. The list shows
+closed behind a "Show the N references" toggle; following a citation opens it at that entry.
 
 ```mdx
 <References ids={['cohen2019']} notes={{ cohen2019: 'Why it is worth reading.' }} />
