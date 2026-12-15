@@ -195,7 +195,7 @@ export default function CPSteps() {
       </p>
       <StatRaster values={values} nCh={names.length} times={avg.times} channels={names} order={rowOrder} vmax={8} mask={mask} outline={outline} colorbarLabel="t" title={title} />
       {step >= 3 && step !== 4 && (
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
           <table className="demo-table">
             <thead>
               <tr>

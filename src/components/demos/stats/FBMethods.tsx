@@ -106,7 +106,7 @@ export default function FBMethods() {
         colorbarLabel="t"
         title={`${info.label}, ${res.n} participants: significant with ${METHODS.find((m) => m.key === method)!.long} in colour`}
       />
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

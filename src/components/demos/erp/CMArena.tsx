@@ -113,7 +113,7 @@ export default function CMArena() {
             Dashed: the noise-free average (true P3: 10 µV at 400 ms{params.jitter > 0 ? ', smeared by the jitter' : ''}
             {params.slow !== 0 ? ', plus the slow wave' : ''}). Grey: three simulated participants, each an average of {nTrials} trials. Shaded: the measurement window.
           </p>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
             <table className="demo-table">
               <thead>
                 <tr>

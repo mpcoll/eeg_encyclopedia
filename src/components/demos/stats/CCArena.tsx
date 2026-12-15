@@ -121,7 +121,7 @@ export default function CCArena() {
       </div>
       {r && nm ? (
         <>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
             <table className="demo-table" style={{ fontSize: '0.85rem' }}>
               <thead>
                 <tr>

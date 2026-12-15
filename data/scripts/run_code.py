@@ -76,6 +76,32 @@ def run_panel(path, timeout):
     return status, time.time() - t0, out, err
 
 
+# A download that failed on the server's side (OSF answers 500 or times out now and then), not the code.
+NETWORK = re.compile(
+    r"requests\.exceptions\.(ReadTimeout|ConnectTimeout|ConnectionError|HTTPError)|urllib\.error\.|"
+    r"RemoteDisconnected|IncompleteRead|ChunkedEncodingError|Max retries exceeded|\b5\d\d Server Error"
+)
+
+
+def set_dataset_paths():
+    """Store every MNE dataset path in the MNE config, as answering "y" to MNE's first-run question would.
+
+    On a machine where a dataset's path was never stored (a fresh CI runner), loading it asks on stdin
+    whether to store it, and a script run without a terminal stops with "Could not use input()".
+    """
+    try:
+        import mne
+        from mne.utils import config
+    except ImportError:
+        return
+    keys = {"MNE_DATASETS_EEGBCI_PATH", "MNE_DATASETS_SAMPLE_PATH", "MNE_DATASETS_ERP_CORE_PATH"}
+    keys |= set(getattr(config, "_known_config_types", ()))  # private: all of MNE's keys, where it exists
+    root = os.environ.get("MNE_DATA") or mne.get_config("MNE_DATA") or str(Path.home() / "mne_data")
+    for key in sorted(keys):
+        if key.startswith("MNE_DATASETS_") and key.endswith("_PATH") and mne.get_config(key, use_env=False) is None:
+            mne.set_config(key, os.path.abspath(root), set_env=False)
+
+
 # ---------------------------------------------------------------- static check of page fragments
 
 def _classes():
@@ -316,8 +342,16 @@ def main():
         print(line, flush=True)
         return r
 
+    set_dataset_paths()
     with ThreadPoolExecutor(args.jobs) as ex:
         panel_results = list(ex.map(job, panels))
+
+    # Scripts that failed on a download get one more try, one at a time: several scripts fetching the
+    # same dataset at once load the server, and once one has it the others read it from disk.
+    for i, r in enumerate(panel_results):
+        if r["run"] and r["status"] == "error" and NETWORK.search(r["stderr"]):
+            print(f"retry {r['file']}  (download failed)", flush=True)
+            panel_results[i] = job(r)
 
     for r in panel_results:
         if r["status"] != "ok" or not r["run"]:

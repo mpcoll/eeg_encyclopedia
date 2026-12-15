@@ -153,7 +153,7 @@ export default function MSExplorer() {
             <Slider label="Window start" min={0} max={dur - 4} step={0.5} unit="s" value={t0} onChange={setT0} />
           </div>
           <div className="demo-row">
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
               <table className="demo-table">
                 <thead>
                   <tr>
@@ -178,7 +178,7 @@ export default function MSExplorer() {
                 </tbody>
               </table>
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
               <table className="demo-table">
                 <thead>
                   <tr>

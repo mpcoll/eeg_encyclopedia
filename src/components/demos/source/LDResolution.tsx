@@ -89,7 +89,7 @@ export default function LDResolution() {
       <p className="demo-note">
         {method}, {noise === 'none' ? 'no noise' : `SNR ${noise}`}, 1284 test sources: median peak error and spread; % of sources whose peak is in their own gyrus, lobe or hemisphere (gyrus and lobe leave out the medial wall).
       </p>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

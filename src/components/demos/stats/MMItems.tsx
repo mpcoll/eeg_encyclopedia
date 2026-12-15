@@ -215,7 +215,7 @@ export default function MMItems() {
       <div className="demo-panel-title" style={{ marginTop: '0.8rem' }}>
         Cars − faces at PO8, 110–150 ms: {data.n} trials, {data.nS} participants, {data.nI} images
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

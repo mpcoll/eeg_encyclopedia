@@ -138,7 +138,7 @@ export default function CIArena() {
         colorbar={{ label: `${METHOD_LABEL[method]}, RMS / max` }}
         ariaLabel={`${METHOD_LABEL[method]} estimate for the scenario ${SCENARIO_LABEL[sid]}`}
       />
-      <div style={{ overflowX: 'auto', opacity: busy ? 0.5 : 1 }} aria-busy={busy}>
+      <div style={{ overflowX: 'auto', opacity: busy ? 0.5 : 1 }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)" aria-busy={busy}>
         <table className="demo-table">
           <thead>
             <tr>

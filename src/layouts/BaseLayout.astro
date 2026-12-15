@@ -1,5 +1,9 @@
 ---
 import 'katex/dist/katex.min.css';
+// Inter is served with the site: without it, text falls back to a wider font and the demos' labels,
+// whose wrapping is measured for Inter, overflow their plots.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/inter/wght-italic.css';
 import '../styles/global.css';
 import { url } from '../lib/paths';
 import { MNE_VERSION } from '../data/versions';

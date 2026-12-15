@@ -79,7 +79,7 @@ export default function SCMeasures() {
       )}
       {res ? (
         <>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
             <table className="demo-table">
               <thead>
                 <tr>

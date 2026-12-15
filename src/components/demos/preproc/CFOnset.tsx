@@ -124,7 +124,7 @@ export default function CFOnset() {
         <span style={{ ['--sw' as string]: seriesColors[1] }}>{specLabel(r.s)}</span>
       </div>
       <p className="demo-note">Pick the design to plot in the first column. Onsets are the first time the effect reaches 10% or 50% of its true size (0.1 and 0.5 µV); the change from the unfiltered effect is in brackets.</p>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

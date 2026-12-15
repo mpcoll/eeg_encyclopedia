@@ -25,7 +25,7 @@ function cellStyle(r: number) {
 function Matrix(props: { title: string; data: Record<string, number[]>; truth: number[] }) {
   const { title, data, truth } = props;
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
       <div className="demo-panel-title">{title}</div>
       <table className="demo-table" style={{ marginTop: '0.3rem' }}>
         <thead>

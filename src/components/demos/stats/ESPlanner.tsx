@@ -114,7 +114,7 @@ export default function ESPlanner() {
           <div className="demo-panel-title" style={{ marginTop: '0.8rem' }}>
             ERP CORE mean-amplitude effects (authors’ scores) and the N each implies for {Math.round(target * 100)}% power at α = {alpha}
           </div>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
             <table className="demo-table">
               <thead>
                 <tr>

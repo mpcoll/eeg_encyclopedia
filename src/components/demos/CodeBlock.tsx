@@ -4,14 +4,17 @@ import { MNE_VERSION } from '../../data/versions';
 
 export default function CodeBlock(props: { code: string; title?: string; note?: string; controls?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
   const id = useId();
   const code = props.code.trimEnd();
   const copy = () => {
-    navigator.clipboard?.writeText(code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
+    // The clipboard can be refused (permissions, insecure context): say so instead of failing silently.
+    const done = (state: 'ok' | 'fail') => {
+      setCopied(state);
+      setTimeout(() => setCopied('idle'), 1500);
+    };
+    if (!navigator.clipboard) return done('fail');
+    navigator.clipboard.writeText(code).then(() => done('ok'), () => done('fail'));
   };
   return (
     <div className="code-panel">
@@ -28,7 +31,7 @@ export default function CodeBlock(props: { code: string; title?: string; note?: 
             {props.controls}
           </div>
           <div className="code-panel-body">
-            <button type="button" className="demo-button code-copy" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+            <button type="button" className="demo-button code-copy" onClick={copy}>{copied === 'ok' ? 'Copied' : copied === 'fail' ? 'Copy failed' : 'Copy'}</button>
             <pre><code>{code}</code></pre>
           </div>
           {props.note && <p className="demo-note">{props.note}</p>}

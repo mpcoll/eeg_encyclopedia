@@ -52,7 +52,7 @@ export default function ACClassicGratton() {
         <p className="demo-readout">Simulating…</p>
       ) : (
         <div style={{ opacity: busy ? 0.6 : 1, transition: 'opacity 0.15s' }} aria-busy={busy}>
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
             <table className="demo-table">
               <thead>
                 <tr>

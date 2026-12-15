@@ -6,6 +6,7 @@ mne-icalabel~=0.10.0
 onnxruntime  # backend for mne-icalabel
 mne-bids~=0.21.0
 edfio~=0.4.18
+pybv~=0.8.1  # BrainVision export (mne.export, mne_bids)
 pyprep~=0.10.0
 pycrostates~=0.7.0
 meegkit~=0.2.0

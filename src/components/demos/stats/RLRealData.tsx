@@ -225,7 +225,7 @@ export default function RLRealData() {
         {LABEL[show]}: each participant’s mean amplitude at PO8, 110–150 ms, from {Number.isFinite(nTrials) ? nTrials : `all ${result.minUsed} or more`} accepted trials per condition, with ±1.96 SME (an approximate 95% interval for that participant’s
         score). The spread of the dots is the between-participant variation; the bars are the measurement error of each dot.
       </p>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

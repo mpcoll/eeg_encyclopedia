@@ -74,7 +74,7 @@ export default function MNLocalization() {
           ariaLabel="Localization error of a single source at each location of the template cortex"
         />
       )}
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>

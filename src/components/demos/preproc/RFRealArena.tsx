@@ -127,7 +127,7 @@ export default function RFRealArena() {
           </div>
           <p className="demo-note">Grand-average difference wave under the five voltage references{lateral ? ' (the five curves lie on top of each other)' : ''}.</p>
         </div>
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
           <table className="demo-table">
             <thead>
               <tr>

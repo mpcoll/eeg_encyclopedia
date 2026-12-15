@@ -120,7 +120,7 @@ export default function CRCortex() {
         )}
       </div>
       {check && bemRows.length > 0 && (
-        <div style={{ marginTop: '0.6rem', overflowX: 'auto' }}>
+        <div style={{ marginTop: '0.6rem', overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
           <table className="demo-table">
             <caption>Offline check with the template’s three-layer BEM instead of the sphere ({method}, MNE-Python)</caption>
             <thead>

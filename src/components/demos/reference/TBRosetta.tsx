@@ -20,15 +20,18 @@ function ButtonRow<T extends string>(props: { label: string; options: { value: T
 export default function TBRosetta() {
   const [stepId, setStepId] = useState<StepId>('filter');
   const [tb, setTb] = useState<ToolboxId>('mne');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'idle' | 'ok' | 'fail'>('idle');
   const step = STEPS.find((s) => s.id === stepId)!;
   const entry = step.entries[tb];
   const tbInfo = TOOLBOXES.find((t) => t.id === tb)!;
   const copy = () => {
-    navigator.clipboard?.writeText(entry.code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
+    // The clipboard can be refused (permissions, insecure context): say so instead of failing silently.
+    const done = (state: 'ok' | 'fail') => {
+      setCopied(state);
+      setTimeout(() => setCopied('idle'), 1500);
+    };
+    if (!navigator.clipboard) return done('fail');
+    navigator.clipboard.writeText(entry.code).then(() => done('ok'), () => done('fail'));
   };
   return (
     <div className="tb-rosetta">
@@ -38,7 +41,7 @@ export default function TBRosetta() {
       <div className="tb-code">
         <div className="tb-code-head">
           <span>{tbInfo.label} · {tbInfo.lang}</span>
-          <button type="button" className="demo-button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+          <button type="button" className="demo-button" onClick={copy}>{copied === 'ok' ? 'Copied' : copied === 'fail' ? 'Copy failed' : 'Copy'}</button>
         </div>
         {/* Long lines scroll inside the box rather than widening the demo. */}
         <pre aria-label={`${tbInfo.label} code (${tbInfo.lang})`} tabIndex={0} style={{ overflowX: 'auto' }}><code>{entry.code}</code></pre>

@@ -134,7 +134,7 @@ export default function CFArena() {
         ))}
       </div>
       <p className="demo-note">Tick up to four designs in the table to plot them.</p>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             {mode === 'hp' ? (

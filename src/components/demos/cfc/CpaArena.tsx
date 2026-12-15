@@ -137,7 +137,7 @@ export default function CpaArena() {
         {scenario.coupled ? '(true coupling present)' : '(no coupling: every detection is a false positive)'}
       </p>
       <ZStrip reps={reps} labels={scenario.conditions.map((c) => c.label)} />
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <table className="demo-table">
           <thead>
             <tr>
@@ -182,7 +182,7 @@ export default function CpaArena() {
         <Checkbox label="Also compute every other scenario (about 15 s) for the overview below" checked={runAll} onChange={setRunAll} />
       </div>
       {runAll && (
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
           <table className="demo-table">
             <thead>
               <tr>

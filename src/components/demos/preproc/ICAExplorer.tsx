@@ -336,7 +336,7 @@ export default function ICAExplorer() {
         <Slider label="Window start" value={start} min={0} max={140} step={1} unit="s" onChange={setStart} />
         <Checkbox label={`Remove ${icName(sel)}`} checked={drop.includes(sel)} onChange={(v) => toggle(sel, v)} />
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Table (scrolls sideways on narrow screens)">
         <div style={{ minWidth: 560 }}>
           <Stacked traces={traces} t0={start} sfreq={sf} spacing={60} />
         </div>
