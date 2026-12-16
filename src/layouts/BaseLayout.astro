@@ -4,6 +4,8 @@ import 'katex/dist/katex.min.css';
 // whose wrapping is measured for Inter, overflow their plots.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/inter/wght-italic.css';
+// The Latin file, fetched with the page instead of after the CSS, so text does not reflow when it arrives.
+import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import '../styles/global.css';
 import { url } from '../lib/paths';
 import { MNE_VERSION } from '../data/versions';
@@ -25,6 +27,7 @@ const fullTitle = title === 'EEG Encyclopedia' ? title : `${title} · EEG Encycl
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
     <script is:inline>
       (() => {
