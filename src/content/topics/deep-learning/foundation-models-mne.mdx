@@ -1,0 +1,216 @@
+---
+description: "Running an EEG foundation model on MNE epochs with braindecode: installing it, converting epochs to the sampling rate, units, reference and channels each model expects (CBraMod, LaBraM, EEGPT), extracting embeddings, and comparing a linear probe with a simple baseline and the untrained network on ERP CORE data. Runnable code."
+updated: 2026-12-17
+status: review
+---
+
+<TLDR>
+With braindecode, a pretrained <Term id="foundation-model">foundation model</Term> loads in one line and turns
+MNE epochs into <Term id="embedding">embeddings</Term> in a few more. The work is in the **input format**:
+each model expects its own sampling rate, units, reference and channel names, MNE stores volts, and a wrong
+format fails **silently**, as lower accuracy. Convert explicitly (for CBraMod and LaBraM: 200 Hz, microvolts
+divided by 100; for EEGPT: 256 Hz, millivolts, average reference), then evaluate a
+<Term id="linear-probe">linear probe</Term> on the embeddings **next to a simple baseline and the same network
+untrained**, with the same cross-validation. On the ERP CORE example below, the baseline wins.
+</TLDR>
+
+## Install
+
+braindecode builds on PyTorch. On a computer without a GPU, install the CPU build of PyTorch first, from
+PyTorch’s own index (the default wheel bundles GPU libraries of several gigabytes), then braindecode with
+its `hub` extra, which downloads pretrained weights from the Hugging Face Hub:
+
+```bash
+pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+pip install "braindecode[hub]"
+```
+
+Two installation errors are common. Without the `hub` extra, loading weights fails with a missing
+`safetensors` module. A `torchaudio` installed from the default index next to a CPU-only `torch` can fail to
+import (`Could not load this library ... _torchaudio.so`); install both from the same index. The weights
+are downloaded once and cached (about 20 MB for CBraMod, 100 MB for EEGPT, 600 MB for BENDR).
+
+## The input each model expects
+
+None of the models resamples, rescales or re-references for you, and none checks the input. These are the
+formats their papers describe <Cite id="wang2025cbramod,jiang2024,wang2024eegpt" />:
+
+| | CBraMod | LaBraM | EEGPT |
+|---|---|---|---|
+| **Sampling rate** | 200 Hz | 200 Hz | 256 Hz |
+| **Patch** | 1 s (200 samples) | 1 s (200 samples) | 250 ms (64 samples), 4-s windows |
+| **Units** | 100 µV (µV ÷ 100) | 100 µV (µV ÷ 100) | mV |
+| **Reference** | As recorded | As recorded | Average |
+| **Filtering in pretraining** | 0.3–75 Hz band-pass, 60 Hz notch | 0.1–75 Hz band-pass, 50 Hz notch | Not stated |
+| **Channels** | Any set; positional encoding computed from the input | Names from its list of 136, matched in `forward` | Names from its list of 58 (62 in braindecode) |
+| **braindecode checkpoint** | `braindecode/cbramod-pretrained` | `braindecode/labram-pretrained` | `braindecode/eegpt-pretrained` |
+
+MNE stores EEG in volts, so the conversion factor from MNE data is 10⁴ for CBraMod and LaBraM
+(volts → units of 100 µV) and 10³ for EEGPT (volts → mV). Give the models a whole number of patches: for
+CBraMod and LaBraM, braindecode pads an incomplete last patch with zeros by default.
+
+## A worked example
+
+One ERP CORE participant <Cite id="kappenman2021" />, flankers task, compatible versus incompatible trials:
+a small, time-locked ERP difference of the kind cognitive studies decode. ERP CORE is not in CBraMod’s
+pretraining data, which is the TUH clinical corpus <Cite id="obeid2016" />. The code compares three sets of
+features with the same five-fold cross-validation:
+
+1. mean amplitudes in 50-ms bins with a [shrinkage LDA](../../analysis/decoding/), the standard ERP baseline;
+2. CBraMod’s pretrained embeddings with a linear probe;
+3. the same network with random weights and the same probe, the control that shows whether pretraining
+   helped <Cite id="jeon2026" />.
+
+<CodeToggle>
+
+```python
+import mne
+import numpy as np
+import torch
+from braindecode.models import CBraMod
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+# Example data: one ERP CORE participant, flankers task (MNE's copy), compatible vs incompatible flankers.
+# ERP CORE is not among CBraMod's pretraining data (the TUH corpus).
+raw = mne.io.read_raw(mne.datasets.erp_core.data_path() / "ERP-CORE_Subject-001_Task-Flankers_eeg.fif", preload=True)
+raw.pick("eeg").filter(0.1, 40.0)
+events, _ = mne.events_from_annotations(raw)
+events = mne.merge_events(events, [3, 4], 3)          # compatible, target left or right
+events = mne.merge_events(events, [5, 6], 5)          # incompatible
+epochs = mne.Epochs(raw, events, dict(compatible=3, incompatible=5), tmin=-0.2, tmax=0.8, preload=True)
+y = (epochs.events[:, 2] == epochs.event_id["incompatible"]).astype(int)
+
+# 1. The input CBraMod was pretrained on: 200 Hz, 1-s patches, in units of 100 µV (MNE stores volts)
+epochs_200 = epochs.copy().resample(200)
+x = torch.tensor(epochs_200.get_data()[:, :, :200] * 1e6 / 100, dtype=torch.float32)  # trials x channels x 200
+
+# 2. Embeddings from the frozen encoder, pretrained and untrained (the control)
+settings = dict(n_chans=x.shape[1], n_times=200, sfreq=200, chs_info=epochs_200.info["chs"], n_outputs=2)
+
+def embed(model):
+    model.eval()
+    with torch.no_grad():
+        return model(x, return_features=True)["features"].flatten(1).numpy()  # one row per trial
+
+pretrained = embed(CBraMod.from_pretrained("braindecode/cbramod-pretrained", **settings))
+torch.manual_seed(0)
+untrained = embed(CBraMod(**settings))
+
+# 3. Baseline features: mean amplitude in 50-ms bins from 0 to 800 ms, every channel
+data = epochs.copy().crop(0.0, None).get_data()
+n = int(round(0.05 * epochs.info["sfreq"]))
+bins = data[:, :, : data.shape[2] // n * n].reshape(len(data), data.shape[1], -1, n).mean(axis=3)
+bins = bins.reshape(len(data), -1)
+
+# 4. The same cross-validation for all three
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+probe = make_pipeline(StandardScaler(), LogisticRegression(C=0.01, max_iter=5000))
+lda = make_pipeline(StandardScaler(), LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto"))
+print(f"{len(y)} trials, {x.shape[1]} channels")
+for name, clf, features in [("Binned amplitudes + shrinkage LDA", lda, bins),
+                            ("CBraMod pretrained + linear probe", probe, pretrained),
+                            ("CBraMod untrained + linear probe", probe, untrained)]:
+    auc = cross_val_score(clf, features, y, cv=cv, scoring="roc_auc")
+    print(f"{name:35s} ROC AUC {auc.mean():.3f} (folds {auc.min():.2f} to {auc.max():.2f})")
+```
+
+</CodeToggle>
+
+For this participant, the baseline reaches a ROC AUC of about 0.72, the pretrained embeddings about 0.61
+and the **untrained** network about 0.65. In our own run on the 34 participants of the ERP CORE P3 task,
+with the same untuned probe, binned amplitudes also beat the pretrained CBraMod, LaBraM and EEGPT
+embeddings, and an untrained LaBraM beat the pretrained one. This is not a benchmark, but it matches
+independent reports that pretraining adds nothing measurable for ERPs once simple features are
+available <Cite id="mayelasserre2026" />.
+
+The two other models need a different conversion. Continuing from the code above:
+
+<CodeToggle>
+
+```python
+from braindecode.models import EEGPT, Labram
+
+# LaBraM: 200 Hz in units of 100 µV, like CBraMod; it matches channels by name and refuses names it does not know
+labram = Labram.from_pretrained("braindecode/labram-pretrained", **settings).eval()
+with torch.no_grad():
+    labram_tokens = labram(x, return_features=True, ch_names=epochs_200.ch_names)["features"]
+
+# EEGPT: 256 Hz in millivolts, average reference, 4-s windows of 250-ms patches (shorter epochs are fine)
+epochs_256 = epochs.copy().set_eeg_reference("average").resample(256)
+x_256 = torch.tensor(epochs_256.get_data()[:, :, :256] * 1e3, dtype=torch.float32)  # volts -> mV
+eegpt = EEGPT.from_pretrained("braindecode/eegpt-pretrained", n_chans=x_256.shape[1], n_times=256, sfreq=256,
+                              chs_info=epochs_256.info["chs"], n_outputs=2).eval()
+with torch.no_grad():
+    eegpt_tokens = eegpt(x_256, return_features=True)["features"]
+print("LaBraM tokens:", tuple(labram_tokens.shape), " EEGPT tokens:", tuple(eegpt_tokens.shape))
+```
+
+</CodeToggle>
+
+## Choices in this example
+
+- **Which output to use.** `return_features=True` returns a dictionary. `"features"` holds the token
+  embeddings (one vector per channel and patch); `"embedding"`, where a model provides it, is an average over
+  tokens. For LaBraM and CBraMod on short ERP epochs, the averaged embedding lost most of the information in
+  our tests; the flattened tokens kept more.
+- **The probe.** A logistic regression with strong regularization (`C=0.01`) on standardized features keeps
+  thousands of embedding dimensions from overfitting a few hundred trials. Choose `C` by
+  [nested cross-validation](../../analysis/compare-classifiers/) in a real analysis.
+- **Fine-tuning** (training the network’s weights on your trials) usually scores higher than a probe in
+  benchmarks <Cite id="liu2026" />, but needs a training loop, a validation set split by participant and
+  far more compute; braindecode’s models are PyTorch modules and train with its `EEGClassifier` or any
+  PyTorch loop. See [Adapting a pretrained model](../adapting/).
+- **Channels.** LaBraM refuses channel names it does not know; data files sometimes store EOG channels as
+  EEG (ERP CORE’s EEGLAB files do), so pick channels by name, not only by type.
+
+<Pitfalls>
+- **Passing volts.** `epochs.get_data()` returns volts; without the conversion factor, every input value is
+  10⁴ or 10³ times too small and the embeddings are meaningless, with no error.
+- **The wrong sampling rate.** A model pretrained at 200 Hz reads 1-s patches as 200 samples; at another
+  rate, its patches span the wrong duration and its frequency content is shifted.
+- **Testing on pretraining data.** LaBraM and EEGPT were pretrained on PhysioNet motor imagery, which MNE
+  distributes as `mne.datasets.eegbci` <Cite id="jiang2024,wang2024eegpt" />; do not use it to evaluate them.
+- **No baseline or control.** A probe score alone cannot show that the model helped. Always run a simple
+  baseline and the untrained network on the same folds <Cite id="jeon2026" />.
+- **Unpinned versions.** Checkpoints and library adapters change; record the braindecode version and the
+  checkpoint name and revision.
+</Pitfalls>
+
+## How to report it
+
+<Reporting>
+Report the software and checkpoint (COBIDAS MEEG asks for software and versions <Cite id="pernet2020" />),
+then:
+- the input conversion: sampling rate, scaling factor and units, reference, channels and their order,
+  epoch window;
+- which output was used (token features or pooled embedding) and how it was flattened;
+- the probe or fine-tuning procedure, with how hyperparameters were chosen;
+- the scores of the simple baseline and of the untrained network under the same cross-validation.
+
+> *"Epochs (−0.2 to 0.8 s) were resampled to 200 Hz and scaled to units of 100 µV, the input format of
+> CBraMod's pretraining. Token features of the frozen pretrained encoder (braindecode 2.1.0, checkpoint
+> braindecode/cbramod-pretrained) were classified with an L2-regularized logistic regression (C = 0.01). The
+> same procedure was applied to a randomly initialized copy of the encoder, and shrinkage LDA was applied to
+> mean amplitudes in 50-ms bins; all used the same five-fold cross-validation."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['wang2025cbramod', 'jiang2024', 'wang2024eegpt', 'kappenman2021', 'obeid2016', 'jeon2026', 'mayelasserre2026', 'liu2026', 'pernet2020']}
+  notes={{
+    wang2025cbramod: 'CBraMod: its input format and pretraining data.',
+    jiang2024: 'LaBraM: its input format and channel list.',
+    wang2024eegpt: 'EEGPT: its input format and pretraining datasets.',
+    kappenman2021: 'ERP CORE, the data of the example.',
+    obeid2016: 'The TUH EEG corpus, CBraMod’s pretraining data.',
+    jeon2026: 'Why the untrained network and a simple baseline belong in every comparison (preprint).',
+    mayelasserre2026: 'Pretraining gains by task family, near zero for ERPs (preprint).',
+    liu2026: 'Linear probing versus fine-tuning across 12 models.',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+  }}
+/>

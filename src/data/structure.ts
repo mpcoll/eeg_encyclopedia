@@ -295,6 +295,33 @@ export const sections: Section[] = [
     ],
   },
   {
+    id: 'deep-learning',
+    title: 'Deep learning & foundation models',
+    short: 'Deep learning',
+    description: 'Deep networks and pretrained foundation models for EEG, and how to tell whether they beat simpler methods.',
+    inPipeline: true,
+    groups: [
+      {
+        title: 'Supervised deep learning',
+        topics: [
+          { slug: 'supervised-networks', title: 'Supervised deep networks', summary: 'EEGNet, ShallowConvNet and Deep4: what they learn, how much data they need and when they beat linear decoding.', kind: 'method' },
+        ],
+      },
+      {
+        title: 'Foundation models',
+        topics: [
+          { slug: 'foundation-models', title: 'What a foundation model is', summary: 'Pretraining on thousands of hours of unlabelled EEG, then adapting to a small labelled task: the claims and the evidence.' },
+          { slug: 'pretraining', title: 'Pretraining objectives', summary: 'Contrastive learning, masked reconstruction and masked token prediction.' },
+          { slug: 'patches-and-montages', title: 'Patches, tokens and montages', summary: 'How models cut EEG into patches and cope with different channels, montages and sampling rates.' },
+          { slug: 'adapting', title: 'Adapting a pretrained model', summary: 'Linear probing, fine-tuning and few-shot learning, and how many labelled trials each needs.', kind: 'method' },
+          { slug: 'evaluation-pitfalls', title: 'Evaluating deep models', summary: 'Subject-wise splits, pretraining data in the test set, simple baselines and untrained controls.', kind: 'guide' },
+          { slug: 'compare-foundation-models', title: 'Compare: EEG foundation models', summary: 'Pretraining data, size, input conventions, research tasks tested and licences of ten models.', kind: 'compare' },
+          { slug: 'foundation-models-mne', title: 'Using a foundation model with MNE', summary: 'From MNE epochs to embeddings and a linear probe, with the input conventions that fail silently.', kind: 'guide' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'reporting',
     title: 'Visualization & reporting',
     short: 'Reporting',

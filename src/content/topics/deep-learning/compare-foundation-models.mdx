@@ -1,0 +1,142 @@
+---
+description: "Ten EEG foundation models compared (BENDR, BIOT, LaBraM, EEGPT, CBraMod, REVE, LUNA, CodeBrain, CSBrain, EEG-DINO): pretraining data and its overlap with common test sets, size, objective, the input format each expects (sampling rate, units, channels), the research tasks each was tested on, and the licence of the original weights. As of December 2026."
+updated: 2026-12-17
+status: review
+---
+
+<TLDR>
+EEG <Term id="foundation-model">foundation models</Term> differ in what they were
+<Term id="pretraining">pretrained</Term> on (most on the clinical TUH corpus, a few on research datasets),
+in the **input format** they expect (200 or 256 Hz, microvolts scaled by 100, millivolts or z-scores, a
+fixed 19-channel montage or any montage), in which **research tasks** they were ever tested on, and in the
+**licence** of their weights, which is sometimes missing or restrictive. None of their papers compares with
+a non-deep baseline. Pick a model whose pretraining data exclude your test data, that accepts your
+montage and whose licence allows your use, and evaluate it against the baselines on the
+[evaluation page](../evaluation-pitfalls/). The field moves fast: this table is a snapshot of December 2026.
+</TLDR>
+
+## The contenders
+
+All ten were pretrained without labels (BIOT’s six-dataset checkpoint was then trained further with
+labels), and all ten are implemented in braindecode 2.1.0. Sizes are those of the released weights. Research tasks
+are those in each paper’s own evaluation; clinical tasks (abnormal EEG, seizures, sleep staging) are
+left out.
+
+<div class="compare-table">
+
+| Model | Pretraining data | Size | Pretraining objective | Input it expects | Channels | Research tasks tested | Licence of the weights |
+|---|---|---|---|---|---|---|---|
+| **BENDR** (2021) <Cite id="kostas2021" /> | TUH corpus, about 1.5 TB | 157 M as released (the paper states over one billion) | Contrastive: pick the masked feature vector among distractors | 256 Hz; each sequence min–max scaled | 19 fixed 10–20 channels | Motor imagery (2), error-related negativity, P300 | None stated |
+| **BIOT** (2023) <Cite id="yang2023" /> | A private hospital resting EEG set and a sleep study; the six-dataset checkpoint was also trained with labels on clinical TUH tasks | 3.2 M | Contrastive between views with channels or tokens dropped | 200 Hz; 1-s tokens; scaled per channel by the 95th percentile | 16 or 18 bipolar channels | None | MIT (code repository) |
+| **LaBraM** (2024) <Cite id="jiang2024" /> | About 2,500 h from about 20 datasets: TUH subsets, SEED, PhysioNet motor imagery, BCI competitions, own recordings | 5.8 M (Base; larger versions not released) | Masked prediction of codes from a learned tokenizer | 200 Hz; 1-s patches; units of 100 µV; 0.1–75 Hz | By electrode name (list of 136) | Emotion (SEED-V) and gait, in the appendix | MIT (code repository) |
+| **EEGPT** (2024) <Cite id="wang2024eegpt" /> | Research datasets only: PhysioNet motor imagery, High-Gamma, Tsinghua SSVEP, SEED, M3CV | 25 M | Masked autoencoding plus alignment of representations | 256 Hz; 250-ms patches in 4-s windows; mV; average reference | By electrode name (58) | Motor imagery (2), error-related negativity, P300 | Code Apache-2.0; weights not stated |
+| **CBraMod** (2025) <Cite id="wang2025cbramod" /> | TUH corpus, cleaned, more than 9,000 h, including the TUAB and TUEV benchmarks | 4.9 M as released (4.0 M in the paper) | Masked patch reconstruction | 200 Hz; 1-s patches; units of 100 µV | 19 in pretraining; positional encoding computed from the input | Emotion (2), motor imagery (2), imagined speech, vigilance, mental arithmetic | Code MIT; Hub weights tagged Apache-2.0 |
+| **REVE** (2025) <Cite id="elouahidi2025" /> | More than 60,000 h, 92 datasets, about 25,000 people; downstream recordings removed | 12 M, 69 M, 408 M | Masked autoencoding | 200 Hz; 1-s patches; z-scored per session | Any, from 3-D electrode positions | Motor imagery (2), emotion, mental arithmetic, imagined speech | Own responsible-use licence |
+| **LUNA** (2025) <Cite id="doner2025" /> | TUH corpus and Siena, about 21,900 h | 7 M, 43 M, 311 M | Masked patch reconstruction | 256 Hz; 40-sample patches; z-scored per channel | Any, from 3-D electrode positions | Emotion (SEED-V) | CC BY-ND 4.0: no redistribution of modified weights |
+| **CodeBrain** (2026) <Cite id="ma2026" /> | TUH corpus, cleaned as for CBraMod, about 9,200 h | 15 M | Masked prediction of time and frequency codes | 200 Hz; 1-s patches; units of 100 µV | 19 | Emotion (2), imagined speech, mental arithmetic, motor imagery | Apache-2.0 |
+| **CSBrain** (2025) <Cite id="zhou2025csbrain" /> | TUH corpus, cleaned as for CBraMod, more than 9,000 h | About 5 M (not stated directly) | Masked autoencoding | 200 Hz; units of 100 µV | 19, grouped by brain region | Motor imagery (3), emotion (2), imagined speech, vigilance, mental arithmetic | None stated |
+| **EEG-DINO** (2025) <Cite id="wang2025eegdino" /> | TUH corpus, cleaned as for CBraMod, more than 9,000 h | 4.6 M, 33 M, 201 M | Self-distillation between views (DINO) | 200 Hz; 1-s patches | 19 | Emotion (SEED-V) | None stated |
+
+</div>
+
+The braindecode copies on the Hub that we checked are tagged BSD-3-Clause, the licence of braindecode
+itself, including for BENDR, whose authors state no licence. The licence that governs the weights
+is the original authors’; where none is stated, reuse rights are unclear.
+
+## What differs, and why it matters
+
+### Pretraining data and overlap with test sets
+
+Six of the ten models pretrain entirely or almost entirely on the Temple University Hospital EEG corpus
+<Cite id="obeid2016" />: clinical recordings, mostly from patients, in a standard 10–20 montage. LaBraM and
+REVE include it among many other datasets <Cite id="jiang2024,elouahidi2025" />, BIOT uses other clinical
+and sleep data <Cite id="yang2023" />, and EEGPT uses research datasets only <Cite id="wang2024eegpt" />. Pretraining data matter twice: for relevance (a model
+pretrained on clinical recordings has seen few ERP experiments) and for fairness, because any test set
+that was part of pretraining gives an optimistic score. The TUH benchmarks TUAB and TUEV are inside the
+corpus that CBraMod and its successors pretrain on; LaBraM and EEGPT include PhysioNet’s motor imagery
+data, which is MNE’s EEGBCI dataset <Cite id="jiang2024,wang2024eegpt" />. See
+[Evaluating deep models](../evaluation-pitfalls/).
+
+### Input format
+
+No model resamples, rescales or re-references your data for you, and none raises an error if the format
+is wrong. LaBraM and the CBraMod family expect 200 Hz in units of 100 µV (microvolts divided by 100);
+EEGPT expects 256 Hz in millivolts, average-referenced; REVE and LUNA z-score each session or channel; BENDR
+min–max scales each sequence. MNE stores EEG in volts, so the conversion is always needed. The
+[MNE page](../foundation-models-mne/) shows it for three models.
+
+### Channels and montages
+
+Models built around a fixed 19-channel 10–20 montage (BENDR, CBraMod, CodeBrain, CSBrain, EEG-DINO) take
+other montages only through workarounds such as selecting or interpolating channels. LaBraM and EEGPT
+learn one embedding per electrode name and accept any subset of the names they know. REVE and LUNA use
+electrode positions in 3-D and so accept any montage with known positions, including high-density caps
+<Cite id="elouahidi2025,doner2025" />. See [Patches, tokens and montages](../patches-and-montages/).
+
+### What they were tested on
+
+Six of the ten were tested on at least one motor-imagery dataset and six on SEED-V emotion, but only BENDR
+and EEGPT on an ERP task (P300, error-related negativity); BIOT was tested on clinical tasks only. None of
+the ten papers compares with a non-deep pipeline. Independent benchmarks that did find small or no gains
+on research tasks over compact networks and simple features <Cite id="lee2025,liu2026,mayelasserre2026" />;
+see [What a foundation model is](../foundation-models/).
+
+<Pitfalls>
+- **Choosing by benchmark rank.** Ranks in model papers come from different protocols, mostly clinical
+  tasks, and no non-deep baselines; independent benchmarks disagree with each other <Cite id="liu2026,chen2026" />.
+- **Assuming a bigger model is better.** Size has not predicted downstream performance in independent
+  benchmarks <Cite id="liu2026,chen2026" />.
+- **Ignoring the pretraining list.** A model pretrained on your test dataset cannot be evaluated on it
+  fairly <Cite id="jiang2024,wang2024eegpt" />.
+- **Trusting the Hub licence tag.** The braindecode copies carry braindecode’s licence; check the original
+  repository before reusing or sharing weights or fine-tuned models.
+- **Feeding volts.** Every model expects a rescaled input; data straight from MNE are in volts and give
+  meaningless embeddings without an error.
+</Pitfalls>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Model | A small model whose pretraining data exclude your test data and which accepts your montage | Larger models cost more compute without consistent gains <Cite id="liu2026" /> |
+| Montage | Your own channels if the model accepts names or positions (LaBraM, EEGPT, REVE, LUNA) | Fixed-montage models need channel selection or interpolation, which changes the input |
+| Licence | Weights with an explicit open licence | Weights with no licence, or no-derivatives terms, limit sharing fine-tuned models |
+| Version | Pin the library version and the checkpoint name or revision | Checkpoints and adapters change; results must be reproducible |
+</Decisions>
+
+## How to report it
+
+<Reporting>
+Following COBIDAS MEEG on software and versions <Cite id="pernet2020" />, report for each pretrained model:
+- its name, the paper, the library and version, and the checkpoint (repository name and revision);
+- its pretraining datasets, and whether any of your data overlap with them;
+- the licence of the original weights;
+- the input conversion (sampling rate, units, reference, channels, window length).
+
+> *"We used the pretrained LaBraM-Base encoder (Jiang et al., 2024; 5.8 M parameters; braindecode 2.1.0,
+> checkpoint braindecode/labram-pretrained; code and weights under the MIT licence). Its pretraining data
+> include no recordings from the present study."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['kostas2021', 'yang2023', 'jiang2024', 'wang2024eegpt', 'wang2025cbramod', 'elouahidi2025', 'doner2025', 'ma2026', 'zhou2025csbrain', 'wang2025eegdino', 'obeid2016', 'lee2025', 'liu2026', 'mayelasserre2026', 'chen2026', 'pernet2020']}
+  notes={{
+    kostas2021: 'BENDR: contrastive pretraining on the TUH corpus.',
+    yang2023: 'BIOT: biosignal transformer, tested on clinical tasks.',
+    jiang2024: 'LaBraM: tokenizer codes, pretraining datasets in the appendix.',
+    wang2024eegpt: 'EEGPT: research datasets only.',
+    wang2025cbramod: 'CBraMod: compact criss-cross transformer on cleaned TUH data.',
+    elouahidi2025: 'REVE: largest pretraining set, any montage from electrode positions.',
+    doner2025: 'LUNA: topology-agnostic, weights under CC BY-ND.',
+    ma2026: 'CodeBrain: decoupled time and frequency tokenizer.',
+    zhou2025csbrain: 'CSBrain: cross-scale tokens grouped by brain region.',
+    wang2025eegdino: 'EEG-DINO: hierarchical self-distillation.',
+    obeid2016: 'The TUH EEG corpus.',
+    lee2025: 'Independent fine-tuning study: marginal gains over compact networks.',
+    liu2026: 'Independent benchmark of 12 open models.',
+    mayelasserre2026: 'Pretrained versus untrained encoders (preprint).',
+    chen2026: 'Large benchmark with a more positive conclusion (preprint).',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+  }}
+/>

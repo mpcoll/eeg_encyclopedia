@@ -1132,4 +1132,51 @@ export const glossary: Record<string, GlossaryEntry> = {
     see: 'reporting/visualization',
   },
   /* end visualization (fork VA) */
+  /* deep learning & foundation models */
+  'deep-network': {
+    term: 'Deep neural network',
+    definition: 'A classifier or regression model made of many stacked layers of learned filters and nonlinearities, trained end to end from raw or lightly preprocessed data. For EEG, mostly convolutional networks (EEGNet, ShallowConvNet, Deep4) and, more recently, transformers.',
+    see: 'deep-learning/supervised-networks',
+  },
+  'foundation-model': {
+    term: 'Foundation model',
+    definition: 'A large model pretrained on a broad body of unlabelled data, usually with self-supervised learning, and then adapted to many downstream tasks with little labelled data. EEG foundation models are mostly pretrained on thousands of hours of clinical EEG.',
+    see: 'deep-learning/foundation-models',
+  },
+  'self-supervised-learning': {
+    term: 'Self-supervised learning',
+    definition: 'Training on unlabelled data with a task made from the data itself, such as reconstructing masked parts of a recording or telling matching segments from non-matching ones. Used to pretrain foundation models.',
+    see: 'deep-learning/pretraining',
+  },
+  pretraining: {
+    term: 'Pretraining',
+    definition: 'The first training stage of a foundation model, on a large dataset with a self-supervised task, before it is adapted to the task of interest. Data seen in pretraining must not reappear in the test set of the downstream task.',
+    see: 'deep-learning/pretraining',
+  },
+  'masked-modeling': {
+    term: 'Masked modelling',
+    definition: 'A self-supervised task in which parts of the input (patches of EEG) are hidden and the model learns to predict them, either the signal itself (masked reconstruction) or discrete codes assigned to it by a tokenizer (masked token prediction).',
+    see: 'deep-learning/pretraining',
+  },
+  'eeg-patch': {
+    term: 'Patch (token)',
+    definition: 'A short segment of one channel, typically 0.25 to 1 s, that a transformer treats as one input unit. A 4-s, 64-channel epoch cut into 1-s patches gives 256 tokens.',
+    see: 'deep-learning/patches-and-montages',
+  },
+  embedding: {
+    term: 'Embedding',
+    definition: 'The vector of numbers a trained network outputs for an input, used as features for a downstream classifier. In a foundation model it is the output of the pretrained encoder, per patch (tokens) or pooled over patches.',
+    see: 'deep-learning/adapting',
+  },
+  'linear-probe': {
+    term: 'Linear probe',
+    definition: 'Adapting a pretrained model by freezing it and training only a linear classifier on its embeddings. Cheap and hard to overfit, but it only tests what the pretrained features already contain.',
+    see: 'deep-learning/adapting',
+  },
+  'fine-tuning': {
+    term: 'Fine-tuning',
+    definition: 'Adapting a pretrained model by continuing to train some or all of its weights, together with a new output layer, on the labelled data of the downstream task. Usually better than a linear probe, but slower and easier to overfit.',
+    see: 'deep-learning/adapting',
+  },
+  /* end deep learning & foundation models */
 };

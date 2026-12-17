@@ -32,6 +32,12 @@ export const learningPaths: LearningPath[] = [
     topics: ['source/why-source', 'source/inverse-problem', 'source/head-models', 'source/source-space', 'source/leadfield', 'source/minimum-norm', 'source/beamformers', 'source/compare-inverse', 'source/choosing-inverse', 'source/roi-extraction'],
   },
   {
+    id: 'deep-learning',
+    title: 'Deep learning & foundation models',
+    description: 'From linear decoding to deep networks and pretrained foundation models, and how to test whether they beat the simpler methods.',
+    topics: ['analysis/decoding', 'analysis/compare-classifiers', 'deep-learning/supervised-networks', 'deep-learning/foundation-models', 'deep-learning/pretraining', 'deep-learning/patches-and-montages', 'deep-learning/adapting', 'deep-learning/evaluation-pitfalls', 'deep-learning/compare-foundation-models', 'deep-learning/foundation-models-mne'],
+  },
+  {
     id: 'choosing',
     title: 'Choosing methods',
     description: 'All comparison pages and decision guides, in pipeline order.',

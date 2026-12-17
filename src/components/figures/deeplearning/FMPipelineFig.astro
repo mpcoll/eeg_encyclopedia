@@ -1,0 +1,87 @@
+---
+/** Foundation models in two stages: pretraining once on large unlabelled data with a self-supervised
+ *  task, then adapting the pretrained encoder to a small labelled dataset, always against a simple
+ *  baseline on the same epochs. Schematic. */
+const W = 660, H = 262;
+const boxes = [
+  { x: 12, y: 40, w: 180, t: 'Unlabelled EEG', s: 'thousands of hours, mostly clinical' },
+  { x: 240, y: 40, w: 180, t: 'Self-supervised task', s: 'e.g. predict masked patches' },
+  { x: 468, y: 40, w: 180, t: 'Pretrained encoder', s: 'weights shared online' },
+  { x: 12, y: 150, w: 180, t: 'Your labelled epochs', s: 'tens to hundreds per class' },
+  { x: 240, y: 150, w: 180, t: 'Pretrained encoder', s: 'frozen, or fine-tuned' },
+  { x: 468, y: 150, w: 180, t: 'Classifier', s: 'linear probe or new output layer' },
+];
+const BH = 48;
+/* Stacked layout for phones: the wide figure would shrink its text to about 6 px. */
+const NW = 340, NH = 506, NX = 12, NBW = 280, NBH = 44;
+const ny = [32, 98, 164, 262, 328, 394];
+---
+<svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Two rows. Top row, pretraining, done once on someone else's data: thousands of hours of unlabelled, mostly clinical EEG feed a self-supervised task such as predicting masked patches, which produces a pretrained encoder whose weights are shared online. Bottom row, adaptation, done on your data: your labelled epochs, tens to hundreds per class, go through the pretrained encoder, frozen or fine-tuned, and then a classifier, either a linear probe or a new output layer. An arrow brings the pretrained weights from the top row to the bottom row. A dashed line underneath says to always compare with simple features and a linear classifier on the same epochs." class="fm-pipe wide">
+  <defs>
+    <marker id="fm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" class="arrowhead"></path>
+    </marker>
+  </defs>
+  <text x="12" y="24" class="t-head">1. Pretraining: once, on someone else’s data</text>
+  <text x="12" y="134" class="t-head">2. Adaptation: on your data</text>
+  {boxes.map((b, i) => (
+    <g>
+      <rect x={b.x} y={b.y} width={b.w} height={BH} rx="8" class={i === 2 || i === 4 ? 'box enc' : 'box'} />
+      <text x={b.x + b.w / 2} y={b.y + 20} class="t-box" text-anchor="middle">{b.t}</text>
+      <text x={b.x + b.w / 2} y={b.y + 36} class="t-col" text-anchor="middle">{b.s}</text>
+    </g>
+  ))}
+  <line x1="194" y1="64" x2="237" y2="64" class="link" marker-end="url(#fm-arrow)" />
+  <line x1="422" y1="64" x2="465" y2="64" class="link" marker-end="url(#fm-arrow)" />
+  <line x1="194" y1="174" x2="237" y2="174" class="link" marker-end="url(#fm-arrow)" />
+  <line x1="422" y1="174" x2="465" y2="174" class="link" marker-end="url(#fm-arrow)" />
+  <path d="M558 90 V108 H330 V147" class="link weights" marker-end="url(#fm-arrow)" />
+  <text x="444" y="103" class="t-col" text-anchor="middle">download the weights</text>
+  <line x1="12" y1="222" x2="648" y2="222" class="base" />
+  <text x="330" y="241" class="t-base" text-anchor="middle">Always compare with simple features and a linear classifier on the same epochs</text>
+  <text x="330" y="256" class="t-col" text-anchor="middle">mean amplitudes, band power, covariance</text>
+</svg>
+<svg viewBox={`0 0 ${NW} ${NH}`} role="img" aria-label="Pretraining, done once on someone else's data: thousands of hours of unlabelled, mostly clinical EEG feed a self-supervised task such as predicting masked patches, which produces a pretrained encoder whose weights are shared online. Adaptation, done on your data: your labelled epochs go through the downloaded pretrained encoder, frozen or fine-tuned, and then a classifier. Underneath: always compare with simple features and a linear classifier on the same epochs." class="fm-pipe narrow">
+  <defs>
+    <marker id="fm-arrow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" class="arrowhead"></path>
+    </marker>
+  </defs>
+  <text x={NX} y="20" class="t-head">1. Pretraining: once, on someone else’s data</text>
+  <text x={NX} y="250" class="t-head">2. Adaptation: on your data</text>
+  {boxes.map((b, i) => (
+    <g>
+      <rect x={NX} y={ny[i]} width={NBW} height={NBH} rx="8" class={i === 2 || i === 4 ? 'box enc' : 'box'} />
+      <text x={NX + NBW / 2} y={ny[i] + 19} class="t-box" text-anchor="middle">{b.t}</text>
+      <text x={NX + NBW / 2} y={ny[i] + 34} class="t-col" text-anchor="middle">{b.s}</text>
+    </g>
+  ))}
+  {[0, 1, 3, 4].map((i) => (
+    <line x1={NX + NBW / 2} y1={ny[i] + NBH + 2} x2={NX + NBW / 2} y2={ny[i + 1] - 3} class="link" marker-end="url(#fm-arrow-n)" />
+  ))}
+  <path d={`M${NX + NBW + 2} ${ny[2] + 22} H310 V${ny[4] + 22} H${NX + NBW + 3}`} class="link weights" marker-end="url(#fm-arrow-n)" />
+  <text x="326" y={(ny[2] + ny[4]) / 2 + 22} class="t-col" text-anchor="middle" transform={`rotate(90 326 ${(ny[2] + ny[4]) / 2 + 22})`}>download the weights</text>
+  <line x1={NX} y1="456" x2={NX + NBW} y2="456" class="base" />
+  <text x={NX + NBW / 2} y="474" class="t-base" text-anchor="middle">Always compare with simple features and</text>
+  <text x={NX + NBW / 2} y="488" class="t-base" text-anchor="middle">a linear classifier on the same epochs</text>
+  <text x={NX + NBW / 2} y="503" class="t-col" text-anchor="middle">mean amplitudes, band power, covariance</text>
+</svg>
+
+<style>
+  .fm-pipe { width: 100%; height: auto; display: block; }
+  .fm-pipe.narrow { display: none; max-width: 420px; margin: 0 auto; }
+  @media (max-width: 560px) {
+    .fm-pipe.wide { display: none; }
+    .fm-pipe.narrow { display: block; }
+  }
+  .t-head { fill: var(--fig-ink); font-size: 12px; font-weight: 600; }
+  .t-box { fill: var(--fig-ink); font-size: 12px; font-weight: 600; }
+  .t-col { fill: var(--fig-muted); font-size: 10.5px; }
+  .t-base { fill: var(--fig-ink); font-size: 11px; }
+  .box { fill: none; stroke: var(--fig-muted); stroke-width: 1; }
+  .box.enc { stroke: var(--fig-accent); stroke-width: 1.6; }
+  .link { stroke: var(--fig-ink); stroke-width: 1.2; fill: none; }
+  .link.weights { stroke: var(--fig-accent); stroke-dasharray: 4 3; }
+  .arrowhead { fill: var(--fig-ink); }
+  .base { stroke: var(--fig-muted); stroke-width: 1; stroke-dasharray: 5 4; }
+</style>

@@ -83,13 +83,14 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - name: Collect the site's Python
         run: node scripts/extract-code.mjs --out code-check
-      - name: Datasets the code downloads (MNE's, and ERP CORE files fetched with pooch)
+      - name: Datasets and weights the code downloads (MNE's, ERP CORE files fetched with pooch, Hugging Face models)
         uses: actions/cache@v4
         with:
           path: |
             /home/runner/mne_data
             ~/.cache/erpcore
             ~/.cache/erpcore_raw
+            ~/.cache/huggingface
           key: site-code-data-v1-${{ github.run_id }}
           restore-keys: site-code-data-v1-
       - run: mkdir -p "$MNE_DATA"

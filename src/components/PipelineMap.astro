@@ -20,6 +20,7 @@ const layout: Record<string, { x: number; y: number; dashed?: boolean; note?: st
   foundations: { x: 16, y: 222, dashed: true, note: 'Start here' },
   source: { x: 412, y: 222, note: 'Optional branch' },
   reference: { x: 808, y: 222, dashed: true, note: 'Used throughout' },
+  'deep-learning': { x: 412, y: 372, note: 'Alternative route' },
 };
 
 const nodes = sections
@@ -42,7 +43,7 @@ function topicsOf(s: Section) {
 ---
 
 <div class="pipeline">
-  <svg class="pipeline-svg" viewBox="0 0 1000 320" role="group" aria-label="EEG analysis pipeline">
+  <svg class="pipeline-svg" viewBox="0 0 1000 470" role="group" aria-label="EEG analysis pipeline">
     <defs>
       <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path d="M0 0L10 5L0 10z" fill="currentColor"></path>
@@ -59,6 +60,9 @@ function topicsOf(s: Section) {
       <path d={`M${c('preprocessing').cx} ${bottom('preprocessing') + 2} V${c('source').cy} H${left('source') - 3}`} marker-end="url(#arrow)"></path>
       <!-- Source localization → Statistics -->
       <path d={`M${right('source') + 2} ${c('source').cy} H${c('statistics').cx} V${bottom('statistics') + 3}`} marker-end="url(#arrow)"></path>
+      <!-- Preprocessing → Deep learning, and its results → Statistics -->
+      <path d={`M${c('preprocessing').cx} ${c('source').cy} V${c('deep-learning').cy} H${left('deep-learning') - 3}`} marker-end="url(#arrow)"></path>
+      <path d={`M${right('deep-learning') + 2} ${c('deep-learning').cy} H${c('statistics').cx} V${c('source').cy}`}></path>
       <!-- Sensor ↔ source analysis -->
       <line class="dashed" x1={c('analysis').cx} y1={bottom('analysis') + 4} x2={c('analysis').cx} y2={top('source') - 4} marker-start="url(#arrow)" marker-end="url(#arrow)"></line>
       <text class="edge-label" x={c('analysis').cx + 8} y={(bottom('analysis') + top('source')) / 2 + 4}>same analyses in source space</text>

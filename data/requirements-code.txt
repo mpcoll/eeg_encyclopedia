@@ -23,3 +23,9 @@ statsmodels~=0.15.0
 scipy~=1.18.1
 pandas~=3.0.5
 pooch~=1.9.0
+# Deep learning pages: CPU-only PyTorch from PyTorch's own index (the default wheel bundles CUDA, several GB),
+# and braindecode with the Hugging Face extra that loads pretrained weights.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+torchaudio==2.11.1+cpu
+braindecode[hub]==2.1.0

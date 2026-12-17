@@ -145,6 +145,8 @@
   "analysis/tf-introduction/ :: Four views of the same trials :: MNE-Python: the same analysis on your own data": [0.0, 19999.0, 0.0, 124.994, 0.0, 19999.0, 0.0, 124.994, 0.0, 19999.0, 0.0, 124.994, 45.0, 0.0, 45.0, 881.0, 0.0, 5.506],
   "analysis/tf-introduction/ :: Resolution is a trade-off :: MNE-Python: the resolution of these settings": [225.0, 3.92, 225.0, 3.91],
   "analysis/tf-introduction/ :: page code": [0.0, 19999.0, 0.0, 124.994, 0.0, 19999.0, 0.0, 124.994, 0.0, 19999.0, 0.0, 124.994, 45.0, 0.0, 45.0, 1521.0, 3.0],
+  "deep-learning/evaluation-pitfalls/ :: page code": [1.0, 0.5],
+  "deep-learning/foundation-models-mne/ :: page code": [0.0, 935935.0, 0.0, 913.999, 0.0, 935935.0, 0.0, 913.999, 1.0, 0.1, 40.0, 0.0194, 53.0, 0.1, 0.1, -6.0, 0.05, 40.0, 10.0, -6.0, 45.0, 33793.0, 33.001, 400.0, -0.2001953125, 0.0, 0.0, 400.0, 1025.0, 0.0, 400.0, 30.0, 0.723, 0.7, 0.76, 0.611, 0.5, 0.66, 0.65, 0.6, 0.7, 400.0, 30.0, 200.0, 400.0, 7.0, 2048.0],
   "design-recording/digitization/ :: Check a digitization :: Run the same checks in Python": [85.0, 86.0, 0.0, 3.0, 20.1, 47.0, 35.0, 36.0, 40.0, 41.0, 40.0, 38.0, 37.0, 174.0, 40.0, 38.0, 36.0, 35.0],
   "design-recording/digitization/ :: Which ear point? :: Repeat this simulation with mne.transforms.fit_matched_points": [5.0, 10.0, 11.1, 18.0],
   "design-recording/digitization/ :: page code": [0.0, 935935.0, 0.0, 913.999, 0.0, 10240.0, 0.0, 10.0, 7.6, 7.5, 6.7, 6.5, 6.4, 3.0, 0.0, 0.0, 20.38, 1.9, 1.9, 1.0, 1.99, 2.0, 2.02, 3.0, 2.15, 4.0, 2.23, 5.0, 2.35, 6.0, 2.34, 2.34, 0.0, 0.005, 2.34, 1.0, 2.38, 2.38, 2.4],

@@ -1,0 +1,205 @@
+---
+description: "What an EEG foundation model is: a large network pretrained with self-supervised learning on thousands of hours of unlabelled, mostly clinical EEG, then adapted to a small labelled task by a linear probe or fine-tuning. What is claimed for BENDR, LaBraM, EEGPT, CBraMod and REVE, and what independent benchmarks find on research tasks: so far, small or no gains over compact supervised networks and simple features."
+updated: 2026-12-17
+status: review
+---
+import FMPipelineFig from '../../../components/figures/deeplearning/FMPipelineFig.astro';
+
+<TLDR>
+A <Term id="foundation-model">foundation model</Term> is a large network <Term id="pretraining">pretrained</Term>
+on thousands of hours of **unlabelled** EEG, mostly clinical recordings, with a
+<Term id="self-supervised-learning">self-supervised</Term> task such as predicting masked parts of the signal.
+You then **adapt** it to your own small labelled dataset, either by training a classifier on its frozen
+outputs (a <Term id="linear-probe">linear probe</Term>) or by <Term id="fine-tuning">fine-tuning</Term> it.
+The promise is good decoding from few labelled trials. **As of late 2026, independent benchmarks find small
+or no gains on research tasks** (ERPs, motor imagery, emotion) over compact supervised networks such as
+EEGNet or over simple features with a linear classifier, and frozen features are usually not enough.
+Treat a foundation model as one more pipeline to test against those baselines, never as the default.
+</TLDR>
+
+## Intuition
+
+The decoding pages on this site train a classifier from scratch on each dataset: a
+[shrinkage LDA](../../analysis/decoding/) on the pattern across electrodes, or a
+[deep network](../supervised-networks/) on the raw epochs. Both learn only from the labelled trials of
+one experiment, typically tens to a few hundred per condition. A foundation model splits learning in two.
+
+<Figure title="Pretrain once, adapt to each task">
+  <FMPipelineFig />
+  <Fragment slot="caption">Schematic. The pretraining stage is done once, by the model’s authors, on data you usually never see; the adaptation stage is yours. The dashed rule at the bottom is the comparison every use of a foundation model needs.</Fragment>
+</Figure>
+
+1. **Pretraining.** A large network, usually a transformer, is trained on a big archive of EEG without any
+   labels. The labels are made from the data: hide part of a recording and ask the network to
+   [predict it](../pretraining/), or ask it to tell matching segments from non-matching ones. To succeed,
+   the network has to learn regularities of EEG in general: rhythms, spatial correlations between
+   neighbouring electrodes, typical artifacts.
+2. **Adaptation.** You pass your epochs through the pretrained network. Its outputs, the
+   <Term id="embedding">embeddings</Term>, become the features of an ordinary classifier (a linear probe), or
+   the whole network is trained a little further on your labelled trials ([fine-tuning](../adapting/)).
+
+The bet is that what was learned from thousands of hours transfers: that a representation good for
+reconstructing clinical EEG also separates *your* conditions, so that fewer labelled trials are needed. The
+term comes from machine learning, where models trained on broad data at scale and adaptable to many
+downstream tasks were named foundation models <Cite id="bommasani2021" />.
+
+## The models
+
+The first widely cited EEG model of this kind, **BENDR**, adapted a contrastive speech-recognition
+objective to EEG and pretrained on the Temple University Hospital EEG corpus <Cite id="kostas2021,obeid2016" />.
+The TUH corpus, a large archive of clinical recordings, remains the main pretraining source. Later models
+grew in data and changed the objective:
+
+- **LaBraM** pretrains on about 2,500 hours from some 20 datasets, by predicting discrete codes that a
+  learned tokenizer assigns to masked one-second patches <Cite id="jiang2024" />;
+- **EEGPT** pretrains on research datasets only (motor imagery, SSVEP, emotion), with masked reconstruction
+  plus an alignment loss <Cite id="wang2024eegpt" />;
+- **CBraMod** pretrains on more than 9,000 hours of cleaned TUH recordings by reconstructing masked patches,
+  with separate attention across channels and across time <Cite id="wang2025cbramod" />;
+- **REVE** pretrains on more than 60,000 hours from 92 datasets and about 25,000 people, and places each
+  electrode by its 3-D position so it can take any montage <Cite id="elouahidi2025" />.
+
+The [comparison page](../compare-foundation-models/) lists ten models with their pretraining data, input
+conventions and licences; the [MNE page](../foundation-models-mne/) shows how to run one on your epochs.
+
+## What the evidence shows
+
+The papers that introduce a model report gains on their own benchmarks. Of the ten model papers on the
+[comparison page](../compare-foundation-models/), none compares against a non-deep pipeline such as
+covariance-based (Riemannian) classification, CSP or band power with a linear classifier, and several test
+mostly or only on clinical tasks (abnormal EEG, seizures, sleep) rather than on the experimental designs of
+cognitive research. Independent evaluations paint a more modest picture:
+
+- Fine-tuned on brain–computer interface benchmarks (motor, ERP, working-memory and sleep tasks), two
+  foundation models gained only 0.5% over compact supervised networks such as EEGNet, with millions instead
+  of thousands of parameters <Cite id="lee2025" />.
+- A benchmark of 12 open models against specialist networks trained from scratch, on 13 datasets, found
+  linear probing "frequently insufficient" and the specialist models still competitive; larger models did
+  not generalize better <Cite id="liu2026" />.
+- Comparing 23 published encoder configurations with untrained copies of themselves, frozen, the gain from pretraining
+  was large for sleep staging (+0.162 Cohen’s κ) and clinical classification (+0.105) but +0.029 for motor
+  imagery and −0.002 for ERPs. It shrank to about zero once the classifier also received spectral and
+  covariance features, and a supervised EEGNet scored far higher on both tasks (κ 0.41 and 0.26) than the
+  frozen encoders (0.10 and 0.02) <Cite id="mayelasserre2026" />.
+- With an untrained-encoder control and a band-power baseline in the same protocol, no model beat
+  five-band log power on emotion or motor imagery <Cite id="jeon2026" />.
+- In the largest reproducibility study of brain–computer interface pipelines, Riemannian methods were the
+  best on motor imagery, P300 and SSVEP, and deep networks needed large amounts of data to compete
+  <Cite id="chevallier2024" />.
+
+The evidence is not one-sided. A benchmark of 30 models and 25 supervised baselines on 57 tasks found
+foundation models ahead on most tasks, with pretraining helping more as more labelled data became available
+<Cite id="chen2026" />. Most of these evaluations are recent preprints, the models change
+quickly, and the conclusions above are a snapshot. What is stable is the method: whether a foundation model
+helps *your* task is an empirical question, answered by [testing it properly](../evaluation-pitfalls/)
+against simple baselines on your own data.
+
+## A classic result
+
+<ClassicResult cite="kostas2021" title="BENDR: pretraining a transformer on the TUH EEG corpus" finding="Pretraining a convolutional encoder and transformer on clinical recordings from over 10,000 people let one model be fine-tuned to five tasks, but outside motor imagery and sleep staging its results were, in the authors’ words, not competitive with more targeted solutions.">
+#### The study
+Kostas and colleagues took wav2vec 2.0, a self-supervised method for speech, and applied it to EEG
+<Cite id="kostas2021" />. A convolutional encoder turned raw EEG (19 standard 10–20 channels, resampled to
+256 Hz) into a sequence of feature vectors; spans of that sequence were masked, and a transformer had to
+pick the true feature vector among distractors drawn from the same recording. The network was pretrained
+on roughly 1.5 TB of recordings from the TUH EEG corpus, then fine-tuned on five labelled tasks from other
+datasets: two motor-imagery datasets, an error-related negativity task, a P300 speller and sleep staging.
+
+#### What they found
+The same pretrained model could be fine-tuned to all five tasks, recorded with different hardware and
+participants from the pretraining data. But the authors were candid that, outside the PhysioNet
+motor-imagery data and sleep staging, the results were not competitive with methods designed for each task.
+
+#### Why it matters for this method
+BENDR set the template the later models follow: a large clinical corpus, a self-supervised objective
+borrowed from speech or language, and fine-tuning on small research datasets. It also set the pattern of
+the evidence: transfer works, but the gain over task-specific methods is what has to be shown.
+
+#### Later critique
+Five years and many larger models later, independent tests still find small gains on research tasks
+<Cite id="lee2025,liu2026" /> and almost no gain from pretraining for ERPs once simple features are
+available <Cite id="mayelasserre2026" />. A further problem was found in several later models: their
+benchmarks drew test sets from the same TUH corpus used for pretraining (see
+[Evaluating deep models](../evaluation-pitfalls/)).
+</ClassicResult>
+
+<Choosing>
+- **Assumes:** that what the model learned from its pretraining data (mostly clinical, often 19
+  channels, at 200 or 256 Hz) is relevant to your signal, and that your data are fed in the format it
+  expects (units, sampling rate, reference, channel names).
+- **Use it when:** you have few labelled trials per participant, a task the models have been shown to help
+  on (sleep staging and clinical classification have the clearest gains), or you want to test transfer
+  across datasets, and you can afford to run the baselines too.
+- **It fails when:** the effect of interest is a small, time-locked ERP difference, where pretraining has
+  added nothing measurable; when the input format does not match pretraining (silently); or when your test
+  data were part of its pretraining set.
+- **Alternatives:** [shrinkage LDA on the channel pattern](../../analysis/decoding/), covariance-based
+  (Riemannian) classifiers, band power with logistic regression, and compact supervised networks such as
+  [EEGNet](../supervised-networks/). See [Compare: EEG foundation models](../compare-foundation-models/).
+</Choosing>
+
+<Decisions>
+| Decision | Recommended default | Trade-off |
+|---|---|---|
+| Whether to use one | Only alongside a simple baseline and a compact supervised network, on the same splits | Without the baselines, a foundation-model result cannot show that pretraining helped |
+| Which model | One whose pretraining data exclude your dataset, that accepts your montage, with an open licence | Bigger models have not generalized better <Cite id="liu2026" />; check the licence of the original weights |
+| How to adapt | Report both a linear probe and fine-tuning | The probe tests the pretrained features; fine-tuning usually scores higher <Cite id="liu2026" /> but can overfit few trials |
+| Control | The same network untrained, adapted the same way | Separates the value of pretraining from that of the architecture <Cite id="jeon2026,mayelasserre2026" /> |
+</Decisions>
+
+<Pitfalls>
+- **No baseline.** Reporting only the foundation model, or comparing it only with other deep networks.
+  Include a shrinkage LDA or Riemannian pipeline and band power with a linear classifier, on identical
+  splits <Cite id="jeon2026,chevallier2024" />.
+- **Testing on pretraining data.** Several models pretrained on public research datasets that are also
+  common test sets; LaBraM and EEGPT both include PhysioNet motor-imagery data, which is MNE’s EEGBCI
+  dataset <Cite id="jiang2024,wang2024eegpt" />. Check the pretraining list before choosing test data.
+- **Wrong input format.** The models expect specific units, sampling rates and references, and nothing
+  checks them; a mismatch lowers accuracy without an error. See
+  [Using a foundation model with MNE](../foundation-models-mne/).
+- **Reading benchmark tables as research evidence.** Most model papers report clinical tasks; gains on
+  sleep or abnormal-EEG detection say little about decoding an experimental manipulation.
+</Pitfalls>
+
+## How to report it
+
+<Reporting>
+Beyond the decoding items in COBIDAS MEEG <Cite id="pernet2020" />, report:
+- the model, its version and where the weights came from, with the licence;
+- its pretraining data, and whether your test data, or other recordings of the same participants, were
+  part of it;
+- how your data were converted to its input format (sampling rate, units, reference, channels, window
+  length);
+- the adaptation (linear probe or fine-tuning, which layers, hyperparameters and how they were chosen
+  without the test data);
+- the same evaluation for a simple baseline, a compact supervised network and the untrained model, with
+  the variation over seeds.
+
+> *"Embeddings were extracted with the pretrained CBraMod encoder (braindecode 2.1.0, Hugging Face
+> checkpoint braindecode/cbramod-pretrained; pretrained on the TUH EEG corpus, which does not include our
+> data) from epochs resampled to 200 Hz and scaled to units of 100 µV. A logistic regression on the
+> embeddings was compared with shrinkage LDA on binned mean amplitudes and with the same encoder untrained,
+> using five-fold cross-validation grouped by participant."*
+</Reporting>
+
+## Key references
+
+<References
+  ids={['bommasani2021', 'kostas2021', 'obeid2016', 'jiang2024', 'wang2024eegpt', 'wang2025cbramod', 'elouahidi2025', 'lee2025', 'liu2026', 'mayelasserre2026', 'jeon2026', 'chevallier2024', 'chen2026', 'pernet2020']}
+  notes={{
+    bommasani2021: 'The report that named foundation models, on their opportunities and risks in general.',
+    kostas2021: 'BENDR: the first widely cited EEG foundation model, with a frank account of its limits.',
+    obeid2016: 'The TUH EEG corpus, the main pretraining source for EEG foundation models.',
+    jiang2024: 'LaBraM: masked prediction of codes from a learned tokenizer.',
+    wang2024eegpt: 'EEGPT: pretrained on research datasets only.',
+    wang2025cbramod: 'CBraMod: a compact model pretrained on cleaned TUH recordings.',
+    elouahidi2025: 'REVE: the largest pretraining set, and electrodes placed by position.',
+    lee2025: 'Fine-tuning foundation models against EEGNet on research tasks: marginal gains.',
+    liu2026: 'Benchmark of 12 open models: linear probing often insufficient, specialist models competitive.',
+    mayelasserre2026: 'Pretrained versus untrained encoders: almost no pretraining gain for ERPs (preprint).',
+    jeon2026: 'Three controls every evaluation should include (preprint).',
+    chevallier2024: 'MOABB benchmark: Riemannian pipelines best on motor imagery, P300 and SSVEP.',
+    chen2026: 'The most positive large benchmark: foundation models ahead on most of 57 tasks (preprint).',
+    pernet2020: 'COBIDAS MEEG reporting recommendations.',
+  }}
+/>
